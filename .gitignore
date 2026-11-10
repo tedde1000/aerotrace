@@ -1,0 +1,40 @@
+# AEROTRACE workspace root == git repository root.
+# Versioned: Source/, Scripts/, Documentation/, Validation/ and the root documents.
+# Everything below is generated, downloaded or user data. It lives on the T7 only
+# and is recreated by Scripts/setup-workspace.sh + Scripts/bootstrap-toolchain.sh.
+/Applications/
+/Build/
+/Cache/
+/Dependencies/
+/Libraries/
+/MeshingTools/
+/Solvers/
+/Temporary/
+/Projects/
+/Geometry/
+/Simulations/
+/Meshes/
+/Results/
+/Exports/
+/Logs/
+
+# Validation: cases, reference data and scripts are versioned; run output is not.
+/Validation/runs/
+
+# macOS / Xcode / SwiftPM
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+.build/
+.swiftpm/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors
+.vscode/
+.idea/
+*.swp

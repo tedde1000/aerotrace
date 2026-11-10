@@ -1,0 +1,53 @@
+# AEROTRACE — standing instructions for every Claude Code session
+
+AEROTRACE is a local-first native macOS CFD application: import 3D geometry,
+build an air domain, mesh it, run a real solver, visualise the real results.
+This file is loaded automatically. It is the entry point for session recovery.
+
+## Start of every session — do this before anything else
+
+1. Read `PROJECT_STATE.md`, `NEXT_SESSION.md` and the newest entry in `SESSION_LOG.md`.
+2. `git status` and `git log --oneline -15`. Work happens on `develop`;
+   `main` is only fast-forwarded to verified milestones.
+3. Run `Scripts/doctor.sh` (drive, free space, toolchain) and the tests named in
+   `NEXT_SESSION.md`.
+4. Check that the documents match the code. If they disagree, the code wins:
+   fix the documents first.
+5. Continue with the "Exact next task" in `NEXT_SESSION.md`. Do not ask the user
+   to explain the project again.
+
+## Hard rules
+
+- **T7 first.** The internal disk has ~12 GB free. Sources, tools, dependencies,
+  builds, caches, simulations and logs all live under this workspace on the
+  Samsung T7. Never install large things to the internal disk (no `brew install`
+  of big formulae, no default DerivedData, no default pip cache). Source
+  `Scripts/env.sh` before build commands; it redirects caches.
+- **Paths contain spaces.** The real path is `/Volumes/Samsung T7 SSD/aerotrace`.
+  Build tools use the space-free alias `~/T7/aerotrace` (`$AEROTRACE_NOSPACE_ROOT`).
+  Always quote paths.
+- **No fabricated physics.** Every number and colour shown as a result must come
+  from the solver output or from a documented calculation on it. Unconverged,
+  under-resolved or inviscid results are labelled as such. Unsupported options
+  are not shown in the UI.
+- **Checkpoint continuously.** After every meaningful step: update
+  `PROJECT_STATE.md`, append to `SESSION_LOG.md`, rewrite `NEXT_SESSION.md`,
+  commit on `develop`. Never discard unfinished work to get a clean tree.
+- **Decisions are recorded.** Do not reverse anything in
+  `Documentation/DECISIONS.md` without adding a new entry explaining why.
+- **Never touch the user's other data on the T7** (`3d models/`, photo libraries,
+  etc.). Read-only access to sample geometry is fine; copy before modifying.
+- Do not reinstall Xcode or the Command Line Tools. No administrator rights.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Current state, handover, log | `PROJECT_STATE.md`, `NEXT_SESSION.md`, `SESSION_LOG.md` |
+| Architecture, decisions, roadmap | `Documentation/ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md` |
+| Build and run instructions | `Documentation/DEVELOPMENT.md` |
+| Physics, validation | `Documentation/CFD_METHODS.md`, `Documentation/VALIDATION.md` |
+| Storage, portability, licences | `Documentation/STORAGE.md`, `PORTABILITY.md`, `THIRD_PARTY_LICENSES.md` |
+| C++ core, CLI | `Source/Core` |
+| macOS app (Xcode project) | `Source/App` |
+| Scripts (env, bootstrap, build, doctor) | `Scripts/` |
