@@ -190,7 +190,11 @@ AERO_API aero_status aero_geometry_defect_edges(const aero_geometry* geometry,
 AERO_API aero_status aero_geometry_placed_bounds(const aero_geometry* geometry,
                                                  const char* case_json, double out_bounds[6]);
 
-/* Writes the placed surface (wind axes, metres) as binary STL for the mesher. */
+/* Writes the placed surface (wind axes, metres) as STL for the mesher: degenerate
+ * and duplicate triangles removed, orientation made outward. When the case asks
+ * for surface re-meshing (mesh.remeshSurface) it is an ASCII STL with one solid per
+ * patch, patches being bounded by sharp edges; otherwise a binary single solid.
+ * Fails with AERO_ERR_GEOMETRY if the surface is not closed and consistent. */
 AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, const char* case_json,
                                               const char* path);
 

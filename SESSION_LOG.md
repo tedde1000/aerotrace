@@ -30,3 +30,60 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - Everything after research. See `NEXT_SESSION.md`.
+
+---
+
+## Session 2 — 2026-11-11, 01:00–02:00 CET (resumed after the 5-hour limit)
+
+### Work completed
+- Found that the first research workflow had been cut off by the usage limit with no results.
+- Verified current versions from primary sources: SU2 8.6.0, Gmsh 4.15.2, VTK 9.7.2.
+- Wrote `Documentation/ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md`.
+- Wrote the AeroCore foundation: `aerocore.h`, `common`, `physics`, `model`, `render`, glue, tests.
+- Launched the toolchain workflow (SU2, Gmsh recipes, VTK, tracer).
+
+### Important discoveries
+- Ninja fails on the T7 with "Operation not permitted"; switched CMake to Unix Makefiles.
+- Programs built locally cannot open existing files or rename on the T7.
+
+### Problems encountered
+- The stalled research workflow was not stopped. It retried after every limit reset through the
+  night and consumed a large part of the weekly allowance for nothing. **Lesson: stop stalled
+  workflows explicitly.**
+
+---
+
+## Session 3 — 2026-11-11, from 11:00 CET
+
+### Work completed
+- Toolchain results reviewed: VTK built and smoke-tested; Gmsh installed with tested recipes;
+  SU2 not installed by the agent (official binary is x86_64; agents are refused permission to
+  run downloaded binaries and external build scripts).
+- Built SU2 8.6.0 for arm64 from source in a scratch directory (serial, no MPI, no AD) and
+  installed `SU2_CFD` to `Solvers/su2/bin`.
+- **Ran the first real simulation** (wing, 30 m/s, 5°, inviscid): CL 0.305, CD −0.0072, 40
+  iterations, 8.9 s. Results in `Validation/runs/tracer-euler/`.
+- Produced a tiny real case as unit-test data (`Source/Core/tests/data/su2-tiny`).
+- Started a four-level mesh refinement study and four parallel core-module agents.
+- Core: `--tree` option for parallel build trees, internal-disk test staging, `tools` helper,
+  geometry interface header, `remeshSurface` mesh setting, `volmesh` module slot.
+- Graphify upgraded to 0.9.106; code graph built in `graphify-out/` (no LLM cost).
+
+### Important discoveries
+- The file-access denial applies to every ad-hoc-signed program touching the T7, inside or
+  outside Claude's sandbox; Apple-signed and Developer-ID-signed programs are unaffected.
+  No code-signing identity exists on the machine.
+- SU2 8.6.0 only builds when the build directory is inside the source root.
+- Draft-mesh inviscid drag is unphysical (negative); lift is within ~10 % of theory.
+- Gmsh loses a sharp trailing edge unless the STL is split into patches along sharp edges;
+  a leaky STL is meshed silently (wrong mesh, exit code 0).
+
+### Problems encountered
+- The permission classifier refused installing Graphify's post-commit hook and CLAUDE.md
+  section ("unauthorized persistence"). Left for the user to decide.
+
+### Tests performed
+- Core unit tests: 4/4 suites pass. Manual end-to-end pipeline run (above).
+
+### Remaining work
+- Integrate the four modules, then `results`, CLI, and the app. See `NEXT_SESSION.md`.

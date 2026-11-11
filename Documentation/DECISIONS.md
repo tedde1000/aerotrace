@@ -81,7 +81,7 @@ files the core generates (`.geo` script, `.cfg` file). Nothing links against the
 **Cost accepted.** Progress comes from parsing files/stdout rather than callbacks.
 
 ## D-005 — SU2 8.6.0 incompressible solver is the first engine
-*2026-11-10 · Provisional (confirmed by the tracer-bullet run)*
+*2026-11-10 · Accepted (tracer-bullet run succeeded 2026-11-11)*
 
 **Decision.** First solver engine: SU2 v8.6.0, incompressible family (`INC_EULER`,
 `INC_NAVIER_STOKES`, `INC_RANS` with SA/SST). First domain type: free air with a far-field
@@ -96,7 +96,7 @@ Y spanwise**, right-handed (SU2's 3-D convention). Imported models are mapped in
 axes in the Geometry step.
 
 ## D-006 — Gmsh 4.15.2 via `.geo` scripts; tetrahedra first, prism layers later
-*2026-11-10 · Provisional (confirmed by the Gmsh recipe tests)*
+*2026-11-10 · Accepted (recipe tested 2026-11-11)*
 
 **Decision.** Meshing uses the official Gmsh 4.15.2 macOS-ARM binary. Surfaces are imported,
 classified and re-parametrised, the outer box is built with the built-in kernel, sizes come
@@ -164,3 +164,45 @@ Root: `CLAUDE.md`, `README.md`, `PROJECT_STATE.md`, `NEXT_SESSION.md`, `SESSION_
 `Documentation/`: `ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md`, `DEVELOPMENT.md`,
 `CFD_METHODS.md`, `VALIDATION.md`, `STORAGE.md`, `PORTABILITY.md`,
 `THIRD_PARTY_LICENSES.md`, and `research/` (verified findings from toolchain work).
+
+## D-012 — Interim handling of the macOS restriction on ad-hoc-signed programs
+*2026-11-11 · Provisional (to be replaced once a signing identity exists)*
+
+**Finding.** On this machine macOS denies ad-hoc-signed programs access to files on the T7
+(open/rename fail with EPERM). Apple-signed and Developer-ID-signed programs are unaffected.
+There is no code-signing identity on the machine.
+
+**Decision.** Until tools and app can be signed with a real identity:
+- Gmsh runs inside Apple's `/usr/bin/python3` through its API (`Scripts/gmsh-run.py`);
+- CMake uses Unix Makefiles (Ninja is ad-hoc signed);
+- core unit tests stage their files on the internal disk;
+- solver runs happen in a scratch directory on the internal disk and results are copied back.
+
+The engine adapters already take a *command* (executable plus leading arguments), so the host
+can switch between "wrapper inside Apple Python" and "signed native binary" without code changes.
+
+**Why not more.** Creating certificates or changing privacy settings is the user's decision.
+This entry is a deliberate, documented exception to D-007 (nothing on the internal disk); the
+scratch data is small and temporary.
+
+## D-013 — Surface patches along sharp edges are produced by the core
+*2026-11-11 · Accepted*
+
+**Finding.** Gmsh keeps a sharp edge during surface re-meshing only if it separates two
+surface patches. Its own classification dropped the wing's trailing edge (the skin wraps round
+the smooth leading edge), and forcing parametrisable patches produced slivers.
+
+**Decision.** `export_surface_stl` writes an ASCII STL with one solid per patch. Patches come
+from flood-filling across non-sharp edges and splitting any region that still contains a sharp
+edge (or is closed) by its dominant normal direction. Gmsh then only needs `CreateTopology;
+CreateGeometry;`. A second mode keeps the imported triangles unchanged (`remeshSurface: false`).
+
+## D-014 — Draft results are labelled as indicative
+*2026-11-11 · Accepted*
+
+**Finding.** The first run gave a plausible lift (−10 % against theory) but a negative,
+unphysical pressure drag on a 195k-cell mesh, and both changed strongly on a coarser mesh.
+
+**Decision.** Every result carries its mesh preset and convergence state; inviscid and
+draft-mesh drag is presented as "not reliable", and a mesh-refinement comparison is part of
+the validation programme before any accuracy claim is made.

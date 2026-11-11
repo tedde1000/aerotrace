@@ -123,6 +123,9 @@ struct MeshSettings {
     BoundaryLayerSettings boundaryLayer;
     bool optimize = true;
     int threads = 0;             ///< 0 = automatic
+    /// true: the mesher re-meshes the body surface at `surfaceSize`, keeping sharp
+    /// edges; false: the imported triangles are used as the surface mesh as they are.
+    bool remeshSurface = true;
 };
 
 struct ConvergenceSettings {
@@ -132,8 +135,8 @@ struct ConvergenceSettings {
 };
 
 struct NumericsSettings {
-    double cfl = 25.0;
-    bool cflAdaptive = true;
+    double cfl = 10.0;        ///< starting CFL number
+    bool cflAdaptive = true;  ///< let the solver raise it (up to 20x) while converging
     bool secondOrder = true;
     std::string limiter = "venkatakrishnan";  ///< none | venkatakrishnan
     int linearIterations = 10;

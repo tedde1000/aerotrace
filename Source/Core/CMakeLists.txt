@@ -37,15 +37,16 @@ endif()
 # ----------------------------------------------------------------------------
 # Modules. Each module is src/<name>/*.cpp built as a static library, with unit
 # tests in tests/<name>/*.cpp. Dependency lists are transitive closures.
-set(AERO_MODULES common physics model render geometry domain meshing solver results)
-set(AERO_VTK_MODULES geometry meshing results)
+set(AERO_MODULES common physics model render geometry domain meshing volmesh solver results)
+set(AERO_VTK_MODULES geometry results)
 set(AERO_DEPS_common   "")
 set(AERO_DEPS_physics  common)
 set(AERO_DEPS_model    common physics)
 set(AERO_DEPS_render   common)
 set(AERO_DEPS_geometry common physics model render)
 set(AERO_DEPS_domain   common physics model render)
-set(AERO_DEPS_meshing  common physics model render)
+set(AERO_DEPS_meshing  common physics model render domain)
+set(AERO_DEPS_volmesh  common physics model render)
 set(AERO_DEPS_solver   common physics model)
 set(AERO_DEPS_results  common physics model render)
 

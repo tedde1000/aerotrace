@@ -7,22 +7,26 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 
 ## Milestones
 
-### M0 — Foundations 🚧 (2026-11-11)
+### M0 — Foundations ✅ (2026-11-11)
 - ✅ Environment and storage audit
 - ✅ Workspace layout on the T7, git repository, recovery documents
 - ✅ CMake 4.4.4 + Ninja 1.13.2 in a virtual environment on the T7
 - ✅ Architecture and decisions written down
-- 🚧 Engines on the T7: SU2 8.6.0, Gmsh 4.15.2
-- 🚧 VTK 9.7.2 minimal headless static build
+- ✅ Engines on the T7: SU2 8.6.0 (arm64, built from source), Gmsh 4.15.2
+- ✅ VTK 9.7.2 minimal headless static build
+- ⬜ Code-signing identity so engines and app may touch the T7 directly (needs the user)
 
-### M1 — Tracer bullet: the physics pipeline by hand 🚧
-- 🚧 Wing STL generator (NACA 4-digit, watertight)
-- 🚧 Tested Gmsh recipe: STL → far-field box → tetrahedral mesh → `.su2`
-- 🚧 SU2 incompressible run at 30 m/s, 5°: inviscid and RANS-SA, plausibility check
-- 🚧 Verified list of output fields, history columns, stop behaviour
+### M1 — Tracer bullet: the physics pipeline by hand ✅ (2026-11-11)
+- ✅ Wing STL generator (NACA 4-digit, watertight)
+- ✅ Tested Gmsh recipe: STL → far-field box → tetrahedral mesh → `.su2`
+- ✅ SU2 incompressible inviscid run at 30 m/s, 5°: CL 0.305 (plausible), CD unphysical on the draft mesh
+- ✅ Observed output fields, history columns, forces breakdown layout
+- 🚧 Mesh refinement study
+- ⬜ RANS-SA run; stop-signal test
 
-### M2 — AeroCore v0 and the `aerotrace` CLI ⬜
-- ⬜ C API and case schema
+### M2 — AeroCore v0 and the `aerotrace` CLI 🚧
+- ✅ C API and case schema; atmosphere, flow state, case validation; render-mesh types
+- 🚧 geometry, domain + meshing, mesh inspection, solver modules (four agents, 2026-11-11)
 - ⬜ Geometry import (STL, OBJ, PLY, glTF/GLB), welding, validation report, transform
 - ⬜ Domain box, `.geo` generation, mesh statistics and quality
 - ⬜ ISA atmosphere, Reynolds / Mach, case validation

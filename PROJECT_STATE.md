@@ -1,78 +1,112 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-10 (session 1, during research)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 ~12:15 CET (session 3)._
 
 ## Stage
 
-**Stage 0 — Environment audit complete, technology research in progress, repository initialised.**
-No application code exists yet.
+**M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress.**
+No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
 
 | Item | Value |
 |---|---|
 | Machine | Mac mini, Apple M4 (4 performance + 6 efficiency cores), 24 GB |
-| OS | macOS 27.2.1 (26B131), arm64 |
-| Xcode | 27.2 (27B52) at `/Applications/Xcode.app`, Swift 6.4.2, Apple clang 21.0.0, macOS 27.2 SDK |
-| Command Line Tools | 27.2 installed |
-| Python | system 3.9.6 (`/usr/bin/python3`), `venv` works |
-| Homebrew | 7.0.9 at `/opt/homebrew` (internal disk) — **not used for AEROTRACE dependencies** |
-| Not installed | cmake, ninja, meson, MPI, gfortran, Gmsh, SU2, VTK, Blender, ParaView |
-| Rosetta 2 | available (not needed so far) |
-| OpenGL.framework | still present in macOS 27 (deprecated; AEROTRACE renders with Metal) |
-| Xcode MCP bridge | `xcrun mcpbridge` present |
-| Network | reachable (gmsh.info, GitHub, PyPI) |
+| OS | macOS 27.2.1, arm64 |
+| Xcode | 27.2 at `/Applications/Xcode.app`, Swift 6.4.2, Apple clang 21.0.0 |
+| Python | system 3.9.6 (Apple-signed `/usr/bin/python3`) |
+| Internal disk | ~13 GB free: treat as full |
+| Samsung T7 | APFS, ~115 GB free; workspace and repository at `/Volumes/Samsung T7 SSD/aerotrace`; build alias `~/T7/aerotrace` |
+| Code-signing identities | none (`security find-identity` reports 0) |
 
-### Storage
+## Toolchain on the T7
 
-| Volume | Filesystem | Free | Notes |
+| Tool | Version | Location | State |
 |---|---|---|---|
-| Internal (`/System/Volumes/Data`) | APFS | **~12 GB** (95 % used) | Less than the ~25 GB assumed. Treat as full. |
-| Samsung T7 (`/Volumes/Samsung T7 SSD`) | APFS, case-insensitive, unencrypted, owners enabled | ~120 GB | Workspace volume. Path contains spaces. |
+| CMake | 4.4.4 | `Dependencies/toolchain-venv` | works (Developer-ID signed). Generator: Unix Makefiles |
+| Ninja | 1.13.2 | same venv | **unusable on the T7** (ad-hoc signed, see below) |
+| VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
+| Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
+| SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored) |
 
-- Workspace root and git repository: `/Volumes/Samsung T7 SSD/aerotrace`
-- Space-free alias used by build tools: `/Users/theodor/T7/aerotrace` (`~/T7` is an existing symlink to the volume)
-- Xcode's global DerivedData location is already redirected to `/Volumes/Samsung T7 SSD/Xcode/DerivedData`
-- The T7 also holds the user's own data (`3d models/` with Blender/GLB cars and aircraft, photo libraries). It is never modified.
+## The macOS restriction that shapes everything
+
+Ad-hoc-signed programs (anything built locally, plus Gmsh's and Ninja's shipped binaries) get
+`EPERM` when they open, rename or (often) create files on the T7. Apple-signed and
+Developer-ID-signed programs do not. The same ad-hoc program works on internal-disk files.
+One exception observed: the user's `uv`-managed Python (ad-hoc) can read the T7, which suggests
+per-program consent is involved; the system log gave no reason. Not caused by Claude's sandbox.
+
+Interim measures in force:
+- Gmsh runs inside `/usr/bin/python3` via `Scripts/gmsh-run.py`.
+- Core unit tests stage temp files and `tests/data` on the internal disk (`build-core.sh`).
+- SU2 was built in, and runs in, a scratch directory on the internal disk; results are copied
+  to the T7 with Apple's `cp`. A 195k-cell run needs ~10 MB of scratch.
+- Expected proper fix: sign tools and app with a real identity (free "Apple Development"
+  certificate from Xcode ▸ Settings ▸ Accounts). **Needs the user; unverified until tried.**
+
+## First real simulation (tracer bullet, 2026-11-11)
+
+Rectangular NACA 0012 wing, chord 1 m, span 4 m, sea-level air, 30 m/s, α = 5°, inviscid
+(`INC_EULER`), Gmsh mesh 195,436 tetrahedra / 38,048 nodes, far field 10–20 chords.
+
+| Quantity | Value | Assessment |
+|---|---|---|
+| Convergence | 4.1 orders of pressure residual in 40 iterations, 8.9 s, 503 MB | converged; forces steady to 5 digits |
+| CL | 0.3052 | plausible (Helmbold estimate 0.339; −10 %) |
+| CD | −0.0072 | **unphysical sign**: true inviscid induced drag ≈ +0.007. Discretisation error on the draft mesh |
+| CMy (¼ chord) | −0.0167 | — |
+
+A 4,267-cell mesh gave CL 0.390, CD +0.0061: forces are strongly mesh-dependent at these
+resolutions. A four-level refinement study is in `Validation/runs/mesh-study/summary.txt`
+(running at the time of writing). Consequence for the product: draft meshes give an
+indicative lift and **no usable drag**; the UI must label this.
+
+Observed SU2 facts: `.vtu` point arrays are `Density`, `Pressure`, `Pressure_Coefficient`,
+`Velocity` (3-component); no vorticity/Q for inviscid runs; `history.csv` header fields are
+quoted and space-padded with a duplicated `"Time(sec)"`; `forces_breakdown.dat` gives
+total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `SIGINT` is not.
 
 ## Completed functionality
 
-- Workspace folder layout, `.gitignore`, `Scripts/env.sh`, `Scripts/setup-workspace.sh`
-- Recovery documents (`CLAUDE.md`, this file, `NEXT_SESSION.md`, `SESSION_LOG.md`)
-
-## Current implementation
-
-None yet.
+- Workspace, repository (`develop`), recovery documents, architecture, decisions, roadmap.
+- AeroCore foundation: C API (`aerocore.h`), modules `common`, `physics`, `model`, `render`,
+  glue for those; 4 doctest suites pass; `libAeroCore.dylib` installs to `Build/core/install`.
+- Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
+- Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-1. Technology research (SU2, Gmsh, VTK, Xcode/Swift platform) — four research agents running.
-2. Then: architecture decision, toolchain bootstrap on the T7, vertical slice.
+1. Four agents implementing core modules in parallel (workflow `aerotrace-core-modules`):
+   `geometry`, `domain` + `meshing`, `volmesh`, `solver`. Each has its own build tree
+   (`Build/core/<name>`). Their glue files are not yet linked together.
+2. Mesh refinement study (background script).
 
 ## Outstanding problems / risks
 
-- SU2 must be built from source for arm64 unless an official arm64 binary exists (being researched).
-- Path with spaces may break third-party builds; mitigated by the `~/T7` alias.
-- 3D boundary-layer (prism) meshing in Gmsh is fragile; first slice may ship without prism layers and must label results accordingly.
+- Signing identity (above): blocks running engines against T7 files and probably the app itself.
+- Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
+- `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
+- Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`).
+- Graphify graph is dominated by vendored headers; always-on integration not installed.
 
 ## Known bugs
 
-None (no code).
-
-## Architectural decisions (tentative until research confirms; final list in `Documentation/DECISIONS.md`)
-
-- Native Swift/SwiftUI app; Metal viewport; no Kotlin/Compose.
-- Portable C++ core (`AeroCore`) behind a plain C API; VTK used headless for IO and filters.
-- Gmsh and SU2 run as separate child processes driven by generated `.geo` / `.cfg` files.
-- Workspace root == repository root; heavy folders are git-ignored.
+- SU2 8.6.0 build fails unless the build directory is inside the source root
+  (`CFlowTractionInterface.cpp` include path). Worked around with symlinks; `Scripts/build-su2.sh`
+  still describes the old, untested procedure and must be rewritten from the scratch script.
+- `Scripts/gmsh-run.py` is a copy of `MeshingTools/gmsh-run.py`; its SDK path lookup has not
+  been checked from the new location (use the `MeshingTools/` one until fixed).
 
 ## Build status
 
-Nothing to build yet.
+`Scripts/build-core.sh` → build ok, 100 % of 4 test suites pass (2026-11-11 12:00).
 
 ## Last successful test
 
-None yet.
+- Core unit tests: 4/4 suites (common, physics, model, render).
+- End-to-end by hand: wing STL → Gmsh → SU2 → `flow.vtu`, `surface_flow.vtu`, forces.
 
 ## Immediate next actions
 

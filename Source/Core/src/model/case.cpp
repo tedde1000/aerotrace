@@ -143,6 +143,7 @@ void resolve_presets(Case& value) {
     resolved.boundaryLayer = value.mesh.boundaryLayer;
     resolved.optimize = value.mesh.optimize;
     resolved.threads = value.mesh.threads;
+    resolved.remeshSurface = value.mesh.remeshSurface;
     value.mesh = resolved;
 }
 
@@ -229,6 +230,7 @@ Case case_from_json(const json& root) {
         m.curvatureElements = r.integer("curvatureElements", m.curvatureElements);
         m.optimize = r.boolean("optimize", m.optimize);
         m.threads = r.integer("threads", m.threads);
+        m.remeshSurface = r.boolean("remeshSurface", m.remeshSurface);
         const JsonReader w = r.object("wake");
         m.wake.enabled = w.boolean("enabled", m.wake.enabled);
         m.wake.length = w.number("length", m.wake.length);
@@ -336,6 +338,7 @@ json case_to_json(const Case& value) {
     mesh["boundaryLayer"] = std::move(boundaryLayer);
     mesh["optimize"] = value.mesh.optimize;
     mesh["threads"] = value.mesh.threads;
+    mesh["remeshSurface"] = value.mesh.remeshSurface;
     root["mesh"] = std::move(mesh);
 
     json convergence = json::object();
@@ -796,6 +799,8 @@ json capabilities_json() {
         preset(MeshPreset::High, "High quality", "Fine surface resolution; slow."),
     });
     result["boundaryLayers"] = false;
+    result["curvatureRefinement"] = false;  // minSize / curvatureElements are not applied yet
+    result["surfaceRemeshing"] = true;
     result["limiters"] = json::array({"none", "venkatakrishnan"});
     json engines = json::object();
     engines["mesher"] = "gmsh";
