@@ -38,3 +38,6 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+
+# Graphify knowledge graph: regenerated for free with: graphify update .
+/graphify-out/

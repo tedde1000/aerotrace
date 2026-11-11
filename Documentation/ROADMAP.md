@@ -1,0 +1,83 @@
+# AEROTRACE — Roadmap
+
+Status: ✅ done · 🚧 active · ⬜ not started. Dates are when the status last changed.
+
+The guiding rule from the brief: a working end-to-end workflow beats many unfinished
+features. Milestones M1–M6 are the vertical slice; everything after is breadth.
+
+## Milestones
+
+### M0 — Foundations 🚧 (2026-11-11)
+- ✅ Environment and storage audit
+- ✅ Workspace layout on the T7, git repository, recovery documents
+- ✅ CMake 4.4.4 + Ninja 1.13.2 in a virtual environment on the T7
+- ✅ Architecture and decisions written down
+- 🚧 Engines on the T7: SU2 8.6.0, Gmsh 4.15.2
+- 🚧 VTK 9.7.2 minimal headless static build
+
+### M1 — Tracer bullet: the physics pipeline by hand 🚧
+- 🚧 Wing STL generator (NACA 4-digit, watertight)
+- 🚧 Tested Gmsh recipe: STL → far-field box → tetrahedral mesh → `.su2`
+- 🚧 SU2 incompressible run at 30 m/s, 5°: inviscid and RANS-SA, plausibility check
+- 🚧 Verified list of output fields, history columns, stop behaviour
+
+### M2 — AeroCore v0 and the `aerotrace` CLI ⬜
+- ⬜ C API and case schema
+- ⬜ Geometry import (STL, OBJ, PLY, glTF/GLB), welding, validation report, transform
+- ⬜ Domain box, `.geo` generation, mesh statistics and quality
+- ⬜ ISA atmosphere, Reynolds / Mach, case validation
+- ⬜ SU2 config generation, history / forces parsing, convergence verdict
+- ⬜ Results: fields, surface extraction, slices, streamlines, probe, force cross-check
+- ⬜ CLI runs the whole pipeline headless; unit and end-to-end tests
+
+### M3 — Application shell ⬜
+- ⬜ Xcode project, app lifecycle, navigation (Home, Projects, Geometry, Simulation, Results, Analysis, Settings)
+- ⬜ Project create / open / save (`.aerotrace` package)
+- ⬜ Settings registry, searchable Settings section, project overrides
+- ⬜ Storage monitor (drive presence, free space), logging
+
+### M4 — Viewport and geometry ⬜
+- ⬜ Metal renderer, camera, wireframe, picking
+- ⬜ Import, inspect, validation panel, scale / orientation / transform
+
+### M5 — Simulation workflow ⬜
+- ⬜ Domain editor with live preview
+- ⬜ Mesh presets (Draft, Balanced, High quality, Custom), mesh preview, quality report, cost estimate
+- ⬜ Fluid, flow and solver panels (basic / advanced)
+- ⬜ Run, monitor (residuals, coefficients, log), cancel
+
+### M6 — Results and analysis ⬜
+- ⬜ Surface and slice colouring by any available field, colour maps, legends, ranges
+- ⬜ Streamlines
+- ⬜ Forces and coefficients with pressure / viscous split, convergence plots
+- ⬜ Point probe
+- ⬜ Reopen saved results without rerunning
+
+### M7 — Validation ⬜
+- ⬜ NACA 0012, 2-D RANS-SA vs NASA Turbulence Modeling Resource (CL, CD, Cp)
+- ⬜ Laminar flat plate vs Blasius
+- ⬜ Mesh-independence and far-field-distance studies for the 3-D wing
+- ⬜ `Documentation/VALIDATION.md` with conditions, references and honest error figures
+
+### M8 — Packaging ⬜
+- ⬜ Engines and core embedded in the `.app`; relocatable; licence texts shipped
+- ⬜ Signing and notarisation path documented; DMG
+
+## After the vertical slice
+
+| Area | Items |
+|---|---|
+| Performance | MPI build of SU2 for multi-core runs; resource profiles; memory estimates |
+| Meshing | Prism boundary layers in 3-D; refinement regions; ground-vehicle domain (moving ground, wheels) |
+| Geometry | STEP (OpenCASCADE via Gmsh), 3MF, Blender `.blend` through Blender's command line; repair tools |
+| Physics | Transient runs and pathlines; compressible solver; wall functions; DES where supported |
+| Analysis | Angle-of-attack and speed sweeps, polars, run comparison, reports |
+| Export | CSV, VTU, images, mesh formats, aerodynamic report |
+| Platform | Windows application reusing AeroCore, the CLI and the project format |
+
+## Schedule reality check
+
+The brief's target was a working prototype in the week of 10–16 November 2026. Development
+runs inside Claude Pro's 5-hour usage windows, which is the real pacing constraint. Order of
+work therefore follows risk: engines and the physics pipeline first (M0–M1), then the core
+with a headless end-to-end run (M2), then the application on top (M3–M6).

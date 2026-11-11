@@ -1,0 +1,345 @@
+/*
+ * AeroCore — the computational core of AEROTRACE.
+ *
+ * Plain C interface. This header is the contract between the core and its hosts
+ * (the macOS application, the `aerotrace` command-line tool, a future Windows
+ * application). Nothing behind it is visible: no C++ types, no VTK types, no
+ * exceptions.
+ *
+ * Rules
+ *   - Every function that can fail returns an aero_status. On failure,
+ *     aero_last_error() describes what went wrong (thread-local).
+ *   - Structured data crosses the boundary as UTF-8 JSON. Strings returned through
+ *     a `char** out_*` parameter are owned by the caller and must be released with
+ *     aero_string_free(). Keys are camelCase.
+ *   - Bulk data is exposed as pointers into memory owned by a handle. The pointers
+ *     stay valid until that handle is released.
+ *   - Handles are not thread-safe: use one handle from one thread at a time.
+ *     Different handles may be used concurrently.
+ *   - SI units. Wind axes: X downstream, Y spanwise (starboard), Z up; right-handed.
+ *     Angle of attack rotates the freestream in the X-Z plane, sideslip in X-Y.
+ *   - Paths are UTF-8 and may contain spaces.
+ *
+ * The case description (`case_json`) is documented in
+ * Documentation/ARCHITECTURE.md and by aero_case_default_json().
+ */
+#ifndef AEROCORE_H
+#define AEROCORE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined(_WIN32)
+#  if defined(AEROCORE_BUILD)
+#    define AERO_API __declspec(dllexport)
+#  else
+#    define AERO_API __declspec(dllimport)
+#  endif
+#else
+#  define AERO_API __attribute__((visibility("default")))
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ------------------------------------------------------------------ status */
+
+typedef enum aero_status {
+    AERO_OK = 0,
+    AERO_ERR_INVALID_ARGUMENT = 1, /* null pointer, bad index, bad option value            */
+    AERO_ERR_INVALID_JSON = 2,     /* text is not valid JSON                               */
+    AERO_ERR_INVALID_CASE = 3,     /* JSON is valid but is not a valid case / options      */
+    AERO_ERR_IO = 4,               /* file missing, unreadable, unwritable                 */
+    AERO_ERR_FORMAT = 5,           /* file content is malformed or of an unsupported kind  */
+    AERO_ERR_UNSUPPORTED = 6,      /* a valid request the core cannot fulfil yet           */
+    AERO_ERR_GEOMETRY = 7,         /* geometry cannot be used for the requested operation  */
+    AERO_ERR_NOT_FOUND = 8,        /* named field / marker / item does not exist           */
+    AERO_ERR_OUT_OF_MEMORY = 9,
+    AERO_ERR_INTERNAL = 99
+} aero_status;
+
+/* ----------------------------------------------------------------- library */
+
+/* Semantic version of the core, e.g. "0.1.0". Static storage. */
+AERO_API const char* aero_version(void);
+
+/* {"version","compiler","vtk","modules":[...]}: what this build contains. */
+AERO_API aero_status aero_build_info_json(char** out_json);
+
+/* What the core actually supports: geometry formats, physics models, time modes,
+ * domain kinds, mesh presets with their numeric values. Hosts build their option
+ * lists from this so that unsupported options are never shown. */
+AERO_API aero_status aero_capabilities_json(char** out_json);
+
+/* Message for the most recent failure on the calling thread. Never NULL. */
+AERO_API const char* aero_last_error(void);
+
+/* Releases a string returned by the core. NULL is allowed. */
+AERO_API void aero_string_free(char* string);
+
+/* ------------------------------------------------------------ render meshes */
+
+typedef enum aero_primitive {
+    AERO_PRIMITIVE_TRIANGLES = 0, /* 3 indices per element */
+    AERO_PRIMITIVE_LINES = 1      /* 2 indices per element */
+} aero_primitive;
+
+/* Geometry ready for a renderer. All pointers belong to the render mesh. */
+typedef struct aero_mesh_view {
+    const float*    positions;    /* 3 * vertex_count: x, y, z                          */
+    const float*    normals;      /* 3 * vertex_count unit normals; NULL for line meshes */
+    uint64_t        vertex_count;
+    const uint32_t* indices;
+    uint64_t        index_count;
+    aero_primitive  primitive;
+    double          bounds[6];    /* xmin, xmax, ymin, ymax, zmin, zmax                 */
+} aero_mesh_view;
+
+/* One named scalar per vertex. Vector quantities are exposed as separate scalar
+ * fields (magnitude and components). */
+typedef struct aero_field_view {
+    const char*  name;            /* stable identifier, e.g. "pressure"                 */
+    const float* values;
+    uint64_t     count;           /* equals the mesh's vertex_count                     */
+    double       minimum;         /* over finite values                                 */
+    double       maximum;
+} aero_field_view;
+
+typedef struct aero_render_mesh aero_render_mesh;
+
+AERO_API void        aero_render_mesh_release(aero_render_mesh* mesh);
+AERO_API aero_status aero_render_mesh_get_view(const aero_render_mesh* mesh, aero_mesh_view* out_view);
+AERO_API int32_t     aero_render_mesh_field_count(const aero_render_mesh* mesh);
+AERO_API aero_status aero_render_mesh_get_field(const aero_render_mesh* mesh, int32_t index,
+                                                aero_field_view* out_field);
+AERO_API aero_status aero_render_mesh_find_field(const aero_render_mesh* mesh, const char* name,
+                                                 aero_field_view* out_field);
+
+/* Nearest intersection of a ray with a triangle mesh. *out_hit is 1 or 0.
+ * On a hit: distance along the (normalised) direction, the three vertex indices
+ * of the triangle and the barycentric weights of the hit point, so the host can
+ * report either the nearest nodal value or the interpolated one. */
+AERO_API aero_status aero_render_mesh_raycast(const aero_render_mesh* mesh,
+                                              const double origin[3], const double direction[3],
+                                              int32_t* out_hit, double* out_distance,
+                                              uint32_t out_vertices[3], double out_weights[3]);
+
+/* -------------------------------------------------------------------- case */
+
+/* A complete case with default values; the reference for the schema. */
+AERO_API aero_status aero_case_default_json(char** out_json);
+
+/* Fills in defaults, applies mesh presets and returns the fully explicit case.
+ * Fails with AERO_ERR_INVALID_CASE on wrong types or unknown enum values. */
+AERO_API aero_status aero_case_normalize_json(const char* case_json, char** out_json);
+
+/* {"ok":bool,"errors":n,"warnings":n,"issues":[{"severity","code","path","message"}]}.
+ * "ok" is false when at least one issue has severity "error". */
+AERO_API aero_status aero_case_validate_json(const char* case_json, char** out_json);
+
+/* Quantities that follow from the case: resolved fluid state, freestream velocity
+ * vector, drag/lift/side directions, Mach, Reynolds, dynamic pressure. */
+AERO_API aero_status aero_case_derived_json(const char* case_json, char** out_json);
+
+/* Column-major 4x4 matrix taking file coordinates to wind axes in metres:
+ * unit scale and model scale, axis mapping (forward/up), extra rotation,
+ * translation. The host uses the same matrix to preview the model. */
+AERO_API aero_status aero_case_placement_matrix(const char* case_json, double out_matrix[16]);
+
+/* International Standard Atmosphere (1976) at a geometric altitude in metres with
+ * an optional temperature offset in kelvin. Returns temperature, pressure,
+ * density, dynamicViscosity (Sutherland), kinematicViscosity, speedOfSound. */
+AERO_API aero_status aero_atmosphere_json(double altitude_m, double temperature_offset_k,
+                                          char** out_json);
+
+/* ---------------------------------------------------------------- geometry */
+
+typedef struct aero_geometry aero_geometry;
+
+/* Reads STL (ASCII/binary), OBJ, PLY, glTF or GLB, triangulates and welds
+ * coincident vertices. options_json may be NULL; keys: "weldTolerance" (absolute,
+ * file units; 0 = automatic). The geometry keeps file coordinates and file units. */
+AERO_API aero_status aero_geometry_load(const char* path, const char* options_json,
+                                        aero_geometry** out_geometry);
+AERO_API void        aero_geometry_release(aero_geometry* geometry);
+
+/* {"format","path","vertices","triangles","bounds":{"min":[],"max":[]},"size":[],
+ *  "surfaceArea","components"} in file units. */
+AERO_API aero_status aero_geometry_info_json(const aero_geometry* geometry, char** out_json);
+
+/* Validation report:
+ * {"watertight":bool,"meshable":bool,"orientation":"outward|inward|inconsistent|open",
+ *  "openEdges","nonManifoldEdges","inconsistentEdges","degenerateTriangles",
+ *  "duplicateTriangles","components","enclosedVolume","surfaceArea",
+ *  "issues":[{"severity","code","path","message"}]}.
+ * "meshable" is the core's verdict on whether a volume mesh can be attempted. */
+AERO_API aero_status aero_geometry_validate_json(const aero_geometry* geometry, char** out_json);
+
+/* The surface as triangles with smooth-where-appropriate normals, in file
+ * coordinates (apply aero_case_placement_matrix to place it). */
+AERO_API aero_status aero_geometry_render_mesh(const aero_geometry* geometry,
+                                               aero_render_mesh** out_mesh);
+
+/* Line segments marking defects, in file coordinates. Field "defectKind":
+ * 1 = open edge, 2 = non-manifold edge, 3 = inconsistently oriented edge. */
+AERO_API aero_status aero_geometry_defect_edges(const aero_geometry* geometry,
+                                                aero_render_mesh** out_mesh);
+
+/* Bounds of the geometry after placement (wind axes, metres). */
+AERO_API aero_status aero_geometry_placed_bounds(const aero_geometry* geometry,
+                                                 const char* case_json, double out_bounds[6]);
+
+/* Writes the placed surface (wind axes, metres) as binary STL for the mesher. */
+AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, const char* case_json,
+                                              const char* path);
+
+/* ------------------------------------------------------------------ domain */
+
+/* {"body":{"min","max","size","largestExtent"},"box":{"min","max","size"},
+ *  "reference":{"length","area","areaKind","momentOrigin"},
+ *  "frontalArea","planformArea","blockage"}.
+ * "reference" holds the values the core derives when case.reference.mode is
+ * "auto"; hosts copy them into the case before preparing the solver. */
+AERO_API aero_status aero_domain_json(const aero_geometry* geometry, const char* case_json,
+                                      char** out_json);
+
+/* The domain box edges as line segments (wind axes). */
+AERO_API aero_status aero_domain_render_mesh(const aero_geometry* geometry, const char* case_json,
+                                             aero_render_mesh** out_mesh);
+
+/* ----------------------------------------------------------------- meshing */
+
+/* A job spec tells the host how to run an external engine:
+ * {"tool":"gmsh","executable":"/abs/path","arguments":[...],
+ *  "workingDirectory":"/abs/dir","environment":{"NAME":"value"},
+ *  "log":"gmsh.log","outputs":{"mesh":"mesh.su2", ...}}
+ * Relative names are relative to workingDirectory. The host starts the process,
+ * captures stdout+stderr into "log" and reports the exit code.
+ *
+ * tools_json: {"gmsh":"/abs/path/gmsh","su2":"/abs/path/SU2_CFD","threads":8}. */
+
+/* Predicted cost before meshing: {"surfaceTriangles","cells","nodes","memoryMB",
+ * "meshSeconds","solveSecondsPerIteration","confidence":"rough"}. */
+AERO_API aero_status aero_meshing_estimate_json(const aero_geometry* geometry,
+                                                const char* case_json, char** out_json);
+
+/* Writes surface.stl and domain.geo into work_dir (created if needed) and returns
+ * the job spec that produces mesh.su2 there. */
+AERO_API aero_status aero_meshing_prepare(const aero_geometry* geometry, const char* case_json,
+                                          const char* work_dir, const char* tools_json,
+                                          char** out_job_json);
+
+/* Interprets a chunk of mesher output:
+ * {"events":[{"kind":"progress|info|warning|error","message","fraction"}]}. */
+AERO_API aero_status aero_meshing_parse_output(const char* text, char** out_json);
+
+/* After the mesher finished: reads work_dir/mesh.su2 and reports
+ * {"ok":bool,"dimension","nodes","cells","cellTypes":{"tetrahedron":n,...},
+ *  "markers":[{"name","faces"}],"quality":{"measure","minimum","mean","maximum",
+ *  "histogram":{"edges":[],"counts":[]},"poorCells","poorThreshold"},
+ *  "verdict":"good|acceptable|poor|unusable","issues":[...]}. */
+AERO_API aero_status aero_meshing_report_json(const char* work_dir, char** out_json);
+
+typedef struct aero_volume_mesh aero_volume_mesh;
+
+/* Opens an SU2-format mesh, i.e. exactly what the solver will read. */
+AERO_API aero_status aero_volume_mesh_open(const char* su2_mesh_path, aero_volume_mesh** out_mesh);
+AERO_API void        aero_volume_mesh_release(aero_volume_mesh* mesh);
+
+/* Boundary faces of one marker (NULL = all markers) as triangles. */
+AERO_API aero_status aero_volume_mesh_boundary(const aero_volume_mesh* mesh, const char* marker,
+                                               aero_render_mesh** out_mesh);
+
+/* The cells crossed by a plane, shown whole ("crinkle cut"), as triangles with the
+ * per-vertex field "quality" (averaged from the cells). */
+AERO_API aero_status aero_volume_mesh_slice(const aero_volume_mesh* mesh, const double origin[3],
+                                            const double normal[3], aero_render_mesh** out_mesh);
+
+/* ------------------------------------------------------------------ solver */
+
+/* Writes the solver configuration and a snapshot of the case into run_dir
+ * (created if needed) and returns the job spec. mesh_path is the SU2 mesh. */
+AERO_API aero_status aero_solver_prepare(const char* case_json, const char* mesh_path,
+                                         const char* run_dir, const char* tools_json,
+                                         char** out_job_json);
+
+/* Convergence history from row `from_row` on (0 = everything), for live plots:
+ * {"rows":total,"from":from_row,"columns":["iteration","rmsPressure",...],
+ *  "series":{"iteration":[...],"rmsPressure":[...],"cl":[...],"cd":[...], ...}}.
+ * Safe to call while the solver is running. */
+AERO_API aero_status aero_solver_history_json(const char* run_dir, int64_t from_row,
+                                              char** out_json);
+
+/* {"state":"notStarted|running|converged|stalled|diverged|maxIterations|failed",
+ *  "iterations","residualDrop","coefficients":{"cl","cd","cmy",...},
+ *  "message"}: the core's verdict on a run from its history. Results from runs
+ * that are not "converged" must be labelled as such by hosts. */
+AERO_API aero_status aero_solver_status_json(const char* case_json, const char* run_dir,
+                                             char** out_json);
+
+/* Forces and coefficients with pressure and friction contributions and the
+ * reference values used:
+ * {"coefficients":{"cl":{"total","pressure","friction"},"cd":{...},"csf":{...},
+ *  "cmx":{...},"cmy":{...},"cmz":{...}},"forces":{"lift","drag","side"},
+ *  "liftToDrag","reference":{"area","length","momentOrigin","dynamicPressure"},
+ *  "source":"solver"}. */
+AERO_API aero_status aero_solver_forces_json(const char* case_json, const char* run_dir,
+                                             char** out_json);
+
+/* ----------------------------------------------------------------- results */
+
+typedef struct aero_results aero_results;
+
+/* Opens the volume and surface solution files of a run. */
+AERO_API aero_status aero_results_open(const char* run_dir, aero_results** out_results);
+AERO_API void        aero_results_release(aero_results* results);
+
+/* {"points","cells","bounds":{"min","max"},
+ *  "fields":[{"id","label","unit","kind":"scalar|vectorComponent|magnitude",
+ *             "group":"pressure|velocity|vorticity|turbulence|surface|mesh",
+ *             "range":[min,max],"onVolume":bool,"onSurface":bool,
+ *             "source":"solver|derived","definition":"..."}]}.
+ * "source" and "definition" say whether a field was written by the solver or
+ * computed by the core, and how. */
+AERO_API aero_status aero_results_info_json(const aero_results* results, char** out_json);
+
+/* The body surface with every surface field. */
+AERO_API aero_status aero_results_surface(aero_results* results, aero_render_mesh** out_mesh);
+
+/* A planar cut through the volume with every volume field interpolated onto it. */
+AERO_API aero_status aero_results_slice(aero_results* results, const double origin[3],
+                                        const double normal[3], aero_render_mesh** out_mesh);
+
+/* Streamlines of the computed velocity field as line segments with the volume
+ * fields sampled along them. options_json:
+ * {"seed":{"type":"line","from":[x,y,z],"to":[x,y,z],"count":40}
+ *       | {"type":"grid","origin":[..],"u":[..],"v":[..],"countU":8,"countV":8}
+ *       | {"type":"points","points":[[x,y,z],...]},
+ *  "direction":"both|forward|backward","maxLength":metres (0 = automatic)}. */
+AERO_API aero_status aero_results_streamlines(aero_results* results, const char* options_json,
+                                              aero_render_mesh** out_mesh);
+
+/* Surface where a volume field equals a value (e.g. Q-criterion structures). */
+AERO_API aero_status aero_results_isosurface(aero_results* results, const char* field_id,
+                                             double value, aero_render_mesh** out_mesh);
+
+/* Values of every volume field at a point:
+ * {"inside":bool,"values":{"pressure":1.2,...},"interpolated":true,
+ *  "nearestNode":{"distance","values":{...}}}.
+ * "values" are interpolated inside the containing cell; "nearestNode" holds the
+ * solver's own nodal values at the closest mesh node. */
+AERO_API aero_status aero_results_probe_json(aero_results* results, const double point[3],
+                                             char** out_json);
+
+/* Independent integration of surface pressure (and wall shear, when present) over
+ * the body: same layout as aero_solver_forces_json with "source":"integration".
+ * Used to cross-check the solver's coefficients. */
+AERO_API aero_status aero_results_integrate_forces_json(aero_results* results,
+                                                        const char* case_json, char** out_json);
+
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
+#endif /* AEROCORE_H */

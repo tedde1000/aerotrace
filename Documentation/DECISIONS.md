@@ -1,0 +1,166 @@
+# AEROTRACE — Architectural Decisions
+
+Each entry: the decision, why, what was rejected, and its status. Do not reverse an
+entry silently: add a new one that supersedes it and says why.
+
+Status legend: **Accepted** (in force) · **Provisional** (in force, to be confirmed by a
+named experiment) · **Superseded**.
+
+---
+
+## D-001 — Native Swift + SwiftUI application; no Kotlin/Compose
+*2026-11-10 · Accepted*
+
+**Decision.** The macOS application is written in Swift 6 with SwiftUI (AppKit where SwiftUI
+is not enough). Kotlin / Compose Multiplatform is not used.
+
+**Why.**
+- Direct, zero-glue import of a C API from Swift; Metal, MetalKit, Swift Charts, document
+  packages, file dialogs, volume notifications and Settings scenes are first-class.
+- Compose Multiplatform's desktop target runs on a JVM and draws with Skia. A native Metal
+  viewport would have to be embedded through Swing/AWT interop, the C++ core reached through
+  JNI or the FFM API, and a ~100 MB runtime bundled. The result looks and behaves like a
+  cross-platform app, which the brief explicitly does not want.
+- The one real Kotlin advantage, UI reuse on Windows, does not apply: Windows is a separate
+  future application. What must be reusable is the computational core, and that is C++.
+
+**Rejected.** Compose Multiplatform Desktop; Kotlin/Native + AppKit (thin ecosystem, no
+SwiftUI); two UI frameworks side by side.
+
+## D-002 — Metal renderer in the app; VTK is headless
+*2026-11-10 · Accepted*
+
+**Decision.** The 3D viewport is a native Metal renderer inside the app. VTK is used only
+inside the C++ core for IO and filters (readers, cutting, streamlines, gradients, probing,
+mesh quality). No VTK rendering module is built.
+
+**Why.**
+- VTK's macOS rendering path is OpenGL through Cocoa. OpenGL has been deprecated on macOS
+  since 10.14; `OpenGL.framework` still exists on macOS 27 but a long-lived product should
+  not make its defining feature depend on it. VTK's WebGPU backend is still experimental.
+- Scalar → colour mapping in the fragment shader (1-D colour-map texture + range uniforms)
+  makes switching field, range or colour map instantaneous with no geometry re-upload.
+- The core hands the renderer plain buffers (positions, normals, indices, scalars). That
+  keeps the visualisation engine replaceable and keeps VTK types out of the app.
+- A headless VTK build is small and fast to compile.
+
+**Cost accepted.** Camera control, picking, legends and overlays are written by us (legends
+and overlays in SwiftUI, which is where they look native anyway).
+
+## D-003 — Portable C++17 core behind a plain C API
+*2026-11-10 · Accepted*
+
+**Decision.** All computational logic lives in `libAeroCore` (C++17, CMake, no Apple
+dependencies): geometry import and validation, domain construction, mesh-script and
+solver-config generation, parsing of engine output, result extraction. It exposes a C API:
+opaque handles, UTF-8 JSON for structured data, raw contiguous buffers for bulk data.
+
+**Why.** One stable, language-neutral boundary: Swift imports it directly, a future Windows
+app (any language) can too, and the same library backs the `aerotrace` command-line tool
+used for validation and regression runs. JSON at the boundary means the case description
+stored in a project file *is* the interface, so there is no second schema to keep in sync.
+
+**Rejected.** Swift–C++ interop (ties the boundary to one compiler and to VTK headers);
+putting config generation in Swift (not reusable on Windows).
+
+## D-004 — Gmsh and SU2 run as separate child processes
+*2026-11-10 · Accepted*
+
+**Decision.** The mesher and the solver are executables started by the host and driven by
+files the core generates (`.geo` script, `.cfg` file). Nothing links against them.
+
+**Why.**
+- **Licences.** Gmsh is GPL-2.0-or-later; linking `libgmsh` would put the whole application
+  under the GPL. SU2 is LGPL-2.1. Running unmodified executables at arm's length keeps
+  AEROTRACE's own licensing open and the obligations simple (ship licence texts, offer source).
+- **Robustness.** A solver crash, a runaway mesh or an out-of-memory kill cannot take the
+  application down; cancellation is a signal.
+- **Replaceability.** An engine is an adapter: "write inputs, run, parse outputs". OpenFOAM or
+  another mesher can be added without touching the UI or the project format.
+
+**Cost accepted.** Progress comes from parsing files/stdout rather than callbacks.
+
+## D-005 — SU2 8.6.0 incompressible solver is the first engine
+*2026-11-10 · Provisional (confirmed by the tracer-bullet run)*
+
+**Decision.** First solver engine: SU2 v8.6.0, incompressible family (`INC_EULER`,
+`INC_NAVIER_STOKES`, `INC_RANS` with SA/SST). First domain type: free air with a far-field
+boundary on all outer faces; angle of attack and sideslip rotate the freestream vector.
+
+**Why.** The target use (30 m/s, Mach ≈ 0.09) is incompressible; density-based compressible
+solvers converge poorly there. SU2 is a validated research code with NASA-TMR verification
+cases, native VTU output and a documented config format.
+
+**Conventions fixed here.** SI units internally. Wind axes: **X downstream, Z up (lift),
+Y spanwise**, right-handed (SU2's 3-D convention). Imported models are mapped into these
+axes in the Geometry step.
+
+## D-006 — Gmsh 4.15.2 via `.geo` scripts; tetrahedra first, prism layers later
+*2026-11-10 · Provisional (confirmed by the Gmsh recipe tests)*
+
+**Decision.** Meshing uses the official Gmsh 4.15.2 macOS-ARM binary. Surfaces are imported,
+classified and re-parametrised, the outer box is built with the built-in kernel, sizes come
+from Distance/Threshold/Box fields, and the mesh is written directly in SU2 format with
+physical groups as markers. The first release produces tetrahedral meshes without prism
+layers.
+
+**Consequence that must be visible to users.** Without wall-resolved prism layers, viscous
+drag from RANS runs is unreliable. The default "Draft" physics is therefore inviscid, RANS
+results report the achieved y+ and carry an "under-resolved boundary layer" label, and
+viscous validation is done in 2-D where Gmsh's boundary-layer field works well.
+
+## D-007 — Workspace root is the repository root on the T7; nothing large on the internal disk
+*2026-11-10 · Accepted*
+
+**Decision.** `/Volumes/Samsung T7 SSD/aerotrace` is both the AEROTRACE workspace and the git
+repository. Source, scripts and documents are versioned; `Dependencies/`, `Build/`, `Cache/`,
+`Libraries/`, `Solvers/`, `MeshingTools/`, `Projects/` and the other data folders are
+git-ignored and recreated by scripts. Build tools use the space-free alias `~/T7/aerotrace`.
+No Homebrew formulae are installed for the project; CMake and Ninja come from PyPI wheels in
+a virtual environment on the T7, engines from official binaries or source builds on the T7.
+
+**Why.** The internal disk has ~12 GB free. One root means one place to back up, one path to
+configure and no duplicate source trees for Claude Code and Xcode.
+
+## D-008 — Project format: `.aerotrace` package directory with a JSON manifest
+*2026-11-10 · Accepted*
+
+**Decision.** A project is a directory `Name.aerotrace/` containing `manifest.json`, the
+imported geometry, and per-case folders with `case.json`, mesh artefacts and immutable run
+folders (exact config, solver log, history, result files, run metadata). On macOS it is
+registered as a document package; elsewhere it is an ordinary folder.
+
+**Why.** Results are large binary files that already have good formats (VTU, SU2, CSV); a
+manifest plus files is inspectable, diff-able, partially recoverable and portable to Windows.
+A single monolithic file would be none of these. Every run keeps the configuration that
+produced it, so results are reproducible and never detached from their inputs.
+
+## D-009 — macOS 15 deployment target, Swift 6 language mode, Apple frameworks only
+*2026-11-10 · Accepted*
+
+**Decision.** Minimum macOS 15.0 for the app and all native libraries (built and tested on
+macOS 27). Swift 6 language mode with strict concurrency. No third-party Swift packages:
+SwiftUI, Observation, Metal/MetalKit, Swift Charts, UniformTypeIdentifiers, Foundation.
+
+**Why.** Nothing to fetch, cache or license on the Swift side; no package cache on the
+internal disk; a conservative API floor.
+
+## D-010 — Usage-aware development process
+*2026-11-11 · Accepted*
+
+**Decision.** Development is paced for Claude Pro's 5-hour limit. The lead session designs,
+integrates and reviews; scoped tasks (builds, recipes, module implementation against a written
+contract) go to a small number of agents on cheaper models, each owning disjoint directories
+and writing a report file. Work happens on `develop`; `main` is fast-forwarded only at verified
+milestones. State documents and a commit follow every meaningful step.
+
+**Why.** On 2026-11-10 four parallel research agents exhausted the limit in minutes and lost
+all their unfinished work. Bounded fan-out with results on disk limits the blast radius.
+
+## D-011 — Documentation layout
+*2026-11-10 · Accepted*
+
+Root: `CLAUDE.md`, `README.md`, `PROJECT_STATE.md`, `NEXT_SESSION.md`, `SESSION_LOG.md`.
+`Documentation/`: `ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md`, `DEVELOPMENT.md`,
+`CFD_METHODS.md`, `VALIDATION.md`, `STORAGE.md`, `PORTABILITY.md`,
+`THIRD_PARTY_LICENSES.md`, and `research/` (verified findings from toolchain work).
