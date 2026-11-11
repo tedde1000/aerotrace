@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 ~12:15 CET (session 3)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 17:45 CET (end of session 4)._
 
 ## Stage
 
@@ -58,10 +58,11 @@ Rectangular NACA 0012 wing, chord 1 m, span 4 m, sea-level air, 30 m/s, α = 5°
 | CD | −0.0072 | **unphysical sign**: true inviscid induced drag ≈ +0.007. Discretisation error on the draft mesh |
 | CMy (¼ chord) | −0.0167 | — |
 
-A 4,267-cell mesh gave CL 0.390, CD +0.0061: forces are strongly mesh-dependent at these
-resolutions. A four-level refinement study is in `Validation/runs/mesh-study/summary.txt`
-(running at the time of writing). Consequence for the product: draft meshes give an
-indicative lift and **no usable drag**; the UI must label this.
+Mesh refinement study, 196k to 3.45M cells (`Documentation/VALIDATION.md`, V-1): CL stays
+within 0.308–0.318 (converged to about 3 %); CD rises monotonically from −0.0071 to +0.0081
+without levelling off, so drag is **not** mesh-converged. Consequence for the product: draft
+meshes give an indicative lift and **no usable drag**; the UI must label this.
+Solver cost: ~1.1 µs per cell per iteration; memory ≈ 160 MB + 1.5 MB per thousand cells.
 
 Observed SU2 facts: `.vtu` point arrays are `Density`, `Pressure`, `Pressure_Coefficient`,
 `Velocity` (3-component); no vorticity/Q for inviscid runs; `history.csv` header fields are
@@ -78,10 +79,10 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-1. Four agents implementing core modules in parallel (workflow `aerotrace-core-modules`):
-   `geometry`, `domain` + `meshing`, `volmesh`, `solver`. Each has its own build tree
-   (`Build/core/<name>`). Their glue files are not yet linked together.
-2. Mesh refinement study (background script).
+None running. The four module agents launched at 12:10 were cut off by the 5-hour limit
+before writing any code (the third time parallel agents were lost this way). Their complete
+specifications are saved in `Scripts/workflows/core-modules.workflow.js`, now sequential:
+run one module at a time. See `NEXT_SESSION.md`.
 
 ## Outstanding problems / risks
 

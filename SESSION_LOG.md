@@ -87,3 +87,23 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - Integrate the four modules, then `results`, CLI, and the app. See `NEXT_SESSION.md`.
+
+---
+
+## Session 4 — 2026-11-11, 17:30–17:50 CET (short; resumed after another limit)
+
+### Work completed
+- Mesh refinement study finished (196k → 3.45M cells); written up in `Documentation/VALIDATION.md`.
+- Module specifications saved in the repository as a sequential workflow
+  (`Scripts/workflows/core-modules.workflow.js`); handover rewritten with usage rules.
+
+### Important discoveries
+- Lift is mesh-converged to ~3 %; drag is not converged at 3.45M cells.
+- Solver cost model: ~1.1 µs per cell-iteration, 160 MB + 1.5 MB per thousand cells.
+- Resuming this ~600k-token conversation cost ~60 % of a 5-hour window on its own.
+
+### Problems encountered
+- The four module agents were cut off by the limit before writing code. Nothing to recover.
+
+### Remaining work
+- Everything in `NEXT_SESSION.md` section 7, starting with the four modules one at a time.

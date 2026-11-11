@@ -1,0 +1,69 @@
+# AEROTRACE — Validation
+
+What has actually been run, against what, and how far the numbers can be trusted.
+Nothing here is a claim of research-grade accuracy. Every entry states its limits.
+
+Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
+
+## V-1 — Rectangular NACA 0012 wing, inviscid, mesh refinement 🚧 (2026-11-11)
+
+**Purpose.** First check that the pipeline (Gmsh mesh → SU2 incompressible solver) produces
+physically sensible forces, and how they depend on mesh size.
+
+**Case.** Chord 1 m, span 4 m (aspect ratio 4), sharp closed trailing edge, flat tips;
+sea-level standard air (ρ = 1.225 kg/m³); 30 m/s; α = 5°; `INC_EULER`, slip wall, far-field
+boundary 10 chords upstream, 20 downstream, 10 to each side, above and below.
+S_ref = 4 m², L_ref = 1 m, moments about the quarter chord. Second-order FDS with the
+Venkatakrishnan limiter. Converged to a 6-order drop of the relative pressure residual.
+Solver: SU2 8.6.0, arm64, serial, on an M4. Inputs: `Validation/tracer/wing_domain.geo`,
+`Validation/tracer/wing_inc_euler.cfg`. Outputs: `Validation/runs/mesh-study/` (not versioned;
+regenerate with the commands in `Validation/tracer/README.md`).
+
+| Wall size / chord | Tetrahedra | Nodes | Iterations | CL | CD | CMy | Wall time | Peak memory |
+|---|---|---|---|---|---|---|---|---|
+| 0.030 | 195,613 | 38,037 | 59 | 0.3098 | −0.00714 | −0.0183 | 12 s | 0.46 GB |
+| 0.020 | 534,154 | 99,677 | 60 | 0.3078 | −0.00039 | −0.0094 | 35 s | 1.22 GB |
+| 0.014 | 1,370,811 | 247,191 | 69 | 0.3179 | +0.00401 | −0.0075 | 105 s | 2.46 GB |
+| 0.010 | 3,451,963 | 605,219 | 83 | 0.3145 | +0.00810 | −0.0023 | 324 s | 5.32 GB |
+
+**Reference values (theory, not measurements).**
+- Lift: Helmbold's low-aspect-ratio formula gives a lift slope of 3.88 per radian for aspect
+  ratio 4, i.e. CL = 0.339 at 5°. Lifting-surface results for a rectangular wing of this
+  aspect ratio are a few percent lower. *A cited numerical reference still has to be added.*
+- Drag: for inviscid flow the only drag is induced drag, CL²/(π·AR·e) ≈ 0.008 for
+  CL ≈ 0.31 and e ≈ 0.97–1.0.
+
+**Assessment.**
+- **Lift** varies between 0.308 and 0.318 over an 18-fold change in cell count: mesh-converged
+  to about 3 %, and 6–9 % below the Helmbold estimate. Plausible.
+- **Drag is not mesh-converged.** It rises monotonically from an unphysical negative value
+  to +0.0081, changing by 0.004 between the two finest meshes with no sign of levelling off.
+  The finest value equals the theoretical induced drag, but with this trend that agreement
+  cannot be taken as confirmation.
+- **Pitching moment** is not converged either.
+- Refinement was uniform. The leading edge (radius 1.6 % of the chord) is only resolved by
+  the finest meshes, which is the most likely cause of the drag behaviour; targeted
+  leading-edge refinement is the obvious next experiment.
+
+**Consequences for the product.** The Draft preset (comparable to the first row) gives an
+indicative lift and no usable drag. Results must show their mesh size and carry this caveat.
+No drag accuracy is claimed anywhere until a converged study exists.
+
+**Performance data from the same runs** (serial SU2, M4): about 1.1 µs per cell per
+iteration; peak memory ≈ 160 MB + 1.5 MB per thousand cells. A 24 GB machine therefore holds
+roughly 9 million cells at 60 % memory use.
+
+## V-0 — Very coarse mesh (unit-test data) ✅
+
+4,267 tetrahedra: CL 0.390, CD +0.0061, 38 iterations. Kept only as small, real solver
+output for unit tests (`Source/Core/tests/data/su2-tiny/`). Not a result.
+
+## Planned
+
+| ID | Case | Reference | Status |
+|---|---|---|---|
+| V-2 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource (CL, CD, Cp, Cf) | ⬜ mesh recipe exists (`naca0012_2d.geo`), not run |
+| V-3 | Laminar flat plate | Blasius skin friction | ⬜ |
+| V-4 | Wing of V-1 with leading-edge refinement and a larger far field | V-1, lifting-surface theory | ⬜ |
+| V-5 | Wing of V-1, RANS-SA without prism layers | to quantify how wrong viscous drag is on tetrahedra | ⬜ config exists, not run |
+| V-6 | Independent surface integration of forces vs the solver's own | SU2 forces breakdown | ⬜ (needs the results module) |
