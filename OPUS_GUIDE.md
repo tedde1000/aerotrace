@@ -81,9 +81,10 @@ The user wants the Graphify skill used on this project. In practice:
 - Installed 2026-11-11 with the user's OK: `graphify hook install` (git hooks rebuild the graph
   after every commit, checkout, merge and rewrite) and Graphify's `## graphify` section in
   `CLAUDE.md`, appended from Graphify's own template because `graphify claude install` gets
-  `EPERM` reading `CLAUDE.md` on the T7 (D-012). Not installed: that command's PreToolUse hook
-  (`graphify hook-guard` before every Bash, Grep, Read and Glob call); the user decides. Do not
-  ask about the section or the git hooks again.
+  `EPERM` reading `CLAUDE.md` on the T7 (D-012). Its PreToolUse hook is installed too
+  (`.claude/settings.json`: `graphify hook-guard` before every Bash, Grep, Read and Glob call,
+  advisory only). Do not ask about any of these again. **But** `graphify update .` is currently
+  killed (exit 137, no output), so the graph is stale: see `NEXT_SESSION.md` section 4.
 - The vendored headers in `Source/Core/third_party` dominate the graph. Ignore those
   communities.
 

@@ -28,7 +28,7 @@ No application (Swift) code exists yet.
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored); git hooks rebuild it after each commit; `## graphify` section in `CLAUDE.md` |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored; **stale**, `graphify update .` is killed); git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
 
 ## The macOS restriction that shapes everything
 
@@ -90,8 +90,9 @@ run one module at a time. See `NEXT_SESSION.md`.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
 - `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`).
-- Graphify graph is dominated by vendored headers. `graphify claude install` gets `EPERM` on
-  `CLAUDE.md` (D-012); its per-call PreToolUse hook is not installed (user to decide).
+- Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
+  is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
+  `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
 
 ## Known bugs
 

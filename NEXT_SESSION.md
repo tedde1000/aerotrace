@@ -61,8 +61,11 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 2. **Graphify:** git hooks (`graphify hook install`) and the `## graphify` section in `CLAUDE.md`
    are installed (2026-11-11, user's OK). `graphify claude install` gets `EPERM` reading
    `CLAUDE.md` on the T7 (D-012), so the section was appended from Graphify's own template.
-   Its PreToolUse hook (`graphify hook-guard` before every Bash, Grep, Read and Glob call) is
-   **not** installed: the user was asked in session 5 and has not decided.
+   Its PreToolUse hook is installed too (`.claude/settings.json`, advisory `additionalContext`,
+   seen working live). **Broken:** `graphify update .` is killed with exit 137 and no output, and
+   the hook-triggered background rebuild dies the same way (empty `~/.cache/graphify-rebuild.log`),
+   so `graph.json` is still from 2026-11-11 11:12 and stale. Two attempts, not investigated.
+   Next try `/usr/bin/time -l graphify update .` (time, peak memory) and `GRAPHIFY_MAX_WORKERS=1`.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
    source tree to a directory on the internal disk, `python meson.py setup build ...` with the
    build directory **inside** the source root (or symlink `Common`, `SU2_CFD`, `externals` next

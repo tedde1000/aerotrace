@@ -121,7 +121,10 @@ Chronological record of development sessions. Newest entry last.
 - `graphify claude install` gets `EPERM` reading `CLAUDE.md` on the T7, although the same uv
   Python created the git hooks there (D-012 pattern; not investigated further).
 - That command also installs a PreToolUse hook (`graphify hook-guard` before every Bash, Grep,
-  Read and Glob call). Not installed; the user has not decided.
+  Read and Glob call). Installed after the user's second OK, with Graphify's own installer
+  function; it works (advisory text, 1.6 s cold) and fired live in this session.
+- `graphify update .` is killed with exit 137 and no output; the hook-triggered rebuild dies the
+  same way. The graph is stale. Stopped after two attempts.
 - A session here starts at about 150k tokens before any work (plugins, connectors, skills).
 
 ### Remaining work
