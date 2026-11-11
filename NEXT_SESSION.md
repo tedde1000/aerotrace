@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-11 17:45 CET (end of session 4)._
+_Rewritten at every checkpoint. Last update: 2026-11-11 19:40 CET (session 5: usage gate stop, Graphify hooks)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -11,8 +11,8 @@ Development runs on Claude Pro. Measured on 2026-11-11:
 - Three times, agents launched four at a time were cut off by the limit and lost everything.
 - Resuming a very long conversation costs half a window by itself. **Keep sessions short and
   start fresh ones**; the documents in this repository carry the context.
-- Weekly allowance when this was written: all models 49 % used, Fable 80 % used (resets
-  2026-11-16 19:00 CET).
+- Weekly allowance when this was written: all models 52 % used, Fable 85 % used (resets
+  2026-11-16 20:00 CET).
 
 Rules that follow:
 1. Call the usage tool before launching anything. Never run more than one or two agents at once.
@@ -58,9 +58,11 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    place for Gmsh, core tests and SU2. The likely real fix is a code-signing identity
    (Xcode ▸ Settings ▸ Accounts ▸ add Apple ID ▸ Manage Certificates ▸ Apple Development),
    then sign engines, test binaries and the app and re-test. **Only the user can do this.**
-2. **Graphify always-on integration** (`graphify claude install`, `graphify hook install`) was
-   refused by the permission classifier as persistence. The graph itself is built
-   (`graphify-out/`, refresh with `graphify update .`). The user must approve the rest.
+2. **Graphify:** git hooks (`graphify hook install`) and the `## graphify` section in `CLAUDE.md`
+   are installed (2026-11-11, user's OK). `graphify claude install` gets `EPERM` reading
+   `CLAUDE.md` on the T7 (D-012), so the section was appended from Graphify's own template.
+   Its PreToolUse hook (`graphify hook-guard` before every Bash, Grep, Read and Glob call) is
+   **not** installed: the user was asked in session 5 and has not decided.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
    source tree to a directory on the internal disk, `python meson.py setup build ...` with the
    build directory **inside** the source root (or symlink `Common`, `SU2_CFD`, `externals` next
@@ -68,6 +70,11 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    Rewrite the script accordingly.
 4. `Scripts/gmsh-run.py` is an unchecked copy; use `MeshingTools/gmsh-run.py`.
 5. Vendored headers dominate the Graphify graph.
+6. `Source/Core/tests/data/solver/` (76 KB: SU2 option lists, two `.cfg` files, a `tiny/` run)
+   is the `solver` spec's own fixture folder and is still untracked. Commit it with the module.
+7. A session in this setup starts at about 150k tokens before any work (plugins, connectors
+   and skills unrelated to AEROTRACE), so a module run will pass the guide's 250k mark.
+   Switching off unused plugins for this project is the user's call.
 
 ## 5. Most relevant files
 

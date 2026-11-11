@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 17:45 CET (end of session 4)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 19:40 CET (session 5)._
 
 ## Stage
 
@@ -28,7 +28,7 @@ No application (Swift) code exists yet.
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored) |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored); git hooks rebuild it after each commit; `## graphify` section in `CLAUDE.md` |
 
 ## The macOS restriction that shapes everything
 
@@ -90,7 +90,8 @@ run one module at a time. See `NEXT_SESSION.md`.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
 - `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`).
-- Graphify graph is dominated by vendored headers; always-on integration not installed.
+- Graphify graph is dominated by vendored headers. `graphify claude install` gets `EPERM` on
+  `CLAUDE.md` (D-012); its per-call PreToolUse hook is not installed (user to decide).
 
 ## Known bugs
 

@@ -107,3 +107,22 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - Everything in `NEXT_SESSION.md` section 7, starting with the four modules one at a time.
+
+## Session 5 — 2026-11-11, 19:15–19:45 CET (implementing session, Opus 5.5; stopped at the usage gate)
+
+### Work completed
+- Usage gate at the start: 5-hour window 83 % used (resets 22:00 CET). The smallest module needs
+  35–40 % with margin, so no module task was started.
+- With the user's OK: `graphify hook install` (post-commit, post-checkout, post-merge and
+  post-rewrite hooks rebuild the code graph; a `graph.json` merge driver, hence `.gitattributes`)
+  and Graphify's `## graphify` section appended to `CLAUDE.md` from its own template.
+
+### Important discoveries
+- `graphify claude install` gets `EPERM` reading `CLAUDE.md` on the T7, although the same uv
+  Python created the git hooks there (D-012 pattern; not investigated further).
+- That command also installs a PreToolUse hook (`graphify hook-guard` before every Bash, Grep,
+  Read and Glob call). Not installed; the user has not decided.
+- A session here starts at about 150k tokens before any work (plugins, connectors, skills).
+
+### Remaining work
+- Unchanged: `NEXT_SESSION.md` section 7, starting with the `solver` module.
