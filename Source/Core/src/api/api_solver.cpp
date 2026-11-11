@@ -1,0 +1,69 @@
+// C API: solver (SU2 input generation and SU2 output parsing).
+
+#include <string>
+
+#include "aerocore.h"
+#include "common/api_support.hpp"
+#include "common/files.hpp"
+#include "common/json_util.hpp"
+#include "model/case.hpp"
+#include "model/tools.hpp"
+#include "solver/forces.hpp"
+#include "solver/history.hpp"
+#include "solver/run.hpp"
+#include "solver/status.hpp"
+#include "solver/su2_config.hpp"
+
+extern "C" {
+
+aero_status aero_solver_prepare(const char* case_json, const char* mesh_path, const char* run_dir,
+                                const char* tools_json, char** out_job_json) {
+    return aero::api::guard([&] {
+        aero::api::require(mesh_path != nullptr, "mesh path is null");
+        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(out_job_json != nullptr, "output pointer is null");
+        namespace files = aero::su2_files;
+        const aero::Case value = aero::parse_case(case_json);
+        const aero::Tools tools = aero::parse_tools(tools_json);
+        const std::string runDir = aero::absolute_path(run_dir);
+        // The job spec first: a missing SU2 command must fail before anything is written.
+        const aero::json job = aero::make_job_spec(
+            "su2", tools.su2, {files::kConfig}, runDir, {{"OMP_NUM_THREADS", "1"}}, files::kLog,
+            {{"history", files::kHistory},
+             {"volume", files::kVolume},
+             {"surface", files::kSurface},
+             {"forces", files::kForces},
+             {"restart", files::kRestart}});
+        aero::prepare_run(value, mesh_path, runDir);
+        aero::api::return_string(out_job_json, aero::dump_json(job));
+    });
+}
+
+aero_status aero_solver_history_json(const char* run_dir, int64_t from_row, char** out_json) {
+    return aero::api::guard([&] {
+        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(out_json != nullptr, "output pointer is null");
+        const aero::json history = aero::history_json(aero::read_history(run_dir), from_row);
+        aero::api::return_string(out_json, aero::dump_json(history));
+    });
+}
+
+aero_status aero_solver_status_json(const char* case_json, const char* run_dir, char** out_json) {
+    return aero::api::guard([&] {
+        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(out_json != nullptr, "output pointer is null");
+        const aero::Case value = aero::parse_case(case_json);
+        aero::api::return_string(out_json, aero::dump_json(aero::run_status(value, run_dir)));
+    });
+}
+
+aero_status aero_solver_forces_json(const char* case_json, const char* run_dir, char** out_json) {
+    return aero::api::guard([&] {
+        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(out_json != nullptr, "output pointer is null");
+        const aero::Case value = aero::parse_case(case_json);
+        aero::api::return_string(out_json, aero::dump_json(aero::run_forces(value, run_dir)));
+    });
+}
+
+} // extern "C"
