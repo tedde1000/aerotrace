@@ -4,6 +4,8 @@ _Rewritten at every checkpoint. Last update: 2026-11-11 17:45 CET (end of sessio
 
 ## 0. Read this first: usage is the schedule
 
+**How to work is defined in `OPUS_GUIDE.md`: check usage, do one task, commit, report, stop.**
+
 Development runs on Claude Pro. Measured on 2026-11-11:
 - One module-implementation agent (60–80 tool calls) costs roughly a third of a 5-hour window.
 - Three times, agents launched four at a time were cut off by the limit and lost everything.
