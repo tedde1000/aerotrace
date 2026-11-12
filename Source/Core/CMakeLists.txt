@@ -107,13 +107,46 @@ message(STATUS "AeroCore: modules built: ${AERO_BUILT_MODULES}")
 # The shared library: C API glue (src/api/api_<module>.cpp) over the modules.
 # A glue file is compiled only when its module was built, so a partial core
 # (e.g. without VTK) still links; the missing functions are then absent.
+# Some glue also calls modules outside its module's dependency list (only glue
+# may call the geometry module). AERO_API_NEEDS_<module> names them; while one of
+# them is not built, the glue is compiled (aero_api_pending, so it stays correct)
+# but not linked, and the module is left out of the library's module list.
+set(AERO_API_NEEDS_domain  geometry)
+set(AERO_API_NEEDS_meshing geometry)
+
 set(api_sources "")
+set(api_pending_sources "")
+set(AERO_API_MODULES "")
 foreach(module IN LISTS AERO_BUILT_MODULES)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/api/api_${module}.cpp")
-    list(APPEND api_sources "src/api/api_${module}.cpp")
+  set(glue "src/api/api_${module}.cpp")
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${glue}")
+    list(APPEND AERO_API_MODULES ${module})
+    continue()
+  endif()
+  set(missing "")
+  foreach(need IN LISTS AERO_API_NEEDS_${module})
+    if(NOT need IN_LIST AERO_BUILT_MODULES)
+      list(APPEND missing ${need})
+    endif()
+  endforeach()
+  if(missing)
+    list(APPEND api_pending_sources ${glue})
+    message(STATUS "AeroCore: C glue of '${module}' compiled but not linked (needs: ${missing})")
+  else()
+    list(APPEND api_sources ${glue})
+    list(APPEND AERO_API_MODULES ${module})
   endif()
 endforeach()
-string(REPLACE ";" "," AERO_MODULE_LIST "${AERO_BUILT_MODULES}")
+string(REPLACE ";" "," AERO_MODULE_LIST "${AERO_API_MODULES}")
+
+if(api_pending_sources)
+  add_library(aero_api_pending OBJECT ${api_pending_sources})
+  target_include_directories(aero_api_pending PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_include_directories(aero_api_pending SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
+  target_compile_definitions(aero_api_pending PRIVATE AEROCORE_BUILD AEROCORE_VERSION="${PROJECT_VERSION}")
+  target_compile_options(aero_api_pending PRIVATE ${AERO_WARNINGS})
+endif()
 
 add_library(AeroCore SHARED src/api/api_library.cpp ${api_sources})
 target_include_directories(AeroCore PUBLIC
