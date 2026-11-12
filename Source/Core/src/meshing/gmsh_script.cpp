@@ -55,7 +55,8 @@ std::string gmsh_script(const MeshPlan& plan) {
         line("CreateGeometry;");
     } else {
         line("// The exported triangles are kept as the wall mesh (no reparametrisation).");
-        line("// This path is not yet validated with Gmsh.");
+        line("// Not yet validated: one manual Gmsh run (tracer wing) meshed, but the cells next");
+        line("// to the wall inherit the shape of the exported triangles (1.7 % below quality 0.1).");
         line("Merge " + quoted(mesh_files::kSurface) + ";");
     }
     line("body[] = Surface{:};");

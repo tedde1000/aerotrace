@@ -203,8 +203,12 @@ AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, con
 /* {"body":{"min","max","size","largestExtent"},"box":{"min","max","size"},
  *  "reference":{"length","area","areaKind","momentOrigin"},
  *  "frontalArea","planformArea","blockage"}.
- * "reference" holds the values the core derives when case.reference.mode is
- * "auto"; hosts copy them into the case before preparing the solver. */
+ * The box extends the body's bounds by case.domain's distances times largestExtent.
+ * "reference" holds the values in effect: when case.reference.mode is "auto" the
+ * ones the core derives (x extent, planform or frontal area, moment origin at a
+ * quarter of the x extent), which hosts copy into the case before preparing the
+ * solver; when "manual" the case's own. Mesh sizes are relative to its length.
+ * blockage = frontalArea / (box y size * box z size). */
 AERO_API aero_status aero_domain_json(const aero_geometry* geometry, const char* case_json,
                                       char** out_json);
 
@@ -224,18 +228,31 @@ AERO_API aero_status aero_domain_render_mesh(const aero_geometry* geometry, cons
  * tools_json: {"gmsh":"/abs/path/gmsh","su2":"/abs/path/SU2_CFD","threads":8}. */
 
 /* Predicted cost before meshing: {"surfaceTriangles","cells","nodes","memoryMB",
- * "meshSeconds","solveSecondsPerIteration","confidence":"rough"}. */
+ * "meshSeconds","solveSecondsPerIteration","confidence":"rough"}. Rules of thumb
+ * measured on one wing with the tested recipe's box and wake: the estimate follows
+ * the surface size, far-field size and wetted area, not the wake settings or the
+ * domain distances (Documentation/reports/core-meshing.md). */
 AERO_API aero_status aero_meshing_estimate_json(const aero_geometry* geometry,
                                                 const char* case_json, char** out_json);
 
-/* Writes surface.stl and domain.geo into work_dir (created if needed) and returns
- * the job spec that produces mesh.su2 there. */
+/* Writes surface.stl, domain.geo and mesh-inputs.json ({"case","surface","domain",
+ * "plan","previousOutputsRemoved"}) into work_dir (created if needed) and returns
+ * the job spec that produces mesh.su2 there. The mesh.su2 and gmsh.log of an
+ * earlier run are removed first; if work_dir has such files but no
+ * mesh-inputs.json, it fails with AERO_ERR_IO before changing anything. Fails
+ * with AERO_ERR_INVALID_CASE (first validation error) and, before writing
+ * anything, with AERO_ERR_INVALID_ARGUMENT when no Gmsh command is configured.
+ * The script sets General.AbortOnError = 3, so a Gmsh error ends the run; hosts
+ * still treat "error" events from aero_meshing_parse_output as failure. */
 AERO_API aero_status aero_meshing_prepare(const aero_geometry* geometry, const char* case_json,
                                           const char* work_dir, const char* tools_json,
                                           char** out_job_json);
 
-/* Interprets a chunk of mesher output:
- * {"events":[{"kind":"progress|info|warning|error","message","fraction"}]}. */
+/* Interprets mesher output (the log so far, or a chunk of whole lines):
+ * {"events":[{"kind":"progress|info|warning|error","message","fraction"}]}.
+ * Progress: "Meshing 1D/2D/3D..." 0.1/0.3/0.6, "Done meshing 1D/2D/3D" 0.3/0.6/0.9;
+ * "fraction" is null for the other kinds. "Error" lines and a surface with open or
+ * non-manifold edges are errors; "Warning" lines warnings; other lines are dropped. */
 AERO_API aero_status aero_meshing_parse_output(const char* text, char** out_json);
 
 /* After the mesher finished: reads work_dir/mesh.su2 (and, when present,

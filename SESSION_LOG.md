@@ -186,3 +186,30 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - `NEXT_SESSION.md` section 7: `domain` + `meshing` next, in a fresh session; volmesh questions in section 4.
+
+## Session 8 — 2026-11-12, 13:00–14:45 CET (Opus 5.5, max effort; advisor Fable; resumed after a compaction)
+
+### Work completed
+- Usage gate: 5-hour window reset (0 %), weekly about 90 %; the user asked to go ahead. Baseline:
+  `Scripts/build-core.sh` 100 % of 6 suites.
+- Queue task 3 from the `MESHING` specification, without a review. `domain` (box, reference values,
+  blockage, box edges) and a CMake rule for glue that needs unbuilt modules (`AERO_API_NEEDS_<module>`,
+  object library `aero_api_pending`, module list only names linked glue): commit `b6ac731`.
+  `meshing` (plan, generated Gmsh script, estimate, log events, job preparation): commit `e405162`.
+  46 test cases, 2,060 assertions; full build 100 % of 8 suites.
+- Manual Gmsh run of the generated script on the tracer wing (advisor's call; the specification forbids
+  running Gmsh in module work and tests): remesh path 189,345 tetrahedra, volmesh verdict acceptable
+  (-0.22 % wall volume); kept-triangles path meshes but poorly (1.67 % of cells below 0.1). Evidence in
+  `Validation/runs/meshing-check/`. Report `Documentation/reports/core-meshing.md`; `aerocore.h` comments
+  for domain, estimate, prepare and log events made precise.
+
+### Important discoveries
+- The specified cost estimate double counts the wake: gmsh.md's "8-9 tets per wall triangle" is total
+  over wall triangles with the recipe's wake inside. Like for like it gave 1.8–2.3x the measured sweep;
+  without the wake term 0.84–1.13x on all seven rows.
+- The domain glue would have broken the dylib link: it calls geometry functions that do not exist yet.
+- Gmsh's own help: `General.AbortOnError` 3 = throw always, 4 = exit; 3 is the value with run evidence.
+
+### Remaining work
+- Weekly allowance 96 %: nothing until the reset (2026-11-16 20:00 CET). Then the `geometry` module,
+  then integration (the domain and meshing glue has never run). Questions in `NEXT_SESSION.md` section 4.

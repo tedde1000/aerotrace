@@ -173,7 +173,7 @@ TEST_CASE("script without remeshing keeps the exported triangles") {
     CHECK(count_line(s, "CreateTopology;") == 0);
     CHECK(count_line(s, "CreateGeometry;") == 0);
     CHECK(count_line(s, "body[] = Surface{:};") == 1);
-    CHECK(contains(s, "not yet validated with Gmsh"));
+    CHECK(contains(s, "Not yet validated"));
     // Everything else is unchanged.
     std::string withRemesh = tracer_script();
     for (const char* removed : {"CreateTopology;\n", "CreateGeometry;\n"}) {

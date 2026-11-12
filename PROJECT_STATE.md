@@ -88,12 +88,20 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   `aero_volume_mesh_*`. 32 doctest cases (15,524 assertions); checked on four large real Gmsh meshes
   (the leaky mesh is unusable, the tracer mesh acceptable, 220k prisms with 0 inverted). Reviewed by
   two agents and corrected. Report: `Documentation/reports/core-volmesh.md`.
+- Modules `domain` + `meshing` (session 8, 2026-11-12, not reviewed): domain box, reference values and
+  blockage; mesh plan from the case's relative sizes; the tested Gmsh recipe generated with every number
+  inline (`domain.geo`); cost estimate (calibrated on the size sweep, 0.84–1.13x on all seven rows; it
+  ignores the wake and the domain distances); Gmsh log events; job preparation (`mesh-inputs.json`,
+  earlier outputs removed, foreign files refused). 46 doctest cases (2,060 assertions) on real Gmsh logs.
+  C glue compiled but not linked until the geometry module exists. One manual Gmsh run of the generated
+  script: 189k tetrahedra, volmesh verdict acceptable. Report: `Documentation/reports/core-meshing.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Next in the queue: the `domain` + `meshing` modules (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 96 %: nothing starts before the reset on 2026-11-16 20:00 CET. Next
+in the queue: the `geometry` module (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
@@ -109,6 +117,11 @@ None running. Next in the queue: the `domain` + `meshing` modules (`NEXT_SESSION
 - Volmesh questions for the lead (`Documentation/reports/core-volmesh.md`): the 2 % leak tolerance
   flags a correct coarse mesh (tiny: -2.49 %; real leak: -100 %); the 2D recipe names its wall
   `airfoil`; the specification's parser leniency contradicts SU2's reader (now flagged).
+- Domain + meshing questions for the lead (`Documentation/reports/core-meshing.md`): the estimate is
+  calibrated only at the recipe's box and wake; default distances are multiples of the largest extent
+  (span), giving the tracer wing a box 7x the recipe's; the in-script `AbortOnError` overrides the
+  wrapper's keep-going switch; keeping the exported triangles meshed poorly in the one manual run.
+- The domain and meshing C glue has never run (not linked before the geometry module exists).
 - Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
   is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
   `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
@@ -123,12 +136,14 @@ None running. Next in the queue: the `domain` + `meshing` modules (`NEXT_SESSION
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 6 test suites pass (2026-11-12 09:55). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 8 test suites pass (2026-11-12 14:30). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- Core unit tests: 6/6 suites (common, physics, model, render, volmesh, solver).
+- Core unit tests: 8/8 suites (common, physics, model, render, domain, meshing, volmesh, solver).
+- Manual: the meshing module's generated script for the tracer wing → Gmsh (wrapper) → volmesh report
+  acceptable (`Validation/runs/meshing-check/`, 2026-11-12).
 - End-to-end by hand: wing STL → Gmsh → SU2 → `flow.vtu`, `surface_flow.vtu`, forces.
 
 ## Immediate next actions
