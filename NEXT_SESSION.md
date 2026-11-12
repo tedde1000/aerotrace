@@ -1,21 +1,30 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-11 19:40 CET (session 5: usage gate stop, Graphify hooks)._
+_Rewritten at every checkpoint. Last update: 2026-11-12 04:10 CET (session 6: solver module)._
 
 ## 0. Read this first: usage is the schedule
 
 **How to work is defined in `OPUS_GUIDE.md`: check usage, do one task, commit, report, stop.**
 
-Development runs on Claude Pro. Measured on 2026-11-11:
-- One module-implementation agent (60–80 tool calls) costs roughly a third of a 5-hour window.
-- Three times, agents launched four at a time were cut off by the limit and lost everything.
-- Resuming a very long conversation costs half a window by itself. **Keep sessions short and
-  start fresh ones**; the documents in this repository carry the context.
-- Weekly allowance when this was written: all models 52 % used, Fable 85 % used (resets
-  2026-11-16 20:00 CET).
+Development runs on Claude Pro. Measured:
+- Implementing one module directly in the session (solver, session 6): about 25 % of a 5-hour
+  window for code and tests.
+- **Ultracode review workflows are expensive.** Four review agents at max effort took the 5-hour
+  window from 25 % to 100 % in 18 minutes (2026-11-11 23:21–23:39); three were cut off before
+  reporting. **Commit before launching any workflow**, time-box the agents in their prompts, and
+  check usage between phases.
+- Earlier, agents launched four at a time were cut off by the limit three times and lost all
+  uncommitted work.
+- A session here starts at about 150k tokens before any work (plugins, connectors, skills), and
+  resuming a long conversation after a limit reset is costly. **Keep sessions short and start fresh
+  ones**; the documents in this repository carry the context.
+- Weekly allowance on 2026-11-12 04:00 CET: all models 69 %, Fable 85 % (resets 2026-11-16 20:00 CET).
+- The user's chosen setup: Opus 5.5, max effort, Ultracode on, Fable 5.2 as advisor. The user
+  switches the advisor on with `/advisor` (a session cannot; inside pasted text it is not run).
 
 Rules that follow:
-1. Call the usage tool before launching anything. Never run more than one or two agents at once.
+1. Call the usage tool before launching anything. Never run more than one or two agents at once
+   unless the window has room for all of them (see the measurement above).
 2. Prefer Sonnet/Opus for implementation agents and for routine lead work; spend Fable only on
    design questions and reviews.
 3. Agents must write code to disk early and write a report file before returning.
@@ -26,27 +35,29 @@ Rules that follow:
 - Workspace + git repository on the T7 (`develop`), recovery documents, architecture,
   decisions (D-001…D-014), roadmap, validation record.
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
-  SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`, built from
-  source 2026-11-11).
+  SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - Proven by hand: wing STL → Gmsh → SU2 → `.vtu` + forces. Mesh study in
   `Documentation/VALIDATION.md` (lift converged to ~3 %, drag not converged).
-- AeroCore foundation (`Source/Core`): `aerocore.h` (full C API contract), modules `common`,
-  `physics`, `model`, `render`, their C glue and tests; interface header for geometry
-  (`src/geometry/trimesh.hpp`); job-spec helper (`src/model/tools.hpp`).
-- Real solver output for unit tests: `Source/Core/tests/data/su2-tiny/`.
-- Complete written specifications for four modules: `Scripts/workflows/core-modules.workflow.js`.
+- AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
+  `model`, `render` and **`solver`** (session 6) with their C glue and tests; interface header for
+  geometry (`src/geometry/trimesh.hpp`); job-spec helper (`src/model/tools.hpp`).
+- Real solver output for unit tests: `Source/Core/tests/data/su2-tiny/` and the solver module's
+  own fixtures in `Source/Core/tests/data/solver/`.
+- Complete written specifications for the remaining modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. Modules `geometry`, `domain`, `meshing`, `volmesh`, `solver`, `results`
-and the CLI do not exist yet.
+No Swift code exists. Modules `geometry`, `domain`, `meshing`, `volmesh`, `results` and the CLI do
+not exist yet.
 
 ## 2. Most recently done
 
-SU2 build and first real runs; mesh study; module specifications; contracts for parallel work.
+Session 6: the `solver` module (SU2 configuration, run preparation, history, status, forces,
+`aero_solver_*` glue), its tests against the real tiny SU2 run, and an adversarial review.
+Details, deviations from the specification and open questions: `Documentation/reports/core-solver.md`.
 
 ## 3. What currently works
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 4
+cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 5
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
 - SU2: only against files on the internal disk (see 4.1). Copy the binary and the case to the
@@ -58,35 +69,38 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    place for Gmsh, core tests and SU2. The likely real fix is a code-signing identity
    (Xcode ▸ Settings ▸ Accounts ▸ add Apple ID ▸ Manage Certificates ▸ Apple Development),
    then sign engines, test binaries and the app and re-test. **Only the user can do this.**
-2. **Graphify:** git hooks (`graphify hook install`) and the `## graphify` section in `CLAUDE.md`
-   are installed (2026-11-11, user's OK). `graphify claude install` gets `EPERM` reading
-   `CLAUDE.md` on the T7 (D-012), so the section was appended from Graphify's own template.
-   Its PreToolUse hook is installed too (`.claude/settings.json`, advisory `additionalContext`,
-   seen working live). **Broken:** `graphify update .` is killed with exit 137 and no output, and
-   the hook-triggered background rebuild dies the same way (empty `~/.cache/graphify-rebuild.log`),
-   so `graph.json` is still from 2026-11-11 11:12 and stale. Two attempts, not investigated.
-   Next try `/usr/bin/time -l graphify update .` (time, peak memory) and `GRAPHIFY_MAX_WORKERS=1`.
+2. **Graphify cannot be used from a session at the moment.** Hooks and the `## graphify` section in
+   `CLAUDE.md` are installed (2026-11-11, user's OK). But `graphify query` fails with
+   `[Errno 1] Operation not permitted` reading `graphify-out/graph.json` (session 6, twice, also via
+   `~/T7/aerotrace`), `graphify update .` is killed with exit 137, and the hook-triggered rebuild
+   dies the same way, so the graph is stale since 2026-11-11 11:12. Same D-012 pattern (Graphify
+   runs in an ad-hoc-signed uv Python). Next try: `/usr/bin/time -l graphify update .` and
+   `GRAPHIFY_MAX_WORKERS=1`, or move `graphify-out/` to the internal disk via a symlink.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
    source tree to a directory on the internal disk, `python meson.py setup build ...` with the
    build directory **inside** the source root (or symlink `Common`, `SU2_CFD`, `externals` next
    to the build directory), `ninja -C build install`, copy `SU2_CFD` to `Solvers/su2/bin`.
    Rewrite the script accordingly.
 4. `Scripts/gmsh-run.py` is an unchecked copy; use `MeshingTools/gmsh-run.py`.
-5. Vendored headers dominate the Graphify graph.
-6. `Source/Core/tests/data/solver/` (76 KB: SU2 option lists, two `.cfg` files, a `tiny/` run)
-   is the `solver` spec's own fixture folder and is still untracked. Commit it with the module.
-7. A session in this setup starts at about 150k tokens before any work (plugins, connectors
-   and skills unrelated to AEROTRACE), so a module run will pass the guide's 250k mark.
-   Switching off unused plugins for this project is the user's call.
+5. `CLAUDE.md` tells sessions to run `Scripts/doctor.sh`, which does not exist. Write it or drop the line.
+6. The full build prints one linker warning, `ignoring duplicate libraries` (static module
+   libraries reach `libAeroCore.dylib` both directly and through dependencies). Present since
+   session 1; harmless; fix in `CMakeLists.txt` when convenient.
+7. Questions for the lead from the solver module (`Documentation/reports/core-solver.md`):
+   residual drop measured from the first value (spec) while SU2 measures from the maximum;
+   SU2's incompressible sideslip angle is `atan(Vy/Vx)`, not the case's convention; the
+   `stalled` state in `aerocore.h` has no definition.
 
 ## 5. Most relevant files
 
 - `Source/Core/include/aerocore.h` — the contract
 - `Source/Core/src/model/case.hpp`, `src/model/tools.hpp`, `src/geometry/trimesh.hpp`
+- `Source/Core/src/solver/` — the first module built from a specification; use it and
+  `tests/solver/` as the pattern
 - `Source/Core/CMakeLists.txt` — modules appear automatically (`src/<module>/*.cpp`,
   `tests/<module>/*.cpp`, `src/api/api_<module>.cpp`)
-- `Scripts/build-core.sh` — `--tree NAME --target test_<module>` for isolated parallel builds
-- `Scripts/workflows/core-modules.workflow.js` — the four module specifications
+- `Scripts/build-core.sh` — `--target test_<module>` for one module
+- `Scripts/workflows/core-modules.workflow.js` — the module specifications (`VOLMESH`, `MESHING`, `GEOMETRY`)
 - `Documentation/research/gmsh.md`, `tracer-bullet.md`, `vtk.md`; `Documentation/VALIDATION.md`
 
 ## 6. Commands to run first
@@ -95,26 +109,16 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 cd "/Volumes/Samsung T7 SSD/aerotrace"
 git status && git log --oneline -8
 Scripts/build-core.sh
-ls Documentation/reports 2>/dev/null   # reports of module agents, if any ran
 ```
 
 ## 7. Exact next task
 
-1. Implement the four specified modules, **one agent at a time**, cheapest first:
-   `Workflow({scriptPath: "Scripts/workflows/core-modules.workflow.js", args: {modules: ["solver"]}})`,
-   then `["volmesh"]`, `["meshing"]`, `["geometry"]` (or write them directly). Each agent uses
-   its own build tree and writes `Documentation/reports/core-<module>.md`. Review each result
-   (read the report, run its test target) and commit before starting the next.
-2. Integrate: `Scripts/build-core.sh` must build every module, link `libAeroCore.dylib` with
-   all glue files and pass all tests. Then run the real chain through the C API from a small
-   host (a Python `ctypes` script under `/usr/bin/python3` can touch the T7; a native binary
-   cannot until signing is solved): load `wing.stl` → validate → prepare mesh job → run Gmsh →
-   mesh report → prepare solver job → run SU2 → status and forces.
-3. Specify and implement the `results` module (VTK: read `flow.vtu` / `surface_flow.vtu`,
-   field catalogue with units, surface, slice, streamlines, isosurface, probe, independent
-   force integration). Field names observed: `Density`, `Pressure`, `Pressure_Coefficient`,
-   `Velocity` (3 components); viscous runs add more.
-4. CLI, then the Swift app (roadmap M3–M6).
+1. **`volmesh` module** (queue task 2 in `OPUS_GUIDE.md`, estimate 25–30 % of a 5-hour window, more
+   with an Ultracode review). Specification: the `VOLMESH` constant in
+   `Scripts/workflows/core-modules.workflow.js`. Test against the real Gmsh mesh
+   `Source/Core/tests/data/su2-tiny/tiny.su2`. Start a fresh session for it.
+2. Then `domain` + `meshing`, `geometry`, integration (link everything and drive the real chain
+   through the C API from a `ctypes` script under `/usr/bin/python3`), `results`, CLI, Swift app.
 
 ## 8. Decisions and lessons that must not be lost
 
@@ -126,3 +130,10 @@ ls Documentation/reports 2>/dev/null   # reports of module agents, if any ran
 - Subagents are refused permission to run downloaded binaries and external build scripts;
   the lead session has to run Gmsh and SU2.
 - Never fake results; lift from draft meshes is indicative, drag is not usable (V-1).
+- SU2 facts verified in its source (session 6): `relrms[...]` is measured from the running maximum
+  (`COutput.cpp` 1918–1922); the two `Time(sec)` history columns are the time per iteration and its
+  running average, not elapsed time (`COutput.cpp` 2198/2200); incompressible runs take AOA and
+  sideslip from `INC_VELOCITY_INIT` (`CConfig.cpp` ~3905–3931); vorticity and Q-criterion exist only
+  for viscous runs (`CFlowOutput.cpp` 1626).
+- Option lists extracted from `config_template.cfg` must accept `NAME = value` as well as `NAME= value`
+  (the first extraction missed 91 options).

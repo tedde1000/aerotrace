@@ -1,11 +1,11 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-11 19:40 CET (session 5)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 04:10 CET (session 6)._
 
 ## Stage
 
-**M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress.**
-No application (Swift) code exists yet.
+**M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
+(5 of 10 modules: common, physics, model, render, solver).** No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
 
@@ -28,7 +28,7 @@ No application (Swift) code exists yet.
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored; **stale**, `graphify update .` is killed); git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored; **stale and unreadable from sessions**: `graphify query` gets `EPERM` on `graph.json`, `graphify update .` is killed); git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
 
 ## The macOS restriction that shapes everything
 
@@ -73,23 +73,32 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 - Workspace, repository (`develop`), recovery documents, architecture, decisions, roadmap.
 - AeroCore foundation: C API (`aerocore.h`), modules `common`, `physics`, `model`, `render`,
-  glue for those; 4 doctest suites pass; `libAeroCore.dylib` installs to `Build/core/install`.
+  glue for those; `libAeroCore.dylib` installs to `Build/core/install`.
+- Module `solver` (session 6, 2026-11-12): SU2 8.6.0 configuration for all four physics models
+  (golden-tested option by option against the configuration that ran), run preparation (mesh
+  link, case snapshot, run inputs), `history.csv` parsing for live plots, the run verdict
+  (`notStarted|running|converged|diverged|maxIterations|failed`), forces with pressure/friction
+  parts and dimensional values, C glue `aero_solver_prepare/_history_json/_status_json/_forces_json`.
+  35 doctest cases against the real tiny SU2 run. Report and deviations:
+  `Documentation/reports/core-solver.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. The four module agents launched at 12:10 were cut off by the 5-hour limit
-before writing any code (the third time parallel agents were lost this way). Their complete
-specifications are saved in `Scripts/workflows/core-modules.workflow.js`, now sequential:
-run one module at a time. See `NEXT_SESSION.md`.
+None running. Next in the queue: the `volmesh` module (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
 - `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
-- Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`).
+- Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
+  review workflows can exhaust a 5-hour window in under 20 minutes.
+- Solver verdicts need a decision from the lead (`Documentation/reports/core-solver.md`): the
+  residual drop is measured from the first residual (spec) while SU2 measures from the maximum,
+  and SU2's incompressible sideslip angle is `atan(Vy/Vx)`, which differs from the case's
+  convention when both angles are non-zero (the forces JSON says so).
 - Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
   is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
   `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
@@ -104,11 +113,12 @@ run one module at a time. See `NEXT_SESSION.md`.
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 4 test suites pass (2026-11-11 12:00).
+`Scripts/build-core.sh` → build ok, 100 % of 5 test suites pass (2026-11-12 04:00). One linker
+warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- Core unit tests: 4/4 suites (common, physics, model, render).
+- Core unit tests: 5/5 suites (common, physics, model, render, solver).
 - End-to-end by hand: wing STL → Gmsh → SU2 → `flow.vtu`, `surface_flow.vtu`, forces.
 
 ## Immediate next actions

@@ -129,3 +129,27 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - Unchanged: `NEXT_SESSION.md` section 7, starting with the `solver` module.
+
+## Session 6 — 2026-11-11 22:50 to 2026-11-12 CET (Opus 5.5, Ultracode; one usage-limit pause)
+
+### Work completed
+- Usage gate passed (5-hour window 3 %). Graphify integration already installed: not asked again.
+- Baseline: `Scripts/build-core.sh` 100 % of 4 suites.
+- Task 1 of the queue, the `solver` module, implemented directly from the `SOLVER` specification:
+  `src/solver/` (su2_config, run, history, status, forces), `src/api/api_solver.cpp`, 35 doctest cases
+  against the real tiny SU2 run; full build 100 % of 5 suites. Report: `Documentation/reports/core-solver.md`.
+- Commits: `b393af0` (module, checkpoint before the review), `31ce7d3` (tests from the review).
+- Ultracode review workflow, four lenses. The first run hit the 5-hour limit after 18 minutes; only
+  the tests lens reported (10 test gaps, all closed). The other three lenses were rerun time-boxed.
+
+### Important discoveries
+- `graphify query` fails with `EPERM` reading `graphify-out/graph.json`: the graph cannot be used
+  from a session at all (D-012 pattern).
+- SU2 facts from its source: `relrms` is measured from the running maximum; the two `Time(sec)`
+  columns are per-iteration time and its running average; incompressible runs derive AOA and sideslip
+  from `INC_VELOCITY_INIT` (β = atan(Vy/Vx)).
+- The template option list used by the specification's test missed 91 options written `NAME = value`.
+- Four max-effort review agents used 75 % of a 5-hour window in 18 minutes.
+
+### Remaining work
+- `NEXT_SESSION.md` section 7: the `volmesh` module next, in a fresh session.
