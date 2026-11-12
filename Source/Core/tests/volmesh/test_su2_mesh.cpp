@@ -90,13 +90,13 @@ TEST_CASE("su2 mesh: comments, blank lines, spaces around '=', CRLF and NPOIN be
     const std::string text =
         "% written by hand\r\n\r\nNDIME = 3\r\n   % indented comment\r\nNPOIN=4\r\n0 0 0\r\n"
         "1.0e0\t0 0 1\r\n0 1 0\r\n\r\n0 0 1\r\nNELEM =  1\r\n  10 0 1 2 3  \r\nNMARK= 1\r\n"
-        "MARKER_TAG = far field\r\nMARKER_ELEMS= 4\r\n5 0 2 1\r\n5 0 1 3\r\n5 1 2 3\r\n5 0 3 2";
+        "MARKER_TAG = farfield\r\nMARKER_ELEMS= 4\r\n5 0 2 1\r\n5 0 1 3\r\n5 1 2 3\r\n5 0 3 2";
     const Su2Mesh mesh = parse_su2_mesh(text, "test.su2");
     CHECK(mesh.node_count() == 4);
     CHECK(mesh.node(1).x == 1.0);
     CHECK(mesh.cell_count() == 1);
     REQUIRE(mesh.markers.size() == 1);
-    CHECK(mesh.markers[0].name == "far field");
+    CHECK(mesh.markers[0].name == "farfield");
     CHECK(mesh.markers[0].faces.size() == 4);
 }
 
@@ -245,6 +245,20 @@ TEST_CASE("su2 mesh: malformed files name the line and what was expected") {
         const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints +
                                  "NMARK= 1\nMARKER_TAG= wall\nMARKER_ELEMS= 0\nMARKER_TAG= farfield\n";
         CHECK(contains(format_error(text, 12), "MARKER_TAG= beyond the 1 markers announced by NMARK= on line 9"));
+    }
+    SUBCASE("a marker name SU2 would change") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints +
+                                 "NMARK= 1\nMARKER_TAG= far field\nMARKER_ELEMS= 0\n";
+        CHECK(contains(format_error(text, 10), "marker name 'far field' contains a space"));
+    }
+    SUBCASE("a marker name that is not ASCII is shown safely") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints +
+                                 "NMARK= 1\nMARKER_TAG= w\xe4ll\nMARKER_ELEMS= 0\n";
+        CHECK(contains(format_error(text, 10), "marker name 'w?ll' contains"));
+    }
+    SUBCASE("a hexadecimal coordinate, which SU2 would read as 0") {
+        CHECK(contains(format_error(tet_mesh_with_point_line("0x1p3 0 1"), 8),
+                       "expected a coordinate (a number), found '0x1p3'"));
     }
     SUBCASE("a keyword AeroCore does not read") {
         const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + kNoMarkers + "FFD_NBOX= 0\n";

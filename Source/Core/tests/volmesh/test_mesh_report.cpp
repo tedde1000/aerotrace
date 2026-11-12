@@ -65,7 +65,7 @@ TEST_CASE("mesh report: the real Gmsh mesh with its log, against an independent 
     CHECK(total == kTinyCells);
 
     CHECK(report["boundary"] ==
-          json::parse(R"({"faces":1790,"unmarkedFaces":0,"markerFacesNotOnBoundary":0,"nonManifoldFaces":0})"));
+          json::parse(R"({"faces":1790,"unmarkedFaces":0,"markerFacesNotOnBoundary":0,"duplicateMarkerFaces":0,"nonManifoldFaces":0})"));
     const double wallVolume = report["wall"]["enclosedVolume"].get<double>();
     CHECK(wallVolume == doctest::Approx(kTinyWallVolume).epsilon(1e-12));
     CHECK(std::abs(wallVolume / 0.326 - 1.0) < 0.05);  // the wing's volume; coarse mesh
@@ -175,6 +175,18 @@ TEST_CASE("mesh report: the mesher's log") {
         REQUIRE(open != nullptr);
         CHECK(contains((*open)["message"].get<std::string>(), "0 non-manifold and 5 open edges"));
     }
+    SUBCASE("bytes that are not UTF-8 never break the JSON") {
+        write_text(log, "Error   : cannot read 'fl\xe4kt.stl'\n");
+        const json report = mesh_report(dir);
+        const json* error = find_issue(report, "mesher_error");
+        REQUIRE(error != nullptr);
+        CHECK(contains((*error)["message"].get<std::string>(), "cannot read 'fl?kt.stl'"));
+        CHECK_NOTHROW(dump_json(report));
+        // Valid UTF-8 is kept.
+        write_text(log, "Error   : cannot read 'fl\xc3\xa4kt.stl'\n");
+        CHECK(contains((*find_issue(mesh_report(dir), "mesher_error"))["message"].get<std::string>(),
+                       "fl\xc3\xa4kt.stl"));
+    }
     SUBCASE("a closed surface and the word Error inside a line are fine") {
         write_text(log, "Info    : Model has 0 non manifold mesh edges and 0 boundary mesh edges\n"
                         "Info    : Error estimate below tolerance\n");
@@ -276,6 +288,22 @@ TEST_CASE("mesh report: hand-written meshes") {
         CHECK(has_issue(report, "leaky_wall"));
         CHECK(has_issue(report, "marker_faces_not_on_boundary"));
         CHECK(report["verdict"] == "unusable");
+    }
+    SUBCASE("a marker face listed twice") {
+        std::string text = kCubeOfFive;
+        const std::string wall = "MARKER_ELEMS= 2\n5 0 1 2\n5 0 2 3\n";
+        text.replace(text.find(wall), wall.size(), "MARKER_ELEMS= 3\n5 0 1 2\n5 2 1 0\n5 0 2 3\n");
+        const json report = mesh_report(work_dir_with_mesh("report-duplicate", text));
+        CHECK(report["boundary"]["duplicateMarkerFaces"] == 1);
+        CHECK(report["boundary"]["unmarkedFaces"] == 0);
+        CHECK(has_issue(report, "duplicate_marker_faces"));
+        CHECK(report["verdict"] == "unusable");
+        // The wall volume counts the face once: around the cube, -1 as without the copy.
+        std::string around = kCubeWallAround;
+        const std::string elems = "MARKER_ELEMS= 12\n";
+        around.replace(around.find(elems), elems.size(), "MARKER_ELEMS= 13\n5 2 1 0\n");
+        const json aroundReport = mesh_report(work_dir_with_mesh("report-duplicate-around", around));
+        CHECK(aroundReport["wall"]["enclosedVolume"].get<double>() == doctest::Approx(-1.0).epsilon(1e-12));
     }
     SUBCASE("a face shared by three cells") {
         const char* text = "NDIME= 3\nNELEM= 3\n10 0 1 2 3\n10 0 2 1 4\n10 0 1 2 5\nNPOIN= 6\n0 0 0\n1 0 0\n0 1 0\n"

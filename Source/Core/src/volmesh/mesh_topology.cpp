@@ -94,8 +94,10 @@ std::size_t BoundaryFaces::find(const FaceKey& key) const {
 }
 
 BoundaryFaces find_boundary_faces(const Su2Mesh& mesh) {
+    std::size_t faceCount = 0;
+    for (const std::uint8_t type : mesh.cells.types) faceCount += local_faces(type).count;
     std::vector<FaceEntry> entries;
-    entries.reserve(mesh.cell_count() * (mesh.dimension == 3 ? 4 : 3));
+    entries.reserve(faceCount);
     for (std::size_t c = 0; c < mesh.cell_count(); ++c) {
         append_faces(mesh, static_cast<std::uint32_t>(c), entries);
     }

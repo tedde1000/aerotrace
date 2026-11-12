@@ -80,10 +80,19 @@ bool is_blank(char c) { return c == ' ' || c == '\t'; }
 bool is_digit(char c) { return c >= '0' && c <= '9'; }
 bool is_letter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
 
+/// Printable ASCII other than the space: what SU2 keeps of a marker name (its reader
+/// deletes spaces from MARKER_TAG lines), and safe in JSON and C strings.
+bool is_name_character(char c) { return c > ' ' && c < 0x7f; }
+
+/// For messages: at most 60 characters, anything but printable ASCII shown as '?'
+/// (a NUL would cut the message short, an invalid UTF-8 byte would break JSON).
 std::string quoted(std::string_view text) {
     constexpr std::size_t kLimit = 60;
-    if (text.size() > kLimit) return "'" + std::string(text.substr(0, kLimit)) + "...'";
-    return "'" + std::string(text) + "'";
+    std::string shown(text.substr(0, kLimit));
+    for (char& c : shown) {
+        if (!is_name_character(c) && c != ' ') c = '?';
+    }
+    return "'" + shown + (text.size() > kLimit ? "...'" : "'");
 }
 
 struct KeyValue {
@@ -222,6 +231,10 @@ private:
         // A leading whitespace character other than a blank (e.g. a stray '\r')
         // would let strtod skip into the next line.
         if (pos_ == lineEnd_ || std::strchr(" \t\r\n\v\f", *pos_) != nullptr) return false;
+        // strtod reads hexadecimal floats ("0x1p3" = 8), SU2's stream reads them as 0.
+        for (const char* q = pos_; q < lineEnd_ && !is_blank(*q); ++q) {
+            if (*q == 'x' || *q == 'X') return false;
+        }
         const char* p = pos_;
         double parsed = 0.0;
         if (!parse_double_advance(p, parsed) || p > lineEnd_ || !token_ends(p)) return false;
@@ -385,6 +398,13 @@ private:
     void read_marker(const std::string& name) {
         const std::size_t tagLine = lineNumber_;
         if (name.empty()) fail_here("MARKER_TAG= has no marker name");
+        for (const char c : name) {
+            if (!is_name_character(c)) {
+                fail_here("marker name " + quoted(name) +
+                          " contains a space, a control character or a non-ASCII byte; SU2 deletes spaces "
+                          "from marker names, so only printable ASCII without spaces is accepted");
+            }
+        }
         for (std::size_t m = 0; m < mesh_.markers.size(); ++m) {
             if (mesh_.markers[m].name == name) {
                 fail_here("marker " + quoted(name) + " is defined twice; the first is on line " +

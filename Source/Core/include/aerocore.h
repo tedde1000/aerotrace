@@ -244,15 +244,19 @@ AERO_API aero_status aero_meshing_parse_output(const char* text, char** out_json
  *  "markers":[{"name","faces"}],"quality":{"measure","minimum","mean","maximum",
  *  "percentile1","histogram":{"edges":[21],"counts":[20]},"poorCells","poorThreshold",
  *  "invertedCells"},
- *  "boundary":{"faces","unmarkedFaces","markerFacesNotOnBoundary","nonManifoldFaces"},
+ *  "boundary":{"faces","unmarkedFaces","markerFacesNotOnBoundary","duplicateMarkerFaces",
+ *              "nonManifoldFaces"},
  *  "wall":{"enclosedVolume","expectedVolume","relativeDifference"},
- *  "verdict":"good|acceptable|poor|unusable","issues":[...]}.
- * "ok" is false only for "unusable". AERO_ERR_IO when there is no mesh.su2. */
+ *  "verdict":"good|acceptable|poor|unusable",
+ *  "issues":[{"severity","code","path","message"}]}.
+ * "ok" is false only for "unusable". AERO_ERR_IO when there is no mesh.su2,
+ * AERO_ERR_FORMAT when it is malformed. */
 AERO_API aero_status aero_meshing_report_json(const char* work_dir, char** out_json);
 
 typedef struct aero_volume_mesh aero_volume_mesh;
 
-/* Opens an SU2-format mesh, i.e. exactly what the solver will read. */
+/* Opens an SU2-format mesh, the file the solver will read. AERO_ERR_IO when it
+ * cannot be read, AERO_ERR_FORMAT (naming the line) when it is malformed. */
 AERO_API aero_status aero_volume_mesh_open(const char* su2_mesh_path, aero_volume_mesh** out_mesh);
 AERO_API void        aero_volume_mesh_release(aero_volume_mesh* mesh);
 
@@ -263,7 +267,8 @@ AERO_API aero_status aero_volume_mesh_boundary(const aero_volume_mesh* mesh, con
 
 /* The cells crossed by a plane, shown whole ("crinkle cut"), as triangles with the
  * per-vertex field "quality": vertices are not shared between cells, so each cell
- * shows its own value. 3D meshes only (AERO_ERR_UNSUPPORTED). */
+ * shows its own value. 3D meshes only (AERO_ERR_UNSUPPORTED); a zero or non-finite
+ * normal or a non-finite origin is AERO_ERR_INVALID_ARGUMENT. */
 AERO_API aero_status aero_volume_mesh_slice(const aero_volume_mesh* mesh, const double origin[3],
                                             const double normal[3], aero_render_mesh** out_mesh);
 

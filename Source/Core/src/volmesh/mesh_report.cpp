@@ -70,6 +70,43 @@ std::string percent_of(std::size_t part, std::size_t whole) {
     return significant(100.0 * static_cast<double>(part) / static_cast<double>(whole), 3) + " %";
 }
 
+/// Outside text (log lines, paths, parser messages) made safe for JSON: invalid
+/// UTF-8 bytes and control characters other than tab become '?'.
+std::string clean_text(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[i]);
+        const std::size_t length = lead < 0x80             ? 1
+                                   : (lead >> 5) == 0x6    ? 2
+                                   : (lead >> 4) == 0xe    ? 3
+                                   : (lead >> 3) == 0x1e   ? 4
+                                                           : 0;
+        bool valid = length > 0 && i + length <= text.size();
+        for (std::size_t k = 1; valid && k < length; ++k) {
+            valid = (static_cast<unsigned char>(text[i + k]) >> 6) == 0x2;
+        }
+        if (valid && length > 1) {
+            const auto second = static_cast<unsigned char>(text[i + 1]);
+            // Overlong forms, UTF-16 surrogates and code points above U+10FFFF.
+            if ((length == 2 && lead < 0xc2) || (lead == 0xe0 && second < 0xa0) || (lead == 0xed && second >= 0xa0) ||
+                (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second >= 0x90) || lead > 0xf4) {
+                valid = false;
+            }
+        }
+        if (valid && length == 1 && ((lead < 0x20 && lead != '\t') || lead == 0x7f)) valid = false;
+        if (!valid) {
+            out += '?';
+            ++i;
+            continue;
+        }
+        out.append(text.substr(i, length));
+        i += length;
+    }
+    return out;
+}
+
 std::string quoted_line(std::string_view line) {
     constexpr std::size_t kLimit = 200;
     if (line.size() > kLimit) return "\"" + std::string(line.substr(0, kLimit)) + "...\"";
@@ -81,7 +118,7 @@ class Findings {
 public:
     void add(Verdict level, Severity severity, const char* code, const char* path, std::string message) {
         verdict_ = std::max(verdict_, level);
-        issues_.push_back({severity, code, path, std::move(message)});
+        issues_.push_back({severity, code, path, clean_text(message)});
     }
     void unusable(const char* code, const char* path, std::string message) {
         add(Verdict::Unusable, Severity::Error, code, path, std::move(message));
@@ -220,6 +257,7 @@ struct BoundarySummary {
     std::size_t faces = 0;
     std::size_t unmarkedFaces = 0;
     std::size_t markerFacesNotOnBoundary = 0;
+    std::size_t duplicateMarkerFaces = 0;  ///< listed again, in the same or another marker
     std::size_t nonManifoldFaces = 0;
 };
 
@@ -234,6 +272,8 @@ BoundarySummary check_boundary(const Su2Mesh& mesh, const BoundaryFaces& boundar
                 boundary.find(face_key(marker.faces.element_nodes(f), marker.faces.node_count(f)));
             if (index == BoundaryFaces::npos) {
                 ++summary.markerFacesNotOnBoundary;
+            } else if (marked[index] != 0) {
+                ++summary.duplicateMarkerFaces;
             } else {
                 marked[index] = 1;
             }
@@ -254,8 +294,9 @@ void judge_topology(const Su2Mesh& mesh, const CellQuality& quality, const Bound
                           counted(quality.invertedCells, "cell is", "cells are") + " inverted (zero or negative " +
                               (mesh.dimension == 3 ? "volume" : "area") + "), for example cell " +
                               std::to_string(quality.firstInvertedCell) +
-                              " (counted from 0 in the order of NELEM=). The solver cannot use a mesh with "
-                              "inverted cells.");
+                              " (counted from 0 in the order of NELEM=). The mesher writes every cell with a "
+                              "positive node order, so such a cell is tangled: the solver would turn it around, "
+                              "and it would then overlap its neighbours.");
     }
     if (boundary.nonManifoldFaces > 0) {
         findings.unusable("non_manifold_faces", kMeshFile,
@@ -267,6 +308,12 @@ void judge_topology(const Su2Mesh& mesh, const CellQuality& quality, const Bound
                           counted(boundary.markerFacesNotOnBoundary, "marker face is", "marker faces are") +
                               " not on the boundary of the mesh: no cell has such a face, or it lies between two "
                               "cells. The solver needs every marker face on the boundary.");
+    }
+    if (boundary.duplicateMarkerFaces > 0) {
+        findings.unusable("duplicate_marker_faces", kMeshFile,
+                          counted(boundary.duplicateMarkerFaces, "marker face is", "marker faces are") +
+                              " listed more than once (twice in one marker, or in two markers), so the solver "
+                              "would give them two boundary conditions or count them twice.");
     }
     if (boundary.unmarkedFaces > 0) {
         findings.unusable("unmarked_boundary_faces", kMeshFile,
@@ -447,9 +494,11 @@ std::optional<double> wall_enclosed_volume(const Su2Mesh& mesh, const BoundaryFa
     for (const std::uint32_t node : wall->faces.nodes) reference = reference + mesh.node(node);
     if (!wall->faces.nodes.empty()) reference = reference * (1.0 / static_cast<double>(wall->faces.nodes.size()));
     double sixVolume = 0.0;
+    std::vector<std::uint8_t> used(boundary.keys.size(), 0);  // a face listed twice counts once
     for (std::size_t f = 0; f < wall->faces.size(); ++f) {
         const std::size_t index = boundary.find(face_key(wall->faces.element_nodes(f), wall->faces.node_count(f)));
-        if (index == BoundaryFaces::npos) continue;
+        if (index == BoundaryFaces::npos || used[index] != 0) continue;
+        used[index] = 1;
         std::uint32_t nodes[4];
         const std::size_t count = cell_face_nodes(mesh, boundary.faces[index], nodes);
         Vec3 p[4];
@@ -499,6 +548,7 @@ json mesh_report(const std::string& workDir) {
     boundaryJson["faces"] = boundarySummary.faces;
     boundaryJson["unmarkedFaces"] = boundarySummary.unmarkedFaces;
     boundaryJson["markerFacesNotOnBoundary"] = boundarySummary.markerFacesNotOnBoundary;
+    boundaryJson["duplicateMarkerFaces"] = boundarySummary.duplicateMarkerFaces;
     boundaryJson["nonManifoldFaces"] = boundarySummary.nonManifoldFaces;
     report["boundary"] = boundaryJson;
     report["wall"] = wall;

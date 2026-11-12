@@ -133,6 +133,11 @@ TEST_CASE("slice render mesh: crinkle cut through the real mesh at half chord") 
     // The normal's length does not matter.
     const double longNormal[3] = {2.0, 0.0, 0.0};
     CHECK(slice_render_mesh(mesh, quality, kXSlice, longNormal).indices.size() == slice.indices.size());
+    // Neither a tiny nor a huge normal underflows or overflows.
+    const double tinyNormal[3] = {1e-200, 0.0, 0.0};
+    const double hugeNormal[3] = {1e300, 0.0, 0.0};
+    CHECK(slice_render_mesh(mesh, quality, kXSlice, tinyNormal).indices.size() == slice.indices.size());
+    CHECK(slice_render_mesh(mesh, quality, kXSlice, hugeNormal).indices.size() == slice.indices.size());
     // A plane outside the domain crosses nothing.
     const double far[3] = {1000.0, 0.0, 0.0};
     CHECK(slice_render_mesh(mesh, quality, far, kXNormal).vertex_count() == 0);

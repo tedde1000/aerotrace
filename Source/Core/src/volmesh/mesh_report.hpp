@@ -24,7 +24,8 @@ std::optional<double> wall_enclosed_volume(const Su2Mesh& mesh, const BoundaryFa
 ///  "quality":{"measure","minimum","mean","maximum","percentile1",
 ///             "histogram":{"edges":[21],"counts":[20]},"poorCells","poorThreshold":0.1,
 ///             "invertedCells"},
-///  "boundary":{"faces","unmarkedFaces","markerFacesNotOnBoundary","nonManifoldFaces"},
+///  "boundary":{"faces","unmarkedFaces","markerFacesNotOnBoundary","duplicateMarkerFaces",
+///             "nonManifoldFaces"},
 ///  "wall":{"enclosedVolume","expectedVolume","relativeDifference"},
 ///  "verdict":"good|acceptable|poor|unusable","issues":[{"severity","code","path","message"}]}
 /// The verdict rules are in mesh_report.cpp. Error(AERO_ERR_IO) when there is no

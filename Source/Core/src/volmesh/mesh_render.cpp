@@ -141,11 +141,14 @@ RenderMesh slice_render_mesh(const Su2Mesh& mesh, const std::vector<float>& cell
     if (!is_finite(planeOrigin) || !is_finite(planeNormal)) {
         fail(AERO_ERR_INVALID_ARGUMENT, "The slice plane's origin and normal must be finite numbers.");
     }
-    const double length = norm(planeNormal);
-    if (!(length > 0.0) || !std::isfinite(length)) {
+    // Scaled by its largest component first, so that tiny or huge normals neither
+    // underflow nor overflow.
+    const double largest = std::max({std::abs(planeNormal.x), std::abs(planeNormal.y), std::abs(planeNormal.z)});
+    if (!(largest > 0.0)) {
         fail(AERO_ERR_INVALID_ARGUMENT, "The slice plane's normal must not be the zero vector.");
     }
-    const Vec3 unitNormal = planeNormal * (1.0 / length);
+    const Vec3 scaledNormal = planeNormal * (1.0 / largest);
+    const Vec3 unitNormal = scaledNormal * (1.0 / norm(scaledNormal));
 
     std::vector<std::uint32_t> crossed;
     for (std::size_t c = 0; c < mesh.cell_count(); ++c) {
