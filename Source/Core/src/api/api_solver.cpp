@@ -19,8 +19,9 @@ extern "C" {
 aero_status aero_solver_prepare(const char* case_json, const char* mesh_path, const char* run_dir,
                                 const char* tools_json, char** out_job_json) {
     return aero::api::guard([&] {
-        aero::api::require(mesh_path != nullptr, "mesh path is null");
-        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(case_json != nullptr, "case JSON is null");
+        aero::api::require(mesh_path != nullptr && *mesh_path != '\0', "mesh path is null or empty");
+        aero::api::require(run_dir != nullptr && *run_dir != '\0', "run directory is null or empty");
         aero::api::require(out_job_json != nullptr, "output pointer is null");
         namespace files = aero::su2_files;
         const aero::Case value = aero::parse_case(case_json);
@@ -41,7 +42,7 @@ aero_status aero_solver_prepare(const char* case_json, const char* mesh_path, co
 
 aero_status aero_solver_history_json(const char* run_dir, int64_t from_row, char** out_json) {
     return aero::api::guard([&] {
-        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(run_dir != nullptr && *run_dir != '\0', "run directory is null or empty");
         aero::api::require(out_json != nullptr, "output pointer is null");
         const aero::json history = aero::history_json(aero::read_history(run_dir), from_row);
         aero::api::return_string(out_json, aero::dump_json(history));
@@ -50,7 +51,8 @@ aero_status aero_solver_history_json(const char* run_dir, int64_t from_row, char
 
 aero_status aero_solver_status_json(const char* case_json, const char* run_dir, char** out_json) {
     return aero::api::guard([&] {
-        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(case_json != nullptr, "case JSON is null");
+        aero::api::require(run_dir != nullptr && *run_dir != '\0', "run directory is null or empty");
         aero::api::require(out_json != nullptr, "output pointer is null");
         const aero::Case value = aero::parse_case(case_json);
         aero::api::return_string(out_json, aero::dump_json(aero::run_status(value, run_dir)));
@@ -59,7 +61,8 @@ aero_status aero_solver_status_json(const char* case_json, const char* run_dir, 
 
 aero_status aero_solver_forces_json(const char* case_json, const char* run_dir, char** out_json) {
     return aero::api::guard([&] {
-        aero::api::require(run_dir != nullptr, "run directory is null");
+        aero::api::require(case_json != nullptr, "case JSON is null");
+        aero::api::require(run_dir != nullptr && *run_dir != '\0', "run directory is null or empty");
         aero::api::require(out_json != nullptr, "output pointer is null");
         const aero::Case value = aero::parse_case(case_json);
         aero::api::return_string(out_json, aero::dump_json(aero::run_forces(value, run_dir)));

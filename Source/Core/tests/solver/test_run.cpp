@@ -108,6 +108,31 @@ TEST_CASE("a mesh already in the run directory under the fixed name is used as i
     CHECK(read_json(join_path(runDir, "run-inputs.json"))["meshInRunDirectory"] == "original");
 }
 
+TEST_CASE("a mesh.su2 that AeroCore did not put there is never deleted") {
+    const std::string runDir = fresh_dir("solver-prepare-mesher-mesh");
+    write_file(join_path(runDir, "mesh.su2"), "written by the mesher\n");
+    write_file(join_path(runDir, "history.csv"), "\"Inner_Iter\"\n0\n");
+    const std::string other = make_mesh(join_path(fresh_dir("solver-prepare-other-mesh"), "other.su2"), "other\n");
+    try {
+        prepare_run(tracer_case(), other, runDir);
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_IO);
+        CHECK(std::string(e.what()).find("does not delete a mesh it did not put there") != std::string::npos);
+    }
+    CHECK(read_file(join_path(runDir, "mesh.su2")) == "written by the mesher\n");
+    CHECK(file_exists(join_path(runDir, "history.csv")));  // nothing was changed
+    CHECK_FALSE(file_exists(join_path(runDir, "config.cfg")));
+
+    // A copy recorded by an earlier preparation is AeroCore's own and is replaced.
+    write_file(join_path(runDir, "run-inputs.json"), R"({"meshInRunDirectory":"copy"})");
+    prepare_run(tracer_case(), other, runDir);
+    CHECK(read_file(join_path(runDir, "mesh.su2")) == "other\n");
+    CHECK(fs::is_symlink(fs::symlink_status(fs::u8path(join_path(runDir, "mesh.su2")))));
+    const json inputs = read_json(join_path(runDir, "run-inputs.json"));
+    CHECK(inputs.at("previousOutputsRemoved") == json::array({"history.csv", "mesh.su2"}));
+}
+
 TEST_CASE("prepare_run refuses a missing mesh or an invalid case without writing anything") {
     const std::string root = fresh_dir("solver-prepare-errors");
     const std::string runDir = join_path(root, "run");
@@ -131,4 +156,11 @@ TEST_CASE("prepare_run refuses a missing mesh or an invalid case without writing
         CHECK(e.code() == AERO_ERR_INVALID_CASE);
     }
     CHECK_FALSE(directory_exists(runDir));
+
+    try {
+        prepare_run(tracer_case(), mesh, "");
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_INVALID_ARGUMENT);
+    }
 }

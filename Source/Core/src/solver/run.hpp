@@ -18,7 +18,9 @@ void require_run_directory(const std::string& runDir);
 ///                        "meshInRunDirectory":"symbolicLink|copy|original",
 ///                        "previousOutputsRemoved":[...],"flow":<flow_state_to_json>}
 /// Outputs of an earlier run in the same directory (history.csv, solver.log, ...) are
-/// removed and listed, so that status and forces never describe an older run.
+/// removed and listed, so that status and forces never describe an older run. A
+/// mesh.su2 that AeroCore did not put there (e.g. written by the mesher) is never
+/// deleted: preparing then fails with AERO_ERR_IO before anything is changed.
 /// Nothing is written if the case is invalid (AERO_ERR_INVALID_CASE) or the mesh file
 /// does not exist (AERO_ERR_IO).
 void prepare_run(const Case& value, const std::string& meshPath, const std::string& runDir);

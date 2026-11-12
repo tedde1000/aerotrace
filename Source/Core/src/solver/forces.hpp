@@ -24,10 +24,12 @@ std::map<std::string, CoefficientBreakdown> parse_forces_breakdown(const std::st
 
 /// Forces and coefficients of a run in the layout of aero_solver_forces_json, plus
 /// "momentum" parts, cfx/cfy/cfz and "notes". Dimensional lift, drag and side force
-/// are coefficient * dynamic pressure * reference area of `value`. Without
-/// forces_breakdown.dat the last history row is used ("source":"history", parts
-/// null). Throws Error(AERO_ERR_IO) if the run directory does not exist or has
-/// neither file with data.
-json run_forces(const Case& value, const std::string& runDir);
+/// are coefficient * dynamic pressure * reference area of the case the run was
+/// prepared with (case.snapshot.json; `caller` when there is none, with a note when
+/// they differ). forces_breakdown.dat is used once solver.log shows that SU2 finished;
+/// before that, or without the file, the last history row is used ("source":"history",
+/// parts null). Throws Error(AERO_ERR_IO) if the run directory does not exist or has
+/// no data yet.
+json run_forces(const Case& caller, const std::string& runDir);
 
 } // namespace aero

@@ -118,11 +118,14 @@ TEST_CASE("each physics model selects its SU2 solver, wall condition and outputs
     CHECK(laminar.count("CONV_NUM_METHOD_TURB") == 0);
     CHECK(laminar.count("FREESTREAM_NU_FACTOR") == 0);
     CHECK(laminar.at("VOLUME_OUTPUT") == "( COORDINATES, SOLUTION, PRIMITIVE, VORTEX_IDENTIFICATION )");
+    CHECK(laminar.at("NUM_METHOD_GRAD") == "GREEN_GAUSS");  // RANS numerics only for RANS
+    CHECK(laminar.at("LINEAR_SOLVER_ERROR") == "1E-2");
 
     value.solver.physics = Physics::RansSA;
     auto sa = options_of(config_for(value));
     const auto ransFile = options_of(read_file(data_path("solver/wing_inc_rans_sa.cfg")));
-    for (const char* name : {"SOLVER", "KIND_TURB_MODEL", "FREESTREAM_NU_FACTOR", "MARKER_HEATFLUX",
+    for (const char* name : {"SOLVER", "KIND_TURB_MODEL", "FREESTREAM_NU_FACTOR", "MARKER_HEATFLUX", "NUM_METHOD_GRAD",
+                             "LINEAR_SOLVER_ERROR",
                              "CONV_NUM_METHOD_TURB", "MUSCL_TURB", "TIME_DISCRE_TURB", "VISCOSITY_MODEL",
                              "MARKER_FAR", "HISTORY_OUTPUT", "VOLUME_OUTPUT"}) {
         INFO("RANS option " << name);
@@ -138,6 +141,8 @@ TEST_CASE("each physics model selects its SU2 solver, wall condition and outputs
     CHECK(sst.count("FREESTREAM_NU_FACTOR") == 0);  // a Spalart-Allmaras setting
     CHECK(sst.at("CONV_NUM_METHOD_TURB") == "SCALAR_UPWIND");
     CHECK(sst.at("VOLUME_OUTPUT") == laminar.at("VOLUME_OUTPUT"));
+    CHECK(sst.at("NUM_METHOD_GRAD") == "WEIGHTED_LEAST_SQUARES");
+    CHECK(sst.at("LINEAR_SOLVER_ERROR") == "1E-3");
 }
 
 TEST_CASE("numerics and convergence settings reach the configuration") {
@@ -181,6 +186,20 @@ TEST_CASE("numerics and convergence settings reach the configuration") {
     CHECK(options.at("MUSCL_FLOW") == "NO");
     CHECK(options.at("SLOPE_LIMITER_FLOW") == "VENKATAKRISHNAN");
     CHECK(options.at("VENKAT_LIMITER_COEFF") == "0.05");
+}
+
+TEST_CASE("a CFL number whose adaptive limit overflows is an invalid case") {
+    Case value = tracer_case();
+    value.solver.numerics.cfl = 1e307;  // validate_case only warns
+    try {
+        config_for(value);
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_INVALID_CASE);
+        CHECK(std::string(e.what()).find("CFL number") != std::string::npos);
+    }
+    value.solver.numerics.cflAdaptive = false;
+    CHECK(options_of(config_for(value)).at("CFL_NUMBER") == "1e+307");
 }
 
 TEST_CASE("air properties come from the resolved fluid, not from defaults") {

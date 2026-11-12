@@ -50,7 +50,7 @@ void check_parts(const json& coefficient, double value) {
 
 TEST_CASE("forces from the real forces_breakdown.dat") {
     const std::string runDir = fresh_dir("solver-forces-tiny");
-    copy_tiny_run(runDir, {"forces_breakdown.dat", "history.csv"});
+    copy_tiny_run(runDir, {"forces_breakdown.dat", "history.csv", "solver.log"});
     const Case value = tracer_case();
     const json forces = run_forces(value, runDir);
 
@@ -102,6 +102,15 @@ TEST_CASE("without forces_breakdown.dat the last history row is used") {
     CHECK(any_note_contains(forces["notes"], "last row of history.csv (38 iterations)"));
 }
 
+TEST_CASE("a Total line without a name is a format error, not an internal one") {
+    try {
+        parse_forces_breakdown("Total | x\n");
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_FORMAT);
+    }
+}
+
 TEST_CASE("no forces yet, an incomplete breakdown, a malformed line") {
     const std::string runDir = fresh_dir("solver-forces-errors");
     try {
@@ -145,6 +154,7 @@ TEST_CASE("pressure, friction and momentum parts are kept apart, from the first 
 
     const std::string runDir = fresh_dir("solver-forces-parts");
     write_file(join_path(runDir, "forces_breakdown.dat"), kSyntheticBreakdown);
+    write_file(join_path(runDir, "solver.log"), "------------------------- Exit Success (SU2_CFD) ------------------------\n");
     Case value = tracer_case();
     value.solver.physics = Physics::Laminar;
     const json forces = run_forces(value, runDir);
@@ -159,6 +169,38 @@ TEST_CASE("pressure, friction and momentum parts are kept apart, from the first 
     CHECK(forces.at("notes").empty());  // viscous, no sideslip
 }
 
+TEST_CASE("while SU2 runs, the breakdown may be old: the last history row is used") {
+    const std::string runDir = fresh_dir("solver-forces-running");
+    copy_tiny_run(runDir, {"forces_breakdown.dat", "history.csv"});
+    write_file(join_path(runDir, "solver.log"), "Iterating...\n");  // no "Exit Success" yet
+    const json forces = run_forces(tracer_case(), runDir);
+    CHECK(forces.at("source") == "history");
+    CHECK(forces.at("coefficients").at("cl").at("total") == 0.3895449394);
+    CHECK(forces.at("coefficients").at("cl").at("pressure").is_null());
+    CHECK(any_note_contains(forces.at("notes"),
+                            "The run has not finished, and SU2 rewrites forces_breakdown.dat only every 250 iterations"));
+}
+
+TEST_CASE("forces use the case the run was prepared with") {
+    const std::string runDir = fresh_dir("solver-forces-snapshot");
+    copy_tiny_run(runDir, {"forces_breakdown.dat", "solver.log"});
+    const Case prepared = tracer_case();
+    write_file(join_path(runDir, "case.snapshot.json"), case_to_json(prepared).dump(2));
+    Case edited = prepared;
+    edited.reference.area = 2.0;
+    edited.flow.speed = 40.0;
+
+    const json forces = run_forces(edited, runDir);
+    const double q = flow_state(prepared).dynamicPressure;
+    CHECK(forces.at("reference").at("area") == 4.0);
+    CHECK(forces.at("reference").at("dynamicPressure").get<double>() == q);
+    CHECK(forces.at("forces").at("lift").get<double>() == doctest::Approx(0.389545 * q * 4.0).epsilon(1e-12));
+    CHECK(any_note_contains(forces.at("notes"), "differs from the one this run was prepared with"));
+
+    const json same = run_forces(prepared, runDir);
+    CHECK_FALSE(any_note_contains(same.at("notes"), "differs from the one this run was prepared with"));
+}
+
 TEST_CASE("the first occurrence of each coefficient counts") {
     const auto parts = parse_forces_breakdown(read_file(data_path("solver/tiny/forces_breakdown.dat")));
     CHECK(parts.size() == 10);
@@ -169,11 +211,13 @@ TEST_CASE("the first occurrence of each coefficient counts") {
 
 TEST_CASE("notes follow the physics and SU2's sideslip definition") {
     const std::string runDir = fresh_dir("solver-forces-notes");
-    copy_tiny_run(runDir, {"forces_breakdown.dat"});
+    copy_tiny_run(runDir, {"forces_breakdown.dat", "solver.log"});
     Case value = tracer_case();
     value.solver.physics = Physics::RansSA;
     value.flow.betaDeg = 5.0;
     const json forces = run_forces(value, runDir);
     CHECK_FALSE(any_note_contains(forces["notes"], "friction is zero"));
-    CHECK(any_note_contains(forces["notes"], "SU2 used a sideslip angle of 5.0190 deg, not the case's 5 deg"));
+    CHECK(any_note_contains(forces["notes"],
+                            "SU2 used a sideslip angle of 5.0190 deg for its drag and side-force axes, not the case's 5 deg"));
+    CHECK(any_note_contains(forces["notes"], "lift is not affected"));
 }

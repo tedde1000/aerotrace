@@ -1,6 +1,8 @@
 #include "solver/forces.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -9,6 +11,7 @@
 #include "common/text.hpp"
 #include "solver/history.hpp"
 #include "solver/run.hpp"
+#include "solver/solver_log.hpp"
 #include "solver/su2_config.hpp"
 
 namespace aero {
@@ -34,9 +37,10 @@ bool is_breakdown_name(const std::string& name) {
     return false;
 }
 
-/// "Total CL:" and "Total CL    (   99%):" both name CL.
+/// "Total CL:" and "Total CL    (   99%):" both name CL. The segment starts with
+/// "Total " (the caller checked the line), so it is at least 6 characters long.
 std::string total_name(std::string_view segment) {
-    std::string_view rest = trim(trim(segment).substr(6));  // after "Total "
+    std::string_view rest = trim(segment.size() > 6 ? segment.substr(6) : std::string_view());
     std::size_t end = 0;
     while (end < rest.size() && rest[end] != ':' && rest[end] != '(' && rest[end] != ' ' && rest[end] != '\t') ++end;
     return std::string(rest.substr(0, end));
@@ -119,12 +123,30 @@ void add_physics_notes(const Case& value, const FlowState& flow, json& notes) {
     }
     const double su2Sideslip = su2_incompressible_sideslip_deg(flow);
     if (std::fabs(su2Sideslip - value.flow.betaDeg) > 1e-6) {
-        notes.push_back("SU2 used a sideslip angle of " + format_fixed(su2Sideslip, 4) + " deg, not the case's " +
-                        format_number(value.flow.betaDeg) +
-                        " deg: for incompressible runs it derives the angle from the inflow velocity as "
-                        "atan(Vy/Vx). Its lift, drag and side-force axes therefore differ slightly from the case's "
-                        "wind axes.");
+        notes.push_back("SU2 used a sideslip angle of " + format_fixed(su2Sideslip, 4) +
+                        " deg for its drag and side-force axes, not the case's " + format_number(value.flow.betaDeg) +
+                        " deg: for incompressible runs it derives the angle from the inflow velocity as atan(Vy/Vx). "
+                        "CD and CSF are therefore projected on axes that differ from the case's wind axes by that "
+                        "difference; lift is not affected.");
     }
+}
+
+/// The case the run was prepared with (case.snapshot.json), if prepare_run wrote one.
+std::optional<Case> prepared_case(const std::string& runDir) {
+    const std::string path = join_path(runDir, su2_files::kCaseSnapshot);
+    if (!file_exists(path)) return std::nullopt;
+    return parse_case(read_file(path).c_str());
+}
+
+bool differs(double a, double b) { return std::fabs(a - b) > 1e-9 * std::max({1.0, std::fabs(a), std::fabs(b)}); }
+
+/// Whether two cases give the same dimensional forces from the same coefficients.
+bool same_scaling(const Case& a, const Case& b) {
+    const Vec3& oa = a.reference.momentOrigin;
+    const Vec3& ob = b.reference.momentOrigin;
+    return !differs(flow_state(a).dynamicPressure, flow_state(b).dynamicPressure) &&
+           !differs(a.reference.area, b.reference.area) && !differs(a.reference.length, b.reference.length) &&
+           !differs(oa.x, ob.x) && !differs(oa.y, ob.y) && !differs(oa.z, ob.z);
 }
 
 } // namespace
@@ -157,16 +179,27 @@ std::map<std::string, CoefficientBreakdown> parse_forces_breakdown(const std::st
     return result;
 }
 
-json run_forces(const Case& value, const std::string& runDir) {
+json run_forces(const Case& caller, const std::string& runDir) {
     require_run_directory(runDir);
+    json notes = json::array();
+    // SU2 normalised the coefficients with the values written at preparation time.
+    const std::optional<Case> prepared = prepared_case(runDir);
+    const Case& value = prepared ? *prepared : caller;
+    if (prepared && !same_scaling(*prepared, caller)) {
+        notes.push_back("The case passed in differs from the one this run was prepared with (case.snapshot.json): "
+                        "the forces use the run's own dynamic pressure and reference values.");
+    }
     const FlowState flow = flow_state(value);
     json coefficients = json::object();
-    json notes = json::array();
     double cl = 0.0, cd = 0.0, csf = 0.0, liftToDrag = 0.0;
     std::string source;
 
+    // SU2 rewrites forces_breakdown.dat only with the volume output (every outputEvery
+    // iterations) and at the end, so before "Exit Success" it may describe an older
+    // iteration; history.csv has every iteration.
     const std::string breakdownPath = join_path(runDir, su2_files::kForces);
-    if (file_exists(breakdownPath)) {
+    const bool breakdownExists = file_exists(breakdownPath);
+    if (breakdownExists && read_solver_log(runDir).finished) {
         const auto parts = parse_forces_breakdown(read_file(breakdownPath));
         for (const CoefficientKey& key : kCoefficients) coefficients[key.json] = parts_json(parts.at(key.breakdown));
         cl = parts.at("CL").total;
@@ -188,8 +221,12 @@ json run_forces(const Case& value, const std::string& runDir) {
         csf = last_value(history, "csf");
         liftToDrag = last_value(history, "liftToDrag");
         source = "history";
-        notes.push_back("SU2 has not written forces_breakdown.dat yet, so these are the coefficients of the last "
-                        "row of history.csv (" + std::to_string(history.rows) +
+        const std::string reason =
+            breakdownExists ? "The run has not finished, and SU2 rewrites forces_breakdown.dat only every " +
+                                  std::to_string(value.solver.outputEvery) + " iterations"
+                            : "SU2 has not written forces_breakdown.dat";
+        notes.push_back(reason + ", so these are the coefficients of the last row of history.csv (" +
+                        std::to_string(history.rows) +
                         " iterations) and their pressure, friction and momentum parts are not available.");
     }
     add_physics_notes(value, flow, notes);

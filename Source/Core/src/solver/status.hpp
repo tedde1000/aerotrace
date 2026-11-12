@@ -10,19 +10,20 @@ namespace aero {
 /// The core's verdict on a run, from history.csv and solver.log
 /// (aero_solver_status_json):
 /// {"state","iterations","residualDrop","coefficients":{"cl","cd","csf","cmx","cmy",
-///  "cmz","liftToDrag"},"coefficientChange":{"cl","cd","window"},"finished","message"}.
+///  "cmz","liftToDrag"},"coefficientChange":{"cl","cd","window","judged"},"finished","message"}.
 ///
-/// residualDrop is the first minus the latest log10 pressure residual (orders of
-/// magnitude; SU2's own relrms[P] is measured from the largest residual instead, so
-/// it can be larger). coefficientChange is max - min of CL and CD over the last
-/// min(coefficientWindow, rows) rows. States, first match wins:
+/// residualDrop is -relrms[P] of the latest row: orders of magnitude below the largest
+/// pressure residual SU2 recorded, the measure of the stop criterion in config.cfg
+/// (first minus latest rms[P] when the column is missing; D-015). coefficientChange
+/// is max - min of CL and CD over the last min(coefficientWindow, rows) rows; it is
+/// "judged" only once rows >= max(coefficientWindow, 10). States, first match wins:
 ///   diverged       solver.log has SU2's error block about divergence
 ///   failed         solver.log has SU2's error block and no success line
 ///   notStarted     no complete history row
 ///   diverged       a non-finite residual or coefficient, or the pressure residual
 ///                  more than 3 orders of magnitude above its lowest value
-///   converged      residualDrop >= residualReduction and, once there are at least
-///                  10 rows, CL and CD changes below coefficientTolerance
+///   converged      residualDrop >= residualReduction and, when judged, CL and CD
+///                  changes below coefficientTolerance (the message says when not)
 ///   maxIterations  iteration limit reached, or the solver finished without
 ///                  converging; the message says the result is NOT converged
 ///   running        otherwise

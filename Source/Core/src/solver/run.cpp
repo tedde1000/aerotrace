@@ -1,5 +1,6 @@
 #include "solver/run.hpp"
 
+#include <exception>
 #include <filesystem>
 #include <system_error>
 
@@ -24,12 +25,42 @@ bool entry_exists(const fs::path& path) {
     return status.type() != fs::file_type::not_found && status.type() != fs::file_type::none;
 }
 
+bool is_link(const fs::path& path) {
+    std::error_code error;
+    return fs::is_symlink(fs::symlink_status(path, error));
+}
+
 void remove_entry(const fs::path& path, const std::string& what) {
     std::error_code error;
     fs::remove(path, error);
     if (error) {
         fail(AERO_ERR_IO, "Could not remove " + what + " " + path.u8string() + ": " + error.message() + ".");
     }
+}
+
+/// Whether the previous preparation of `runDir` copied the mesh (run-inputs.json).
+bool mesh_was_copied_before(const std::string& runDir) {
+    const std::string path = join_path(runDir, su2_files::kRunInputs);
+    if (!file_exists(path)) return false;
+    try {
+        const json inputs = parse_json(read_file(path).c_str(), "run-inputs.json");
+        return inputs.is_object() && inputs.value("meshInRunDirectory", std::string()) == "copy";
+    } catch (const std::exception&) {
+        return false;  // unreadable: do not assume the file is ours
+    }
+}
+
+/// Fails before anything is changed if preparing would delete a mesh.su2 that AeroCore
+/// did not put there, for example one the mesher wrote into the same directory.
+void check_mesh_target(const std::string& meshPath, const std::string& runDir) {
+    const std::string targetPath = join_path(runDir, su2_files::kMesh);
+    const fs::path target = fs::u8path(targetPath);
+    std::error_code error;
+    if (!entry_exists(target) || fs::equivalent(fs::u8path(meshPath), target, error)) return;
+    if (is_link(target) || mesh_was_copied_before(runDir)) return;
+    fail(AERO_ERR_IO, "The run directory already contains a different mesh file, " + targetPath +
+                          ". Move it away or choose another run directory: AeroCore does not delete a mesh it "
+                          "did not put there.");
 }
 
 json remove_previous_outputs(const std::string& runDir) {
@@ -43,16 +74,23 @@ json remove_previous_outputs(const std::string& runDir) {
     return removed;
 }
 
-/// Makes the mesh available as `targetPath`; returns how.
-const char* place_mesh(const std::string& meshPath, const std::string& targetPath) {
+/// Makes the mesh available as runDir/mesh.su2 and returns how. Replaces only a link or
+/// a copy of an earlier preparation (check_mesh_target ran first); a replaced copy is
+/// listed in `removed`.
+const char* place_mesh(const std::string& meshPath, const std::string& runDir, json& removed) {
+    const std::string targetPath = join_path(runDir, su2_files::kMesh);
     const fs::path mesh = fs::u8path(meshPath);
     const fs::path target = fs::u8path(targetPath);
     std::error_code error;
     if (fs::equivalent(mesh, target, error)) {
         // Already there: the mesher wrote it here, or an earlier preparation linked it.
-        return fs::is_symlink(fs::symlink_status(target, error)) ? "symbolicLink" : "original";
+        return is_link(target) ? "symbolicLink" : "original";
     }
-    if (entry_exists(target)) remove_entry(target, "the mesh link of an earlier preparation");
+    if (entry_exists(target)) {
+        const bool link = is_link(target);
+        remove_entry(target, link ? "the mesh link of an earlier preparation" : "the mesh copy of an earlier preparation");
+        if (!link) removed.push_back(su2_files::kMesh);
+    }
     error.clear();
     fs::create_symlink(mesh, target, error);
     if (!error) return "symbolicLink";
@@ -72,6 +110,7 @@ void require_run_directory(const std::string& runDir) {
 }
 
 void prepare_run(const Case& value, const std::string& meshPath, const std::string& runDir) {
+    if (runDir.empty()) fail(AERO_ERR_INVALID_ARGUMENT, "The run directory must not be empty.");
     const FlowState flow = flow_state(value);
     const std::string config = su2_config(value, flow, su2_files::kMesh);  // validates the case first
     if (!file_exists(meshPath)) {
@@ -80,8 +119,9 @@ void prepare_run(const Case& value, const std::string& meshPath, const std::stri
     }
     const std::string mesh = absolute_path(meshPath);
     ensure_directory(runDir);
+    check_mesh_target(mesh, runDir);
     json removed = remove_previous_outputs(runDir);
-    const char* placement = place_mesh(mesh, join_path(runDir, su2_files::kMesh));
+    const char* placement = place_mesh(mesh, runDir, removed);
     write_file(join_path(runDir, su2_files::kConfig), config);
     write_file(join_path(runDir, su2_files::kCaseSnapshot), dump_json_pretty(case_to_json(value)) + "\n");
 

@@ -3,97 +3,34 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
-#include <string_view>
-#include <vector>
 
 #include "common/error.hpp"
-#include "common/files.hpp"
 #include "common/text.hpp"
 #include "solver/history.hpp"
-#include "solver/su2_config.hpp"
+#include "solver/solver_log.hpp"
 
 namespace aero {
 namespace {
 
 constexpr double kDivergingRise = 3.0;  ///< orders of magnitude above the lowest pressure residual
-constexpr std::size_t kRowsForCoefficientCheck = 10;
-
-// SU2's log texts (CDriver.cpp, mpi_structure.cpp).
-constexpr const char* kSuccessLine = "Exit Success (SU2_CFD)";
-constexpr const char* kErrorExitLine = "Error Exit";
+constexpr std::size_t kMinRowsForCoefficients = 10;
 
 const char* const kCoefficientColumns[] = {"cl", "cd", "csf", "cmx", "cmy", "cmz", "cfx", "cfy", "cfz"};
 
-struct SolverLog {
-    bool finished = false;
-    bool errorExit = false;
-    std::string errorMessage;  ///< SU2's text between its dashed line and "Error Exit"
-};
-
 struct Measures {
     std::size_t rows = 0;
-    std::optional<double> residualDrop;  ///< first minus latest
-    std::optional<double> residualRise;  ///< latest minus lowest
-    std::size_t window = 0;
-    std::optional<double> clChange;
+    std::optional<double> residualDrop;
+    bool dropFromLargest = false;          ///< from SU2's relrms[P]; otherwise first minus latest
+    std::optional<double> residualRise;    ///< latest minus lowest
+    std::size_t window = 0;                ///< min(coefficientWindow, rows)
+    bool coefficientsJudged = false;       ///< rows >= max(coefficientWindow, 10)
+    std::optional<double> clChange;        ///< over `window`
     std::optional<double> cdChange;
+    std::size_t tail = 0;                  ///< min(10, rows), reported when not judged
+    std::optional<double> clTailChange;
+    std::optional<double> cdTailChange;
     std::optional<std::size_t> firstNonFiniteRow;
 };
-
-std::vector<std::string_view> lines_of(std::string_view text) {
-    std::vector<std::string_view> lines;
-    std::size_t start = 0;
-    while (start <= text.size()) {
-        const std::size_t end = std::min(text.find('\n', start), text.size());
-        std::string_view line = text.substr(start, end - start);
-        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-        lines.push_back(line);
-        start = end + 1;
-    }
-    return lines;
-}
-
-bool is_dashed(std::string_view line) {
-    return !line.empty() && line.find_first_not_of('-') == std::string_view::npos;
-}
-
-/// SU2 prints: Error in "<function>": / dashed line / message / ---- Error Exit ----.
-std::string error_message(std::string_view textBeforeExitLine) {
-    const std::vector<std::string_view> lines = lines_of(textBeforeExitLine);
-    std::vector<std::string_view> message;
-    bool separated = false;
-    for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
-        const std::string_view line = trim(*it);
-        if (is_dashed(line)) {
-            separated = true;
-            break;
-        }
-        if (!line.empty()) message.push_back(line);
-    }
-    if (!separated) return {};
-    std::string result;
-    for (auto it = message.rbegin(); it != message.rend(); ++it) {
-        if (!result.empty()) result += ' ';
-        result += *it;
-    }
-    return result;
-}
-
-SolverLog read_solver_log(const std::string& runDir) {
-    SolverLog solverLog;
-    const std::string path = join_path(runDir, su2_files::kLog);
-    if (!file_exists(path)) return solverLog;
-    const std::string text = read_file(path);
-    solverLog.finished = text.find(kSuccessLine) != std::string::npos;
-    const std::size_t errorAt = text.find(kErrorExitLine);
-    if (errorAt != std::string::npos) {
-        solverLog.errorExit = true;
-        const std::size_t lineBreak = text.rfind('\n', errorAt);
-        const std::size_t end = lineBreak == std::string::npos ? 0 : lineBreak;
-        solverLog.errorMessage = error_message(std::string_view(text).substr(0, end));
-    }
-    return solverLog;
-}
 
 bool watched_for_divergence(const std::string& column) {
     if (starts_with(column, "rms")) return true;
@@ -111,26 +48,43 @@ std::optional<double> change_over_window(const HistoryColumn* column, std::size_
     return *high - *low;
 }
 
+/// SU2 measures the relative residual from the largest residual it has recorded, and
+/// the stop criterion written into config.cfg (CONV_RESIDUAL_MINVAL) uses that measure
+/// (COutput.cpp), so the drop is read from relrms[P]. A history without that column
+/// falls back to the first minus the latest residual (D-015).
+void measure_residual(const History& history, Measures& m) {
+    const HistoryColumn* pressure = history.find("rmsPressure");
+    const HistoryColumn* relative = history.find("relRmsPressure");
+    if (relative != nullptr && std::isfinite(relative->values.back())) {
+        m.residualDrop = -relative->values.back();
+        m.dropFromLargest = true;
+    } else if (pressure != nullptr && std::isfinite(pressure->values.front()) &&
+               std::isfinite(pressure->values.back())) {
+        m.residualDrop = pressure->values.front() - pressure->values.back();
+    }
+    if (pressure != nullptr && std::isfinite(pressure->values.back())) {
+        double lowest = pressure->values.back();
+        for (double v : pressure->values) {
+            if (std::isfinite(v)) lowest = std::min(lowest, v);
+        }
+        m.residualRise = pressure->values.back() - lowest;
+    }
+}
+
 Measures measure(const History& history, const ConvergenceSettings& target) {
     Measures m;
     m.rows = history.rows;
     if (m.rows == 0) return m;
-
-    if (const HistoryColumn* pressure = history.find("rmsPressure")) {
-        const double first = pressure->values.front();
-        const double latest = pressure->values.back();
-        double lowest = latest;
-        for (double v : pressure->values) {
-            if (std::isfinite(v)) lowest = std::min(lowest, v);
-        }
-        if (std::isfinite(first) && std::isfinite(latest)) m.residualDrop = first - latest;
-        if (std::isfinite(latest)) m.residualRise = latest - lowest;
-    }
+    measure_residual(history, m);
 
     const std::size_t requested = target.coefficientWindow > 0 ? static_cast<std::size_t>(target.coefficientWindow) : 0;
     m.window = std::min(requested, m.rows);
+    m.coefficientsJudged = requested > 0 && m.rows >= std::max(requested, kMinRowsForCoefficients);
     m.clChange = change_over_window(history.find("cl"), m.window);
     m.cdChange = change_over_window(history.find("cd"), m.window);
+    m.tail = std::min(kMinRowsForCoefficients, m.rows);
+    m.clTailChange = change_over_window(history.find("cl"), m.tail);
+    m.cdTailChange = change_over_window(history.find("cd"), m.tail);
 
     for (std::size_t row = 0; row < m.rows && !m.firstNonFiniteRow; ++row) {
         for (const HistoryColumn& column : history.columns) {
@@ -180,33 +134,37 @@ json last_coefficients(const History& history) {
     return result;
 }
 
-bool coefficients_steady(const Measures& m, double tolerance) {
-    if (m.rows < kRowsForCoefficientCheck) return true;
-    return m.clChange && m.cdChange && *m.clChange < tolerance && *m.cdChange < tolerance;
-}
-
 std::string residual_phrase(const Measures& m, double target) {
     if (!m.residualDrop) return "the history has no usable pressure residual";
-    return "the pressure residual is " + orders(*m.residualDrop) + " orders of magnitude below its first value (target " +
-           orders(target) + ")";
+    return "the pressure residual has dropped " + orders(*m.residualDrop) + " orders of magnitude from its " +
+           (m.dropFromLargest ? "largest" : "first") + " value (target " + orders(target) + ")";
 }
 
-std::string coefficient_phrase(const Measures& m, double tolerance) {
-    if (!m.clChange || !m.cdChange) return "the change of CL and CD cannot be measured";
-    return "CL changed by " + significant(*m.clChange) + " and CD by " + significant(*m.cdChange) + " over the last " +
-           std::to_string(m.window) + " iterations (tolerance " + significant(tolerance) + ")";
+std::string change_phrase(const std::optional<double>& cl, const std::optional<double>& cd, std::size_t rows) {
+    if (!cl || !cd) return "the change of CL and CD cannot be measured";
+    return "CL changed by " + significant(*cl) + " and CD by " + significant(*cd) + " over the last " +
+           std::to_string(rows) + " iterations";
 }
 
-std::string not_converged_message(const Measures& m, const ConvergenceSettings& target, bool finished,
-                                  int iterationLimit) {
-    const bool residualMet = m.residualDrop && *m.residualDrop >= target.residualReduction;
+std::string judged_phrase(const Measures& m, double tolerance) {
+    return change_phrase(m.clChange, m.cdChange, m.window) + " (tolerance " + significant(tolerance) + ")";
+}
+
+std::string not_judged_sentence(const Measures& m, const ConvergenceSettings& target) {
+    const std::size_t needed = std::max(static_cast<std::size_t>(std::max(target.coefficientWindow, 0)),
+                                        kMinRowsForCoefficients);
+    return "The change of CL and CD is judged over " + std::to_string(needed) + " iterations and the run has " +
+           std::to_string(m.rows) + ", so it was not judged; " + change_phrase(m.clTailChange, m.cdTailChange, m.tail) +
+           ".";
+}
+
+std::string not_converged_message(const Measures& m, const SolverSettings& solver, bool limitReached) {
     std::string text = "The result is NOT converged: ";
-    text += finished ? "the solver stopped after " + std::to_string(m.rows) + " iterations"
-                     : "the solver reached its limit of " + std::to_string(iterationLimit) + " iterations";
-    text += " and " + residual_phrase(m, target.residualReduction);
-    if (residualMet || m.rows >= kRowsForCoefficientCheck) {
-        text += "; " + coefficient_phrase(m, target.coefficientTolerance);
-    }
+    text += limitReached ? "the solver reached its limit of " + std::to_string(solver.iterations) + " iterations"
+                         : "SU2 stopped after " + std::to_string(m.rows) + " of " +
+                               std::to_string(solver.iterations) + " iterations";
+    text += " and " + residual_phrase(m, solver.convergence.residualReduction);
+    if (m.coefficientsJudged) text += "; " + judged_phrase(m, solver.convergence.coefficientTolerance);
     return text + ". Treat the coefficients as indicative only.";
 }
 
@@ -237,16 +195,18 @@ Verdict judge(const History& history, const SolverLog& solverLog, const Measures
                                 " orders of magnitude above its lowest value." + unusable};
     }
     const bool residualMet = m.residualDrop && *m.residualDrop >= target.residualReduction;
-    if (residualMet && coefficients_steady(m, target.coefficientTolerance)) {
+    const bool steady = !m.coefficientsJudged || (m.clChange && m.cdChange && *m.clChange < target.coefficientTolerance &&
+                                                  *m.cdChange < target.coefficientTolerance);
+    if (residualMet && steady) {
         std::string text = "The run converged: after " + std::to_string(m.rows) + " iterations " +
                            residual_phrase(m, target.residualReduction);
-        text += m.rows < kRowsForCoefficientCheck ? "; there are too few iterations to judge the change of CL and CD."
-                                                  : ", and " + coefficient_phrase(m, target.coefficientTolerance) + ".";
+        text += m.coefficientsJudged ? ", and " + judged_phrase(m, target.coefficientTolerance) + "."
+                                     : ". " + not_judged_sentence(m, target);
         return {"converged", text};
     }
     const bool limitReached = solver.iterations > 0 && m.rows >= static_cast<std::size_t>(solver.iterations);
     if (limitReached || solverLog.finished) {
-        return {"maxIterations", not_converged_message(m, target, solverLog.finished, solver.iterations)};
+        return {"maxIterations", not_converged_message(m, solver, limitReached)};
     }
     return {"running", "The solver is running: " + std::to_string(m.rows) + " of " + std::to_string(solver.iterations) +
                            " iterations done, and " + residual_phrase(m, target.residualReduction) + "."};
@@ -264,6 +224,7 @@ json run_status(const Case& value, const std::string& runDir) {
     change["cl"] = optional_number(m.clChange);
     change["cd"] = optional_number(m.cdChange);
     change["window"] = m.window;
+    change["judged"] = m.coefficientsJudged;
 
     json result = json::object();
     result["state"] = verdict.state;

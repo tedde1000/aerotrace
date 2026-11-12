@@ -163,14 +163,17 @@ void write_boundaries(ConfigText& cfg, Physics physics) {
 void write_numerics(ConfigText& cfg, const SolverSettings& solver) {
     const NumericsSettings& numerics = solver.numerics;
     const bool venkatakrishnan = numerics.limiter == "venkatakrishnan";
+    // RANS: the numerics of Validation/tracer/wing_inc_rans_sa.cfg and the "Balanced"
+    // preset of Documentation/research/tracer-bullet.md. Otherwise the tested Euler file's.
+    const bool turbulent = is_turbulent(solver.physics);
     cfg.section("NUMERICS");
-    cfg.option("NUM_METHOD_GRAD", "GREEN_GAUSS");
+    cfg.option("NUM_METHOD_GRAD", turbulent ? "WEIGHTED_LEAST_SQUARES" : "GREEN_GAUSS");
     cfg.option("CONV_NUM_METHOD_FLOW", "FDS");
     cfg.yes_no("MUSCL_FLOW", numerics.secondOrder);
     cfg.option("SLOPE_LIMITER_FLOW", venkatakrishnan ? "VENKATAKRISHNAN" : "NONE");
     if (venkatakrishnan) cfg.number("VENKAT_LIMITER_COEFF", 0.05);
     cfg.option("TIME_DISCRE_FLOW", "EULER_IMPLICIT");
-    if (is_turbulent(solver.physics)) {
+    if (turbulent) {
         cfg.option("CONV_NUM_METHOD_TURB", "SCALAR_UPWIND");
         cfg.yes_no("MUSCL_TURB", false);
         cfg.option("TIME_DISCRE_TURB", "EULER_IMPLICIT");
@@ -178,19 +181,24 @@ void write_numerics(ConfigText& cfg, const SolverSettings& solver) {
     cfg.number("CFL_NUMBER", numerics.cfl);
     cfg.yes_no("CFL_ADAPT", numerics.cflAdaptive);
     if (numerics.cflAdaptive) {
+        const double maxCfl = 20.0 * numerics.cfl;
+        if (!std::isfinite(maxCfl)) {
+            fail(AERO_ERR_INVALID_CASE, "The CFL number " + format_number(numerics.cfl) +
+                                            " is too large: the adaptive limit of 20 times it is not a finite number.");
+        }
         cfg.comment("(factor down, factor up, CFL min, CFL max)");
-        cfg.option("CFL_ADAPT_PARAM", number_list({0.5, 1.2, numerics.cfl / 2.0, 20.0 * numerics.cfl}));
+        cfg.option("CFL_ADAPT_PARAM", number_list({0.5, 1.2, numerics.cfl / 2.0, maxCfl}));
     }
     cfg.option("LINEAR_SOLVER", "FGMRES");
     cfg.option("LINEAR_SOLVER_PREC", "ILU");
     cfg.integer("LINEAR_SOLVER_ILU_FILL_IN", 0);
-    cfg.option("LINEAR_SOLVER_ERROR", "1E-2");
+    cfg.option("LINEAR_SOLVER_ERROR", turbulent ? "1E-3" : "1E-2");
     cfg.integer("LINEAR_SOLVER_ITER", numerics.linearIterations);
 }
 
 void write_convergence(ConfigText& cfg, const SolverSettings& solver) {
     cfg.section("CONVERGENCE");
-    cfg.comment("REL_RMS_PRESSURE: log10 of the pressure residual relative to its largest value so far.");
+    cfg.comment("REL_RMS_PRESSURE: log10 of the pressure residual relative to the largest value SU2 recorded.");
     cfg.integer("ITER", solver.iterations);
     cfg.option("CONV_FIELD", "REL_RMS_PRESSURE");
     cfg.number("CONV_RESIDUAL_MINVAL", -solver.convergence.residualReduction);

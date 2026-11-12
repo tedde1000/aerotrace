@@ -41,27 +41,29 @@ bool contains(const json& text, const std::string& part) {
 
 } // namespace
 
-TEST_CASE("the real tiny run finished without meeting the default criteria") {
+TEST_CASE("the real tiny run converged by SU2's own residual measure") {
     const std::string runDir = fresh_dir("solver-status-tiny");
     copy_tiny_run(runDir, {"history.csv", "solver.log"});
     const json status = run_status(tracer_case(), runDir);  // 4 orders, window 100, tolerance 1e-5
 
-    CHECK(status["state"] == "maxIterations");
+    CHECK(status["state"] == "converged");
     CHECK(status["iterations"] == 38);
     CHECK(status["finished"] == true);
-    // first rms[P] -2.82145007, last -6.314487622
-    CHECK(status["residualDrop"].get<double>() == doctest::Approx(3.493037552).epsilon(1e-9));
+    // relrms[P] of the last row: -4.157879649, measured from the largest rms[P] (-2.156607973,
+    // iteration 1). First minus latest would be only 3.493037552.
+    CHECK(status["residualDrop"].get<double>() == doctest::Approx(4.157879649).epsilon(1e-9));
     CHECK(status["coefficients"]["cl"] == 0.3895449394);
     CHECK(status["coefficients"]["cd"] == 0.00611111365);
     CHECK(status["coefficients"]["cmy"] == -0.07904080036);
     CHECK(status["coefficients"]["liftToDrag"] == 63.74369087);
     CHECK(status["coefficientChange"]["window"] == 38);
+    CHECK(status.at("coefficientChange").at("judged") == false);  // 38 rows < window of 100
     CHECK(status["coefficientChange"]["cl"].get<double>() == doctest::Approx(0.192241192).epsilon(1e-8));
     CHECK(status["coefficientChange"]["cd"].get<double>() == doctest::Approx(0.181844574).epsilon(1e-8));
     INFO(status["message"]);
-    CHECK(contains(status["message"], "NOT converged"));
-    CHECK(contains(status["message"], "stopped after 38 iterations"));
-    CHECK(contains(status["message"], "3.49 orders of magnitude"));
+    CHECK(contains(status["message"], "4.16 orders of magnitude from its largest value (target 4.00)"));
+    CHECK(contains(status["message"], "judged over 100 iterations and the run has 38, so it was not judged"));
+    CHECK(contains(status["message"], "CL changed by 1.09e-7 and CD by 2.22e-8 over the last 10 iterations"));
 }
 
 TEST_CASE("the real tiny run is converged by criteria its data meets") {
@@ -74,6 +76,7 @@ TEST_CASE("the real tiny run is converged by criteria its data meets") {
 
     CHECK(status["state"] == "converged");
     CHECK(status["coefficientChange"]["window"] == 10);
+    CHECK(status.at("coefficientChange").at("judged") == true);
     CHECK(status["coefficientChange"]["cl"].get<double>() == doctest::Approx(1.093e-7).epsilon(1e-3));
     CHECK(status["coefficientChange"]["cd"].get<double>() == doctest::Approx(2.2159e-8).epsilon(1e-3));
     INFO(status["message"]);
@@ -84,13 +87,16 @@ TEST_CASE("the coefficient criterion decides once the residual target is met") {
     const std::string runDir = fresh_dir("solver-status-tiny-moving");
     copy_tiny_run(runDir, {"history.csv", "solver.log"});
     Case value = tracer_case();
-    value.solver.convergence.residualReduction = 3.0;  // met: 3.49 orders
-    const json status = run_status(value, runDir);      // default window 100: all 38 rows
+    value.solver.convergence.residualReduction = 3.0;  // met: 4.16 orders
+    value.solver.convergence.coefficientWindow = 30;   // the last 30 rows still move
+    const json status = run_status(value, runDir);
     CHECK(status.at("state") == "maxIterations");
-    CHECK(status.at("coefficientChange").at("window") == 38);
+    CHECK(status.at("coefficientChange").at("window") == 30);
+    CHECK(status.at("coefficientChange").at("judged") == true);
+    CHECK(status.at("coefficientChange").at("cl").get<double>() == doctest::Approx(0.0055802844).epsilon(1e-6));
     INFO(status.at("message"));
-    CHECK(contains(status.at("message"), "NOT converged"));
-    CHECK(contains(status.at("message"), "CL changed by 0.192 and CD by 0.182 over the last 38 iterations"));
+    CHECK(contains(status.at("message"), "NOT converged: SU2 stopped after 38 of 1000 iterations"));
+    CHECK(contains(status.at("message"), "CL changed by 0.00558 and CD by 4.61e-4 over the last 30 iterations"));
 }
 
 TEST_CASE("diverging runs") {
@@ -152,7 +158,8 @@ TEST_CASE("few iterations: converged on the residual alone") {
     const json status = run_status(tracer_case(), runDir);
     CHECK(status["state"] == "converged");
     CHECK(status["residualDrop"].get<double>() == doctest::Approx(4.5));
-    CHECK(contains(status["message"], "too few iterations to judge"));
+    CHECK(contains(status["message"], "so it was not judged"));
+    CHECK(contains(status["message"], "from its first value"));  // no relrms[P] column
 }
 
 TEST_CASE("nothing written yet, a failed start, a missing directory") {
