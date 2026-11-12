@@ -238,11 +238,16 @@ AERO_API aero_status aero_meshing_prepare(const aero_geometry* geometry, const c
  * {"events":[{"kind":"progress|info|warning|error","message","fraction"}]}. */
 AERO_API aero_status aero_meshing_parse_output(const char* text, char** out_json);
 
-/* After the mesher finished: reads work_dir/mesh.su2 and reports
+/* After the mesher finished: reads work_dir/mesh.su2 (and, when present,
+ * mesh-inputs.json and gmsh.log there) and reports
  * {"ok":bool,"dimension","nodes","cells","cellTypes":{"tetrahedron":n,...},
  *  "markers":[{"name","faces"}],"quality":{"measure","minimum","mean","maximum",
- *  "histogram":{"edges":[],"counts":[]},"poorCells","poorThreshold"},
- *  "verdict":"good|acceptable|poor|unusable","issues":[...]}. */
+ *  "percentile1","histogram":{"edges":[21],"counts":[20]},"poorCells","poorThreshold",
+ *  "invertedCells"},
+ *  "boundary":{"faces","unmarkedFaces","markerFacesNotOnBoundary","nonManifoldFaces"},
+ *  "wall":{"enclosedVolume","expectedVolume","relativeDifference"},
+ *  "verdict":"good|acceptable|poor|unusable","issues":[...]}.
+ * "ok" is false only for "unusable". AERO_ERR_IO when there is no mesh.su2. */
 AERO_API aero_status aero_meshing_report_json(const char* work_dir, char** out_json);
 
 typedef struct aero_volume_mesh aero_volume_mesh;
@@ -251,12 +256,14 @@ typedef struct aero_volume_mesh aero_volume_mesh;
 AERO_API aero_status aero_volume_mesh_open(const char* su2_mesh_path, aero_volume_mesh** out_mesh);
 AERO_API void        aero_volume_mesh_release(aero_volume_mesh* mesh);
 
-/* Boundary faces of one marker (NULL = all markers) as triangles. */
+/* Boundary faces of one marker (NULL = all markers) as triangles, or as line
+ * segments for a 2D mesh. AERO_ERR_NOT_FOUND for an unknown marker. */
 AERO_API aero_status aero_volume_mesh_boundary(const aero_volume_mesh* mesh, const char* marker,
                                                aero_render_mesh** out_mesh);
 
 /* The cells crossed by a plane, shown whole ("crinkle cut"), as triangles with the
- * per-vertex field "quality" (averaged from the cells). */
+ * per-vertex field "quality": vertices are not shared between cells, so each cell
+ * shows its own value. 3D meshes only (AERO_ERR_UNSUPPORTED). */
 AERO_API aero_status aero_volume_mesh_slice(const aero_volume_mesh* mesh, const double origin[3],
                                             const double normal[3], aero_render_mesh** out_mesh);
 
