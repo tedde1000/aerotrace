@@ -333,6 +333,16 @@ TEST_CASE("mesh report: hand-written meshes") {
         CHECK(report["wall"]["enclosedVolume"].get<double>() == doctest::Approx(-1.0).epsilon(1e-12));
         CHECK(report["boundary"]["unmarkedFaces"] == 0);
     }
+    SUBCASE("a file SU2 would misread is unusable, though AeroCore reads it") {
+        std::string text = kCubeOfFive;
+        text.replace(text.find("NELEM= 5"), 8, "NELEM = 5");
+        const json report = mesh_report(work_dir_with_mesh("report-misread", text));
+        CHECK(report["cells"] == 5);
+        CHECK(report["verdict"] == "unusable");
+        const json* misread = find_issue(report, "su2_would_misread");
+        REQUIRE(misread != nullptr);
+        CHECK(contains((*misread)["message"].get<std::string>(), "Line 2: SU2 expects 'NELEM='"));
+    }
     SUBCASE("a face shared by three cells") {
         const char* text = "NDIME= 3\nNELEM= 3\n10 0 1 2 3\n10 0 2 1 4\n10 0 1 2 5\nNPOIN= 6\n0 0 0\n1 0 0\n0 1 0\n"
                            "0 0 1\n0 0 -1\n0.2 0.2 0.5\nNMARK= 0\n";

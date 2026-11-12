@@ -98,6 +98,9 @@ TEST_CASE("su2 mesh: comments, blank lines, spaces around '=', CRLF and NPOIN be
     REQUIRE(mesh.markers.size() == 1);
     CHECK(mesh.markers[0].name == "farfield");
     CHECK(mesh.markers[0].faces.size() == 4);
+    // AeroCore reads this; SU2 would not find "NDIME = 3" (line 3).
+    CHECK(mesh.su2MisreadLine == 3);
+    CHECK(contains(mesh.su2MisreadReason, "SU2 expects 'NDIME=' at the start of the line"));
 }
 
 TEST_CASE("su2 mesh: a pyramid has five nodes") {
@@ -107,6 +110,24 @@ TEST_CASE("su2 mesh: a pyramid has five nodes") {
     CHECK(mesh.cells.types[0] == kVtkPyramid);
     CHECK(mesh.cells.node_count(0) == 5);
     CHECK(mesh.cells.element_nodes(0)[4] == 4);
+}
+
+TEST_CASE("su2 mesh: lines SU2 would misread are noted, not refused") {
+    CHECK(parse_su2_mesh(kSingleTetrahedron, "test.su2").su2MisreadLine == 0);
+    CHECK(read_su2_mesh(tiny_mesh_path()).su2MisreadLine == 0);
+    std::string text = kSingleTetrahedron;
+    text.replace(text.find("0 1 0 2\n"), 8, "0 1 0 2\n% a comment\n");
+    Su2Mesh mesh = parse_su2_mesh(text, "test.su2");
+    CHECK(mesh.su2MisreadLine == 8);
+    CHECK(contains(mesh.su2MisreadReason, "a blank or comment line inside the points (NPOIN=)"));
+    text = kSingleTetrahedron;
+    text.replace(text.find("MARKER_ELEMS= 2\n5 1 2 3"), 15, "MARKER_ELEMS =2");
+    mesh = parse_su2_mesh(text, "test.su2");
+    CHECK(mesh.su2MisreadLine == 15);
+    CHECK(contains(mesh.su2MisreadReason, "'MARKER_ELEMS='"));
+    text = kSingleTetrahedron;
+    text.replace(text.find("MARKER_TAG= farfield"), 0, "\n");
+    CHECK(parse_su2_mesh(text, "test.su2").su2MisreadLine == 14);
 }
 
 TEST_CASE("su2 mesh: the empty mesh Gmsh writes after a failure is valid input") {

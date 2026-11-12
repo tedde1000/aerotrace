@@ -298,6 +298,11 @@ void judge_topology(const Su2Mesh& mesh, const CellQuality& quality, const Bound
                               "positive node order, so such a cell is tangled: the solver would turn it around, "
                               "and it would then overlap its neighbours.");
     }
+    if (mesh.su2MisreadLine != 0) {
+        findings.unusable("su2_would_misread", kMeshFile,
+                          "Line " + std::to_string(mesh.su2MisreadLine) + ": " + mesh.su2MisreadReason +
+                              ". AeroCore read the file leniently, but the solver would misread it.");
+    }
     if (boundary.nonManifoldFaces > 0) {
         findings.unusable("non_manifold_faces", kMeshFile,
                           counted(boundary.nonManifoldFaces, "face is", "faces are") +

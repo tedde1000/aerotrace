@@ -56,6 +56,11 @@ struct Su2Mesh {
     std::vector<double> coordinates;  ///< x, y, z per node; z is 0 in a 2D mesh
     ElementList cells;
     std::vector<Su2Marker> markers;
+    /// First line that AeroCore read leniently but SU2's own reader would misread
+    /// (CSU2ASCIIMeshReaderBase: keywords found as "NAME=" and cut off by length,
+    /// block lines read one after another without skipping any); 0 when none.
+    std::size_t su2MisreadLine = 0;
+    std::string su2MisreadReason;
 
     std::size_t node_count() const { return coordinates.size() / 3; }
     std::size_t cell_count() const { return cells.size(); }

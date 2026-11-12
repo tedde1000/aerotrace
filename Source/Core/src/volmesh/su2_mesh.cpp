@@ -98,6 +98,7 @@ std::string quoted(std::string_view text) {
 struct KeyValue {
     std::string_view key;
     std::string_view value;
+    bool exact = false;  ///< "NAME=" at the very start of the line, as SU2 expects it
 };
 
 /// Single pass over the text with a cursor on the current line. Node indices are
@@ -111,6 +112,7 @@ public:
         while (advance_content_line()) {
             KeyValue entry;
             if (!parse_key_value(entry)) fail_unexpected_line();
+            note_inexact_keyword(entry);
             if (entry.key == "NDIME") {
                 read_dimension(entry.value);
             } else if (entry.key == "NELEM") {
@@ -185,6 +187,31 @@ private:
 
     void require_section(std::size_t line, const char* what) const {
         if (line == 0) fail_at(lineNumber_, "the file ends without " + std::string(what));
+    }
+
+    /// Remembers the first line SU2 would read differently.
+    void note_su2_misread(std::size_t line, const std::string& reason) {
+        if (mesh_.su2MisreadLine != 0) return;
+        mesh_.su2MisreadLine = line;
+        mesh_.su2MisreadReason = reason;
+    }
+
+    void note_inexact_keyword(const KeyValue& entry) {
+        if (entry.exact) return;
+        note_su2_misread(lineNumber_, "SU2 expects '" + std::string(entry.key) +
+                                          "=' at the start of the line, without blanks before it or before '='");
+    }
+
+    /// Advances to the next content line of a block that SU2 reads line by line;
+    /// a skipped blank or comment line is noted.
+    bool advance_block_line(const std::string& block) {
+        const std::size_t previous = lineNumber_;
+        if (!advance_content_line()) return false;
+        if (lineNumber_ != previous + 1) {
+            note_su2_misread(previous + 1, "a blank or comment line inside " + block +
+                                               "; SU2 reads these lines one after another without skipping any");
+        }
+        return true;
     }
 
     // ----------------------------------------------------------------- tokens
@@ -264,6 +291,7 @@ private:
         while (p < lineEnd_ && is_blank(*p)) ++p;
         if (p == lineEnd_ || *p != '=') return false;
         ++p;
+        out.exact = keyBegin == lineBegin_ && keyEnd + 1 == p;  // p is past the "="
         out.key = std::string_view(keyBegin, static_cast<std::size_t>(keyEnd - keyBegin));
         out.value = trim(std::string_view(p, static_cast<std::size_t>(lineEnd_ - p)));
         return true;
@@ -317,7 +345,7 @@ private:
     /// Fails when a block of `count` data lines is cut short by a keyword line.
     void require_data_line(std::uint64_t index, std::uint64_t count, const std::string& what,
                            std::size_t announcedOn) {
-        if (!advance_content_line()) {
+        if (!advance_block_line("the " + what)) {
             fail_here("the file ends after " + std::to_string(index) + " of the " + std::to_string(count) +
                       " " + what + " announced on line " + std::to_string(announcedOn));
         }
@@ -382,7 +410,7 @@ private:
         begin_section(nmarkLine_, "NMARK");
         const std::uint64_t count = parse_count(value, "NMARK");
         for (std::uint64_t m = 0; m < count; ++m) {
-            if (!advance_content_line()) {
+            if (!advance_block_line("the markers (NMARK=)")) {
                 fail_here("the file ends after " + std::to_string(m) + " of the " + std::to_string(count) +
                           " markers announced by NMARK= on line " + std::to_string(nmarkLine_));
             }
@@ -391,6 +419,7 @@ private:
                 fail_here("expected MARKER_TAG= for marker " + std::to_string(m + 1) + " of " +
                           std::to_string(count) + ", found " + quoted(line_text()));
             }
+            note_inexact_keyword(tag);
             read_marker(std::string(tag.value));
         }
     }
@@ -411,7 +440,7 @@ private:
                           std::to_string(markerTagLines_[m]));
             }
         }
-        if (!advance_content_line()) {
+        if (!advance_block_line("the markers (NMARK=)")) {
             fail_here("the file ends before MARKER_ELEMS= of marker " + quoted(name));
         }
         KeyValue elements;
@@ -419,6 +448,7 @@ private:
             fail_here("expected MARKER_ELEMS= after MARKER_TAG= " + name + " (line " + std::to_string(tagLine) +
                       "), found " + quoted(line_text()));
         }
+        note_inexact_keyword(elements);
         const std::size_t elementsLine = lineNumber_;
         const std::uint64_t count = parse_count(elements.value, "MARKER_ELEMS");
         Su2Marker marker;
