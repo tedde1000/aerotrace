@@ -124,6 +124,18 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         CHECK(report["wall"]["relativeDifference"].get<double>() < -0.024);
         CHECK(has_issue(report, "leaky_wall"));
     }
+    SUBCASE("a wall larger than the surface is a leak too, and a zero expected volume is refused") {
+        const std::string dir = work_dir_with_tiny_mesh("report-larger", true);
+        write_mesh_inputs(dir, kTinyWallVolume / 1.03);
+        json report = mesh_report(dir);
+        CHECK(report["wall"]["relativeDifference"].get<double>() == doctest::Approx(0.03).epsilon(1e-9));
+        CHECK(has_issue(report, "leaky_wall"));
+        write_mesh_inputs(dir, 0.0);
+        report = mesh_report(dir);
+        CHECK(has_issue(report, "mesh_inputs_invalid_volume"));
+        CHECK(report["wall"]["expectedVolume"].is_null());
+        CHECK_FALSE(has_issue(report, "leaky_wall"));
+    }
     SUBCASE("unusable mesh-inputs.json is reported and leaves the verdict alone") {
         const std::string dir = work_dir_with_tiny_mesh("report-inputs", true);
         write_text(join_path(dir, "mesh-inputs.json"), "{\"surface\": ");
@@ -186,6 +198,14 @@ TEST_CASE("mesh report: the mesher's log") {
         write_text(log, "Error   : cannot read 'fl\xc3\xa4kt.stl'\n");
         CHECK(contains((*find_issue(mesh_report(dir), "mesher_error"))["message"].get<std::string>(),
                        "fl\xc3\xa4kt.stl"));
+    }
+    SUBCASE("non-manifold edges in the surface the mesher classified") {
+        write_text(log, "Info    : Model has 3 non manifold mesh edges and 0 boundary mesh edges\n");
+        const json report = mesh_report(dir);
+        CHECK(report["verdict"] == "unusable");
+        const json* open = find_issue(report, "mesher_open_surface");
+        REQUIRE(open != nullptr);
+        CHECK(contains((*open)["message"].get<std::string>(), "3 non-manifold and 0 open edges"));
     }
     SUBCASE("a closed surface and the word Error inside a line are fine") {
         write_text(log, "Info    : Model has 0 non manifold mesh edges and 0 boundary mesh edges\n"
@@ -305,6 +325,14 @@ TEST_CASE("mesh report: hand-written meshes") {
         const json aroundReport = mesh_report(work_dir_with_mesh("report-duplicate-around", around));
         CHECK(aroundReport["wall"]["enclosedVolume"].get<double>() == doctest::Approx(-1.0).epsilon(1e-12));
     }
+    SUBCASE("a hexahedron enclosed by its wall: quadrilateral faces in the wall volume") {
+        const char* text = "NDIME= 3\nNELEM= 1\n12 0 1 2 3 4 5 6 7\nNPOIN= 8\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n0 0 1\n"
+                           "1 0 1\n1 1 1\n0 1 1\nNMARK= 2\nMARKER_TAG= wall\nMARKER_ELEMS= 6\n9 0 3 2 1\n9 4 5 6 7\n"
+                           "9 0 1 5 4\n9 1 2 6 5\n9 2 3 7 6\n9 3 0 4 7\nMARKER_TAG= farfield\nMARKER_ELEMS= 0\n";
+        const json report = mesh_report(work_dir_with_mesh("report-hex-around", text));
+        CHECK(report["wall"]["enclosedVolume"].get<double>() == doctest::Approx(-1.0).epsilon(1e-12));
+        CHECK(report["boundary"]["unmarkedFaces"] == 0);
+    }
     SUBCASE("a face shared by three cells") {
         const char* text = "NDIME= 3\nNELEM= 3\n10 0 1 2 3\n10 0 2 1 4\n10 0 1 2 5\nNPOIN= 6\n0 0 0\n1 0 0\n0 1 0\n"
                            "0 0 1\n0 0 -1\n0.2 0.2 0.5\nNMARK= 0\n";
@@ -312,6 +340,7 @@ TEST_CASE("mesh report: hand-written meshes") {
         CHECK(report["boundary"]["nonManifoldFaces"] == 1);
         CHECK(has_issue(report, "non_manifold_faces"));
         CHECK(has_issue(report, "missing_wall_marker"));
+        CHECK(report["wall"]["enclosedVolume"].is_null());
         CHECK(has_issue(report, "missing_farfield_marker"));
     }
     SUBCASE("a flat cell makes the mesh poor") {
@@ -335,6 +364,34 @@ TEST_CASE("mesh report: hand-written meshes") {
         const json* wall = find_issue(report, "missing_wall_marker");
         REQUIRE(wall != nullptr);
         CHECK((*wall)["message"] == "The mesh has no marker named 'wall' (the body surface); its markers are: none.");
+    }
+}
+
+TEST_CASE("mesh report: the verdict limits at 0.1, 0.02 and 0.5 %") {
+    // 384 good tetrahedra of a cube plus separate cells of quality 0.044 (above 0.02).
+    SUBCASE("one poor cell of 385 (0.26 %): acceptable") {
+        const json report = mesh_report(work_dir_with_mesh("report-one-poor", generated_cube_mesh(4, {poor_tetrahedron(10)})));
+        CHECK(report["cells"] == 385);
+        CHECK(report["quality"]["poorCells"] == 1);
+        CHECK(report["quality"]["minimum"].get<double>() == doctest::Approx(0.0439706999616386).epsilon(1e-9));
+        CHECK(report["verdict"] == "acceptable");
+        const json* poor = find_issue(report, "some_poor_cells");
+        REQUIRE(poor != nullptr);
+        CHECK(contains((*poor)["message"].get<std::string>(), "1 cell has quality below 0.1"));
+        CHECK_FALSE(has_issue(report, "very_low_quality"));
+    }
+    SUBCASE("two poor cells of 386 (0.52 %): poor") {
+        const json report = mesh_report(
+            work_dir_with_mesh("report-two-poor", generated_cube_mesh(4, {poor_tetrahedron(10), poor_tetrahedron(20)})));
+        CHECK(report["quality"]["poorCells"] == 2);
+        CHECK(report["verdict"] == "poor");
+        CHECK(has_issue(report, "many_poor_cells"));
+        CHECK_FALSE(has_issue(report, "very_low_quality"));
+    }
+    SUBCASE("no poor cell: good") {
+        const json report = mesh_report(work_dir_with_mesh("report-no-poor", generated_cube_mesh(4)));
+        CHECK(report["quality"]["poorCells"] == 0);
+        CHECK(report["verdict"] == "good");
     }
 }
 

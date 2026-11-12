@@ -84,6 +84,22 @@ TEST_CASE("boundary render mesh: quadrilaterals are split, 2D gives lines, unkno
         // The file lists the bottom as 0-1-2-3, counter-clockwise seen from above.
         for (std::size_t v = 0; v < 4; ++v) CHECK(normal_of(bottom, v).z == doctest::Approx(1.0));
     }
+    SUBCASE("vertex normals are weighted by face area") {
+        const RenderMesh all = boundary_render_mesh(parse_su2_mesh(kHexWithPrism, "test.su2"), nullptr);
+        // Node 5 at (1, 0, 1): its triangles' area vectors sum to (2, -2.5, 1).
+        bool found = false;
+        for (std::size_t v = 0; v < all.vertex_count(); ++v) {
+            const Vec3 p = position(all, v);
+            if (p.x != 1.0 || p.y != 0.0 || p.z != 1.0) continue;
+            found = true;
+            const Vec3 expected = normalized(Vec3{2.0, -2.5, 1.0});
+            const Vec3 actual = normal_of(all, v);
+            CHECK(actual.x == doctest::Approx(expected.x).epsilon(1e-6));
+            CHECK(actual.y == doctest::Approx(expected.y).epsilon(1e-6));
+            CHECK(actual.z == doctest::Approx(expected.z).epsilon(1e-6));
+        }
+        CHECK(found);
+    }
     SUBCASE("2D") {
         const RenderMesh lines = boundary_render_mesh(parse_su2_mesh(kPlanarMixed, "test.su2"), nullptr);
         CHECK(lines.primitive == AERO_PRIMITIVE_LINES);
@@ -165,6 +181,36 @@ TEST_CASE("slice render mesh: outer faces only, normals out of their cells") {
         // Normal and winding both point out of the cube.
         CHECK(dot(normal_of(slice, slice.indices[t]), faceCenter - center) > 0.0);
         CHECK(dot(cross(b - a, c - a), faceCenter - center) > 0.0);
+    }
+}
+
+TEST_CASE("slice render mesh: cells touching the plane from below are drawn") {
+    const Su2Mesh mesh = parse_su2_mesh(kCubeOfFive, "test.su2");
+    const std::vector<float> quality = float_quality(mesh);
+    const double up[3] = {0.0, 0.0, 1.0};
+    const double bottom[3] = {0.0, 0.0, 0.0};
+    const double top[3] = {0.0, 0.0, 1.0};
+    // At z = 0 every cell has a node on the plane and one above it; at z = 1 none is above.
+    CHECK(slice_render_mesh(mesh, quality, bottom, up).indices.size() == 36);
+    CHECK(slice_render_mesh(mesh, quality, top, up).vertex_count() == 0);
+}
+
+TEST_CASE("slice render mesh: quadrilateral faces keep their winding and normals") {
+    // z = 0.5 crosses only the hexahedron: its six quadrilaterals become 12 triangles.
+    const Su2Mesh mesh = parse_su2_mesh(kHexWithPrism, "test.su2");
+    const double origin[3] = {0.5, 0.5, 0.5};
+    const double up[3] = {0.0, 0.0, 1.0};
+    const RenderMesh slice = slice_render_mesh(mesh, float_quality(mesh), origin, up);
+    REQUIRE(slice.indices.size() == 36);
+    CHECK(slice.vertex_count() == 24);
+    const Vec3 center{0.5, 0.5, 0.5};
+    for (std::size_t t = 0; t < slice.indices.size(); t += 3) {
+        const Vec3 a = position(slice, slice.indices[t]);
+        const Vec3 b = position(slice, slice.indices[t + 1]);
+        const Vec3 c = position(slice, slice.indices[t + 2]);
+        const Vec3 faceCenter = (a + b + c) * (1.0 / 3.0);
+        CHECK(dot(cross(b - a, c - a), faceCenter - center) > 0.0);
+        CHECK(dot(normal_of(slice, slice.indices[t]), faceCenter - center) > 0.0);
     }
 }
 

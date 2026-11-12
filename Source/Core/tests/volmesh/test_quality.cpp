@@ -98,6 +98,20 @@ TEST_CASE("quality: signed volumes follow SU2's orientation conventions") {
     CHECK(cell_signed_measure(kVtkTriangle, clockwise) == doctest::Approx(-0.5).epsilon(1e-15));
 }
 
+TEST_CASE("quality: the worst corner decides, for every corner of the table") {
+    // One node moved so that its own corner is the unique minimum (values checked by
+    // hand and with an independent Python computation).
+    Vec3 hex[8];
+    for (int k = 0; k < 8; ++k) hex[k] = kUnitCube[k];
+    hex[7] = {-0.5, 1, 1};
+    CHECK(scaled_jacobian(kVtkHexahedron, hex) == doctest::Approx(0.8).epsilon(1e-12));
+    const double r3 = std::sqrt(3.0);
+    const Vec3 prism[6] = {{0, 0, 0}, {0.5, r3 / 2.0, 0}, {1, 0, 0}, {0, 0, 1}, {0.5, r3 / 2.0, 1}, {1, 0, 1.5}};
+    CHECK(scaled_jacobian(kVtkPrism, prism) == doctest::Approx(0.8).epsilon(1e-12));
+    const Vec3 pyramid[5] = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {-0.5, 1, 0}, {0.5, 0.5, 1.0 / std::sqrt(2.0)}};
+    CHECK(scaled_jacobian(kVtkPyramid, pyramid) == doctest::Approx(0.676123403782813).epsilon(1e-12));
+}
+
 TEST_CASE("quality: cell values and counts over hand-written meshes") {
     SUBCASE("five tetrahedra in a cube") {
         const CellQuality quality = assess_cells(parse_su2_mesh(kCubeOfFive, "test.su2"));
@@ -126,6 +140,17 @@ TEST_CASE("quality: cell values and counts over hand-written meshes") {
         CHECK(quality.invertedCells == 1);
         CHECK(quality.firstInvertedCell == 0);
         CHECK(quality.values[0] == 0.0);
+    }
+    SUBCASE("a cell of zero volume counts as inverted") {
+        const char* text = "NDIME= 3\nNELEM= 1\n10 0 1 2 3\nNPOIN= 4\n0 0 0\n1 0 0\n0 1 0\n0.3 0.3 0\nNMARK= 0\n";
+        const CellQuality quality = assess_cells(parse_su2_mesh(text, "test.su2"));
+        CHECK(quality.invertedCells == 1);
+        CHECK(quality.values[0] == 0.0);
+    }
+    SUBCASE("a clockwise triangle in 2D counts as inverted") {
+        const char* text = "NDIME= 2\nNELEM= 1\n5 0 2 1\nNPOIN= 3\n0 0\n1 0\n0 1\nNMARK= 0\n";
+        const CellQuality quality = assess_cells(parse_su2_mesh(text, "test.su2"));
+        CHECK(quality.invertedCells == 1);
     }
     SUBCASE("an inverted hexahedron is counted too") {
         // The hexahedron with its base and top swapped: every corner turns left-handed.

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../test_support.hpp"
 #include "common/error.hpp"
@@ -51,6 +54,99 @@ std::pair<aero_status, std::string> error_of(Body&& body) {
 
 inline bool contains(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
+}
+
+/// The cube [0, n/(n+1)]^3 in n^3 sub-cubes of six tetrahedra each (Kuhn's split along
+/// the main diagonal), coordinates at full precision as Gmsh writes them. Marker
+/// "wall" is the face z = 0, "farfield" the other five; each boundary square is split
+/// along the diagonal from its lowest to its highest corner, as Kuhn's split does.
+/// `extra` tetrahedra (positively ordered, away from the cube) are appended as
+/// separate cells with their four faces in "farfield".
+inline std::string generated_cube_mesh(int n, const std::vector<std::array<aero::Vec3, 4>>& extra = {}) {
+    const int m = n + 1;
+    auto id = [m](int i, int j, int k) { return static_cast<std::uint32_t>((k * m + j) * m + i); };
+    const std::size_t cubeCells = static_cast<std::size_t>(6 * n * n * n);
+    const std::size_t cubeNodes = static_cast<std::size_t>(m * m * m);
+    std::string text = "NDIME= 3\nNELEM= " + std::to_string(cubeCells + extra.size()) + "\n";
+    text.reserve(cubeCells * 36 + cubeNodes * 64);
+    const int axes[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+    std::size_t cell = 0;
+    for (int k = 0; k < n; ++k)
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i)
+                for (const auto& order : axes) {
+                    int corner[3] = {i, j, k};
+                    std::uint32_t nodes[4];
+                    nodes[0] = id(corner[0], corner[1], corner[2]);
+                    for (int step = 0; step < 3; ++step) {
+                        ++corner[order[step]];
+                        nodes[step + 1] = id(corner[0], corner[1], corner[2]);
+                    }
+                    // Odd permutations of the axes give left-handed tetrahedra.
+                    const bool odd = order[0] == 0 ? order[1] == 2 : (order[0] == 1 ? order[1] == 0 : order[1] == 1);
+                    if (odd) std::swap(nodes[1], nodes[2]);
+                    text += "10 " + std::to_string(nodes[0]) + " " + std::to_string(nodes[1]) + " " +
+                            std::to_string(nodes[2]) + " " + std::to_string(nodes[3]) + " " +
+                            std::to_string(cell++) + "\n";
+                }
+    std::string farfield;
+    std::size_t farfieldFaces = 0;
+    for (std::size_t e = 0; e < extra.size(); ++e) {
+        const std::size_t b = cubeNodes + 4 * e;
+        auto node = [b](std::size_t local) { return std::to_string(b + local); };
+        text += "10 " + node(0) + " " + node(1) + " " + node(2) + " " + node(3) + "\n";
+        farfield += "5 " + node(0) + " " + node(2) + " " + node(1) + "\n5 " + node(0) + " " + node(1) + " " +
+                    node(3) + "\n5 " + node(1) + " " + node(2) + " " + node(3) + "\n5 " + node(0) + " " +
+                    node(3) + " " + node(2) + "\n";
+        farfieldFaces += 4;
+    }
+    text += "NPOIN= " + std::to_string(cubeNodes + 4 * extra.size()) + "\n";
+    const double h = 1.0 / m;
+    for (int k = 0; k < m; ++k)
+        for (int j = 0; j < m; ++j)
+            for (int i = 0; i < m; ++i) {
+                text += aero::format_number(i * h) + " " + aero::format_number(j * h) + " " +
+                        aero::format_number(k * h) + " " + std::to_string(id(i, j, k)) + "\n";
+            }
+    for (const auto& tet : extra) {
+        for (const aero::Vec3& p : tet) {
+            text += aero::format_number(p.x) + " " + aero::format_number(p.y) + " " + aero::format_number(p.z) + "\n";
+        }
+    }
+    std::string wall;
+    std::size_t wallFaces = 0;
+    for (int axis = 0; axis < 3; ++axis) {
+        const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        for (const int level : {0, n}) {
+            for (int a = 0; a < n; ++a)
+                for (int b = 0; b < n; ++b) {
+                    auto node = [&](int du, int dv) {
+                        int c[3];
+                        c[axis] = level;
+                        c[u] = a + du;
+                        c[v] = b + dv;
+                        return std::to_string(id(c[0], c[1], c[2]));
+                    };
+                    const std::string lines = "5 " + node(0, 0) + " " + node(1, 0) + " " + node(1, 1) + "\n5 " +
+                                              node(0, 0) + " " + node(0, 1) + " " + node(1, 1) + "\n";
+                    if (axis == 2 && level == 0) {
+                        wall += lines;
+                        wallFaces += 2;
+                    } else {
+                        farfield += lines;
+                        farfieldFaces += 2;
+                    }
+                }
+        }
+    }
+    text += "NMARK= 2\nMARKER_TAG= wall\nMARKER_ELEMS= " + std::to_string(wallFaces) + "\n" + wall;
+    text += "MARKER_TAG= farfield\nMARKER_ELEMS= " + std::to_string(farfieldFaces) + "\n" + farfield;
+    return text;
+}
+
+/// A tetrahedron of radius ratio 0.0440 (apex 0.08 above the base), shifted along x.
+inline std::array<aero::Vec3, 4> poor_tetrahedron(double x) {
+    return {aero::Vec3{x, 0, 0}, aero::Vec3{x + 1, 0, 0}, aero::Vec3{x, 1, 0}, aero::Vec3{x + 0.3, 0.3, 0.08}};
 }
 
 // --------------------------------------------------------------- test meshes

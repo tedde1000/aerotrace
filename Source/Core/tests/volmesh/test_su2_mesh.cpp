@@ -100,6 +100,15 @@ TEST_CASE("su2 mesh: comments, blank lines, spaces around '=', CRLF and NPOIN be
     CHECK(mesh.markers[0].faces.size() == 4);
 }
 
+TEST_CASE("su2 mesh: a pyramid has five nodes") {
+    const char* text = "NDIME= 3\nNELEM= 1\n14 0 1 2 3 4\nNPOIN= 5\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n0.5 0.5 0.7\nNMARK= 0\n";
+    const Su2Mesh mesh = parse_su2_mesh(text, "test.su2");
+    REQUIRE(mesh.cell_count() == 1);
+    CHECK(mesh.cells.types[0] == kVtkPyramid);
+    CHECK(mesh.cells.node_count(0) == 5);
+    CHECK(mesh.cells.element_nodes(0)[4] == 4);
+}
+
 TEST_CASE("su2 mesh: the empty mesh Gmsh writes after a failure is valid input") {
     const Su2Mesh mesh = parse_su2_mesh(kEmptyMesh, "test.su2");
     CHECK(mesh.dimension == 3);
@@ -260,6 +269,38 @@ TEST_CASE("su2 mesh: malformed files name the line and what was expected") {
         CHECK(contains(format_error(tet_mesh_with_point_line("0x1p3 0 1"), 8),
                        "expected a coordinate (a number), found '0x1p3'"));
     }
+    SUBCASE("dimension 1") {
+        CHECK(contains(format_error("NDIME= 1\n", 1), "NDIME= must be 2 or 3, found '1'"));
+    }
+    SUBCASE("no NELEM section") {
+        CHECK(contains(format_error("NDIME= 3\nNPOIN= 0\nNMARK= 0\n", 3), "the file ends without an NELEM= section"));
+    }
+    SUBCASE("no NPOIN section") {
+        CHECK(contains(format_error("NDIME= 3\nNELEM= 0\nNMARK= 0\n", 3), "the file ends without an NPOIN= section"));
+    }
+    SUBCASE("an element type that is not a number") {
+        CHECK(contains(format_error(tet_mesh_with_cell("tet 0 1 2 3"), 3),
+                       "expected an element type (a whole number), found 'tet'"));
+    }
+    SUBCASE("node index too large for AeroCore") {
+        CHECK(contains(format_error(tet_mesh_with_cell("10 0 1 2 4294967295"), 3), "node index '4294967295' is too large"));
+    }
+    SUBCASE("MARKER_TAG without a name") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + "NMARK= 1\nMARKER_TAG=\nMARKER_ELEMS= 0\n";
+        CHECK(contains(format_error(text, 10), "MARKER_TAG= has no marker name"));
+    }
+    SUBCASE("another line where MARKER_TAG belongs") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + "NMARK= 1\nFOO= x\n";
+        CHECK(contains(format_error(text, 10), "expected MARKER_TAG= for marker 1 of 1, found 'FOO= x'"));
+    }
+    SUBCASE("the file ends before MARKER_ELEMS") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + "NMARK= 1\nMARKER_TAG= wall\n";
+        CHECK(contains(format_error(text, 10), "the file ends before MARKER_ELEMS= of marker 'wall'"));
+    }
+    SUBCASE("MARKER_TAG before NMARK") {
+        const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + "MARKER_TAG= wall\n";
+        CHECK(contains(format_error(text, 9), "MARKER_TAG= comes before NMARK="));
+    }
     SUBCASE("a keyword AeroCore does not read") {
         const std::string text = std::string(kTetHeader) + "10 0 1 2 3\n" + kTetPoints + kNoMarkers + "FFD_NBOX= 0\n";
         CHECK(contains(format_error(text, 10), "unsupported keyword 'FFD_NBOX='"));
@@ -271,79 +312,6 @@ TEST_CASE("su2 mesh: an absurd count is refused as unsupported, not allocated") 
     CHECK(code == AERO_ERR_UNSUPPORTED);
     CHECK(contains(message, "line 2"));
 }
-
-namespace {
-
-/// The cube [0, n/(n+1)]^3 in n^3 sub-cubes of six tetrahedra each (Kuhn's split along
-/// the main diagonal), coordinates at full precision as Gmsh writes them. Marker
-/// "wall" is the face z = 0, "farfield" the other five; each boundary square is split
-/// along the diagonal from its lowest to its highest corner, as Kuhn's split does.
-std::string generated_cube_mesh(int n) {
-    const int m = n + 1;
-    auto id = [m](int i, int j, int k) { return static_cast<std::uint32_t>((k * m + j) * m + i); };
-    std::string text = "NDIME= 3\nNELEM= " + std::to_string(6 * n * n * n) + "\n";
-    text.reserve(static_cast<std::size_t>(n) * n * n * 6 * 36 + static_cast<std::size_t>(m) * m * m * 64);
-    const int axes[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
-    std::size_t cell = 0;
-    for (int k = 0; k < n; ++k)
-        for (int j = 0; j < n; ++j)
-            for (int i = 0; i < n; ++i)
-                for (const auto& order : axes) {
-                    int corner[3] = {i, j, k};
-                    std::uint32_t nodes[4];
-                    nodes[0] = id(corner[0], corner[1], corner[2]);
-                    for (int step = 0; step < 3; ++step) {
-                        ++corner[order[step]];
-                        nodes[step + 1] = id(corner[0], corner[1], corner[2]);
-                    }
-                    // Odd permutations of the axes give left-handed tetrahedra.
-                    const bool odd = order[0] == 0 ? order[1] == 2 : (order[0] == 1 ? order[1] == 0 : order[1] == 1);
-                    if (odd) std::swap(nodes[1], nodes[2]);
-                    text += "10 " + std::to_string(nodes[0]) + " " + std::to_string(nodes[1]) + " " +
-                            std::to_string(nodes[2]) + " " + std::to_string(nodes[3]) + " " +
-                            std::to_string(cell++) + "\n";
-                }
-    text += "NPOIN= " + std::to_string(m * m * m) + "\n";
-    const double h = 1.0 / m;
-    for (int k = 0; k < m; ++k)
-        for (int j = 0; j < m; ++j)
-            for (int i = 0; i < m; ++i) {
-                text += format_number(i * h) + " " + format_number(j * h) + " " + format_number(k * h) + " " +
-                        std::to_string(id(i, j, k)) + "\n";
-            }
-    // Boundary squares: (fixed axis, value) and the two in-plane axes.
-    std::string wall, farfield;
-    std::size_t wallFaces = 0, farfieldFaces = 0;
-    for (int axis = 0; axis < 3; ++axis) {
-        const int u = (axis + 1) % 3, v = (axis + 2) % 3;
-        for (const int level : {0, n}) {
-            for (int a = 0; a < n; ++a)
-                for (int b = 0; b < n; ++b) {
-                    auto node = [&](int du, int dv) {
-                        int c[3];
-                        c[axis] = level;
-                        c[u] = a + du;
-                        c[v] = b + dv;
-                        return std::to_string(id(c[0], c[1], c[2]));
-                    };
-                    const std::string lines = "5 " + node(0, 0) + " " + node(1, 0) + " " + node(1, 1) + "\n5 " +
-                                              node(0, 0) + " " + node(0, 1) + " " + node(1, 1) + "\n";
-                    if (axis == 2 && level == 0) {
-                        wall += lines;
-                        wallFaces += 2;
-                    } else {
-                        farfield += lines;
-                        farfieldFaces += 2;
-                    }
-                }
-        }
-    }
-    text += "NMARK= 2\nMARKER_TAG= wall\nMARKER_ELEMS= " + std::to_string(wallFaces) + "\n" + wall;
-    text += "MARKER_TAG= farfield\nMARKER_ELEMS= " + std::to_string(farfieldFaces) + "\n" + farfield;
-    return text;
-}
-
-} // namespace
 
 TEST_CASE("su2 mesh: a 196,608-tetrahedron file of about 9 MB reads in well under a second") {
     constexpr int n = 32;
