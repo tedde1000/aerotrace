@@ -158,3 +158,31 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - `NEXT_SESSION.md` section 7: the `volmesh` module next, in a fresh session.
+
+## Session 7 — 2026-11-12, 08:55–10:00 CET (Opus 5.5, max effort; advisor Fable from 09:40)
+
+### Work completed
+- Usage gate passed (5-hour window 13 %, weekly 76 %). Baseline: `Scripts/build-core.sh` 100 % of 5 suites.
+- Queue task 2, the `volmesh` module, implemented directly from the `VOLMESH` specification:
+  `src/volmesh/` (su2_mesh, mesh_topology, quality, mesh_report, mesh_render), `src/api/api_volmesh.cpp`.
+  Expected values for `tiny.su2` from an independent Python computation (`tests/volmesh/reference_values.py`).
+  C glue smoke-tested through `libAeroCore.dylib` with `ctypes` under `/usr/bin/python3`. Commit `83f84ed`.
+- Real meshes run through the report (copies on the internal disk): the leaky mesh is unusable, the
+  tracer mesh acceptable (-0.23 % wall volume), a 220k-prism boundary-layer mesh has 0 inverted cells,
+  the 2D mesh fails only on its marker name `airfoil`.
+- Review by two agents (specification + mutation testing; correctness hunt), then three fix tiers:
+  `b075ec6` (UTF-8-safe issue messages, SU2-safe marker names, duplicate marker faces, hex floats,
+  exact reserve, slice normal scaling), `c39def6` (tests for all 22 surviving mutants), `b22dbef`
+  (files SU2 would misread are flagged). Final: 32 cases, 15,524 assertions; full build 100 % of 6 suites.
+
+### Important discoveries
+- The wall-volume leak check works only with faces oriented by their cells: the leaky mesh's wall
+  faces, summed in file orientation, enclose 0.32587 (0.24 % off), but all 24,187 lie between two cells.
+- The specification's 2 % leak tolerance flags the correct coarse tiny mesh (-2.49 %).
+- SU2's mesh reader finds keywords as `NAME=` and cuts them off by length, reads block lines without
+  skipping any, and deletes spaces from marker names (`CSU2ASCIIMeshReaderBase.cpp` 84-440): the
+  specification's leniency (spaces around `=`, comment lines anywhere) produces files SU2 misreads.
+- `/advisor Fable 5.2` is refused; `/advisor fable` works.
+
+### Remaining work
+- `NEXT_SESSION.md` section 7: `domain` + `meshing` next, in a fresh session; volmesh questions in section 4.

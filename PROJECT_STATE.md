@@ -1,11 +1,11 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 04:45 CET (session 6)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 10:00 CET (session 7)._
 
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(5 of 10 modules: common, physics, model, render, solver).** No application (Swift) code exists yet.
+(6 of 10 modules: common, physics, model, render, solver, volmesh).** No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
 
@@ -81,12 +81,19 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   parts and dimensional values, C glue `aero_solver_prepare/_history_json/_status_json/_forces_json`.
   40 doctest cases (3888 assertions) against the real tiny SU2 run, reviewed by a four-lens
   workflow and corrected. Report and deviations: `Documentation/reports/core-solver.md`.
+- Module `volmesh` (session 7, 2026-11-12): SU2 mesh reader (8.8 MB / 196k tetrahedra in 0.05 s,
+  every malformed line reported with its number, lines SU2 would misread flagged), cell quality
+  (radius ratio; Verdict-normalised scaled Jacobian), inverted cells per SU2's conventions, the mesh
+  report and verdict, boundary and crinkle-cut slice render meshes, C glue `aero_meshing_report_json`,
+  `aero_volume_mesh_*`. 32 doctest cases (15,524 assertions); checked on four large real Gmsh meshes
+  (the leaky mesh is unusable, the tracer mesh acceptable, 220k prisms with 0 inverted). Reviewed by
+  two agents and corrected. Report: `Documentation/reports/core-volmesh.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Next in the queue: the `volmesh` module (`NEXT_SESSION.md` section 7).
+None running. Next in the queue: the `domain` + `meshing` modules (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
@@ -99,6 +106,9 @@ None running. Next in the queue: the `volmesh` module (`NEXT_SESSION.md` section
   follow SU2's residual measure, coefficient window judged only when filled); SU2's incompressible
   sideslip angle is `atan(Vy/Vx)`, which differs from the case's convention when both angles are
   non-zero (the forces JSON says so); `stalled` is undefined.
+- Volmesh questions for the lead (`Documentation/reports/core-volmesh.md`): the 2 % leak tolerance
+  flags a correct coarse mesh (tiny: -2.49 %; real leak: -100 %); the 2D recipe names its wall
+  `airfoil`; the specification's parser leniency contradicts SU2's reader (now flagged).
 - Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
   is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
   `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
@@ -113,12 +123,12 @@ None running. Next in the queue: the `volmesh` module (`NEXT_SESSION.md` section
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 5 test suites pass (2026-11-12 04:00). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 6 test suites pass (2026-11-12 09:55). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- Core unit tests: 5/5 suites (common, physics, model, render, solver).
+- Core unit tests: 6/6 suites (common, physics, model, render, volmesh, solver).
 - End-to-end by hand: wing STL → Gmsh → SU2 → `flow.vtu`, `surface_flow.vtu`, forces.
 
 ## Immediate next actions

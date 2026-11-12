@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-12 04:45 CET (session 6: solver module, reviewed)._
+_Rewritten at every checkpoint. Last update: 2026-11-12 10:00 CET (session 7: volmesh module, reviewed)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -18,9 +18,13 @@ Development runs on Claude Pro. Measured:
 - A session here starts at about 150k tokens before any work (plugins, connectors, skills), and
   resuming a long conversation after a limit reset is costly. **Keep sessions short and start fresh
   ones**; the documents in this repository carry the context.
-- Weekly allowance on 2026-11-12 04:00 CET: all models 69 %, Fable 85 % (resets 2026-11-16 20:00 CET).
+- Weekly allowance on 2026-11-12 10:00 CET: all models 84 %, Fable 85 % (resets 2026-11-16 20:00 CET).
+  At this rate only one more module fits before the reset; do it without a review, or wait.
+- volmesh (session 7): implementation 27 % of a 5-hour window; a two-agent review (about 40 tool
+  calls each) 23 %; fixes and handover about 15 %.
 - The user's chosen setup: Opus 5.5, max effort, Ultracode on, Fable 5.2 as advisor. The user
-  switches the advisor on with `/advisor` (a session cannot; inside pasted text it is not run).
+  switches the advisor on with `/advisor fable` (`/advisor Fable 5.2` is refused; a session cannot
+  do it; inside pasted text it is not run).
 
 Rules that follow:
 1. Call the usage tool before launching anything. Never run more than one or two agents at once
@@ -39,25 +43,26 @@ Rules that follow:
 - Proven by hand: wing STL → Gmsh → SU2 → `.vtu` + forces. Mesh study in
   `Documentation/VALIDATION.md` (lift converged to ~3 %, drag not converged).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
-  `model`, `render` and **`solver`** (session 6) with their C glue and tests; interface header for
+  `model`, `render`, `solver` (session 6) and **`volmesh`** (session 7) with their C glue and tests; interface header for
   geometry (`src/geometry/trimesh.hpp`); job-spec helper (`src/model/tools.hpp`).
 - Real solver output for unit tests: `Source/Core/tests/data/su2-tiny/` and the solver module's
   own fixtures in `Source/Core/tests/data/solver/`.
 - Complete written specifications for the remaining modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. Modules `geometry`, `domain`, `meshing`, `volmesh`, `results` and the CLI do
-not exist yet.
+No Swift code exists. Modules `geometry`, `domain`, `meshing`, `results` and the CLI do not exist yet.
 
 ## 2. Most recently done
 
-Session 6: the `solver` module (SU2 configuration, run preparation, history, status, forces,
-`aero_solver_*` glue), its tests against the real tiny SU2 run, and an adversarial review.
-Details, deviations from the specification and open questions: `Documentation/reports/core-solver.md`.
+Session 7: the `volmesh` module (SU2 mesh reader, quality, mesh report and verdict, boundary and
+slice render meshes, `aero_meshing_report_json` / `aero_volume_mesh_*` glue), tested against the
+real tiny mesh with independent Python values and on four large real Gmsh meshes, reviewed by two
+agents and corrected. Details, deviations and questions: `Documentation/reports/core-volmesh.md`.
+Session 6: the `solver` module (`Documentation/reports/core-solver.md`).
 
 ## 3. What currently works
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 5
+cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 6
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
 - SU2: only against files on the internal disk (see 4.1). Copy the binary and the case to the
@@ -91,6 +96,11 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    incompressible sideslip angle is `atan(Vy/Vx)`, not the case's convention (drag and side
    force axes differ when both angles are non-zero); the `stalled` state in `aerocore.h` has no
    definition; status judges with the caller's iteration limit, not the run's snapshot.
+8. Questions for the lead from the volmesh module (`Documentation/reports/core-volmesh.md`): the 2 %
+   leak tolerance calls the correct coarse tiny mesh leaky (-2.49 %; real leak -100 %, so 10 % would
+   do); `naca0012_2d.geo` names its wall `airfoil` but the report requires `wall` (decide before the
+   meshing module fixes marker names); drop the specification's parser leniency, which SU2 does not
+   share (such files are now flagged unusable).
 
 ## 5. Most relevant files
 
@@ -114,11 +124,12 @@ Scripts/build-core.sh
 
 ## 7. Exact next task
 
-1. **`volmesh` module** (queue task 2 in `OPUS_GUIDE.md`, estimate 25–30 % of a 5-hour window, more
-   with an Ultracode review). Specification: the `VOLMESH` constant in
-   `Scripts/workflows/core-modules.workflow.js`. Test against the real Gmsh mesh
-   `Source/Core/tests/data/su2-tiny/tiny.su2`. Start a fresh session for it.
-2. Then `domain` + `meshing`, `geometry`, integration (link everything and drive the real chain
+1. **`domain` + `meshing` modules** (queue task 3 in `OPUS_GUIDE.md`, estimate 30–35 % of a 5-hour
+   window, more with a review). Specification: the `MESHING` constant in
+   `Scripts/workflows/core-modules.workflow.js`. They write the inputs `volmesh` checks:
+   `mesh-inputs.json` with `surface.enclosedVolume`, markers `wall` and `farfield`. Start a fresh
+   session for it (session 7 ended at about 500k tokens).
+2. Then `geometry`, integration (link everything and drive the real chain
    through the C API from a `ctypes` script under `/usr/bin/python3`), `results`, CLI, Swift app.
 
 ## 8. Decisions and lessons that must not be lost
