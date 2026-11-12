@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 04:10 CET (session 6)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 04:45 CET (session 6)._
 
 ## Stage
 
@@ -79,8 +79,8 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   link, case snapshot, run inputs), `history.csv` parsing for live plots, the run verdict
   (`notStarted|running|converged|diverged|maxIterations|failed`), forces with pressure/friction
   parts and dimensional values, C glue `aero_solver_prepare/_history_json/_status_json/_forces_json`.
-  35 doctest cases against the real tiny SU2 run. Report and deviations:
-  `Documentation/reports/core-solver.md`.
+  40 doctest cases (3888 assertions) against the real tiny SU2 run, reviewed by a four-lens
+  workflow and corrected. Report and deviations: `Documentation/reports/core-solver.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
@@ -95,10 +95,10 @@ None running. Next in the queue: the `volmesh` module (`NEXT_SESSION.md` section
 - `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
-- Solver verdicts need a decision from the lead (`Documentation/reports/core-solver.md`): the
-  residual drop is measured from the first residual (spec) while SU2 measures from the maximum,
-  and SU2's incompressible sideslip angle is `atan(Vy/Vx)`, which differs from the case's
-  convention when both angles are non-zero (the forces JSON says so).
+- Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts
+  follow SU2's residual measure, coefficient window judged only when filled); SU2's incompressible
+  sideslip angle is `atan(Vy/Vx)`, which differs from the case's convention when both angles are
+  non-zero (the forces JSON says so); `stalled` is undefined.
 - Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
   is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
   `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).

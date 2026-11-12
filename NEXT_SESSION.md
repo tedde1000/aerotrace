@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-12 04:10 CET (session 6: solver module)._
+_Rewritten at every checkpoint. Last update: 2026-11-12 04:45 CET (session 6: solver module, reviewed)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -33,7 +33,7 @@ Rules that follow:
 ## 1. What AEROTRACE currently contains
 
 - Workspace + git repository on the T7 (`develop`), recovery documents, architecture,
-  decisions (D-001…D-014), roadmap, validation record.
+  decisions (D-001…D-015), roadmap, validation record.
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
   SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - Proven by hand: wing STL → Gmsh → SU2 → `.vtu` + forces. Mesh study in
@@ -87,9 +87,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    libraries reach `libAeroCore.dylib` both directly and through dependencies). Present since
    session 1; harmless; fix in `CMakeLists.txt` when convenient.
 7. Questions for the lead from the solver module (`Documentation/reports/core-solver.md`):
-   residual drop measured from the first value (spec) while SU2 measures from the maximum;
-   SU2's incompressible sideslip angle is `atan(Vy/Vx)`, not the case's convention; the
-   `stalled` state in `aerocore.h` has no definition.
+   confirm or revert D-015 (solver verdicts now follow SU2's residual measure); SU2's
+   incompressible sideslip angle is `atan(Vy/Vx)`, not the case's convention (drag and side
+   force axes differ when both angles are non-zero); the `stalled` state in `aerocore.h` has no
+   definition; status judges with the caller's iteration limit, not the run's snapshot.
 
 ## 5. Most relevant files
 

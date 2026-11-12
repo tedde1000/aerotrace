@@ -138,9 +138,14 @@ Chronological record of development sessions. Newest entry last.
 - Task 1 of the queue, the `solver` module, implemented directly from the `SOLVER` specification:
   `src/solver/` (su2_config, run, history, status, forces), `src/api/api_solver.cpp`, 35 doctest cases
   against the real tiny SU2 run; full build 100 % of 5 suites. Report: `Documentation/reports/core-solver.md`.
-- Commits: `b393af0` (module, checkpoint before the review), `31ce7d3` (tests from the review).
+- Commits: `b393af0` (module, checkpoint before the review), `31ce7d3` (tests from the review),
+  `52235cc` (fixes from the review), `fcf5d84` (D-015, report).
 - Ultracode review workflow, four lenses. The first run hit the 5-hour limit after 18 minutes; only
-  the tests lens reported (10 test gaps, all closed). The other three lenses were rerun time-boxed.
+  the tests lens reported (10 test gaps, all closed). The other three lenses, rerun time-boxed,
+  found 16 problems, all fixed. The main one, found by all three: verdicts used the specification's
+  residual measure (first minus latest) and a coefficient window reaching into the start-up
+  transient, so both real runs were labelled NOT converged although SU2 met its stop criterion.
+  New decision D-015. Solver suite now 40 cases, 3888 assertions; full build 100 % of 5 suites.
 
 ### Important discoveries
 - `graphify query` fails with `EPERM` reading `graphify-out/graph.json`: the graph cannot be used
