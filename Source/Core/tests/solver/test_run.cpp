@@ -47,7 +47,7 @@ TEST_CASE("prepare_run writes the configuration, the snapshots and links the mes
     CHECK(inputs["engine"] == "su2");
     CHECK(inputs["mesh"] == absolute_path(mesh));
     CHECK(inputs["meshInRunDirectory"] == "symbolicLink");
-    CHECK(inputs["previousOutputsRemoved"].empty());
+    CHECK(inputs.at("previousOutputsRemoved").empty());
     CHECK(inputs["flow"].dump() == flow_state_to_json(value, flow_state(value)).dump());
     CHECK(inputs["flow"]["speed"] == doctest::Approx(30.0));
 }
@@ -61,6 +61,9 @@ TEST_CASE("preparing again relinks the mesh and removes the outputs of the earli
     write_file(join_path(runDir, "history.csv"), "\"Inner_Iter\"\n0\n");
     write_file(join_path(runDir, "solver.log"), "old log\n");
     write_file(join_path(runDir, "forces_breakdown.dat"), "old forces\n");
+    write_file(join_path(runDir, "flow.vtu"), "old volume\n");
+    write_file(join_path(runDir, "surface_flow.vtu"), "old surface\n");
+    write_file(join_path(runDir, "restart_flow.dat"), "old restart\n");
 
     prepare_run(tracer_case(), second, runDir);
 
@@ -68,9 +71,30 @@ TEST_CASE("preparing again relinks the mesh and removes the outputs of the earli
     CHECK_FALSE(file_exists(join_path(runDir, "history.csv")));
     CHECK_FALSE(file_exists(join_path(runDir, "solver.log")));
     CHECK_FALSE(file_exists(join_path(runDir, "forces_breakdown.dat")));
+    CHECK_FALSE(file_exists(join_path(runDir, "flow.vtu")));
+    CHECK_FALSE(file_exists(join_path(runDir, "surface_flow.vtu")));
+    CHECK_FALSE(file_exists(join_path(runDir, "restart_flow.dat")));
     const json inputs = read_json(join_path(runDir, "run-inputs.json"));
-    CHECK(inputs["previousOutputsRemoved"] == json::array({"solver.log", "history.csv", "forces_breakdown.dat"}));
+    CHECK(inputs.at("previousOutputsRemoved") == json::array({"solver.log", "history.csv", "forces_breakdown.dat",
+                                                              "flow.vtu", "surface_flow.vtu", "restart_flow.dat"}));
     CHECK(inputs["mesh"] == absolute_path(second));
+}
+
+TEST_CASE("a relative mesh path is linked by its absolute path") {
+    const std::string root = fresh_dir("solver-prepare-relative");
+    make_mesh(join_path(root, "meshes/relative mesh.su2"), "relative\n");
+    std::error_code error;
+    const fs::path previous = fs::current_path(error);
+    fs::current_path(fs::u8path(root));
+    prepare_run(tracer_case(), "meshes/relative mesh.su2", "run");
+    fs::current_path(error ? fs::u8path(test_tmp_dir()) : previous);
+
+    const std::string runDir = join_path(root, "run");
+    const json inputs = read_json(join_path(runDir, "run-inputs.json"));
+    const fs::path recorded = fs::u8path(inputs.at("mesh").get<std::string>());
+    CHECK(recorded.is_absolute());  // spelled via the canonical working directory (/private/var/...)
+    CHECK(fs::equivalent(recorded, fs::u8path(join_path(root, "meshes/relative mesh.su2"))));
+    CHECK(read_file(join_path(runDir, "mesh.su2")) == "relative\n");
 }
 
 TEST_CASE("a mesh already in the run directory under the fixed name is used as it is") {

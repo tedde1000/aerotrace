@@ -86,10 +86,10 @@ TEST_CASE("history JSON from a given row on") {
     CHECK(tail["series"]["cl"] == json::array({0.3895449311, 0.3895449394}));
     CHECK(tail["series"]["iteration"] == json::array({36, 37}));
 
-    CHECK(history_json(history, 38)["series"]["cl"].empty());
+    CHECK(history_json(history, 38).at("series").at("cl").empty());
     const json beyond = history_json(history, 1000);
     CHECK(beyond["from"] == 1000);
-    CHECK(beyond["series"]["cd"].empty());
+    CHECK(beyond.at("series").at("cd").empty());
 
     try {
         history_json(history, -1);
@@ -121,16 +121,16 @@ TEST_CASE("no history yet") {
     CHECK(none.columns.empty());
     const json empty = history_json(none, 0);
     CHECK(empty["rows"] == 0);
-    CHECK(empty["columns"].empty());
-    CHECK(empty["series"].empty());
-    CHECK(empty["series"].is_object());
+    CHECK(empty.at("columns").empty());
+    CHECK(empty.at("series").empty());
+    CHECK(empty.at("series").is_object());
 
     const std::string header = "\"Inner_Iter\",     \"rms[P]\"     ,       \"CL\"       ";
     CHECK(parse_history(header).columns.empty());  // the header itself is still being written
     const History headerOnly = parse_history(header + "\n");
     CHECK(headerOnly.rows == 0);
     CHECK(headerOnly.columns.size() == 3);
-    CHECK(history_json(headerOnly, 0)["series"]["cl"].empty());
+    CHECK(history_json(headerOnly, 0).at("series").at("cl").empty());
 
     try {
         read_history(join_path(runDir, "missing"));
@@ -168,8 +168,8 @@ TEST_CASE("non-finite values are kept and written as null; CRLF lines are read")
     CHECK(values(history, "rmsPressure")[0] == -3.0);
     CHECK(std::isnan(values(history, "rmsPressure")[1]));
     CHECK(std::isinf(values(history, "cl")[1]));
-    const json series = history_json(history, 0)["series"];
-    CHECK(series["rmsPressure"][1].is_null());
-    CHECK(series["cl"][1].is_null());
+    const json series = history_json(history, 0).at("series");
+    CHECK(series.at("rmsPressure").at(1).is_null());
+    CHECK(series.at("cl").at(1).is_null());
     CHECK(series["cl"][0] == 0.5);
 }

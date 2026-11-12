@@ -80,6 +80,19 @@ TEST_CASE("the real tiny run is converged by criteria its data meets") {
     CHECK(starts_with(status["message"].get<std::string>(), "The run converged"));
 }
 
+TEST_CASE("the coefficient criterion decides once the residual target is met") {
+    const std::string runDir = fresh_dir("solver-status-tiny-moving");
+    copy_tiny_run(runDir, {"history.csv", "solver.log"});
+    Case value = tracer_case();
+    value.solver.convergence.residualReduction = 3.0;  // met: 3.49 orders
+    const json status = run_status(value, runDir);      // default window 100: all 38 rows
+    CHECK(status.at("state") == "maxIterations");
+    CHECK(status.at("coefficientChange").at("window") == 38);
+    INFO(status.at("message"));
+    CHECK(contains(status.at("message"), "NOT converged"));
+    CHECK(contains(status.at("message"), "CL changed by 0.192 and CD by 0.182 over the last 38 iterations"));
+}
+
 TEST_CASE("diverging runs") {
     const std::string runDir = fresh_dir("solver-status-diverging");
 
@@ -91,8 +104,16 @@ TEST_CASE("diverging runs") {
     write_file(join_path(runDir, "history.csv"), synthetic_history({"-3", "-4", "nan"}, 0.3, 0.02));
     status = run_status(tracer_case(), runDir);
     CHECK(status["state"] == "diverged");
-    CHECK(status["residualDrop"].is_null());
+    CHECK(status.at("residualDrop").is_null());
     CHECK(contains(status["message"], "at iteration 2"));
+
+    // A non-finite coefficient with a falling residual is divergence too.
+    write_file(join_path(runDir, "history.csv"), "\"Inner_Iter\",\"rms[P]\",\"CD\",\"CL\"\n"
+                                                 "0, -1, 0.02, 0.3\n1, -3, 0.02, 0.3\n2, -5.5, 0.02, nan\n");
+    status = run_status(tracer_case(), runDir);
+    CHECK(status.at("state") == "diverged");
+    CHECK(status.at("coefficients").at("cl").is_null());
+    CHECK(contains(status.at("message"), "at iteration 2"));
 
     write_file(join_path(runDir, "history.csv"), synthetic_history(numbers({-3, -3.5}), 0.3, 0.02));
     write_file(join_path(runDir, "solver.log"), "Iterating...\n" + su2_error_block("SU2 has diverged (NaN detected)."));
@@ -139,8 +160,8 @@ TEST_CASE("nothing written yet, a failed start, a missing directory") {
     json status = run_status(tracer_case(), runDir);
     CHECK(status["state"] == "notStarted");
     CHECK(status["iterations"] == 0);
-    CHECK(status["residualDrop"].is_null());
-    CHECK(status["coefficients"]["cl"].is_null());
+    CHECK(status.at("residualDrop").is_null());
+    CHECK(status.at("coefficients").at("cl").is_null());
     CHECK(status["coefficientChange"]["window"] == 0);
     CHECK(status["finished"] == false);
 

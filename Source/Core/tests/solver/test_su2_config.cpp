@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cctype>
 #include <clocale>
 #include <cmath>
 #include <set>
@@ -165,6 +166,43 @@ TEST_CASE("numerics and convergence settings reach the configuration") {
     options = options_of(config_for(value));
     CHECK(options.at("CFL_ADAPT") == "YES");
     CHECK(options.at("CFL_ADAPT_PARAM") == "( 0.5, 1.2, 2, 80 )");
+
+    // Second order and the limiter are independent switches.
+    value.solver.numerics.secondOrder = true;
+    value.solver.numerics.limiter = "none";
+    options = options_of(config_for(value));
+    CHECK(options.at("MUSCL_FLOW") == "YES");
+    CHECK(options.at("SLOPE_LIMITER_FLOW") == "NONE");
+    CHECK(options.count("VENKAT_LIMITER_COEFF") == 0);
+
+    value.solver.numerics.secondOrder = false;
+    value.solver.numerics.limiter = "venkatakrishnan";
+    options = options_of(config_for(value));
+    CHECK(options.at("MUSCL_FLOW") == "NO");
+    CHECK(options.at("SLOPE_LIMITER_FLOW") == "VENKATAKRISHNAN");
+    CHECK(options.at("VENKAT_LIMITER_COEFF") == "0.05");
+}
+
+TEST_CASE("air properties come from the resolved fluid, not from defaults") {
+    Case value = tracer_case();
+    value.fluid.altitude = 3000.0;  // US Standard Atmosphere 1976 at 3000 m: 268.66 K, 0.90926 kg/m^3
+    auto options = options_of(config_for(value));
+    CHECK(number(options.at("INC_DENSITY_INIT")) == doctest::Approx(0.90926).epsilon(1e-4));
+    CHECK(number(options.at("INC_TEMPERATURE_INIT")) == doctest::Approx(268.66).epsilon(1e-4));
+    CHECK(number(options.at("MU_CONSTANT")) == doctest::Approx(1.6938e-5).epsilon(5e-4));  // Sutherland
+    const FlowState flow = flow_state(value);
+    CHECK(number(options.at("INC_DENSITY_INIT")) == flow.air.density);
+    CHECK(number(options.at("MU_CONSTANT")) == flow.air.dynamicViscosity);
+
+    value.fluid.mode = FluidMode::Manual;
+    value.fluid.temperature = 300.0;
+    value.fluid.density = 1.1;
+    value.fluid.pressure = 1.1 * 287.05287 * 300.0;  // consistent with the gas law
+    value.fluid.dynamicViscosity = 1.85e-5;
+    options = options_of(config_for(value));
+    CHECK(options.at("INC_DENSITY_INIT") == "1.1");
+    CHECK(options.at("INC_TEMPERATURE_INIT") == "300");
+    CHECK(number(options.at("MU_CONSTANT")) == 1.85e-5);
 }
 
 TEST_CASE("every generated option name exists in SU2 8.6.0") {
@@ -209,6 +247,15 @@ TEST_CASE("numbers are written with a decimal point whatever the process locale"
     CHECK(options.at("REF_AREA") == "0.75");
     CHECK(options.at("REF_ORIGIN_MOMENT_X") == "0.125");
     CHECK(options.at("REF_ORIGIN_MOMENT_Y") == "-0.5");
+    CHECK(options.at("REF_ORIGIN_MOMENT_Z") == "0.0625");
+    CHECK(options.at("CFL_ADAPT_PARAM") == "( 0.5, 1.2, 5, 200 )");
+    // SU2 lists separate items with ", ": a comma between two digits is a decimal comma.
+    for (std::size_t i = 1; i + 1 < text.size(); ++i) {
+        const bool decimalComma = text[i] == ',' && std::isdigit(static_cast<unsigned char>(text[i - 1])) &&
+                                  std::isdigit(static_cast<unsigned char>(text[i + 1]));
+        INFO("near: " << text.substr(i > 20 ? i - 20 : 0, 40));
+        CHECK_FALSE(decimalComma);
+    }
     for (const auto& option : options) {
         const std::string& name = option.first;
         const std::string& optionValue = option.second;
