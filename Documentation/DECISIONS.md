@@ -206,3 +206,20 @@ unphysical pressure drag on a 195k-cell mesh, and both changed strongly on a coa
 **Decision.** Every result carries its mesh preset and convergence state; inviscid and
 draft-mesh drag is presented as "not reliable", and a mesh-refinement comparison is part of
 the validation programme before any accuracy claim is made.
+
+## D-015 — Solver verdicts use SU2's own residual measure
+*2026-11-12 · Accepted (session 6, after review); changes the `SOLVER` specification's status rules*
+
+**Finding.** The specification measured the residual drop as first minus latest `rms[P]` and
+judged CL/CD over min(coefficientWindow, rows) iterations. SU2 measures its relative residual
+from the largest residual it has recorded and stops on that measure (`CONV_RESIDUAL_MINVAL`,
+`COutput.cpp` 1918–1922), and inviscid runs stop after about 40 iterations, so the window also
+reached back into the start-up transient. Both real runs, including the validated tracer
+(40 iterations, CL 0.305), were labelled NOT converged although SU2 had met the criterion the
+core itself configured.
+
+**Decision.** `residualDrop` is −`relrms[P]` of the last history row (first minus latest only
+when that column is missing). The CL/CD criterion is judged only once the run has at least
+max(coefficientWindow, 10) iterations; before that the verdict rests on the residual, and the
+message says the coefficients were not judged and gives their change over the last 10
+iterations. The status JSON reports `coefficientChange.judged`.
