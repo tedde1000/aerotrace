@@ -1,0 +1,219 @@
+// Loading geometry files through VTK's readers, then welding.
+
+#include <cmath>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include <vtkAlgorithm.h>
+#include <vtkCellArray.h>
+#include <vtkCellArrayIterator.h>
+#include <vtkCommand.h>
+#include <vtkCompositeDataIterator.h>
+#include <vtkGLTFReader.h>
+#include <vtkMultiBlockDataSet.h>
+#include <vtkNew.h>
+#include <vtkOBJReader.h>
+#include <vtkPLYReader.h>
+#include <vtkPolyData.h>
+#include <vtkSTLReader.h>
+#include <vtkSmartPointer.h>
+#include <vtkTriangleFilter.h>
+
+#include "common/error.hpp"
+#include "common/files.hpp"
+#include "common/text.hpp"
+#include "geometry/surface_topology.hpp"
+#include "geometry/trimesh.hpp"
+#include "geometry/weld.hpp"
+
+namespace aero {
+
+namespace {
+
+const char* const kSupportedFormats =
+    "Supported formats: STL (.stl), OBJ (.obj), PLY (.ply) and glTF (.gltf, .glb).";
+
+bool is_supported(const std::string& format) {
+    return format == "stl" || format == "obj" || format == "ply" || format == "gltf" || format == "glb";
+}
+
+std::string format_label(const std::string& format) {
+    if (format == "gltf") return "glTF";
+    if (format == "glb") return "GLB";
+    std::string label = format;
+    for (char& c : label) c = static_cast<char>(c - 'a' + 'A');
+    return label;
+}
+
+/// Collects the errors a VTK object would otherwise print to the console. A VTK
+/// message reads "<file>, line <n>\n<Class> (<address>): <text>"; only the text is kept.
+class VtkErrors : public vtkCommand {
+public:
+    static VtkErrors* New() { return new VtkErrors; }
+
+    void Execute(vtkObject*, unsigned long event, void* callData) override {
+        if (event != vtkCommand::ErrorEvent || callData == nullptr) return;
+        std::string text = static_cast<const char*>(callData);
+        const std::size_t start = text.find("): ");
+        if (start != std::string::npos) text.erase(0, start + 3);
+        text = std::string(trim(text));
+        if (text.empty()) return;
+        if (!messages.empty()) messages += " ";
+        messages += text;
+    }
+
+    /// Warnings are silenced as well: they describe parts the core does not use
+    /// (materials, textures, animations).
+    void watch(vtkObject* object) {
+        object->AddObserver(vtkCommand::ErrorEvent, this);
+        object->AddObserver(vtkCommand::WarningEvent, this);
+    }
+
+    std::string messages;
+};
+
+/// Triangles as read: raw point indices, before welding.
+struct RawSurface {
+    std::vector<double> points;
+    std::vector<std::size_t> triangles;
+};
+
+void append_surface(vtkPolyData* data, RawSurface& raw, VtkErrors* errors) {
+    if (data == nullptr || data->GetNumberOfPoints() == 0) return;
+    vtkNew<vtkTriangleFilter> filter;
+    errors->watch(filter);
+    filter->SetInputData(data);
+    filter->PassVertsOff();
+    filter->PassLinesOff();
+    filter->Update();
+    vtkSmartPointer<vtkPolyData> triangles = filter->GetOutput();
+
+    const std::size_t offset = raw.points.size() / 3;
+    const vtkIdType pointCount = triangles->GetNumberOfPoints();
+    for (vtkIdType i = 0; i < pointCount; ++i) {
+        double p[3];
+        triangles->GetPoint(i, p);
+        raw.points.insert(raw.points.end(), p, p + 3);
+    }
+    auto cell = vtk::TakeSmartPointer(triangles->GetPolys()->NewIterator());
+    for (cell->GoToFirstCell(); !cell->IsDoneWithTraversal(); cell->GoToNextCell()) {
+        vtkIdType count = 0;
+        const vtkIdType* ids = nullptr;
+        cell->GetCurrentCell(count, ids);
+        if (count != 3) continue;  // vtkTriangleFilter outputs triangles only
+        for (int k = 0; k < 3; ++k) raw.triangles.push_back(offset + static_cast<std::size_t>(ids[k]));
+    }
+}
+
+template <typename Reader>
+void read_poly_data(Reader* reader, const std::string& path, RawSurface& raw, VtkErrors* errors) {
+    errors->watch(reader);
+    reader->SetFileName(path.c_str());
+    reader->Update();
+    append_surface(reader->GetOutput(), raw, errors);
+}
+
+RawSurface read_raw(const std::string& path, const std::string& format) {
+    vtkNew<VtkErrors> errors;
+    RawSurface raw;
+    if (format == "stl") {
+        vtkNew<vtkSTLReader> reader;
+        reader->MergingOff();  // VTK's merging also drops degenerate triangles; we weld ourselves
+        read_poly_data(reader.GetPointer(), path, raw, errors);
+    } else if (format == "obj") {
+        vtkNew<vtkOBJReader> reader;
+        read_poly_data(reader.GetPointer(), path, raw, errors);
+    } else if (format == "ply") {
+        vtkNew<vtkPLYReader> reader;
+        read_poly_data(reader.GetPointer(), path, raw, errors);
+    } else {
+        // glTF and GLB: every mesh of the default scene, with the node transforms applied.
+        vtkNew<vtkGLTFReader> reader;
+        errors->watch(reader);
+        reader->SetFileName(path.c_str());
+        reader->SetOutputPointsPrecision(vtkAlgorithm::DOUBLE_PRECISION);
+        reader->Update();
+        vtkMultiBlockDataSet* blocks = reader->GetOutput();
+        if (blocks != nullptr) {
+            auto item = vtk::TakeSmartPointer(blocks->NewIterator());
+            for (item->InitTraversal(); !item->IsDoneWithTraversal(); item->GoToNextItem()) {
+                append_surface(vtkPolyData::SafeDownCast(item->GetCurrentDataObject()), raw, errors);
+            }
+        }
+    }
+    if (!errors->messages.empty()) {
+        fail(AERO_ERR_FORMAT, "The file '" + path + "' could not be read as " + format_label(format) +
+                                  ": " + errors->messages);
+    }
+    return raw;
+}
+
+void require_readable(const std::string& path) {
+    if (directory_exists(path)) fail(AERO_ERR_IO, "'" + path + "' is a folder, not a geometry file.");
+    if (!file_exists(path)) fail(AERO_ERR_IO, "The geometry file '" + path + "' does not exist.");
+    std::ifstream probe(path, std::ios::binary);
+    if (!probe) fail(AERO_ERR_IO, "The geometry file '" + path + "' exists but cannot be opened for reading.");
+}
+
+} // namespace
+
+TriMesh load_trimesh(const std::string& path, const LoadOptions& options) {
+    const std::string format = file_extension(path);
+    if (!is_supported(format)) {
+        const std::string kind = format.empty() ? "without an extension" : "of type '." + format + "'";
+        fail(AERO_ERR_UNSUPPORTED, "Geometry files " + kind + " are not supported. " + kSupportedFormats);
+    }
+    if (std::isnan(options.weldTolerance) || options.weldTolerance < 0.0) {
+        fail(AERO_ERR_INVALID_ARGUMENT, "The weld tolerance must be zero (automatic) or a positive length.");
+    }
+    require_readable(path);
+
+    const RawSurface raw = read_raw(path, format);
+    if (raw.triangles.empty()) fail(AERO_ERR_FORMAT, "The file '" + path + "' contains no triangles.");
+    geometry_detail::WeldResult welded =
+        geometry_detail::weld_vertices(raw.points, raw.triangles, options.weldTolerance);
+
+    TriMesh mesh;
+    mesh.points = std::move(welded.points);
+    mesh.triangles = std::move(welded.triangles);
+    mesh.format = format;
+    mesh.path = path;
+    mesh.weldTolerance = welded.tolerance;
+    mesh.mergedWithinTolerance = welded.mergedWithinTolerance;
+    return mesh;
+}
+
+json geometry_info_to_json(const TriMesh& mesh) {
+    Vec3 lo, hi;
+    if (!mesh.points.empty()) {
+        lo = hi = {mesh.points[0], mesh.points[1], mesh.points[2]};
+        for (std::size_t i = 0; i < mesh.points.size(); i += 3) {
+            lo = {std::min(lo.x, mesh.points[i]), std::min(lo.y, mesh.points[i + 1]),
+                  std::min(lo.z, mesh.points[i + 2])};
+            hi = {std::max(hi.x, mesh.points[i]), std::max(hi.y, mesh.points[i + 1]),
+                  std::max(hi.z, mesh.points[i + 2])};
+        }
+    }
+    const GeometryReport report = validate_trimesh(mesh);
+
+    json out = json::object();
+    out["format"] = mesh.format;
+    out["path"] = mesh.path;
+    out["vertices"] = mesh.vertex_count();
+    out["triangles"] = mesh.triangle_count();
+    json bounds = json::object();
+    bounds["min"] = vec3_to_json(lo);
+    bounds["max"] = vec3_to_json(hi);
+    out["bounds"] = bounds;
+    out["size"] = vec3_to_json(hi - lo);
+    out["surfaceArea"] = report.surfaceArea;
+    out["components"] = report.components;
+    json weld = json::object();
+    weld["tolerance"] = mesh.weldTolerance;
+    weld["mergedWithinTolerance"] = mesh.mergedWithinTolerance;
+    out["weld"] = weld;
+    return out;
+}
+
+} // namespace aero

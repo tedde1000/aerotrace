@@ -165,15 +165,19 @@ AERO_API aero_status aero_geometry_load(const char* path, const char* options_js
 AERO_API void        aero_geometry_release(aero_geometry* geometry);
 
 /* {"format","path","vertices","triangles","bounds":{"min":[],"max":[]},"size":[],
- *  "surfaceArea","components"} in file units. */
+ *  "surfaceArea","components","weld":{"tolerance","mergedWithinTolerance"}} in file
+ * units. Area and components count the non-degenerate, de-duplicated triangles;
+ * "weld" gives the tolerance applied and how many distinct positions were moved
+ * onto another vertex within it (identical positions always merge). */
 AERO_API aero_status aero_geometry_info_json(const aero_geometry* geometry, char** out_json);
 
 /* Validation report:
  * {"watertight":bool,"meshable":bool,"orientation":"outward|inward|inconsistent|open",
  *  "openEdges","nonManifoldEdges","inconsistentEdges","degenerateTriangles",
  *  "duplicateTriangles","components","enclosedVolume","surfaceArea",
- *  "issues":[{"severity","code","path","message"}]}.
- * "meshable" is the core's verdict on whether a volume mesh can be attempted. */
+ *  "selfIntersections":null,"issues":[{"severity","code","path","message"}]}.
+ * "meshable" is the core's verdict on whether a volume mesh can be attempted.
+ * Self-intersections are not detected (always null; an info issue says so). */
 AERO_API aero_status aero_geometry_validate_json(const aero_geometry* geometry, char** out_json);
 
 /* The surface as triangles with smooth-where-appropriate normals, in file
@@ -193,7 +197,8 @@ AERO_API aero_status aero_geometry_placed_bounds(const aero_geometry* geometry,
 /* Writes the placed surface (wind axes, metres) as STL for the mesher: degenerate
  * and duplicate triangles removed, orientation made outward. When the case asks
  * for surface re-meshing (mesh.remeshSurface) it is an ASCII STL with one solid per
- * patch, patches being bounded by sharp edges; otherwise a binary single solid.
+ * patch ("patch_1" the largest), patches being bounded by edges sharper than 40
+ * degrees so that the mesher keeps them; otherwise a binary single solid.
  * Fails with AERO_ERR_GEOMETRY if the surface is not closed and consistent. */
 AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, const char* case_json,
                                               const char* path);

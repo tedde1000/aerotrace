@@ -1,0 +1,166 @@
+// Loading every supported format, welding, and the load errors.
+
+#include <cmath>
+#include <string>
+
+#include "doctest/doctest.h"
+#include "geometry/trimesh.hpp"
+#include "geometry/weld.hpp"
+#include "geometry_test_support.hpp"
+
+using namespace aero;
+using namespace geometry_test;
+
+namespace {
+
+void check_unit_cube(const TriMesh& mesh) {
+    CHECK(mesh.vertex_count() == 8);
+    CHECK(mesh.triangle_count() == 12);
+    const GeometryReport report = validate_trimesh(mesh);
+    CHECK(report.enclosedVolume == doctest::Approx(1.0).epsilon(1e-12));
+    CHECK(report.surfaceArea == doctest::Approx(6.0).epsilon(1e-12));
+    CHECK(report.orientation == "outward");
+    CHECK(report.meshable);
+    CHECK(report.components == 1);
+}
+
+} // namespace
+
+TEST_CASE("binary and ASCII STL of the unit cube load to 8 welded vertices") {
+    const std::string binary = tmp_path("cube-binary.stl");
+    const std::string ascii = tmp_path("cube-ascii.STL");
+    write_binary_stl(binary, cube());
+    write_ascii_stl(ascii, cube());
+
+    const TriMesh fromBinary = load_trimesh(binary);
+    check_unit_cube(fromBinary);
+    CHECK(fromBinary.format == "stl");
+    CHECK(fromBinary.path == binary);
+    CHECK(fromBinary.weldTolerance == doctest::Approx(1e-9 * std::sqrt(3.0)));
+    CHECK(fromBinary.mergedWithinTolerance == 0);
+
+    const TriMesh fromAscii = load_trimesh(ascii);  // upper-case extension
+    check_unit_cube(fromAscii);
+    CHECK(fromAscii.format == "stl");
+}
+
+TEST_CASE("OBJ and ASCII PLY quads are triangulated") {
+    const std::string obj = tmp_path("cube-quads.obj");
+    const std::string ply = tmp_path("cube-quads.ply");
+    write_quad_cube_obj(obj);
+    write_quad_cube_ply(ply);
+    const TriMesh fromObj = load_trimesh(obj);
+    check_unit_cube(fromObj);
+    CHECK(fromObj.format == "obj");
+    const TriMesh fromPly = load_trimesh(ply);
+    check_unit_cube(fromPly);
+    CHECK(fromPly.format == "ply");
+}
+
+TEST_CASE("glTF and GLB apply the node translation") {
+    const Vec3 shift{10.0, 20.0, -30.0};
+    for (const char* name : {"cube.gltf", "cube.glb"}) {
+        CAPTURE(name);
+        const std::string path = tmp_path(name);
+        if (std::string(name) == "cube.gltf") write_cube_gltf(path, shift);
+        else write_cube_glb(path, shift);
+        const TriMesh mesh = load_trimesh(path);
+        check_unit_cube(mesh);
+        const json info = geometry_info_to_json(mesh);
+        CHECK(info["bounds"]["min"] == json::parse("[10,20,-30]"));
+        CHECK(info["bounds"]["max"] == json::parse("[11,21,-29]"));
+    }
+}
+
+TEST_CASE("the info JSON follows the documented layout") {
+    const std::string path = tmp_path("cube-info.stl");
+    write_binary_stl(path, cube(2.0, {1.0, 0.0, 0.0}));
+    const json info = geometry_info_to_json(load_trimesh(path));
+    std::string keys;
+    for (const auto& item : info.items()) keys += item.key() + ",";
+    CHECK(keys == "format,path,vertices,triangles,bounds,size,surfaceArea,components,weld,");
+    CHECK(info["vertices"] == 8);
+    CHECK(info["triangles"] == 12);
+    CHECK(info["bounds"]["min"] == json::parse("[1,0,0]"));
+    CHECK(info["size"] == json::parse("[2,2,2]"));
+    CHECK(info["surfaceArea"].get<double>() == doctest::Approx(24.0));
+    CHECK(info["components"] == 1);
+    CHECK(info["weld"]["tolerance"].get<double>() == doctest::Approx(1e-9 * std::sqrt(12.0)));
+    CHECK(info["weld"]["mergedWithinTolerance"] == 0);
+}
+
+TEST_CASE("the weldTolerance option merges vertices that the automatic tolerance keeps apart") {
+    // Two triangles sharing an edge; the second triangle's copy of (1,0,0) is 1e-5 off.
+    TriMesh pair;
+    pair.points = {0, 0, 0, 1, 0, 0, 0, 1, 0, 1.00001, 0, 0, 1, 1, 0};
+    pair.triangles = {0, 1, 2, 2, 3, 4};
+    const std::string path = tmp_path("near-coincident.stl");
+    write_ascii_stl(path, pair);
+
+    const TriMesh automatic = load_trimesh(path);
+    CHECK(automatic.vertex_count() == 5);
+    CHECK(automatic.mergedWithinTolerance == 0);
+
+    LoadOptions options;
+    options.weldTolerance = 1e-4;
+    const TriMesh welded = load_trimesh(path, options);
+    CHECK(welded.vertex_count() == 4);
+    CHECK(welded.weldTolerance == 1e-4);
+    CHECK(welded.mergedWithinTolerance == 1);
+    CHECK(validate_trimesh(welded).openEdges == 4);  // the shared edge is now one edge
+}
+
+TEST_CASE("weld rule: identical positions always merge, others merge with the nearest within the tolerance") {
+    using geometry_detail::weld_vertices;
+    // Raw points: 0 and 3 identical (with -0), 1 and 4 at 0.4 apart, 2 and 5 at 2e-9.
+    const std::vector<double> points = {0, 0, 0,  1, 0, 0,  0, 1, 0,
+                                        -0.0, 0, 0,  1.4, 0, 0,  2e-9, 1, 0,  5, 5, 5};
+    const std::vector<std::size_t> triangles = {0, 1, 2, 3, 4, 5};  // point 6 is unused
+
+    const auto exactOnly = weld_vertices(points, triangles, 1e-12);
+    CHECK(exactOnly.points.size() == 5 * 3);  // 0/3 merged; 2/5 too far apart; 6 dropped
+    CHECK(exactOnly.triangles == std::vector<std::uint32_t>{0, 1, 2, 0, 3, 4});
+    CHECK(exactOnly.mergedWithinTolerance == 0);
+
+    const auto loose = weld_vertices(points, triangles, 1e-8);
+    CHECK(loose.points.size() == 4 * 3);
+    CHECK(loose.triangles == std::vector<std::uint32_t>{0, 1, 2, 0, 3, 2});
+    CHECK(loose.mergedWithinTolerance == 1);
+    CHECK(loose.points[2 * 3] == 0.0);  // kept vertices never move
+
+    const auto automatic = weld_vertices(points, triangles, 0.0);
+    CHECK(automatic.tolerance == doctest::Approx(1e-9 * std::sqrt(1.4 * 1.4 + 1.0)));
+
+    CHECK(error_code([&] { weld_vertices(points, triangles, -1.0); }) == AERO_ERR_INVALID_ARGUMENT);
+    const std::vector<double> bad = {0, 0, 0, 1, 0, 0, std::nan(""), 1, 0};
+    CHECK(error_code([&] { weld_vertices(bad, {0, 1, 2}, 0.0); }) == AERO_ERR_FORMAT);
+}
+
+TEST_CASE("load errors: unknown extension, missing file, folder, no triangles, bad tolerance") {
+    std::string message;
+    CHECK(error_code([] { load_trimesh(tmp_path("model.xyz")); }, &message) == AERO_ERR_UNSUPPORTED);
+    CHECK(message.find("'.xyz'") != std::string::npos);
+    CHECK(message.find("STL (.stl), OBJ (.obj), PLY (.ply) and glTF (.gltf, .glb)") != std::string::npos);
+    CHECK(error_code([] { load_trimesh(tmp_path("noextension")); }) == AERO_ERR_UNSUPPORTED);
+
+    CHECK(error_code([] { load_trimesh(tmp_path("missing.stl")); }, &message) == AERO_ERR_IO);
+    CHECK(message.find("does not exist") != std::string::npos);
+    const std::string folder = tmp_path("folder.stl");
+    ensure_directory(folder);
+    CHECK(error_code([&] { load_trimesh(folder); }) == AERO_ERR_IO);
+
+    const std::string empty = tmp_path("empty.stl");
+    write_file(empty, "solid empty\nendsolid empty\n");
+    CHECK(error_code([&] { load_trimesh(empty); }, &message) == AERO_ERR_FORMAT);
+    CHECK(message.find("contains no triangles") != std::string::npos);
+
+    const std::string garbage = tmp_path("garbage.obj");
+    write_file(garbage, "this is not an OBJ file\n");
+    CHECK(error_code([&] { load_trimesh(garbage); }) == AERO_ERR_FORMAT);
+
+    LoadOptions options;
+    options.weldTolerance = -1.0;
+    const std::string cubePath = tmp_path("cube-options.stl");
+    write_binary_stl(cubePath, cube());
+    CHECK(error_code([&] { load_trimesh(cubePath, options); }) == AERO_ERR_INVALID_ARGUMENT);
+}
