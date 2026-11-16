@@ -5,6 +5,30 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
+## V-2 — Repeatability of the draft chain (tracer wing, inviscid) ⚠️ (2026-11-17)
+
+The same case seven times: `aero_case_default_json` with α = 5°, 30 m/s, draft preset, default domain;
+Gmsh 4.15.2 runs the meshing module's script, SU2 8.6.0 solves (`Documentation/reports/core-integration.md`).
+
+| Mesh | Gmsh threads | Cells | CL | CD | CMy (¼ chord) |
+|---|---|---|---|---|---|
+| run 1 | 4 | 91,366 | 0.3047 | −0.0124 | (origin 0, not comparable) |
+| run 2 | 4 | 91,386 | 0.2975 | −0.0134 | −0.0213 |
+| repeat 1 | 4 | 91,547 | 0.2853 | −0.0131 | −0.0171 |
+| repeat 2 | 4 | 91,352 | 0.2799 | −0.0139 | −0.0159 |
+| repeat 3 | 4 | 91,428 | 0.2929 | −0.0131 | −0.0200 |
+| repeat 4 | 1 | 90,866 | 0.3080 | −0.0122 | −0.0244 |
+| repeat 5 | 1 | 91,843 | 0.2888 | −0.0129 | −0.0190 |
+
+Run 1 was normalised by 1 m² (reference not copied); its CL and CD are divided by 4 here (the flow solution
+does not depend on the reference values: `REF_AREA = 1` on the run 2 mesh gives exactly 4× CL).
+Every `mesh.su2` differs (md5). SU2 is repeatable: the run 2 mesh gives CL 0.297477 twice.
+
+**CL 0.280–0.308, mean 0.294, σ 0.010: about ±5 % from meshing alone**, on top of the discretisation error
+V-1 measured (tracer bullet 0.3052 at 195k cells; V-1 0.308–0.318). CD keeps the wrong sign on every mesh.
+Consequence: rerunning an unchanged case gives a different draft lift; the indicative label has to cover
+±5 %. Cause in Gmsh not investigated. Evidence: `Validation/runs/solver-check/` (git-ignored).
+
 ## V-1 — Rectangular NACA 0012 wing, inviscid, mesh refinement 🚧 (2026-11-11)
 
 **Purpose.** First check that the pipeline (Gmsh mesh → SU2 incompressible solver) produces

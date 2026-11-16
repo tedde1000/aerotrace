@@ -1,12 +1,13 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-16 20:35 CET (session 9)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 01:00 CET (session 10)._
 
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
 (9 of 10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver; `results` and the
-CLI remain).** No application (Swift) code exists yet.
+CLI remain). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API (session 10).**
+No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
 
@@ -103,13 +104,17 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   `aero_geometry_*`. 37 doctest cases (872 assertions) on shapes generated in code. Through the C API on the
   real tracer wing: 4 patches found from the single-solid STL; Gmsh meshed the prepared job (91,622 cells,
   volmesh acceptable) and kept the trailing edge exactly. Report: `Documentation/reports/core-geometry.md`.
+- Integration through the C API (session 10, 2026-11-17, no core changes): `Validation/tools/smoke_solver.py` runs
+  the tracer wing from STL to forces with `ctypes`, Gmsh and SU2 started from the job specs as a host would; SU2
+  converged in 37 iterations, CL 0.2975 (tracer bullet 0.3052); history and status polled live without errors;
+  39 error-path checks (28 documented codes, all right). Report: `Documentation/reports/core-integration.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 7 % (resets 2026-11-23 20:00 CET). Next in the queue: integration through
-the C API, solver part (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 12 % (resets 2026-11-23 20:00 CET). Next: the lead's answers to the integration
+findings, then the `results` specification (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
@@ -131,8 +136,10 @@ the C API, solver part (`NEXT_SESSION.md` section 7).
   calibrated only at the recipe's box and wake; default distances are multiples of the largest extent
   (span), giving the tracer wing a box 7x the recipe's; the in-script `AbortOnError` overrides the
   wrapper's keep-going switch; keeping the exported triangles meshed poorly in the one manual run.
-- The geometry, domain and meshing C glue ran once (session 9, `ctypes`), error paths untested; the solver half
-  of the integration (prepare, SU2, history, forces through the C API) has not been driven yet.
+- Integration findings (`Documentation/reports/core-integration.md`): in "auto" reference mode the host must copy
+  `aero_domain_json`'s reference into the case and the core does not check (a skipped copy gave CL 4x too high,
+  unflagged); Gmsh meshes differ on every run of the same script, so draft CL varies about ±5 % (V-2); a VTK
+  executive error reaches stderr; the Gmsh job captures into Gmsh's own `-log` file.
 - Graphify graph is dominated by vendored headers. The exit-137 kills of sessions 5-8 did not recur on
   2026-11-16 (hook rebuild completed). `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
 
@@ -146,12 +153,14 @@ the C API, solver part (`NEXT_SESSION.md` section 7).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 9 test suites pass (2026-11-16 20:25). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 9 test suites pass (2026-11-17 00:35). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
 - Core unit tests: 9/9 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver).
+- Through the C API (`ctypes`, 2026-11-17): tracer wing STL → Gmsh job → SU2 job → status `converged`, forces
+  equal to SU2's own files; CL 0.2975 (`Validation/tools/smoke_solver.py`, `core-integration.md`).
 - Through the C API (`ctypes`, 2026-11-16): tracer wing STL → validate → domain → estimate → `aero_meshing_prepare`
   → Gmsh (wrapper) → `aero_meshing_report_json`: acceptable, trailing edge kept (`core-geometry.md`).
 - Manual: the meshing module's generated script for the tracer wing → Gmsh (wrapper) → volmesh report

@@ -249,3 +249,24 @@ Chronological record of development sessions. Newest entry last.
 - Addendum 21:20 CET: the user chose to load glTF files with missing textures. The glTF reader is now a
   subclass with image loading off; a reader warning counts the images not read. 37 cases, 872 assertions;
   full build 100 % of 9 suites.
+
+## Session 10 — 2026-11-17, 00:30–01:00 CET (Opus 5.5, max effort; Ultracode on, no workflow; advisor not consulted)
+
+### Work completed
+- Usage gate: 5-hour window 83 % (reset in 25 min), weekly 11 %; the user asked to start anyway. Baseline
+  `Scripts/build-core.sh` 100 % of 9 suites.
+- Queue task 5, integration, solver half: `Validation/tools/smoke_solver.py` drives load → validate → domain →
+  `aero_meshing_prepare` → Gmsh job → mesh report → `aero_solver_prepare` → SU2 job (history and status polled while
+  it runs) → status, forces through `ctypes`, running both jobs from their job specs as a host would. SU2 converged in
+  37 iterations (5.2 s); CL 0.2975 against the tracer bullet's 0.3052 (−2.5 %). 39 error-path checks. Report
+  `Documentation/reports/core-integration.md`; V-2 in `Documentation/VALIDATION.md`. No core code changed.
+
+### Important discoveries
+- In "auto" reference mode the host must copy `aero_domain_json`'s reference into the case; the core does not check.
+  The first run skipped it and got CL 1.2189 (normalised by 1 m²) with nothing flagging it.
+- Gmsh gives a different mesh on every run of the same script, also single-threaded; SU2 is repeatable. Seven meshes
+  of one case: CL 0.280–0.308 (±5 %).
+- A VTK pipeline (executive) error still reaches stderr; the Gmsh job captures into Gmsh's own `-log` file.
+
+### Remaining work
+- Lead decisions on `NEXT_SESSION.md` section 4 items 11–14; then the `results` specification and module.
