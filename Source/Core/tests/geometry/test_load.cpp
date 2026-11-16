@@ -95,6 +95,22 @@ TEST_CASE("glTF and GLB apply the node translation") {
     }
 }
 
+TEST_CASE("glTF with a missing texture image loads, with an info note") {
+    const std::string buffer = cube_buffer();
+    const std::string entry = R"({"byteLength":)" + std::to_string(buffer.size()) +
+                              R"(,"uri":"data:application/octet-stream;base64,)" + base64(buffer) + R"("})";
+    std::string text = cube_gltf_json(entry, {0.0, 0.0, 0.0});
+    text.insert(1, R"("images":[{"uri":"missing.png"}],"textures":[{"source":0}],)"
+                   R"("materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],)");
+    text.insert(text.find(R"("indices":1,)"), R"("material":0,)");
+    const std::string path = tmp_path("missing-texture.gltf");
+    write_file(path, text);
+    const TriMesh mesh = load_trimesh(path);
+    check_unit_cube(mesh);
+    REQUIRE(mesh.readerWarnings.size() == 1);
+    CHECK(mesh.readerWarnings[0] == "1 texture image was not read; the core uses the geometry only.");
+}
+
 TEST_CASE("the info JSON follows the documented layout") {
     const std::string path = tmp_path("cube-info.stl");
     write_binary_stl(path, cube(2.0, {1.0, 0.0, 0.0}));

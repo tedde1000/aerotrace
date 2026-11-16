@@ -246,3 +246,6 @@ Chronological record of development sessions. Newest entry last.
   4096 row lines with exact interval unions (tracer wing frontal area 0.479913, was -0.70 %); the export without
   patches is a full-precision ASCII STL (no binary); VTK reader warnings are info issues. 36 cases, 863
   assertions; full build 100 % of 9 suites. Found: a glTF with a missing texture image fails to load.
+- Addendum 21:20 CET: the user chose to load glTF files with missing textures. The glTF reader is now a
+  subclass with image loading off; a reader warning counts the images not read. 37 cases, 872 assertions;
+  full build 100 % of 9 suites.

@@ -118,8 +118,8 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    volume; the in-script `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`;
    `remeshSurface = false` meshed but poorly (1.7 % of cells below 0.1) in the one manual run.
 10. Geometry (`Documentation/reports/core-geometry.md`): the user's answers became D-016 (exact row silhouettes,
-   full-precision ASCII export only, reader warnings as info issues). Open: a glTF whose texture image is
-   missing fails to load although textures are not used.
+   full-precision ASCII export only, reader warnings as info issues). glTF texture images are never read, so
+   files with missing images load (also D-016). No geometry questions are open.
 
 ## 5. Most relevant files
 

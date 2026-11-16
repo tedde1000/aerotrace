@@ -11,9 +11,11 @@
 #include <vtkCellArrayIterator.h>
 #include <vtkCommand.h>
 #include <vtkCompositeDataIterator.h>
+#include <vtkGLTFDocumentLoader.h>
 #include <vtkGLTFReader.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkNew.h>
+#include <vtkObjectFactory.h>
 #include <vtkOBJReader.h>
 #include <vtkPLYReader.h>
 #include <vtkPolyData.h>
@@ -78,6 +80,26 @@ public:
     std::vector<std::string> warnings;
 };
 
+/// vtkGLTFReader that does not read texture images: the core uses geometry only, and a
+/// referenced image that is missing would otherwise make the whole file unreadable.
+class GeometryOnlyGLTFReader : public vtkGLTFReader {
+public:
+    static GeometryOnlyGLTFReader* New();
+    vtkTypeMacro(GeometryOnlyGLTFReader, vtkGLTFReader)
+
+    std::size_t skipped_images() const {
+        return this->Loader && this->Loader->GetInternalModel() ? this->Loader->GetInternalModel()->Images.size() : 0;
+    }
+
+protected:
+    GeometryOnlyGLTFReader() = default;
+    void InitializeLoader() override {
+        vtkGLTFReader::InitializeLoader();
+        this->Loader->SetLoadImages(false);
+    }
+};
+vtkStandardNewMacro(GeometryOnlyGLTFReader);
+
 /// Triangles as read: raw point indices, before welding.
 struct RawSurface {
     std::vector<double> points;
@@ -123,6 +145,7 @@ void read_poly_data(Reader* reader, const std::string& path, RawSurface& raw, Vt
 RawSurface read_raw(const std::string& path, const std::string& format) {
     vtkNew<VtkMessages> errors;
     RawSurface raw;
+    std::size_t skippedImages = 0;
     if (format == "stl") {
         vtkNew<vtkSTLReader> reader;
         reader->MergingOff();  // VTK's merging also drops degenerate triangles; we weld ourselves
@@ -135,11 +158,12 @@ RawSurface read_raw(const std::string& path, const std::string& format) {
         read_poly_data(reader.GetPointer(), path, raw, errors);
     } else {
         // glTF and GLB: every mesh of the default scene, with the node transforms applied.
-        vtkNew<vtkGLTFReader> reader;
+        vtkNew<GeometryOnlyGLTFReader> reader;
         errors->watch(reader);
         reader->SetFileName(path.c_str());
         reader->SetOutputPointsPrecision(vtkAlgorithm::DOUBLE_PRECISION);
         reader->Update();
+        skippedImages = reader->skipped_images();
         vtkMultiBlockDataSet* blocks = reader->GetOutput();
         if (blocks != nullptr) {
             auto item = vtk::TakeSmartPointer(blocks->NewIterator());
@@ -153,6 +177,10 @@ RawSurface read_raw(const std::string& path, const std::string& format) {
                                   ": " + errors->errors);
     }
     raw.warnings = errors->warnings;
+    if (skippedImages > 0) {
+        raw.warnings.push_back(std::to_string(skippedImages) + (skippedImages == 1 ? " texture image was" : " texture images were") +
+                               " not read; the core uses the geometry only.");
+    }
     return raw;
 }
 

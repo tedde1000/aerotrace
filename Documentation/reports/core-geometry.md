@@ -9,7 +9,7 @@ Session 9 (2026-11-16), implemented directly by the session (Opus 5.5) from the 
 |---|---|
 | Status | done, not reviewed; commits `839ca0f`, `b1bc7e3`, then the D-016 changes (below) |
 | Sources | `Source/Core/src/geometry/` (`trimesh_load`, `weld`, `trimesh_validate`, `surface_topology`, `trimesh_render`, `trimesh_placement`, `surface_patches`, `surface_export`), `src/api/api_geometry.cpp` |
-| Tests | `tests/geometry/`: 36 cases, 863 assertions. All shapes generated in code (cube, UV sphere, NACA 0012 wing ported from `Validation/tools/make_wing_stl.py`); every format written to the test folder and read back |
+| Tests | `tests/geometry/`: 37 cases, 872 assertions. All shapes generated in code (cube, UV sphere, NACA 0012 wing ported from `Validation/tools/make_wing_stl.py`); every format written to the test folder and read back |
 | Verified | `Scripts/build-core.sh --tree geometry --target test_geometry` / `src/api/api_geometry.cpp.o`, and the full build: 100 % of 9 suites, no compiler warnings (the known `ignoring duplicate libraries` linker warning remains, now also naming `libaero_domain.a`) |
 | C glue | linked; the domain and meshing glue is linked too (39 exported symbols, module list `common, physics, model, render, geometry, domain, meshing, volmesh, solver`). Run once through `ctypes` (below) |
 
@@ -74,10 +74,10 @@ the single-solid `wing.stl`) do what the hand-split `wing_split.stl` did in sess
 
 ## Questions for the lead
 
-The three questions of the first version were answered by the user (D-016). New finding:
-- **glTF with a missing texture image** fails to load (`AERO_ERR_FORMAT`, VTK: "Error loading model data"), although
-  the core never uses textures. Load such files without their images (VTK's document loader can skip them), or keep
-  failing with a message that names the missing file?
+All questions were answered by the user: D-016 (silhouettes, export format, reader warnings) and, for glTF files
+whose texture image is missing, "load them": the glTF reader is a subclass that never reads texture images (the core
+uses geometry only); a file that references images gets the reader warning "N texture image(s) was/were not read"
+(tested with a missing `missing.png`).
 
 ## Not done or not tested
 

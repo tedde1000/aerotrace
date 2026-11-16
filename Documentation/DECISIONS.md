@@ -239,4 +239,7 @@ single solid `surface`, coordinates at full precision; no binary STL is written 
 warnings are kept (`TriMesh::readerWarnings`, `"readerWarnings"` in the info JSON) and listed as info
 issues `reader_warning` (at most ten, then a count); they never block meshing.
 
+(4) glTF texture images are never read (`vtkGLTFDocumentLoader::LoadImages` off in a reader subclass), so a
+file whose image is missing still loads; a reader warning says how many images were not read.
+
 **Consequence.** Larger mesher input files for `remeshSurface = false` (about four times the binary size).
