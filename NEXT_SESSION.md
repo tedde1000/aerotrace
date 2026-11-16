@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-12 14:45 CET (session 8: domain + meshing modules)._
+_Rewritten at every checkpoint. Last update: 2026-11-16 20:40 CET (session 9: geometry module)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -18,8 +18,10 @@ Development runs on Claude Pro. Measured:
 - A session here starts at about 150k tokens before any work (plugins, connectors, skills), and
   resuming a long conversation after a limit reset is costly. **Keep sessions short and start fresh
   ones**; the documents in this repository carry the context.
-- Weekly allowance on 2026-11-12 14:40 CET: all models **96 %**, Fable 85 % (resets 2026-11-16 20:00 CET).
-  Above the 90 % gate: start nothing until the reset.
+- Weekly allowance on 2026-11-16 20:30 CET: all models **7 %**, Fable 0 % (resets 2026-11-23 20:00 CET).
+- geometry (session 9, no review): about 33 % of a 5-hour window (13 % to 46 %) including the C API run and
+  one Gmsh run, inside the 35-45 % estimate; weekly 2 % to 7 %. It ran in a conversation resumed after a
+  compaction and ended at 363k tokens: start the next task in a **fresh** session.
 - domain + meshing (session 8, no review): about 56 % of a 5-hour window including a manual Gmsh
   check, above the 30–35 % estimate; weekly 90 % → 96 %.
 - volmesh (session 7): implementation 27 % of a 5-hour window; a two-agent review (about 40 tool
@@ -45,18 +47,21 @@ Rules that follow:
 - Proven by hand: wing STL → Gmsh → SU2 → `.vtu` + forces. Mesh study in
   `Documentation/VALIDATION.md` (lift converged to ~3 %, drag not converged).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
-  `model`, `render`, `solver` (session 6), `volmesh` (session 7) with their C glue and tests, and
-  **`domain` + `meshing`** (session 8) with tests; their glue is compiled but not linked until the
-  geometry module exists (`AERO_API_NEEDS_<module>` in `CMakeLists.txt`). Interface header for
-  geometry (`src/geometry/trimesh.hpp`); job-spec helper (`src/model/tools.hpp`).
+  `model`, `render`, `solver` (session 6), `volmesh` (session 7), `domain` + `meshing` (session 8) and
+  **`geometry`** (session 9), all with C glue and tests; job-spec helper (`src/model/tools.hpp`).
 - Real solver output for unit tests: `Source/Core/tests/data/su2-tiny/` and the solver module's
   own fixtures in `Source/Core/tests/data/solver/`.
 - Complete written specifications for the remaining modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. Modules `geometry`, `results` and the CLI do not exist yet.
+No Swift code exists. The `results` module and the CLI do not exist yet.
 
 ## 2. Most recently done
 
+Session 9: the `geometry` module (loading five formats through VTK, welding, validation, render meshes,
+silhouette areas, STL export with feature patches) and the first run of the geometry, domain and meshing
+C glue through `ctypes`: tracer wing → prepare → Gmsh → volmesh report acceptable, trailing edge kept
+exactly. Details, deviations and questions: `Documentation/reports/core-geometry.md`; scripts and
+evidence: `Validation/runs/geometry-check/`.
 Session 8: the `domain` module (box, reference values, blockage, box edges) and the `meshing` module
 (mesh plan, the tested Gmsh recipe as a generated script, cost estimate, Gmsh log events, job
 preparation). One manual Gmsh run of the generated script on the tracer wing: 189k tetrahedra,
@@ -71,7 +76,7 @@ Session 6: the `solver` module (`Documentation/reports/core-solver.md`).
 ## 3. What currently works
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 8
+cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 9
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
 - SU2: only against files on the internal disk (see 4.1). Copy the binary and the case to the
@@ -83,13 +88,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    place for Gmsh, core tests and SU2. The likely real fix is a code-signing identity
    (Xcode ▸ Settings ▸ Accounts ▸ add Apple ID ▸ Manage Certificates ▸ Apple Development),
    then sign engines, test binaries and the app and re-test. **Only the user can do this.**
-2. **Graphify cannot be used from a session at the moment.** Hooks and the `## graphify` section in
-   `CLAUDE.md` are installed (2026-11-11, user's OK). But `graphify query` fails with
-   `[Errno 1] Operation not permitted` reading `graphify-out/graph.json` (session 6, twice, also via
-   `~/T7/aerotrace`), `graphify update .` is killed with exit 137, and the hook-triggered rebuild
-   dies the same way, so the graph is stale since 2026-11-11 11:12. Same D-012 pattern (Graphify
-   runs in an ad-hoc-signed uv Python). Next try: `/usr/bin/time -l graphify update .` and
-   `GRAPHIFY_MAX_WORKERS=1`, or move `graphify-out/` to the internal disk via a symlink.
+2. **Graphify works again (2026-11-16).** `graphify query` reads the graph and the commit hook's rebuild
+   completed (1,731 nodes, 3,345 edges); the `EPERM` and exit-137 failures of sessions 5-8 did not recur.
+   It does not index `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install`
+   still gets `EPERM` on `CLAUDE.md`.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
    source tree to a directory on the internal disk, `python meson.py setup build ...` with the
    build directory **inside** the source root (or symlink `Common`, `SU2_CFD`, `externals` next
@@ -115,6 +117,9 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    distances are multiples of the largest extent, so the tracer wing's default box is 7x the recipe's
    volume; the in-script `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`;
    `remeshSurface = false` meshed but poorly (1.7 % of cells below 0.1) in the one manual run.
+10. Questions for the lead from geometry (`Documentation/reports/core-geometry.md`): binary STL export stores
+   float32 without checking for collapsed vertices; silhouette areas of thin outlines are within +-1.6 %
+   (wing frontal area -0.70 %), or require 512 cells across the shorter side; VTK reader warnings are silenced.
 
 ## 5. Most relevant files
 
@@ -139,15 +144,20 @@ Scripts/build-core.sh
 
 ## 7. Exact next task
 
-1. **Wait for the weekly reset (2026-11-16 20:00 CET)**: the allowance is at 96 %.
-2. Then the **`geometry` module** (queue task 4, estimate 35–45 % of a 5-hour window; split it if the
-   window is short). Specification: the `GEOMETRY` constant in
-   `Scripts/workflows/core-modules.workflow.js`. Start a fresh session. Once `src/geometry/*.cpp`
-   exists, CMake links the domain and meshing glue by itself; check with `nm` and the module list.
-3. Then integration: drive load → domain → `aero_meshing_prepare` → Gmsh → volmesh report → SU2
-   through the C API from a `ctypes` script under `/usr/bin/python3`; the domain and meshing glue has
-   never run. `Validation/runs/meshing-check/driver.cpp` shows the manual Gmsh check.
-4. Then `results`, CLI, Swift app.
+Start a **fresh session** (the session 9 conversation ended at 363k tokens).
+
+1. **Integration, solver half** (estimate 15-25 % of a 5-hour window). The front half ran in session 9
+   (`Validation/runs/geometry-check/smoke_geometry.py`: load → validate → domain → estimate →
+   `aero_meshing_prepare` → Gmsh → `aero_meshing_report_json`). Extend it: `aero_solver_prepare` on that mesh
+   (default case, inviscid), run SU2 the way section 3 describes (binary and run directory on the internal
+   disk, results copied back with `cp`), then `aero_solver_history_json`, `aero_solver_status_json`,
+   `aero_solver_forces_json` through `ctypes`, and compare CL with the tracer bullet (0.3052, V-1 0.308-0.318).
+   Also exercise the glue's error paths (null pointers, bad JSON, unmeshable geometry).
+2. Then the **`results` module**. Its contract is in `aerocore.h` (section "results", line 328 on), but no
+   written specification exists in `Scripts/workflows/core-modules.workflow.js`: write it first (VTU reading,
+   surface fields, slices, streamlines, isosurfaces, probing; test data `tests/data/su2-tiny/flow.vtu`,
+   `surface_flow.vtu`).
+3. Then the CLI and the Swift app.
 
 ## 8. Decisions and lessons that must not be lost
 
@@ -166,3 +176,6 @@ Scripts/build-core.sh
   for viscous runs (`CFlowOutput.cpp` 1626).
 - Option lists extracted from `config_template.cfg` must accept `NAME = value` as well as `NAME= value`
   (the first extraction missed 91 options).
+- VTK facts verified in session 9 (tests in `tests/geometry/test_load.cpp`): `vtkSTLReader`'s default merging
+  drops triangles whose merged corners coincide (the core turns it off and welds itself); STL, OBJ and PLY coordinates arrive as float32; `vtkGLTFReader` applies node
+  transforms for .gltf and .glb; VTK errors are routed to an observer instead of the console.

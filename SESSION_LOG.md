@@ -213,3 +213,32 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - Weekly allowance 96 %: nothing until the reset (2026-11-16 20:00 CET). Then the `geometry` module,
   then integration (the domain and meshing glue has never run). Questions in `NEXT_SESSION.md` section 4.
+
+## Session 9 — 2026-11-16, 19:50–20:45 CET (Opus 5.5, max effort; no advisor; resumed after a compaction)
+
+### Work completed
+- Usage gate after the weekly reset: 5-hour window 13 %, weekly 2 %. Baseline `Scripts/build-core.sh`
+  100 % of 8 suites. Graphify used for lookups (`graphify query` works again).
+- Queue task 4 from the `GEOMETRY` specification, without a review: loading (VTK readers for STL, OBJ,
+  PLY, glTF, GLB; own welding with the tolerance and moved positions recorded), validation, render meshes,
+  placed bounds, silhouette areas, STL export with feature patches, C glue. 34 doctest cases, 850
+  assertions. Full build 100 % of 9 suites; the domain and meshing glue is linked (39 exports). Commit
+  `839ca0f`, then the report `Documentation/reports/core-geometry.md` and this handover.
+- First run of the geometry, domain and meshing glue through `ctypes`: four real wing STLs validated (the
+  leaky one refused with "5 open edges"); tracer wing → domain → estimate → `aero_meshing_prepare` → Gmsh
+  (1.8 s) → `aero_meshing_report_json` acceptable, 91,622 cells; the trailing edge kept exactly (101 wall
+  nodes on x = 1, z = 0). Scripts and evidence: `Validation/runs/geometry-check/`.
+
+### Important discoveries
+- The core's own patches, found from the single-solid `wing.stl`, match the hand-split `wing_split.stl`
+  (upper, lower, two tips) and Gmsh keeps the trailing edge with them.
+- `vtkSTLReader`'s default merging drops triangles whose merged corners coincide (tested); the loader turns
+  it off and welds itself. `vtkGLTFReader` applies node transforms (tested for .gltf and .glb).
+- The rasterised silhouette is exact for outlines on cell borders but off by up to +-1.6 % for thin ones
+  (wing frontal area: -0.70 % on the tracer wing). Documented; a question for the lead.
+- The estimate gave 0.84 of the cells Gmsh produced for the default case, the low end of its band.
+
+### Remaining work
+- The conversation ended at 363k tokens: next task in a fresh session. Integration, solver half (SU2
+  through the C API), then a written specification and implementation of `results`. Questions in
+  `NEXT_SESSION.md` section 4 (item 10 new).

@@ -1,11 +1,12 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-12 10:00 CET (session 7)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-16 20:35 CET (session 9)._
 
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(6 of 10 modules: common, physics, model, render, solver, volmesh).** No application (Swift) code exists yet.
+(9 of 10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver; `results` and the
+CLI remain).** No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
 
@@ -28,7 +29,7 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored; **stale and unreadable from sessions**: `graphify query` gets `EPERM` on `graph.json`, `graphify update .` is killed); git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
 
 ## The macOS restriction that shapes everything
 
@@ -93,15 +94,22 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   inline (`domain.geo`); cost estimate (calibrated on the size sweep, 0.84–1.13x on all seven rows; it
   ignores the wake and the domain distances); Gmsh log events; job preparation (`mesh-inputs.json`,
   earlier outputs removed, foreign files refused). 46 doctest cases (2,060 assertions) on real Gmsh logs.
-  C glue compiled but not linked until the geometry module exists. One manual Gmsh run of the generated
-  script: 189k tetrahedra, volmesh verdict acceptable. Report: `Documentation/reports/core-meshing.md`.
+  One manual Gmsh run of the generated script: 189k tetrahedra, volmesh verdict acceptable. C glue linked
+  since session 9. Report: `Documentation/reports/core-meshing.md`.
+- Module `geometry` (session 9, 2026-11-16, not reviewed): STL/OBJ/PLY/glTF/GLB loading through VTK readers,
+  welding with a visible tolerance, validation (open, non-manifold, inconsistent edges, degenerate and duplicate
+  triangles, components, signed volume, orientation, meshable), surface and defect-edge render meshes, placed
+  bounds, silhouette areas by rasterisation, STL export with feature patches bounded by sharp edges, C glue
+  `aero_geometry_*`. 34 doctest cases (850 assertions) on shapes generated in code. Through the C API on the
+  real tracer wing: 4 patches found from the single-solid STL; Gmsh meshed the prepared job (91,622 cells,
+  volmesh acceptable) and kept the trailing edge exactly. Report: `Documentation/reports/core-geometry.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 96 %: nothing starts before the reset on 2026-11-16 20:00 CET. Next
-in the queue: the `geometry` module (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 7 % (resets 2026-11-23 20:00 CET). Next in the queue: integration through
+the C API, solver part (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
@@ -117,14 +125,17 @@ in the queue: the `geometry` module (`NEXT_SESSION.md` section 7).
 - Volmesh questions for the lead (`Documentation/reports/core-volmesh.md`): the 2 % leak tolerance
   flags a correct coarse mesh (tiny: -2.49 %; real leak: -100 %); the 2D recipe names its wall
   `airfoil`; the specification's parser leniency contradicts SU2's reader (now flagged).
+- Geometry questions for the lead (`Documentation/reports/core-geometry.md`): binary STL export stores float32
+  (vertex collapse unchecked, matters only for `remeshSurface = false`); silhouette areas of thin outlines are
+  within +-1.6 % (wing frontal area: -0.70 %); VTK reader warnings are silenced.
 - Domain + meshing questions for the lead (`Documentation/reports/core-meshing.md`): the estimate is
   calibrated only at the recipe's box and wake; default distances are multiples of the largest extent
   (span), giving the tracer wing a box 7x the recipe's; the in-script `AbortOnError` overrides the
   wrapper's keep-going switch; keeping the exported triangles meshed poorly in the one manual run.
-- The domain and meshing C glue has never run (not linked before the geometry module exists).
-- Graphify graph is dominated by vendored headers, and stale: since session 5 `graphify update .`
-  is killed with exit 137 and no output (the hook-triggered rebuild dies the same way).
-  `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
+- The geometry, domain and meshing C glue ran once (session 9, `ctypes`), error paths untested; the solver half
+  of the integration (prepare, SU2, history, forces through the C API) has not been driven yet.
+- Graphify graph is dominated by vendored headers. The exit-137 kills of sessions 5-8 did not recur on
+  2026-11-16 (hook rebuild completed). `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).
 
 ## Known bugs
 
@@ -136,12 +147,14 @@ in the queue: the `geometry` module (`NEXT_SESSION.md` section 7).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 8 test suites pass (2026-11-12 14:30). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 9 test suites pass (2026-11-16 20:25). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- Core unit tests: 8/8 suites (common, physics, model, render, domain, meshing, volmesh, solver).
+- Core unit tests: 9/9 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver).
+- Through the C API (`ctypes`, 2026-11-16): tracer wing STL → validate → domain → estimate → `aero_meshing_prepare`
+  → Gmsh (wrapper) → `aero_meshing_report_json`: acceptable, trailing edge kept (`core-geometry.md`).
 - Manual: the meshing module's generated script for the tracer wing → Gmsh (wrapper) → volmesh report
   acceptable (`Validation/runs/meshing-check/`, 2026-11-12).
 - End-to-end by hand: wing STL → Gmsh → SU2 → `flow.vtu`, `surface_flow.vtu`, forces.

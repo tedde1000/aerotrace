@@ -3,6 +3,10 @@
 #include <cmath>
 #include <string>
 
+#include <vtkNew.h>
+#include <vtkPolyData.h>
+#include <vtkSTLReader.h>
+
 #include "doctest/doctest.h"
 #include "geometry/trimesh.hpp"
 #include "geometry/weld.hpp"
@@ -42,6 +46,25 @@ TEST_CASE("binary and ASCII STL of the unit cube load to 8 welded vertices") {
     const TriMesh fromAscii = load_trimesh(ascii);  // upper-case extension
     check_unit_cube(fromAscii);
     CHECK(fromAscii.format == "stl");
+}
+
+TEST_CASE("degenerate and duplicate triangles in an STL file reach validation") {
+    TriMesh m = cube();
+    m.triangles.insert(m.triangles.end(), {0, 0, 1, 0, 2, 1});  // repeated vertex; copy of triangle 0
+    const std::string path = tmp_path("cube-defects.stl");
+    write_ascii_stl(path, m);
+    const TriMesh loaded = load_trimesh(path);
+    CHECK(loaded.triangle_count() == 14);
+    const GeometryReport r = validate_trimesh(loaded);
+    CHECK(r.degenerateTriangles == 1);
+    CHECK(r.duplicateTriangles == 1);
+
+    // Why the loader turns VTK's merging off: with its default merging, vtkSTLReader
+    // drops the triangle whose merged corners coincide.
+    vtkNew<vtkSTLReader> reader;
+    reader->SetFileName(path.c_str());
+    reader->Update();
+    CHECK(reader->GetOutput()->GetNumberOfPolys() == 13);
 }
 
 TEST_CASE("OBJ and ASCII PLY quads are triangulated") {
