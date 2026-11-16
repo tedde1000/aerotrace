@@ -1,5 +1,6 @@
 // Loading geometry files through VTK's readers, then welding.
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <string>
@@ -46,40 +47,45 @@ std::string format_label(const std::string& format) {
     return label;
 }
 
-/// Collects the errors a VTK object would otherwise print to the console. A VTK
-/// message reads "<file>, line <n>\n<Class> (<address>): <text>"; only the text is kept.
-class VtkErrors : public vtkCommand {
+/// Collects the errors and warnings a VTK object would otherwise print to the
+/// console. A VTK message reads "<file>, line <n>\n<Class> (<address>): <text>"; only
+/// the text is kept. Repeated warnings are kept once.
+class VtkMessages : public vtkCommand {
 public:
-    static VtkErrors* New() { return new VtkErrors; }
+    static VtkMessages* New() { return new VtkMessages; }
 
     void Execute(vtkObject*, unsigned long event, void* callData) override {
-        if (event != vtkCommand::ErrorEvent || callData == nullptr) return;
+        if (callData == nullptr) return;
         std::string text = static_cast<const char*>(callData);
         const std::size_t start = text.find("): ");
         if (start != std::string::npos) text.erase(0, start + 3);
         text = std::string(trim(text));
         if (text.empty()) return;
-        if (!messages.empty()) messages += " ";
-        messages += text;
+        if (event == vtkCommand::ErrorEvent) {
+            if (!errors.empty()) errors += " ";
+            errors += text;
+        } else if (std::find(warnings.begin(), warnings.end(), text) == warnings.end()) {
+            warnings.push_back(text);
+        }
     }
 
-    /// Warnings are silenced as well: they describe parts the core does not use
-    /// (materials, textures, animations).
     void watch(vtkObject* object) {
         object->AddObserver(vtkCommand::ErrorEvent, this);
         object->AddObserver(vtkCommand::WarningEvent, this);
     }
 
-    std::string messages;
+    std::string errors;
+    std::vector<std::string> warnings;
 };
 
 /// Triangles as read: raw point indices, before welding.
 struct RawSurface {
     std::vector<double> points;
     std::vector<std::size_t> triangles;
+    std::vector<std::string> warnings;
 };
 
-void append_surface(vtkPolyData* data, RawSurface& raw, VtkErrors* errors) {
+void append_surface(vtkPolyData* data, RawSurface& raw, VtkMessages* errors) {
     if (data == nullptr || data->GetNumberOfPoints() == 0) return;
     vtkNew<vtkTriangleFilter> filter;
     errors->watch(filter);
@@ -107,7 +113,7 @@ void append_surface(vtkPolyData* data, RawSurface& raw, VtkErrors* errors) {
 }
 
 template <typename Reader>
-void read_poly_data(Reader* reader, const std::string& path, RawSurface& raw, VtkErrors* errors) {
+void read_poly_data(Reader* reader, const std::string& path, RawSurface& raw, VtkMessages* errors) {
     errors->watch(reader);
     reader->SetFileName(path.c_str());
     reader->Update();
@@ -115,7 +121,7 @@ void read_poly_data(Reader* reader, const std::string& path, RawSurface& raw, Vt
 }
 
 RawSurface read_raw(const std::string& path, const std::string& format) {
-    vtkNew<VtkErrors> errors;
+    vtkNew<VtkMessages> errors;
     RawSurface raw;
     if (format == "stl") {
         vtkNew<vtkSTLReader> reader;
@@ -142,10 +148,11 @@ RawSurface read_raw(const std::string& path, const std::string& format) {
             }
         }
     }
-    if (!errors->messages.empty()) {
+    if (!errors->errors.empty()) {
         fail(AERO_ERR_FORMAT, "The file '" + path + "' could not be read as " + format_label(format) +
-                                  ": " + errors->messages);
+                                  ": " + errors->errors);
     }
+    raw.warnings = errors->warnings;
     return raw;
 }
 
@@ -181,6 +188,7 @@ TriMesh load_trimesh(const std::string& path, const LoadOptions& options) {
     mesh.path = path;
     mesh.weldTolerance = welded.tolerance;
     mesh.mergedWithinTolerance = welded.mergedWithinTolerance;
+    mesh.readerWarnings = raw.warnings;
     return mesh;
 }
 
@@ -213,6 +221,7 @@ json geometry_info_to_json(const TriMesh& mesh) {
     weld["tolerance"] = mesh.weldTolerance;
     weld["mergedWithinTolerance"] = mesh.mergedWithinTolerance;
     out["weld"] = weld;
+    out["readerWarnings"] = mesh.readerWarnings;
     return out;
 }
 

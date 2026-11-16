@@ -22,7 +22,8 @@ void add_issue(std::vector<Issue>& issues, Severity severity, const char* code, 
     issues.push_back(std::move(issue));
 }
 
-std::vector<Issue> report_issues(const GeometryReport& r, bool anyTriangle) {
+std::vector<Issue> report_issues(const GeometryReport& r, bool anyTriangle,
+                                 const std::vector<std::string>& readerWarnings) {
     std::vector<Issue> issues;
     if (!anyTriangle) {
         add_issue(issues, Severity::Error, "no_valid_triangles",
@@ -69,6 +70,18 @@ std::vector<Issue> report_issues(const GeometryReport& r, bool anyTriangle) {
                   "The surface consists of " + std::to_string(r.components) +
                       " separate parts. They are treated as one body for the domain, the mesh and the forces.");
     }
+    constexpr std::size_t kListedWarnings = 10;
+    for (std::size_t i = 0; i < readerWarnings.size() && i < kListedWarnings; ++i) {
+        add_issue(issues, Severity::Info, "reader_warning",
+                  "The file reader reported: " + readerWarnings[i] +
+                      " (this concerns data the core does not use, such as materials or animations, "
+                      "unless the checks above say otherwise).");
+    }
+    if (readerWarnings.size() > kListedWarnings) {
+        add_issue(issues, Severity::Info, "reader_warning",
+                  "The file reader reported " + std::to_string(readerWarnings.size() - kListedWarnings) +
+                      " further warnings that are not listed.");
+    }
     add_issue(issues, Severity::Info, "self_intersections_not_checked",
               "Self-intersections are not detected: a surface that passes these checks can still cross "
               "itself, and the mesher then fails.");
@@ -103,7 +116,7 @@ SurfaceAnalysis analyse_surface(const TriMesh& mesh) {
     else if (r.enclosedVolume > 0.0) r.orientation = "outward";
     else r.orientation = "inward";
     r.meshable = r.watertight && r.inconsistentEdges == 0;
-    r.issues = report_issues(r, anyTriangle);
+    r.issues = report_issues(r, anyTriangle, mesh.readerWarnings);
     return a;
 }
 

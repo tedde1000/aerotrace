@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 #include <vector>
 
 #include "geometry/surface_topology.hpp"
@@ -26,23 +27,23 @@ Point2 project(const Vec3& p, ProjectionAxis axis) {
     return {p.x, p.y};
 }
 
-/// Occupancy grid over the silhouette's bounding box; cell (column, row) is
-/// covered when its centre lies inside or on a projected triangle.
+/// Silhouette sampled on rows: the row lines run through the centres of `rows`
+/// equal strips across the v extent; on each line the covered length is the exact
+/// union of the triangles' intervals; the area is the strip height times the sum.
 class Silhouette {
 public:
-    Silhouette(double u0, double v0, double cell, std::size_t columns, std::size_t rows)
-        : u0_(u0), v0_(v0), cell_(cell), columns_(columns), rows_(rows), covered_(columns * rows, 0) {}
+    Silhouette(double v0, double height, std::size_t rows) : v0_(v0), height_(height), intervals_(rows) {}
 
     void add_triangle(const Point2& a, const Point2& b, const Point2& c) {
         const double twiceArea = (b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v);
         if (twiceArea == 0.0) return;  // edge-on: no area
+        const double rows = static_cast<double>(intervals_.size());
         const double vmin = std::min({a.v, b.v, c.v});
         const double vmax = std::max({a.v, b.v, c.v});
-        const double firstRow = std::max(0.0, std::ceil((vmin - v0_) / cell_ - 0.5));
-        const double lastRow = std::min(static_cast<double>(rows_) - 1.0, std::floor((vmax - v0_) / cell_ - 0.5));
+        const double firstRow = std::max(0.0, std::ceil((vmin - v0_) / height_ - 0.5));
+        const double lastRow = std::min(rows - 1.0, std::floor((vmax - v0_) / height_ - 0.5));
         for (double row = firstRow; row <= lastRow; row += 1.0) {
-            const double vc = v0_ + (row + 0.5) * cell_;
-            // The triangle's extent along the row line through the cell centres.
+            const double vc = v0_ + (row + 0.5) * height_;
             double umin = std::numeric_limits<double>::infinity();
             double umax = -umin;
             const Point2* corners[3] = {&a, &b, &c};
@@ -59,26 +60,34 @@ public:
                     umax = std::max(umax, u);
                 }
             }
-            if (umin > umax) continue;
-            const double firstColumn = std::max(0.0, std::ceil((umin - u0_) / cell_ - 0.5));
-            const double lastColumn =
-                std::min(static_cast<double>(columns_) - 1.0, std::floor((umax - u0_) / cell_ - 0.5));
-            const std::size_t base = static_cast<std::size_t>(row) * columns_;
-            for (double column = firstColumn; column <= lastColumn; column += 1.0) {
-                covered_[base + static_cast<std::size_t>(column)] = 1;
-            }
+            if (umin < umax) intervals_[static_cast<std::size_t>(row)].emplace_back(umin, umax);
         }
     }
 
-    double area() const {
-        const auto cells = static_cast<double>(std::count(covered_.begin(), covered_.end(), 1));
-        return cells * cell_ * cell_;
+    double area() {
+        double length = 0.0;
+        for (auto& row : intervals_) {
+            std::sort(row.begin(), row.end());
+            double start = 0.0, end = 0.0;
+            bool open = false;
+            for (const auto& [u0, u1] : row) {
+                if (open && u0 <= end) {
+                    end = std::max(end, u1);
+                    continue;
+                }
+                if (open) length += end - start;
+                start = u0;
+                end = u1;
+                open = true;
+            }
+            if (open) length += end - start;
+        }
+        return length * height_;
     }
 
 private:
-    double u0_, v0_, cell_;
-    std::size_t columns_, rows_;
-    std::vector<std::uint8_t> covered_;
+    double v0_, height_;
+    std::vector<std::vector<std::pair<double, double>>> intervals_;
 };
 
 } // namespace
@@ -96,7 +105,7 @@ void placed_bounds(const TriMesh& mesh, const Mat4& placement, double outBounds[
 }
 
 double projected_area(const TriMesh& mesh, const Mat4& placement, ProjectionAxis axis) {
-    constexpr double kCellsAlongLongerSide = 2048.0;
+    constexpr double kRows = 4096.0;
     if (mesh.vertex_count() == 0 || mesh.triangle_count() == 0) return 0.0;
 
     std::vector<Point2> points(mesh.vertex_count());
@@ -113,10 +122,14 @@ double projected_area(const TriMesh& mesh, const Mat4& placement, ProjectionAxis
     const double extentV = hi[1] - lo[1];
     if (!(extentU > 0.0) || !(extentV > 0.0)) return 0.0;
 
-    const double cell = std::max(extentU, extentV) / kCellsAlongLongerSide;
-    const auto columns = static_cast<std::size_t>(std::max(1.0, std::ceil(extentU / cell)));
-    const auto rows = static_cast<std::size_t>(std::max(1.0, std::ceil(extentV / cell)));
-    Silhouette silhouette(lo[0], lo[1], cell, columns, rows);
+    // Rows across the shorter extent, so thin outlines get the finest sampling.
+    const bool transpose = extentV > extentU;
+    if (transpose) {
+        for (Point2& p : points) std::swap(p.u, p.v);
+    }
+    const double v0 = transpose ? lo[0] : lo[1];
+    const double height = std::min(extentU, extentV) / kRows;
+    Silhouette silhouette(v0, height, static_cast<std::size_t>(kRows));
     for (std::size_t t = 0; t < mesh.triangle_count(); ++t) {
         silhouette.add_triangle(points[mesh.triangles[3 * t]], points[mesh.triangles[3 * t + 1]],
                                 points[mesh.triangles[3 * t + 2]]);

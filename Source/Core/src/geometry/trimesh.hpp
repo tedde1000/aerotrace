@@ -23,6 +23,7 @@ struct TriMesh {
     std::string path;                      ///< file it was read from
     double weldTolerance = 0.0;            ///< tolerance the loader welded with (file units)
     std::size_t mergedWithinTolerance = 0; ///< distinct input positions moved onto a vertex within it
+    std::vector<std::string> readerWarnings;  ///< warnings of the file reader, each once
 
     std::size_t vertex_count() const { return points.size() / 3; }
     std::size_t triangle_count() const { return triangles.size() / 3; }
@@ -39,7 +40,8 @@ struct LoadOptions {
 TriMesh load_trimesh(const std::string& path, const LoadOptions& options = {});
 
 /// {"format","path","vertices","triangles","bounds":{"min":[],"max":[]},"size":[],
-///  "surfaceArea","components","weld":{"tolerance","mergedWithinTolerance"}} in file
+///  "surfaceArea","components","weld":{"tolerance","mergedWithinTolerance"},
+///  "readerWarnings":[text]} in file
 /// units. Area and components count the non-degenerate, de-duplicated triangles.
 json geometry_info_to_json(const TriMesh& mesh);
 
@@ -75,12 +77,14 @@ void placed_bounds(const TriMesh& mesh, const Mat4& placement, double outBounds[
 enum class ProjectionAxis { X, Y, Z };
 
 /// Silhouette area of the placed surface seen along an axis of the wind frame
-/// (X: frontal area, Z: planform area). The projected triangles are rasterised into
-/// an occupancy grid with 2048 square cells along the longer side of the silhouette's
-/// bounding box (a cell is covered when its centre lies in a triangle). Exact when the
-/// outline runs along cell borders; otherwise the error is at most about half a cell
-/// width times the outline length: below 0.01 % for compact outlines (a sphere), up to
-/// +-1.6 % for a silhouette 33 times longer than thick (a wing seen from the front).
+/// (X: frontal area, Z: planform area). The projected triangles are cut by 4096 row
+/// lines through the centres of equal strips across the shorter side of the
+/// silhouette's bounding box; on each line the covered length is the exact union of
+/// the triangle intervals, and the area is strip height times total length. Exact for
+/// outlines that are straight across the rows; otherwise the error comes only from the
+/// row sampling: about half a strip height times the outline's extent along the rows
+/// at its top and bottom, below 0.05 % for a wing seen from the front (rows across the
+/// thickness) and below 0.001 % for compact outlines.
 double projected_area(const TriMesh& mesh, const Mat4& placement, ProjectionAxis axis);
 
 struct SurfaceExport {
@@ -99,7 +103,8 @@ struct SurfaceExport {
 /// STL with one `solid patch_N` per patch (N = 1 the largest; coordinates written with
 /// format_number, so shared vertices stay identical), patches being bounded by edges
 /// sharper than `featureAngleDeg` (so the mesher keeps those edges; algorithm in
-/// surface_patches.hpp); otherwise a binary single-solid STL (float coordinates).
+/// surface_patches.hpp); otherwise an ASCII STL with the single solid "surface". Both
+/// write every coordinate at full double precision.
 /// Throws AERO_ERR_GEOMETRY naming the defects if the surface is not meshable.
 SurfaceExport export_surface_stl(const TriMesh& mesh, const Mat4& placement,
                                  const std::string& path, bool featurePatches,

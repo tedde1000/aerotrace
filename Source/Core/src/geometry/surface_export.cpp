@@ -1,8 +1,6 @@
 // The placed, cleaned surface written as STL for the mesher.
 
 #include <algorithm>
-#include <cstring>
-#include <limits>
 #include <numeric>
 #include <string>
 #include <utility>
@@ -22,8 +20,6 @@ namespace {
 using geometry_detail::area_vector;
 using geometry_detail::corner_vertex;
 using geometry_detail::vertex_of;
-
-static_assert(std::numeric_limits<float>::is_iec559, "binary STL needs IEEE 754 floats");
 
 std::string count_of(std::size_t n, const char* singular, const char* plural) {
     return std::to_string(n) + " " + (n == 1 ? singular : plural);
@@ -49,45 +45,20 @@ std::string unmeshable_message(const GeometryReport& r) {
            ". It must be closed, with every edge joining exactly two consistently oriented triangles.";
 }
 
-void append_le32(std::string& out, std::uint32_t value) {
-    for (int k = 0; k < 4; ++k) out.push_back(static_cast<char>((value >> (8 * k)) & 0xFFu));
-}
-
-void append_float(std::string& out, double value) {
-    const auto single = static_cast<float>(value);
-    std::uint32_t bits = 0;
-    std::memcpy(&bits, &single, sizeof bits);
-    append_le32(out, bits);
-}
-
-std::string binary_stl(const TriMesh& s) {
-    // The header must not start with "solid", which readers take for ASCII.
-    std::string out = "AEROTRACE surface for the mesher (binary STL)";
-    out.resize(80, ' ');
-    append_le32(out, static_cast<std::uint32_t>(s.triangle_count()));
-    for (std::size_t t = 0; t < s.triangle_count(); ++t) {
-        const Vec3 n = normalized(area_vector(s, t));
-        for (const double c : {n.x, n.y, n.z}) append_float(out, c);
-        for (int corner = 0; corner < 3; ++corner) {
-            const Vec3 p = vertex_of(s, corner_vertex(s, t, corner));
-            for (const double c : {p.x, p.y, p.z}) append_float(out, c);
-        }
-        out.append(2, '\0');  // attribute byte count
-    }
-    return out;
-}
-
 std::string triple(const Vec3& v) {
     return format_number(v.x) + " " + format_number(v.y) + " " + format_number(v.z);
 }
 
-std::string ascii_stl(const TriMesh& s, const geometry_detail::PatchPartition& patches) {
+/// One `solid` per patch, coordinates with format_number (full precision, and shared
+/// vertices written identically). Feature patches are named "patch_N", a plain
+/// single solid "surface".
+std::string ascii_stl(const TriMesh& s, const geometry_detail::PatchPartition& patches, bool featurePatches) {
     std::vector<std::vector<std::size_t>> members(patches.patches);
     for (std::size_t t = 0; t < s.triangle_count(); ++t) members[patches.patchOf[t]].push_back(t);
     std::string out;
     out.reserve(s.triangle_count() * 260);
     for (std::size_t p = 0; p < members.size(); ++p) {
-        const std::string name = "patch_" + std::to_string(p + 1);
+        const std::string name = featurePatches ? "patch_" + std::to_string(p + 1) : std::string("surface");
         out += "solid " + name + "\n";
         for (const std::size_t t : members[p]) {
             out += "  facet normal " + triple(normalized(area_vector(s, t))) + "\n    outer loop\n";
@@ -153,10 +124,13 @@ SurfaceExport export_surface_stl(const TriMesh& mesh, const Mat4& placement, con
         const PatchPartition patches = feature_patches(placed, featureAngleDeg);
         info.patches = patches.patches;
         info.unresolvedSharpEdges = patches.unresolvedSharpEdges;
-        write_file(path, ascii_stl(placed, patches));
+        write_file(path, ascii_stl(placed, patches, true));
     } else {
+        PatchPartition single;  // one solid; sharp edges are not looked for
+        single.patches = 1;
+        single.patchOf.assign(placed.triangle_count(), 0);
         info.patches = 1;
-        write_file(path, binary_stl(placed));
+        write_file(path, ascii_stl(placed, single, false));
     }
     return info;
 }

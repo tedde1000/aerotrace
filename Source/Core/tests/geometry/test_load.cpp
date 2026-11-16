@@ -101,7 +101,8 @@ TEST_CASE("the info JSON follows the documented layout") {
     const json info = geometry_info_to_json(load_trimesh(path));
     std::string keys;
     for (const auto& item : info.items()) keys += item.key() + ",";
-    CHECK(keys == "format,path,vertices,triangles,bounds,size,surfaceArea,components,weld,");
+    CHECK(keys == "format,path,vertices,triangles,bounds,size,surfaceArea,components,weld,readerWarnings,");
+    CHECK(info["readerWarnings"] == json::array());
     CHECK(info["vertices"] == 8);
     CHECK(info["triangles"] == 12);
     CHECK(info["bounds"]["min"] == json::parse("[1,0,0]"));
@@ -186,4 +187,33 @@ TEST_CASE("load errors: unknown extension, missing file, folder, no triangles, b
     const std::string cubePath = tmp_path("cube-options.stl");
     write_binary_stl(cubePath, cube());
     CHECK(error_code([&] { load_trimesh(cubePath, options); }) == AERO_ERR_INVALID_ARGUMENT);
+}
+
+TEST_CASE("reader warnings become info notes and never block meshing") {
+    TriMesh m = cube();
+    m.readerWarnings = {"Unsupported extension KHR_example.", "Material 0 ignored."};
+    const GeometryReport r = validate_trimesh(m);
+    CHECK(r.meshable);
+    std::size_t notes = 0;
+    for (const Issue& issue : r.issues) {
+        if (issue.code != "reader_warning") continue;
+        ++notes;
+        CHECK(issue.severity == Severity::Info);
+        CHECK(issue.message.rfind("The file reader reported: ", 0) == 0);
+    }
+    CHECK(notes == 2);
+    CHECK(geometry_info_to_json(m)["readerWarnings"].size() == 2);
+
+    m.readerWarnings.clear();
+    for (int i = 0; i < 13; ++i) m.readerWarnings.push_back("warning " + std::to_string(i));
+    notes = 0;
+    std::string last;
+    for (const Issue& issue : validate_trimesh(m).issues) {
+        if (issue.code == "reader_warning") {
+            ++notes;
+            last = issue.message;
+        }
+    }
+    CHECK(notes == 11);  // ten listed, one summary
+    CHECK(last.find("3 further warnings") != std::string::npos);
 }

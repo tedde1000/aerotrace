@@ -168,7 +168,9 @@ AERO_API void        aero_geometry_release(aero_geometry* geometry);
  *  "surfaceArea","components","weld":{"tolerance","mergedWithinTolerance"}} in file
  * units. Area and components count the non-degenerate, de-duplicated triangles;
  * "weld" gives the tolerance applied and how many distinct positions were moved
- * onto another vertex within it (identical positions always merge). */
+ * onto another vertex within it (identical positions always merge);
+ * "readerWarnings" lists the file reader's warnings (also info issues
+ * "reader_warning" in the validation report). */
 AERO_API aero_status aero_geometry_info_json(const aero_geometry* geometry, char** out_json);
 
 /* Validation report:
@@ -198,7 +200,8 @@ AERO_API aero_status aero_geometry_placed_bounds(const aero_geometry* geometry,
  * and duplicate triangles removed, orientation made outward. When the case asks
  * for surface re-meshing (mesh.remeshSurface) it is an ASCII STL with one solid per
  * patch ("patch_1" the largest), patches being bounded by edges sharper than 40
- * degrees so that the mesher keeps them; otherwise a binary single solid.
+ * degrees so that the mesher keeps them; otherwise an ASCII STL with the single
+ * solid "surface". Coordinates are written at full precision in both cases.
  * Fails with AERO_ERR_GEOMETRY if the surface is not closed and consistent. */
 AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, const char* case_json,
                                               const char* path);

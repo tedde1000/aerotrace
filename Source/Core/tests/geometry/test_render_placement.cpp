@@ -137,14 +137,13 @@ TEST_CASE("projected area accuracy on curved outlines") {
     const int slices = 64;
     const double polygon = 0.5 * slices * std::sin(2.0 * kPi / slices);
     const double area = projected_area(uv_sphere(1.0, slices, 32), Mat4::identity(), ProjectionAxis::Z);
-    CHECK(area == doctest::Approx(polygon).epsilon(1e-3));
+    CHECK(area == doctest::Approx(polygon).epsilon(1e-5));
 
     // Wing: planform = chord x span (outline on cell borders: exact).
     const Wing wing = naca0012_wing(40, 8);
     CHECK(projected_area(wing.mesh, Mat4::identity(), ProjectionAxis::Z) == doctest::Approx(4.0).epsilon(1e-12));
-    // Frontal = largest thickness x span. The silhouette is 33 times longer than thick,
-    // so only about 61 cells span the thickness and its flat top and bottom can each be
-    // off by half a cell: the documented worst case of +-1.6 % applies here.
+    // Frontal = largest thickness x span: the rows run across the thickness, so only
+    // the row sampling of the flat top and bottom remains (documented: below 0.05 %).
     CHECK(projected_area(wing.mesh, Mat4::identity(), ProjectionAxis::X) ==
-          doctest::Approx(4.0 * wing.thickness).epsilon(0.02));
+          doctest::Approx(4.0 * wing.thickness).epsilon(5e-4));
 }

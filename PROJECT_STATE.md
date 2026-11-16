@@ -100,7 +100,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   welding with a visible tolerance, validation (open, non-manifold, inconsistent edges, degenerate and duplicate
   triangles, components, signed volume, orientation, meshable), surface and defect-edge render meshes, placed
   bounds, silhouette areas by rasterisation, STL export with feature patches bounded by sharp edges, C glue
-  `aero_geometry_*`. 34 doctest cases (850 assertions) on shapes generated in code. Through the C API on the
+  `aero_geometry_*`. 36 doctest cases (863 assertions) on shapes generated in code. Through the C API on the
   real tracer wing: 4 patches found from the single-solid STL; Gmsh meshed the prepared job (91,622 cells,
   volmesh acceptable) and kept the trailing edge exactly. Report: `Documentation/reports/core-geometry.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
@@ -125,9 +125,8 @@ the C API, solver part (`NEXT_SESSION.md` section 7).
 - Volmesh questions for the lead (`Documentation/reports/core-volmesh.md`): the 2 % leak tolerance
   flags a correct coarse mesh (tiny: -2.49 %; real leak: -100 %); the 2D recipe names its wall
   `airfoil`; the specification's parser leniency contradicts SU2's reader (now flagged).
-- Geometry questions for the lead (`Documentation/reports/core-geometry.md`): binary STL export stores float32
-  (vertex collapse unchecked, matters only for `remeshSurface = false`); silhouette areas of thin outlines are
-  within +-1.6 % (wing frontal area: -0.70 %); VTK reader warnings are silenced.
+- Geometry (`Documentation/reports/core-geometry.md`): the user's answers are D-016 (exact row silhouettes,
+  full-precision ASCII export only, reader warnings shown). Open: a glTF whose texture image is missing fails to load.
 - Domain + meshing questions for the lead (`Documentation/reports/core-meshing.md`): the estimate is
   calibrated only at the recipe's box and wake; default distances are multiples of the largest extent
   (span), giving the tracer wing a box 7x the recipe's; the in-script `AbortOnError` overrides the

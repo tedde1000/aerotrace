@@ -117,9 +117,9 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    distances are multiples of the largest extent, so the tracer wing's default box is 7x the recipe's
    volume; the in-script `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`;
    `remeshSurface = false` meshed but poorly (1.7 % of cells below 0.1) in the one manual run.
-10. Questions for the lead from geometry (`Documentation/reports/core-geometry.md`): binary STL export stores
-   float32 without checking for collapsed vertices; silhouette areas of thin outlines are within +-1.6 %
-   (wing frontal area -0.70 %), or require 512 cells across the shorter side; VTK reader warnings are silenced.
+10. Geometry (`Documentation/reports/core-geometry.md`): the user's answers became D-016 (exact row silhouettes,
+   full-precision ASCII export only, reader warnings as info issues). Open: a glTF whose texture image is
+   missing fails to load although textures are not used.
 
 ## 5. Most relevant files
 

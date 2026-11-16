@@ -7,9 +7,9 @@ Session 9 (2026-11-16), implemented directly by the session (Opus 5.5) from the 
 
 | | |
 |---|---|
-| Status | done, not reviewed; commit `839ca0f` |
+| Status | done, not reviewed; commits `839ca0f`, `b1bc7e3`, then the D-016 changes (below) |
 | Sources | `Source/Core/src/geometry/` (`trimesh_load`, `weld`, `trimesh_validate`, `surface_topology`, `trimesh_render`, `trimesh_placement`, `surface_patches`, `surface_export`), `src/api/api_geometry.cpp` |
-| Tests | `tests/geometry/`: 34 cases, 850 assertions. All shapes generated in code (cube, UV sphere, NACA 0012 wing ported from `Validation/tools/make_wing_stl.py`); every format written to the test folder and read back |
+| Tests | `tests/geometry/`: 36 cases, 863 assertions. All shapes generated in code (cube, UV sphere, NACA 0012 wing ported from `Validation/tools/make_wing_stl.py`); every format written to the test folder and read back |
 | Verified | `Scripts/build-core.sh --tree geometry --target test_geometry` / `src/api/api_geometry.cpp.o`, and the full build: 100 % of 9 suites, no compiler warnings (the known `ignoring duplicate libraries` linker warning remains, now also naming `libaero_domain.a`) |
 | C glue | linked; the domain and meshing glue is linked too (39 exported symbols, module list `common, physics, model, render, geometry, domain, meshing, volmesh, solver`). Run once through `ctypes` (below) |
 
@@ -26,11 +26,12 @@ Session 9 (2026-11-16), implemented directly by the session (Opus 5.5) from the 
   `multiple_components`, `self_intersections_not_checked` (info); JSON with `"selfIntersections": null`.
 - `surface_render_mesh` (corners grouped across edges not sharper than the crease angle, area-weighted normals),
   `defect_edges_render_mesh` (`defectKind` 1/2/3; empty mesh with an empty field when there are no defects).
-- `placed_bounds`; `projected_area`: scanline rasterisation of the projected triangles at cell centres, 2048 square
-  cells along the longer side of the silhouette box.
+- `placed_bounds`; `projected_area` (D-016): 4096 row lines across the shorter side of the silhouette box; on each
+  line the exact union of the projected triangles' intervals; area = strip height x total length.
 - `export_surface_stl`: refuses unmeshable surfaces (`AERO_ERR_GEOMETRY` naming the defect counts) before writing;
   placement, degenerate/duplicate triangles dropped, reversed when the placed volume is negative; binary single solid,
-  or ASCII `solid patch_N` per feature patch (`surface_patches.hpp`: sharp edges, flood fill, covariance split of
+  or ASCII `solid patch_N` per feature patch; without patches one ASCII solid `surface` (D-016: no binary STL, full
+  precision always) (`surface_patches.hpp`: sharp edges, flood fill, covariance split of
   wrapped or closed regions, up to three rounds, ordered by decreasing area).
 
 ## Run through the C API (outside the tests; `ctypes` under `/usr/bin/python3`, default case)
@@ -43,7 +44,7 @@ Session 9 (2026-11-16), implemented directly by the session (Opus 5.5) from the 
 | `wing4412_bin.stl` (binary) | 6,560 | 13,116 | yes, outward | 0.327877 | 8.35581 | ok |
 
 Tracer wing, default case: placed bounds [0, 1] x [-2, 2] x [-0.059989, 0.059989]; planform area 4.0 (exact);
-frontal area 0.476563 against 4 x 0.119978 = 0.479913 (-0.70 %, the grid effect documented below); estimate
+frontal area 0.479913 = 4 x 0.119978 (with the first, grid-based version 0.476563, -0.70 %; replaced, D-016); estimate
 76,706 cells. `aero_meshing_prepare` wrote `surface.stl`, `domain.geo`, `mesh-inputs.json`; Gmsh (job arguments,
 wrapper) exited 0 in 1.8 s; the volmesh report: **acceptable**, 91,622 cells (the estimate is 0.84 of it), wall
 volume -0.39 % against the STL, 4 cells below quality 0.1. The trailing edge survived re-meshing: 101 wall nodes lie
@@ -60,10 +61,10 @@ the single-solid `wing.stl`) do what the hand-split `wing_split.stl` did in sess
 3. **Counting rules made explicit**: duplicates are triangles with the same vertex set in any order (a reversed copy
    counts); degenerate triangles are classified first and duplicates only among the rest, so `removedTriangles` =
    degenerate + duplicate. Area, volume and components (also in the info JSON) use the kept triangles.
-4. **Silhouette accuracy** (documented in `trimesh.hpp`): exact when the outline runs along cell borders, otherwise
-   within about half a cell width times the outline length: below 0.01 % for a sphere, up to +-1.6 % for a silhouette
-   33 times longer than thick (a wing's frontal area; -0.70 % measured on the tracer wing). The 2048 cells of the
-   specification were kept.
+4. **Silhouette areas, export format, reader warnings: changed by D-016** after the user's answers. Row lines with
+   exact interval unions instead of the 2048-cell grid (error now only from the row sampling: below 0.05 % for a
+   wing's frontal area, tested); no binary STL, the single-solid export is full-precision ASCII; VTK reader
+   warnings are listed as info issues `reader_warning` and in the info JSON.
 5. **Patch split details**: the covariance is the mean-subtracted, area-weighted covariance of the unit normals (for a
    closed region identical to the uncentred second moment); n . a <= 0 goes to the second half; after a split each
    half is re-filled across non-sharp edges only, as in step (b). Patch names are 1-based (`patch_1` the largest).
@@ -73,15 +74,15 @@ the single-solid `wing.stl`) do what the hand-split `wing_split.stl` did in sess
 
 ## Questions for the lead
 
-- **Binary export precision**: binary STL stores float32, so vertices closer than about 6e-8 times the coordinate size
-  could collapse into degenerate triangles in the file (not checked). It matters only for `remeshSurface = false`.
-  Check and refuse, or write ASCII there as well? Note that VTK reads STL, OBJ and PLY into float32 points anyway.
-- **Thin silhouettes**: accept +-1.6 % worst case for frontal areas of wings (used for blockage and frontal reference
-  areas), or require at least 512 cells across the shorter side (about +-0.4 %, up to 9 M cells)?
-- **VTK warnings** are silenced (they concern materials, textures, animations). Report them as info issues instead?
+The three questions of the first version were answered by the user (D-016). New finding:
+- **glTF with a missing texture image** fails to load (`AERO_ERR_FORMAT`, VTK: "Error loading model data"), although
+  the core never uses textures. Load such files without their images (VTK's document loader can skip them), or keep
+  failing with a message that names the missing file?
 
 ## Not done or not tested
 
+- No ordinary input made VTK warn (OBJ with unknown lines and a missing material file, glTF with
+  an unknown extension), so the warning path is tested with warnings set directly, not through VTK.
 - No review agents. Self-intersections are not detected (as specified; the report says so).
 - glTF: only the default scene; skins, morph targets, sparse accessors, multiple scenes and textures untested.
 - The C glue ran only in the `ctypes` run above; its error paths (null pointers, bad options JSON) are untested.

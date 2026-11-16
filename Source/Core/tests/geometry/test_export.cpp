@@ -42,7 +42,7 @@ std::map<std::string, std::set<std::size_t>> patches_per_tag(const Wing& wing,
 
 } // namespace
 
-TEST_CASE("the unit cube exports as a binary single solid") {
+TEST_CASE("without feature patches the cube exports as one full-precision ASCII solid") {
     const std::string path = tmp_path("export-cube.stl");
     const SurfaceExport info = export_surface_stl(cube(), Mat4::identity(), path, false);
     CHECK(info.triangles == 12);
@@ -55,10 +55,22 @@ TEST_CASE("the unit cube exports as a binary single solid") {
     const double box[6] = {0, 1, 0, 1, 0, 1};
     for (int k = 0; k < 6; ++k) CHECK(info.bounds[k] == box[k]);
 
-    const std::string bytes = read_file(path);
-    CHECK(bytes.size() == 84 + 50 * 12);
-    CHECK(bytes.rfind("solid", 0) == std::string::npos);
+    const std::string text = read_file(path);
+    CHECK(text.rfind("solid surface\n", 0) == 0);
+    CHECK(text.find("endsolid surface\n") != std::string::npos);
+    CHECK(occurrences(text, "facet normal") == 12);
     check_reload(path, 12, 1.0);
+}
+
+TEST_CASE("the single-solid export keeps coordinates at full precision") {
+    // Two vertices 1e-9 apart, far below float32 resolution at 1000 (6e-5).
+    TriMesh fine = cube(1.0, {1000.0, 0.0, 0.0});
+    const std::string path = tmp_path("export-precision.stl");
+    export_surface_stl(fine, Mat4::identity(), path, false);
+    CHECK(read_file(path).find(format_number(1000.0 + 1.0)) != std::string::npos);
+    TriMesh shifted = cube(1.0, {1000.0 + 1e-9, 0.0, 0.0});
+    export_surface_stl(shifted, Mat4::identity(), path, false);
+    CHECK(read_file(path).find(format_number(1000.0 + 1e-9)) != std::string::npos);
 }
 
 TEST_CASE("an inward surface is reversed on export") {

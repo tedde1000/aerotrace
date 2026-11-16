@@ -223,3 +223,20 @@ when that column is missing). The CL/CD criterion is judged only once the run ha
 max(coefficientWindow, 10) iterations; before that the verdict rests on the residual, and the
 message says the coefficients were not judged and gives their change over the last 10
 iterations. The status JSON reports `coefficientChange.judged`.
+
+## D-016 — Geometry: exact row silhouettes, full-precision STL only, reader warnings shown
+*2026-11-16 · Accepted (session 9, the user's answers to the geometry questions); changes the `GEOMETRY` specification*
+
+**Finding.** The specified 2048-cell occupancy grid put only about 61 cells across a wing's thickness, so
+its frontal area was off by up to ±1.6 % (−0.70 % on the tracer wing). The specified binary STL stores
+float32 coordinates, so vertices closer than about 6e-8 of the coordinate size could collapse unchecked.
+The VTK readers' warnings were silenced.
+
+**Decision.** (1) `projected_area` cuts the projected triangles with 4096 row lines across the shorter side
+of the silhouette and takes the exact union of the intervals on each line (tracer wing frontal area now
+0.479913, equal to span × thickness). (2) The export without feature patches is an ASCII STL with the
+single solid `surface`, coordinates at full precision; no binary STL is written any more. (3) Reader
+warnings are kept (`TriMesh::readerWarnings`, `"readerWarnings"` in the info JSON) and listed as info
+issues `reader_warning` (at most ten, then a count); they never block meshing.
+
+**Consequence.** Larger mesher input files for `remeshSurface = false` (about four times the binary size).
