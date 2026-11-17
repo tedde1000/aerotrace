@@ -184,5 +184,33 @@ if(cli_sources)
   install(TARGETS aerotrace RUNTIME DESTINATION bin)
 endif()
 
+# Tests of the command-line host: its sources without main.cpp, compiled together with a
+# static copy of the core (every module and every glue source), because a test binary
+# cannot load libAeroCore.dylib from the T7 (D-018).
+if(AEROCORE_BUILD_TESTS AND cli_sources)
+  file(GLOB cli_test_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli/*.cpp")
+  set(cli_host_sources ${cli_sources})
+  list(FILTER cli_host_sources EXCLUDE REGEX "/main\\.cpp$")
+  if(cli_test_sources)
+    add_executable(test_cli tests/test_main.cpp ${cli_test_sources} ${cli_host_sources}
+                   src/api/api_library.cpp ${api_sources})
+    target_include_directories(test_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include"
+      "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/cli")
+    target_include_directories(test_cli SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
+    target_compile_definitions(test_cli PRIVATE AEROCORE_BUILD AEROCORE_VERSION="${PROJECT_VERSION}"
+      AEROCORE_MODULES="${AERO_MODULE_LIST}"
+      AERO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+      AERO_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/test-tmp")
+    if(VTK_FOUND)
+      target_compile_definitions(test_cli PRIVATE AEROCORE_VTK_VERSION="${VTK_VERSION}")
+    endif()
+    target_compile_options(test_cli PRIVATE ${AERO_WARNINGS})
+    foreach(module IN LISTS AERO_BUILT_MODULES)
+      target_link_libraries(test_cli PRIVATE aero_${module})
+    endforeach()
+    add_test(NAME cli COMMAND test_cli)
+  endif()
+endif()
+
 install(TARGETS AeroCore LIBRARY DESTINATION lib ARCHIVE DESTINATION lib RUNTIME DESTINATION bin)
 install(FILES include/aerocore.h include/module.modulemap DESTINATION include)
