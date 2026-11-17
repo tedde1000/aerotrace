@@ -1,0 +1,162 @@
+import AeroModel
+import AeroServices
+import Foundation
+import Testing
+@testable import AeroApp
+
+struct FakeCore: CoreAccess {
+    var validation = #"{"ok":true,"errors":0,"warnings":1,"issues":[{"severity":"warning","code":"w","path":"flow.speed","message":"slow"}]}"#
+    func version() -> String { "0.0.0-test" }
+    func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
+    func defaultCaseJSON() throws -> Data { Data(#"{"schema":1,"flow":{"speed":30}}"#.utf8) }
+    func validateCaseJSON(_ caseJSON: Data) throws -> Data { Data(validation.utf8) }
+}
+
+struct Sandbox {
+    let url: URL
+    init() throws {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("aerotrace-app-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+    func folder(_ name: String) throws -> URL {
+        let folder = url.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+    func cleanUp() {
+        for item in (FileManager.default.subpaths(atPath: url.path) ?? []) {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.appendingPathComponent(item).path)
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
+@MainActor
+private func makeModel(_ backend: MemoryBackend = MemoryBackend(), core: FakeCore = FakeCore()) -> AppModel {
+    AppModel(core: core, registry: .standard(environment: [:]), backend: backend,
+             projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }), appVersion: "test")
+}
+
+@MainActor @Test func launchWithoutAWorkspace() async {
+    let model = makeModel()
+    await model.launch()
+    #expect(model.workspaceStatus.state == .notSet)
+    #expect(model.project == nil)
+    #expect(model.availableSections == [.home, .projects, .settings])
+    #expect(model.defaultProjectFolder() == nil)
+    #expect(model.log.fileStatus.hasPrefix("File log off"))
+}
+
+@MainActor @Test func newProjectOpensWithTheCoresCase() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let backend = MemoryBackend()
+    let model = makeModel(backend)
+    await model.launch()
+    #expect(await model.newProject(named: "Wing", in: try box.folder("projects")))
+    let project = try #require(model.project)
+    #expect(project.manifest.createdBy == "AeroTrace test (core 0.0.0-test)")
+    #expect(model.availableSections == AppSection.allCases)
+    #expect(model.cases.count == 1)
+    #expect(model.cases[0].validation?.ok == true)
+    #expect(model.cases[0].validation?.issues == ["warning flow.speed: slow"])
+    #expect(model.recents.map(\.url.path) == [project.url.path])
+    #expect(model.projectStatus?.isUsable == true)
+    #expect(model.runs.isEmpty && model.geometryFiles.isEmpty)
+    model.selection = .simulation
+    model.closeProject()
+    #expect(model.project == nil)
+    #expect(model.selection == .home)
+    #expect(RecentProjects(backend: backend).lastOpen == nil)
+}
+
+@MainActor @Test func reopenLastFollowsTheSetting() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let backend = MemoryBackend()
+    let first = makeModel(backend)
+    #expect(await first.newProject(named: "Again", in: try box.folder("p")))
+    let url = try #require(first.project?.url)
+    let second = makeModel(backend)
+    await second.launch()
+    #expect(second.project?.url == url)
+    try SettingsStore(registry: .standard(environment: [:]), backend: backend).set(SettingKey.reopenLast, to: .bool(false))
+    let third = makeModel(backend)
+    await third.launch()
+    #expect(third.project == nil)
+    #expect(third.recents.first?.exists == true)
+}
+
+@MainActor @Test func casesThroughTheModel() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = makeModel()
+    #expect(await model.newProject(named: "P", in: try box.folder("p")))
+    #expect(model.suggestedCaseName() == "Case 2")
+    await model.addCase(named: model.suggestedCaseName())
+    #expect(model.cases.map(\.entry.name) == ["Case 1", "Case 2"])
+    let second = model.cases[1].id
+    await model.renameCase(second, to: "Alpha 10")
+    await model.removeCase(model.cases[0].id)
+    #expect(model.cases.map(\.entry.name) == ["Alpha 10"])
+    await model.removeCase(second)
+    #expect(model.alert?.message == "A project keeps at least one case.")
+    model.renameProject(to: "Renamed")
+    #expect(model.project?.manifest.name == "Renamed")
+}
+
+@MainActor @Test func aFailedWriteOffersSaveAgain() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = makeModel()
+    #expect(await model.newProject(named: "P", in: try box.folder("p")))
+    let url = try #require(model.project?.url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: url.path)
+    model.renameProject(to: "Unsaved")
+    #expect(model.project?.manifest.name == "Unsaved")
+    #expect(model.saveFailure != nil)
+    #expect(model.alert != nil)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    model.saveAgain()
+    #expect(model.saveFailure == nil)
+    #expect(try ProjectStore().open(url).0.manifest.name == "Unsaved")
+}
+
+@MainActor @Test func refusedPlacesAndBadProjects() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = makeModel()
+    let closed = try box.folder("closed")
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+    #expect(await model.newProject(named: "P", in: closed) == false)
+    #expect(model.alert?.title == "The project was not created")
+    #expect(model.project == nil)
+    model.alert = nil
+    await model.openProject(try box.folder("plain"))
+    #expect(model.alert?.title == "The project could not be opened")
+    #expect(model.project == nil)
+}
+
+@MainActor @Test func workspaceSettingDrivesStorageLogAndProjects() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = makeModel()
+    await model.launch()
+    model.setSetting(SettingKey.workspaceRoot, to: .string(box.url.path))
+    #expect(model.workspaceStatus.state == .ok)
+    #expect(model.log.fileStatus == "File log: \(box.url.path)/Logs/app")
+    let folder = try #require(model.defaultProjectFolder())
+    #expect(folder.path == box.url.appendingPathComponent("Projects").path)
+    #expect(await model.newProject(named: "In workspace", in: folder))
+    model.refreshStorage(checkAccess: false)
+    #expect(model.workspaceProjects.map(\.lastPathComponent) == ["In workspace.aerotrace"])
+    // A project override changes what the project's storage check uses.
+    model.setProjectOverride(SettingKey.lowSpaceWarningGB, to: .integer(1000))
+    #expect(model.settings.source(SettingKey.lowSpaceWarningGB, project: model.project?.manifest) == .project)
+    model.setSetting(SettingKey.checkIntervalSeconds, to: .integer(1))
+    #expect(model.alert?.title == "The setting was not changed")
+    #expect(model.checkIntervalSeconds == 30)
+    // The low-space threshold is in decimal gigabytes; 1000 GB is far above a test machine's free space.
+    model.timerTick()
+    #expect(model.projectStatus?.state == .lowSpace)
+}
+
+@Test func caseValidationParsing() {
+    #expect(CaseValidation.parse(Data("nope".utf8)).failure != nil)
+    let parsed = CaseValidation.parse(Data(#"{"ok":false,"errors":2,"warnings":0,"issues":[]}"#.utf8))
+    #expect(parsed.ok == false && parsed.errors == 2 && parsed.failure == nil)
+}
