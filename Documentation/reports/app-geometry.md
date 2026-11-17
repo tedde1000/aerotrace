@@ -1,0 +1,170 @@
+# M4 — Geometry in the app: specification and report
+
+_Session 13, 2026-11-17. Slice 1 (import, check, placement) without the 3D view. Specification first (sections 1-11),
+reviewed by the advisor before coding; the report follows in section 12 as the work lands. M3's shell is
+`app-shell.md`; its rules hold unless this document changes them._
+
+## 1. Scope
+
+In (slice 1): File ▸ Import Geometry…; copying the picked file into the open project; the core's check of every model
+in the project, shown as the core reports it; which model a case uses, with its units, model scale and forward and up
+axes; the placed size the core computes for each case; removing a model no case uses; an import check in the
+self-test.
+
+Out: the Metal view (slice 2, next session: render mesh, defect edges, camera, picking); editing rotation and
+translation (they need the view to be judged; the case's values are kept and shown); domain, mesh and solver (M5).
+No menu item or button appears for something that does not work yet.
+
+## 2. What the core offers (facts this slice relies on)
+
+- `aero_capabilities_json`, `geometryFormats`: `stl`, `obj`, `ply`, `gltf`, `glb`. The import panel offers exactly the
+  extensions listed there (case-insensitive), so PLY and GLB are offered too.
+- `aero_geometry_load(path, NULL)`: reads the file, triangulates, welds with an automatic tolerance. The geometry keeps
+  file coordinates and **file units**: STL, OBJ and PLY carry no unit, so the core does not know it; the case states
+  it (`geometry.unitScale`). OBJ is read by `vtkOBJReader` (no `.mtl` needed); glTF by `vtkGLTFReader`, which needs
+  the file's external buffers but never reads its images (D-016, `core-geometry.md`).
+- `aero_geometry_info_json`: `format`, `path`, `vertices`, `triangles`, `bounds{min,max}`, `size`, `surfaceArea`,
+  `components`, `weld{tolerance, mergedWithinTolerance}`, `readerWarnings`; lengths in file units.
+- `aero_geometry_validate_json`: `watertight`, `meshable`, `orientation` (`outward|inward|inconsistent|open`),
+  `openEdges`, `nonManifoldEdges`, `inconsistentEdges`, `degenerateTriangles`, `duplicateTriangles`, `components`,
+  `enclosedVolume` (signed; negative when inward), `surfaceArea`, `selfIntersections` (always `null`), `issues`
+  (`severity`, `code`, `path`, `message`). Codes: errors `no_valid_triangles`, `open_edges`, `non_manifold_edges`,
+  `inconsistent_orientation`; warnings `degenerate_triangles`, `duplicate_triangles`, `inward_orientation`; infos
+  `multiple_components`, `reader_warning` (the reader's warnings, at most ten listed), `self_intersections_not_checked`.
+  `meshable` = watertight and consistently oriented: the core's verdict on whether a volume mesh may be attempted.
+- The case's `geometry` section: `file` (path relative to the project; `""` = none), `unitScale` (metres per file
+  unit, > 0), `scale` (model scale, > 0), `forward` and `up` (`+x|-x|+y|-y|+z|-z`; two different, perpendicular axes;
+  the model axis `forward` goes to wind −X, `up` to wind +Z), `rotationDeg`, `translation`. `aero_case_validate_json`
+  checks them (codes `unit_scale`, `model_scale`, `axis`, `axis_conflict`, all at paths `case.geometry.*`).
+- `aero_geometry_placed_bounds(geometry, case)`: the bounds after placement in wind axes, metres (X downstream,
+  Y starboard, Z up), computed from every vertex (exact also with rotation).
+
+## 3. Import
+
+1. **File ▸ Import Geometry…** (⇧⌘I), enabled while a project is open; the Geometry section has the same button.
+   One file per import. The open panel allows the extensions of section 2.
+2. **Preflight.** The project folder must be usable with room for the copy (`StorageMonitor.preflight`, required
+   bytes = the files to copy + 1 MB); otherwise refused with the monitor's reason.
+3. **Plan** (`GeometryImporter.plan(source:)`, package, no core):
+   - the extension must be one of the core's formats; a name starting with `.` is refused;
+   - `.gltf`: the file is read as JSON; its external buffers are the `buffers[i].uri` values that are present and do
+     not start with `data:`. Each is percent-decoded and must be a relative path without a scheme, without a leading
+     `/` and without `..` components, naming an existing regular file relative to the `.gltf`. Otherwise the import
+     is refused, naming the buffer. Images are not copied (the core never reads them). A `.gltf` that is not JSON, or
+     has no external buffer, is imported as a single file (the core's check then reports what it finds);
+   - a single file goes to `geometry/<name>`; a `.gltf` with external buffers to its own folder
+     `geometry/<stem>/`, holding the `.gltf` and each buffer at its relative path;
+   - the destination never overwrites: when the name is taken, ` 2`, ` 3`, … is added before the extension (file) or
+     to the folder name.
+4. **Copy.** Everything is copied into a hidden staging folder `geometry/.import-<8 hex>/` and then moved into place
+   with one rename, so a model appears complete or not at all. On failure the staging folder is removed; if that
+   fails too, the message says so (hidden folders are never listed). A source that cannot be read gives "AeroTrace
+   could not read <path>: <reason>"; when the reason is a permission refusal and F-Secure DeepGuard is installed, the
+   message adds that DeepGuard may be blocking it and that files outside the workspace on the T7 cannot be imported
+   until they are copied into the workspace or the home folder (D-023: the app's rule covers the workspace only).
+   Copying runs off the main actor; the section shows "Importing…".
+5. **After the copy** the model is checked (section 4) and selected. Every case whose `geometry.file` is empty is set
+   to use it (section 5, rule 7), and the section says which cases now use it. Cases that already use a model keep it.
+6. The manifest does not list models: the `geometry/` folder is the list (D-008: the package holds the imported
+   originals).
+
+## 4. Check
+
+1. A **model** is a non-hidden regular file in `geometry/` with a core format extension, or such a file directly
+   inside a non-hidden folder of `geometry/` (a glTF import). Everything else in `geometry/` (other files, folders
+   without a model) is listed by name under "Other files" and not checked.
+2. Each model is checked by the core: one `aero_geometry_load` (no options), `aero_geometry_info_json`,
+   `aero_geometry_validate_json`, and `aero_geometry_placed_bounds` for each case that uses the model, then the handle
+   is released. Checks run off the main actor, one model after another; the section shows "Checking…" meanwhile.
+3. Shown as the core reports it, nothing computed by the app: **Meshable** (yes/no, the core's verdict, first);
+   format; triangles and vertices as loaded; components; size and bounds **in file units**; surface area (file
+   units²); enclosed volume (file units³, signed as reported); watertight; orientation; open, non-manifold and
+   inconsistent edges; degenerate and duplicate triangles; weld tolerance (file units) and positions merged within it;
+   self-intersections "not checked" (the core's `null`); then the issues in the core's order, each with its severity
+   and message (code in the tooltip). Reader warnings appear once, as the core's `reader_warning` issues. Numbers are
+   shown with up to 6 significant digits; counts as integers.
+4. A model the core cannot load shows "The core could not read this file" with the core's status and message, and
+   counts as not meshable. A report the app cannot parse (a key missing or of the wrong type) shows "The core's
+   report could not be read"; no value is ever filled in by default.
+5. A check is kept in memory with the file's size and modification date and the case JSON of each case using the
+   model; when any of them changes, the model is checked again. A check is never shown for a file it was not made
+   from. Checks are redone when the project opens; nothing is stored in the project.
+
+## 5. Cases and placement
+
+1. A case uses at most one model: `geometry.file` = its path relative to the project (`geometry/wing.stl`,
+   `geometry/wing/wing.gltf`), or `""`.
+2. The Geometry section lists every case with: **Geometry** (None, or one of the project's models); and, when a model
+   is chosen: **Units**, **Scale**, **Forward**, **Up**, the **placed size** (x, y, z extents of the core's placed
+   bounds, metres, wind axes) and the case's rotation and translation, read-only, when not zero. A `geometry.file`
+   that is not one of the listed models is shown as "<file>: not a model in this project" and is kept until another
+   choice is made.
+3. **Units** set `unitScale` to exactly: metres 1, centimetres 0.01, millimetres 0.001, inches 0.0254, feet 0.3048
+   (the units' definitions). Another stored value is shown as "Custom (<value> m per file unit)" and kept until a unit
+   is chosen.
+4. **Scale** sets `scale` (1 = as given by the units). Committed on Return or when the field loses focus; text that is
+   not a number is refused by the field; the core judges the value (section 5, rule 7).
+5. **Forward** (the model axis that points to the nose) and **Up**: ±X, ±Y, ±Z. Each picker offers only the four axes
+   perpendicular to the other's current value, so a pair the core refuses cannot be picked.
+6. Rotation and translation are not edited in this slice.
+7. **Writing a case.** Read `case.json` from disk; change only the keys named by the action among `geometry.file`,
+   `geometry.unitScale`, `geometry.scale`, `geometry.forward`, `geometry.up`; keep every other key and value (unknown
+   keys too). Validate the result with `aero_case_validate_json`: if it reports an error at a path starting with
+   `case.geometry`, nothing is written and the core's message is shown. Otherwise replace `case.json` atomically
+   (AeroJSON: sorted keys, pretty), update the case's `modified` in the manifest and save it (app-shell.md section 4,
+   rule 4: a failed manifest write offers Save Again). Errors elsewhere in the case do not block a geometry change;
+   the Simulation section shows them as before. This replaces app-shell.md section 4, rule 6 ("the app does not
+   rewrite case.json in M3") for these keys; ARCHITECTURE section 3 already says the app edits the case.
+8. The Simulation section shows, per case, the model it uses (or "No geometry").
+
+## 6. Removing a model
+
+"Remove…" on a selected model asks first, then moves the file (or the glTF folder) to the Trash with the same
+injectable trash as cases. Refused while a case uses it ("Used by Case 1: choose another geometry for it first").
+
+## 7. Geometry section (layout)
+
+Left: the models (name; Meshable / Not meshable / Checking… / Could not be read; triangles), Import Geometry… and
+Remove…; "Other files" below when there are any. Right: the selected model's check (section 4, rule 3) and its issues.
+Below or after it: "Cases" (section 5, rule 2). With no model: "No geometry in this project." and the import button.
+
+## 8. Core bridge additions (app target, `CoreAccess`)
+
+- `capabilitiesJSON()` → `aero_capabilities_json`.
+- `checkGeometry(file: URL, cases: [(id, caseJSON)])` → one load; the info JSON, the validation JSON and, per case,
+  the six placed bounds or the core's error; the handle released on every path; every core string freed once. A
+  failed load throws `CoreError(status, message)`.
+- `validateCaseJSON` (M3) judges case changes. Everything runs off the main actor; a handle never leaves the call.
+
+## 9. Package layout and tests
+
+- AeroModel: `GeometryCheck` (strict parsing of the two core reports), `CaseGeometry` (the case's `geometry`
+  section read from and written into the case JSON as `JSONValue`; units table; axes), `GeometryFormats` (from the
+  capabilities).
+- AeroServices: `GeometryImporter` (plan, staged copy, unique names, glTF buffers, model listing);
+  `ProjectStore.writeCase` (atomic `case.json`, `modified`, manifest).
+- AeroApp: `AppModel` (import, checks, case geometry changes, removal), `CoreAccess` additions.
+- Tests (Swift Testing, hostless, fake core): report parsing on real core output captured from the CLI and on a
+  missing or mistyped key; case edits keep every other key and value and unknown keys; units both ways and a custom
+  value; perpendicular axis choices; import plans (STL flat, unique names, unsupported extension, leading dot, glTF
+  with a buffer in a subfolder, glTF with a `data:` URI, missing buffer, `..`, absolute and scheme URIs); the staged
+  copy and a failed copy; model listing (hidden items, folders, other files); AppModel: import without a project
+  refused, import → copied, listed, checked, cases without geometry assigned; placement change written and the case's
+  `modified` updated; a core validation error at `case.geometry` → nothing written, alert; a failed load shown; removal
+  refused while used, to the Trash when unused; a stale check never shown for a changed file.
+
+## 10. Self-test
+
+A new check `geometry.importAndPlace` on the staged app with the real core, in DIR: writes a closed ASCII STL cube
+(10 file units) and a closed glTF tetrahedron with an external `.bin` outside the project; imports both through
+`AppModel`; requires: both copied (the glTF as a folder with its buffer), the cube meshable, watertight, outward,
+12 triangles, Case 1 assigned to the cube; units set to millimetres → placed size 0.01 m on each axis; the
+tetrahedron read by the core as 4 triangles, meshable; a cube with one triangle removed → not meshable with an
+`open_edges` error. The self-test then has 9 checks.
+
+## 11. What needs the user at the Mac
+
+Looking at the Geometry section after `Scripts/run-app.sh`: import `Validation/runs/gmsh-dev/wing.stl` (meshable) and
+`wing_leaky.stl` (not meshable) from the workspace, one file from the home folder, and try a file from the T7 outside
+the workspace (refused by DeepGuard, with the message of section 3, rule 4). Set units and axes and read the placed
+size.
