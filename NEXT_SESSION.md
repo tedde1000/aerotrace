@@ -176,6 +176,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    workspace there shows "not accessible"; try the app with a project folder on the internal disk. To check: run
    `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings; say whether a removable-volume prompt appears.
    A signing identity (item 1) should end this; then re-test the app on the T7.
+   The user's failed open (session 12, about 17:40-17:50): a dialog said it could not open the app, with an error
+   code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,
+   Finder, Dock). Until 17:52 Finder and Spotlight knew only the T7 build, which cannot start; since then only the
+   staged copy. Next time: open with `Scripts/run-app.sh` and note the error code if it fails again.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
