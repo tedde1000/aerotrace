@@ -1,3 +1,4 @@
+import AeroModel
 import Foundation
 
 /// A model in a project's `geometry/` folder (`Documentation/reports/app-geometry.md`, section 4, rule 1).
@@ -28,6 +29,7 @@ public enum GeometryImportError: Error, Equatable, LocalizedError, Sendable {
     case notAFile(String)
     case unreadable(path: String, reason: String)
     case copyFailed(reason: String)
+    case bufferRefused(file: String, uri: String, why: String)
 
     public var errorDescription: String? {
         switch self {
@@ -36,6 +38,7 @@ public enum GeometryImportError: Error, Equatable, LocalizedError, Sendable {
         case .notAFile(let path): return "\(path) is not a file."
         case .unreadable(let path, let reason): return "AeroTrace could not read \(path): \(reason)"
         case .copyFailed(let reason): return "The geometry could not be copied into the project: \(reason)"
+        case .bufferRefused(let file, let uri, let why): return "\(file) needs its buffer \"\(uri)\", which \(why)."
         }
     }
 }
@@ -47,6 +50,8 @@ public struct ImportPlan: Equatable, Sendable {
     public var destinationName: String
     /// The model's path relative to the project once copied.
     public var modelRelativePath: String
+    /// A glTF's external buffers, relative to its folder; when present the import is a folder (section 3, rule 3).
+    public var extraFiles: [String] = []
     /// Total bytes to copy.
     public var bytes: Int64
 }
@@ -115,10 +120,50 @@ public struct GeometryImporter: Sendable {
             throw unreadable(source, error)
         }
         guard values.isRegularFile == true else { throw GeometryImportError.notAFile(source.path) }
-        let destination = Self.uniqueName(name, in: geometryDirectory)
-        return ImportPlan(source: source, destinationName: destination,
-                          modelRelativePath: Self.folderName + "/" + destination,
-                          bytes: Int64(values.fileSize ?? 0))
+        let buffers = source.pathExtension.lowercased() == "gltf" ? try Self.externalBuffers(of: source) : []
+        guard !buffers.isEmpty else {
+            let destination = Self.uniqueName(name, in: geometryDirectory)
+            return ImportPlan(source: source, destinationName: destination,
+                              modelRelativePath: Self.folderName + "/" + destination, bytes: Int64(values.fileSize ?? 0))
+        }
+        let folder = Self.uniqueName(source.deletingPathExtension().lastPathComponent, in: geometryDirectory)
+        let bufferBytes = buffers.reduce(Int64(0)) { total, path in
+            let size = try? source.deletingLastPathComponent().appendingPathComponent(path)
+                .resourceValues(forKeys: [.fileSizeKey]).fileSize
+            return total + Int64(size ?? 0)
+        }
+        return ImportPlan(source: source, destinationName: folder,
+                          modelRelativePath: Self.folderName + "/" + folder + "/" + name, extraFiles: buffers,
+                          bytes: Int64(values.fileSize ?? 0) + bufferBytes)
+    }
+
+    /// A glTF's buffers that are separate files: each `buffers[i].uri` that is not a `data:` URI, percent-decoded. Each
+    /// must be a relative path inside the glTF's folder naming an existing file. Images are not needed (the core never
+    /// reads them). A file that is not JSON has none: the core's check reports what it finds.
+    public static func externalBuffers(of gltf: URL) throws -> [String] {
+        guard let data = try? Data(contentsOf: gltf),
+              case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let buffers)? = root["buffers"] else { return [] }
+        let name = gltf.lastPathComponent
+        var result: [String] = []
+        for buffer in buffers {
+            guard case .object(let entry) = buffer, case .string(let uri)? = entry["uri"], !uri.hasPrefix("data:") else {
+                continue
+            }
+            func refuse(_ why: String) -> GeometryImportError { .bufferRefused(file: name, uri: uri, why: why) }
+            if let scheme = URL(string: uri)?.scheme, !scheme.isEmpty { throw refuse("is not a file next to it") }
+            guard let path = uri.removingPercentEncoding, !path.isEmpty else { throw refuse("is not a valid file name") }
+            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            if path.hasPrefix("/") || parts.contains("..") || parts.contains("") {
+                throw refuse("lies outside the file's folder")
+            }
+            let file = gltf.deletingLastPathComponent().appendingPathComponent(path)
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+                throw refuse("is not next to it")
+            }
+            if !result.contains(path) { result.append(path) }
+        }
+        return result
     }
 
     /// Copies under a hidden name in `geometry/`, then renames it into place, so a model appears complete or not at all
@@ -137,7 +182,18 @@ public struct GeometryImporter: Sendable {
             ".import-" + String(format: "%08x", UInt32.random(in: 0...UInt32.max)) + "-" + plan.destinationName)
         do {
             try fm.createDirectory(at: geometryDirectory, withIntermediateDirectories: true)
-            try fm.copyItem(at: plan.source, to: staging)
+            if plan.extraFiles.isEmpty {
+                try fm.copyItem(at: plan.source, to: staging)
+            } else {
+                // A glTF and its buffers, at their relative paths, in one folder.
+                try fm.createDirectory(at: staging, withIntermediateDirectories: false)
+                try fm.copyItem(at: plan.source, to: staging.appendingPathComponent(plan.source.lastPathComponent))
+                for path in plan.extraFiles {
+                    let target = staging.appendingPathComponent(path)
+                    try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try fm.copyItem(at: plan.source.deletingLastPathComponent().appendingPathComponent(path), to: target)
+                }
+            }
             try fm.moveItem(at: staging, to: geometryDirectory.appendingPathComponent(plan.destinationName))
         } catch {
             var reason = describe(error)

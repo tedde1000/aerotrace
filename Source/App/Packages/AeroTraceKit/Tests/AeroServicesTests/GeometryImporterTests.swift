@@ -94,3 +94,46 @@ private func names(_ directory: URL) throws -> [String] {
         userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))])))
     #expect(!GeometryImporter.isPermissionRefusal(NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))))
 }
+
+private func gltf(_ uris: [String]) -> String {
+    let buffers = uris.map { #"{"uri":"\#($0)","byteLength":1}"# }.joined(separator: ",")
+    return #"{"asset":{"version":"2.0"},"buffers":[\#(buffers)],"images":[{"uri":"texture.png"}]}"#
+}
+
+@Test func aGltfWithExternalBuffersIsImportedAsAFolder() throws {
+    let dir = try TemporaryDirectory(); defer { dir.cleanUp() }
+    let source = try dir.file("in/plane.gltf", gltf(["buffers/plane%20a.bin", "data:application/octet-stream;base64,AA=="]))
+    _ = try dir.file("in/buffers/plane a.bin", "B")
+    let geometry = dir.url.appendingPathComponent("geometry")
+    _ = try dir.file("geometry/plane", "a file named like the folder")
+    let plan = try importer().plan(source: source, geometryDirectory: geometry)
+    #expect(plan.destinationName == "plane 2" && plan.extraFiles == ["buffers/plane a.bin"])
+    #expect(plan.modelRelativePath == "geometry/plane 2/plane.gltf")
+    #expect(try importer().perform(plan, geometryDirectory: geometry) == "geometry/plane 2/plane.gltf")
+    #expect(try String(contentsOf: geometry.appendingPathComponent("plane 2/buffers/plane a.bin"), encoding: .utf8) == "B")
+    #expect(!FileManager.default.fileExists(atPath: geometry.appendingPathComponent("plane 2/texture.png").path))
+    #expect(GeometryImporter.list(geometryDirectory: geometry, extensions: formats).models.map(\.relativePath)
+        == ["geometry/plane 2/plane.gltf"])
+}
+
+@Test func aGltfWithOnlyEmbeddedDataOrNoJSONIsASingleFile() throws {
+    let dir = try TemporaryDirectory(); defer { dir.cleanUp() }
+    let geometry = dir.url.appendingPathComponent("geometry")
+    let embedded = try dir.file("in/a.gltf", gltf(["data:application/octet-stream;base64,AA=="]))
+    #expect(try importer().plan(source: embedded, geometryDirectory: geometry).extraFiles.isEmpty)
+    let junk = try dir.file("in/b.gltf", "not json")
+    #expect(try importer().plan(source: junk, geometryDirectory: geometry).destinationName == "b.gltf")
+}
+
+@Test func bufferPathsOutsideTheFolderOrMissingAreRefused() throws {
+    let dir = try TemporaryDirectory(); defer { dir.cleanUp() }
+    let geometry = dir.url.appendingPathComponent("geometry")
+    _ = try dir.file("outside.bin", "x")
+    for (uri, why) in [("../outside.bin", "lies outside the file's folder"), ("/etc/hosts", "lies outside the file's folder"),
+                       ("https://example.com/a.bin", "is not a file next to it"), ("missing.bin", "is not next to it")] {
+        let source = try dir.file("in/m.gltf", gltf([uri]))
+        #expect(throws: GeometryImportError.bufferRefused(file: "m.gltf", uri: uri, why: why)) {
+            try importer().plan(source: source, geometryDirectory: geometry)
+        }
+    }
+}

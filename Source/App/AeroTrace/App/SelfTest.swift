@@ -114,6 +114,28 @@ enum SelfTest {
             try require(model.alert == nil, model.alert?.message ?? "")
             return "copied, meshable (12 triangles), used by \(model.cases.count) case(s), 10 mm cube placed 0.01 m"
         }
+        await check("geometry.importGltf") {
+            // A closed glTF tetrahedron with an external buffer: imported as a folder, read by the real core (step d).
+            let source = directory.appendingPathComponent("import-gltf", isDirectory: true)
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            var bin = Data()
+            for v: Float in [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] {
+                withUnsafeBytes(of: v.bitPattern.littleEndian) { bin.append(contentsOf: $0) }
+            }
+            for i: UInt16 in [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3] {
+                withUnsafeBytes(of: i.littleEndian) { bin.append(contentsOf: $0) }
+            }
+            try bin.write(to: source.appendingPathComponent("tet.bin"))
+            let json = #"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":4}]}],"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,1]},{"bufferView":1,"componentType":5123,"count":12,"type":"SCALAR"}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48,"target":34962},{"buffer":0,"byteOffset":48,"byteLength":24,"target":34963}],"buffers":[{"uri":"tet.bin","byteLength":72}]}"#
+            let gltf = source.appendingPathComponent("tet.gltf")
+            try Data(json.utf8).write(to: gltf)
+            try require(await model.importGeometry(from: gltf), model.alert?.message ?? "not imported")
+            let item = try model.models.first { $0.id == "geometry/tet/tet.gltf" }
+                .unwrap("not listed: \(model.models.map(\.id))")
+            guard case .checked(let check) = item.state else { throw Failed(description: "\(item.state)") }
+            try require(check.triangles == 4 && check.meshable && check.orientation == "outward", "\(check)")
+            return "imported as geometry/tet/ with its buffer; 4 triangles, meshable, outward"
+        }
         await check("settings.projectOverride") {
             model.setProjectOverride(SettingKey.lowSpaceWarningGB, to: .integer(20))
             let manifest = try model.project.unwrap("no project open").manifest
