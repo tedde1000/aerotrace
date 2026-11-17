@@ -261,3 +261,20 @@ between 0 and half a cell diagonal short of the face, forward and backward, at 1
 **Consequence.** On a coarse mesh a drawn streamline stops short of the outflow face and of the body; hosts must
 not present the last `integrationTime` as the time to the boundary. The alternative, a closing sub-step to the
 boundary, would be new numerical code in `streamlines.cpp`; changing to it needs a new entry here.
+
+## D-018 — The command-line tool runs from a staged copy on the internal disk
+*2026-11-17 · Provisional, like D-012, which it extends (session 11, CLI specification)*
+
+**Finding.** An ad-hoc-signed program cannot load `libAeroCore.dylib` from the T7: dyld's `open()` fails with
+errno 1, so the installed `aerotrace` does not start at all. A copy of `bin/aerotrace` with the one real file
+`lib/libAeroCore.0.dylib` on the internal disk runs (checked 2026-11-17 with a probe program). The core's messages
+for a T7 file carry no errno ("exists but cannot be opened for reading").
+
+**Decision.** `Scripts/aerotrace.sh` stages the CLI, `libAeroCore.0.dylib` and `SU2_CFD` (about 43 MB) into
+`$(getconf DARWIN_USER_TEMP_DIR)aerotrace-cli`, refreshes them when the T7 build is newer, sets
+`AEROTRACE_TOOLS` and runs the staged CLI. The CLI's inputs and outputs must be on the internal disk; the CLI opens
+every path argument itself first and names D-012 when macOS refuses. `test_cli` links a static copy of the core
+instead of the dylib.
+
+**Consequence.** CLI runs need their geometry copied to the internal disk first, and results copied back. This is
+another documented exception to D-007, temporary like D-012; it ends when a signing identity exists.
