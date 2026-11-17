@@ -70,8 +70,9 @@ No Swift code exists. The CLI is complete (stages A and B): every command, inclu
 
 Session 11, fifth part (after the 5-hour window reset; same conversation): CLI stage B item 8 (`6402cb7`):
 `cli/pipelines.cpp` with `mesh run`, `solve run` and `run`; `Scripts/cli-e2e.sh` runs them through the launcher on
-the tracer wing plus a SIGINT stop. Three attempts: 16/16, 15/16 (one CL 5.3 % low, V-2 scatter), 16/16. The
-advisor reviewed `run_job` and the plan before coding.
+the tracer wing plus a SIGINT stop. Four attempts: 16/16, 15/16, 16/16, 14/16 (the failures: CL more than 5 % low,
+V-2 scatter). The advisor reviewed `run_job` and the plan before coding; one review agent then found 5 issues, 4 fixed
+in `cd21d7a` (`core-cli.md`, "Review").
 Session 11, fourth part (after a compaction; 82 % to 88 % of the 5-hour window): CLI stage B item 7, the job runner
 `cli/process.cpp` (`83d97ef`): fork/exec with the engine in its own process group, stdout and stderr into the log,
 200 ms polling, SIGINT/SIGTERM forwarded, start failures exit 3; 4 `/bin/sh` test cases; 11/11 suites. Stopped with
@@ -154,8 +155,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. **The CLI's end-to-end CL criterion (decision needed).** The specification asks for CL within 5 % of 0.2975,
    but re-meshing alone moves draft CL by about ±5 % (item 12, V-2): `Scripts/cli-e2e.sh` failed it once in three
-   attempts (CL 0.2817, −5.3 %; the six values 0.2817–0.2990, `core-cli.md`). Options: keep 5 % and accept an
-   occasional failure; widen it to V-2's observed range (0.280–0.308); or settle item 12 first. Nothing changed yet.
+   attempts and twice in the fourth (CL 0.2744 and 0.2780; eight values 0.2744–0.2990, mean 0.286, `core-cli.md`).
+   Options: keep 5 % and accept failures; widen it (V-2 and these runs: 0.274–0.308); or settle item 12 first.
+   The launcher meshes with `-nt 8`, session 10 with `-nt 4`; an effect on the mean is not established. Nothing
+   changed yet.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 

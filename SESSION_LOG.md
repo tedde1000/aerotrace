@@ -406,8 +406,13 @@ Chronological record of development sessions. Newest entry last.
 - The [B] criterion "CL within 5 % of 0.2975" is as wide as the mesh-to-mesh scatter (V-2) and failed once
   (CL 0.2817): `NEXT_SESSION.md` section 4, item 16.
 
+- One read-only review agent (Sonnet; a four-agent workflow was refused by the permission check): 5 findings, all
+  confirmed; 4 fixed in `cd21d7a` (relative executable, stop between steps of `run`, SIGHUP/SIGQUIT, a stop during
+  the start, SIGCHLD), 1 documented (processes an engine leaves behind). `test_cli` 13 cases, 246 assertions.
+- A fourth end-to-end attempt: 14/16, CL 0.274381 (`solve run`) and 0.278012 (`run`), both more than 5 % low.
+
 ### Cost
-- 5-hour window 5 % to about 30 %; weekly 34 % to about 38 %.
+- 5-hour window 5 % to about 35 %; weekly 34 % to about 39 %.
 
 ### Remaining work
 - M3 (the application shell); items 11–14 and 16 of `NEXT_SESSION.md` section 4 wait for the user.

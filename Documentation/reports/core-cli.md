@@ -8,11 +8,11 @@ coding. Code written by the lead session; no workflow for the code._
 
 Stages A and B are done: every item of the specification is implemented and tested, except item 9's section in
 `Documentation/DEVELOPMENT.md` (that file does not exist; the usage notes are below). The [B] criterion "CL within 5 %
-of 0.2975" is tighter than Gmsh's mesh-to-mesh scatter and failed once in three attempts (see "End to end").
+of 0.2975" is tighter than Gmsh's mesh-to-mesh scatter and failed in two of four attempts (see "End to end").
 
 ```
-Scripts/build-core.sh   ->  100% tests passed out of 11 (test_cli: 11 cases, 234 assertions)
-Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/16, 16/16 checks in three attempts
+Scripts/build-core.sh   ->  100% tests passed out of 11 (test_cli: 13 cases, 246 assertions)
+Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/16, 16/16, 14/16 checks in four attempts
 ```
 
 | Item | State |
@@ -27,7 +27,7 @@ Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/1
 | 8 pipelines (`cli/pipelines.cpp`: `mesh run`, `solve run`, `run`) | tested: failing engines in `test_cli`; the tracer wing with `Scripts/cli-e2e.sh` |
 | 9 help text | tested; usage notes below |
 | 10 launcher `Scripts/aerotrace.sh` | checked by hand and by `Scripts/cli-e2e.sh` |
-| 11 tests [A] / [B] | passing; the [B] CL criterion failed once (above) |
+| 11 tests [A] / [B] | passing; the [B] CL criterion failed in two of four attempts (above) |
 
 ## End to end (`Scripts/cli-e2e.sh`, 2026-11-17)
 
@@ -40,15 +40,38 @@ mesh `solve run` then uses) and once inside `run`. Every attempt is listed; none
 | 1 | 90,919 | 0.296931 | 91,628 | 0.286469 | 4.3e-7 | 16/16 |
 | 2 | 91,442 | **0.281660** (−5.3 %) | 91,202 | 0.283796 | 4.8e-7 | 15/16 |
 | 3 | 91,744 | 0.287796 | 91,564 | 0.299001 | −2.0e-7 | 16/16 |
+| 4 (after the review fixes) | – | **0.274381** (−7.8 %) | 91,206 | **0.278012** (−6.6 %) | – | 14/16 |
 
 Every run converged (37–38 iterations, SU2 about 4 s; Gmsh about 0.6 s; the script about 13 s). Mesh verdicts:
-acceptable. The six CL values (0.2817–0.2990) lie inside V-2's range for seven meshes of the same case
-(0.280–0.308): re-meshing alone moves draft CL by about ±5 %, so a ±5 % criterion fails now and then by design.
+acceptable. The eight CL values (0.2744–0.2990, mean 0.286, σ 0.009) scatter like V-2's seven meshes of the same case
+(0.280–0.308, mean 0.294, σ 0.010): re-meshing alone moves draft CL by about ±5 %, so a ±5 % criterion around one
+earlier value fails now and then. One difference from session 10: the launcher gives Gmsh `-nt 8` (CPUs − 2),
+session 10 used `-nt 4`; whether that shifts the mean (0.008 lower here, about 1.6 standard errors) is not known.
 Decision for the user: `NEXT_SESSION.md` section 4, item 16. The other checks: labels (draft, inviscid, converged,
 indicative, drag not reliable), the reference area copied into the case (4.0 m², not the case's 1.0), and the stop.
 
 Stop check: `solve run` with an unreachable residual target, `kill -INT` after the first progress line: exit 130,
 "aerotrace: stopped" on stderr, the document with `"stopped": true`, no `SU2_CFD` left running.
+
+## Review (session 11, fifth part)
+
+One read-only review agent (Sonnet) checked `83d97ef` and `6402cb7` after the advisor's review before coding (a
+four-agent review workflow was refused by the permission check). Five findings, all confirmed by reading the code:
+
+1. Bug: a relative executable (`"su2":"bin/SU2_CFD"`) was looked up after the child changed into the job's working
+   directory. Fixed: `resolve_executable` makes it absolute (test: a relative executable).
+2. A stop during a core call between engines in `run` (validation, domain, prepare, cross-check) killed the CLI
+   without the document. Fixed: `run` holds a `StopSignals` guard for its whole run and checks it before each step
+   (test: `run` stopped in its mesh step).
+3. SIGHUP and SIGQUIT were not handled, so a closed terminal left SU2 running. Fixed: they stop the job like SIGINT.
+4. A stop while the engine was still starting (child blocked before `execve`) was not seen; an inherited SIG_IGN for
+   SIGCHLD would make `waitpid` fail. Fixed: the start-up wait polls and kills the child on a stop; SIGCHLD gets its
+   default action while a guard exists.
+5. Processes an engine leaves behind after it exits on its own are not stopped. Not fixed: doing it safely needs
+   `waitid(WNOWAIT)` before reaping (otherwise `kill(-pid)` could reach a reused process group); Gmsh and SU2 leave
+   none. Known limitation.
+
+Also from the review: the polling test now shows ticks while the engine runs (not only the final one).
 
 ## Facts (checked 2026-11-17)
 
@@ -77,8 +100,10 @@ Stop check: `solve run` with an unreachable residual target, `kill -INT` after t
 3. A failed start (working directory, log, `execve`) is reported by the child through a close-on-exec pipe (step and
    errno), not as text the child writes: `strerror` is not async-signal-safe. The CLI appends the text to the log
    and fails with exit 3, so an engine's own exit code 127 stays an ordinary result.
-4. `run_job` sends SIGKILL to the group after a second stop signal or 10 s after SIGTERM, and the engine's stdin
-   is `/dev/null`. Neither is in the specification.
+4. `run_job` sends SIGKILL to the group after a second stop signal or 10 s after SIGTERM; the engine's stdin is
+   `/dev/null`; SIGHUP and SIGQUIT stop a job like SIGINT and SIGTERM. Besides the signal count the CLI keeps the
+   number of live `StopSignals` guards and the handlers they replaced (item 1 allows only the signal flag).
+   Leading arguments of a tool command (`gmsh-run.py`'s path) are passed unchanged: give absolute paths.
 5. Items 2 and 8 conflict for failures. `mesh run` and `solve run` print their document for exit 0, 3, 4 and 130,
    and nothing for exit 1 (a failed core call), as item 2 says. `run` prints what it has with `stoppedAt` for any
    failed step, exit 1 included (item 8). Its geometry file is checked before it starts (exit 1, nothing printed).
