@@ -306,8 +306,9 @@ Chronological record of development sessions. Newest entry last.
 - tiny's total-pressure coefficient reaches 1.515 (40 volume and 20 wall nodes above 1.02).
 
 ### Cost
-- About 20 % of a 5-hour window (7 % to 27 %), weekly 21 % to 24 %, Fable 9 % unchanged; the conversation reached
-  about 390k tokens.
+- Implementation about 20 % of a 5-hour window (7 % to 27 %); advisor fixes, one Sonnet review (18 tool calls,
+  228k subagent tokens) and its fixes another 10 % (27 % to 37 %). Weekly 21 % to 25 %, Fable 9 % unchanged; the
+  conversation reached about 420k tokens.
 
 ### Remaining work
 - `results` stage B; items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.

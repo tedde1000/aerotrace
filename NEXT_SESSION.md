@@ -20,8 +20,9 @@ Development runs on Claude Pro. Measured:
   fresh ones**; the documents in this repository carry the context.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - `results` stage A (session 11, implemented directly, advisor before coding, no workflow): about **20 %** of a
-  5-hour window (7 % to 27 %, including start-of-session reading), weekly 21 % to 24 %; the estimate was a full
-  window. The conversation itself reached about 390k tokens (sessions start at about 160-175k).
+  5-hour window (7 % to 27 %, including start-of-session reading); one read-only Sonnet review plus fixes another
+  10 % (to 37 %); weekly 21 % to 25 %. The estimate was a full window. The conversation reached about 420k tokens
+  (sessions start at about 160-175k): start stage B in a fresh session.
 - integration, solver half (session 10, no review, no workflow): about 10 % of a 5-hour window (83 % to 93 %),
   weekly 11 % to 12 %, inside the 15-25 % estimate.
 - `results` specification (session 10, after the 01:00 reset): writing it about 10 %; a two-agent review workflow
