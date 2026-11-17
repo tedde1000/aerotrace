@@ -30,7 +30,8 @@ Development runs on Claude Pro. Measured:
 - volmesh (session 7): implementation 27 %; a two-agent review (about 40 tool calls each) 23 %; fixes 15 %.
 - The user's chosen setup: Opus 5.5, max effort, Ultracode on, Fable 5.2 as advisor. The user
   switches the advisor on with `/advisor fable` (`/advisor Fable 5.2` is refused; a session cannot
-  do it; inside pasted text it is not run). In session 10 the advisor came on once `/advisor fable` was sent as a message of its own.
+  do it; inside pasted text it is not run). In session 10 `/advisor fable`, sent as a message of its own, made the advisor tool available, backed by Opus 5.5
+  until the next compaction or /clear (the command's own output); Fable advises after that.
 
 Rules that follow:
 1. Call the usage tool before launching anything. Never run more than one or two agents at once

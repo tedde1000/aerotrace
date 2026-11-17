@@ -271,7 +271,7 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - Lead decisions on `NEXT_SESSION.md` section 4 items 11–14; then the `results` specification and module.
 
-### Session 10, second part — 01:05–01:50 CET (after the 5-hour reset; advisor Fable from about 01:30)
+### Session 10, second part — 01:05–01:50 CET (after the 5-hour reset; advisor tool from about 01:30, backed by Opus 5.5 until the next compaction or /clear, per the command's output; Fable after that)
 - The user continued in this conversation (Remote Control). `/advisor` with a whole message as its argument is
   refused; `/advisor fable` alone worked.
 - `results` specification: facts checked on su2-tiny, the 3-D wing run and the tracer run, and in SU2's source
