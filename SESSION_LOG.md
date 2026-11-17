@@ -312,3 +312,31 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - `results` stage B; items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
+
+## Session 11, second part — 2026-11-17, about 08:05–08:45 CET (same conversation, compacted once; Opus 5.5, max effort; no workflow, as the user asked; advisor Fable)
+
+### Work completed
+- `results` stage B in five checkpoints, each built, tested and committed: item 2 [B] the core's vorticity and
+  Q-criterion (`c84104b`), items 5, 7, 8 slice, isosurface, probe (`e31b743`), item 6 streamlines (`1c5d71f`), item 12
+  opt-in timings (`c3aaaa8`), then the report and handover. `test_results`: 51 cases (50 run, 43,690 assertions, 0
+  stderr lines; the timing case is opt-in); full build 10/10 suites. Every new call checked through the installed
+  dylib with `ctypes` on su2-tiny.
+- `parse_json` (common) maps nlohmann's number overflow (`1e999`) to `AERO_ERR_INVALID_JSON`; it escaped before.
+
+### Important discoveries
+- `vtkStreamTracer` drops the step that would leave the volume: a line ends up to half a cell length short of the
+  boundary (0.0206 m on the unit cube at 10 and 20 cells a side; the last time 2.6 % short at 10 cells). The
+  specification's 1 % end-time test cannot pass without about 100 cells a side; the tests check time = distance /
+  speed at every vertex and the half-cell bound instead (`core-results.md`, deviation 11, a decision for the user).
+- `SeedIds` is cell data indexing the source points, so seed order is the caller's; "both" gives two lines a seed.
+- doctest's `Approx(v).epsilon(e)` adds a scale of 1 to the magnitude: a "1 %" check passed at 2.6 % off. Use
+  explicit bounds for relative tolerances on small values.
+- Timings on about a million tetrahedra: open 0.38 s, slice 6 ms, isosurface 5 ms, 40 streamlines 0.11 s,
+  100 probes 0.10 s.
+
+### Cost
+- Stage B from 37 % to about 60 % of the 5-hour window (code and tests about 15 %, docs the rest); weekly 25 % to
+  27 %, Fable 9 % unchanged. No review agent.
+
+### Remaining work
+- The CLI, then the Swift app. Deviation 11 and items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.

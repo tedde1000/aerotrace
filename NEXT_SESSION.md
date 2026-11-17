@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 07:55 CET (session 11: `results` stage A)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part: `results` stage B)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -52,7 +52,7 @@ Rules that follow:
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
   SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
-  `model`, `render`, `solver`, `volmesh`, `domain` + `meshing`, `geometry`, `results` (stage A), all with C glue
+  `model`, `render`, `solver`, `volmesh`, `domain` + `meshing`, `geometry`, `results` (stages A and B), all with C glue
   and tests.
 - **The whole chain has run through the C API** (session 10): STL → validate → domain → mesh job (Gmsh) →
   mesh report → solver job (SU2, polled live) → status → forces. Script: `Validation/tools/smoke_solver.py`.
@@ -61,10 +61,14 @@ Rules that follow:
   (git-ignored).
 - Complete written specifications for the built modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. `results` stage B and the CLI do not exist yet.
+No Swift code exists. The CLI does not exist yet.
 
 ## 2. Most recently done
 
+Session 11, second part: `results` stage B (`core-results.md`, deviations 11-15): the core's vorticity and
+Q-criterion, slice, isosurface, probe and streamlines, all in the C glue and checked through the dylib; opt-in
+timings (1M tetrahedra: open 0.38 s, 40 streamlines 0.11 s). 51 cases (50 run, 43,690 assertions); 10/10 suites.
+Commits `c84104b`, `e31b743`, `1c5d71f`, `c3aaaa8` and the docs commit. No review agent this time.
 Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
 and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's
 dual faces, force integration equal to SU2's nine totals within 2e-6 on tiny and the pinned wing, info JSON, surface
@@ -132,6 +136,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    Small fix in `src/geometry/`.
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
+15. **Where a streamline ends (decision needed).** VTK's tracer stops at the last point inside the volume, up to
+   half a cell length short of the boundary, and the last `integrationTime` is the time to that point
+   (`core-results.md`, deviation 11; documented in `aerocore.h`). Accept, or add a closing sub-step to the
+   boundary (new numerical code).
 
 ## 5. Most relevant files
 
@@ -145,7 +153,7 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 - `Documentation/reports/core-*.md` — what each module does and where it deviates; `core-integration.md`
 - `Validation/tools/smoke_solver.py` — the chain through the C API, as a host runs it
 - `Source/Core/src/results/`, `tests/results/results_test_support.hpp` (generated grids, SU2-format writer) and
-  `Documentation/reports/core-results.md` (stage A state, deviations, hints for stage B)
+  `Documentation/reports/core-results.md` (state of every item, deviations 1-15, what is not checked)
 
 ## 6. Commands to run first
 
@@ -157,26 +165,20 @@ Scripts/build-core.sh
 
 ## 7. Exact next task
 
-1. Items 11–14 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
+1. Items 11–15 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **STAGE B IN PROGRESS (session 11, second part, same conversation; may be compacted).** Checkpoints, ticked when
-   committed: [x] item 2 [B] vorticity/Q (`vtkGradientFilter` on a structure copy with only `aero:velocity`, names
-   `aero:vorticity`/`aero:q`; locators built at open) [x] items 5 + 7 slice, isosurface [x] item 8 probe [x] item 6
-   streamlines (lines end at the last point inside, up to half a cell short of the boundary: deviation to record;
-   `parse_json` now maps number overflow to INVALID_JSON) [x] item 12 timings (`tests/results/test_timings.cpp`, run once with `--no-skip`: 1M tets open 0.38 s) [ ] docs. Stage A tests
-   that must change with vorticity: tiny id list (8 -> 13), generated 21-id list, the onVolume&&onSurface loop, info
-   `fields.size()==8`, render-mesh field comparison (onSurface fields only), test_api's "wait for stage B" case.
-   Direct test run with stderr check: `/private/tmp/claude-501/-Volumes-Samsung-T7-SSD-aerotrace/6012527e-ada8-4c8c-91de-9d1f4d0b9430/scratchpad/run_results_tests.sh`
-   (stages tests/data on the internal disk, runs Build/core/Release/test_results).
-3. **`results` module, stage B**, implemented directly from `PRE` + `RESULTS` (items 2 [B], 5, 6, 7, 8, 12 and the
-   tests tagged [B]), continuing from `Documentation/reports/core-results.md` ("For stage B"). Stage A is done and
-   committed. Estimate: about one 5-hour window by the spec; stage A took 20 %, so 25-40 % is likely. Replace the
-   four `AERO_ERR_UNSUPPORTED` stubs in `src/api/api_results.cpp` and their test in `tests/results/test_api.cpp`.
-   Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
-   enclosed volume (its orientation is then arbitrary); wall points in no cell get a zero normal silently.
-4. Then the CLI and the Swift app.
+2. **Next: the `aerotrace` CLI** (ROADMAP M2, last open item): a headless host over the C API that runs the
+   whole pipeline (geometry → domain → Gmsh job → SU2 job → results) and prints the JSON the core returns. Write
+   its specification first (as for the modules: `PRE` + a new entry in `Scripts/workflows/core-modules.workflow.js`),
+   with the user's answers to items 11, 12 and 15 if they have arrived. `CMakeLists.txt` already globs `cli/*.cpp`.
+   `Validation/tools/smoke_solver.py` is the reference for the call order. Then the Swift app (M3).
+3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
+   enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
+   prism, pyramid and hexahedron cells, and any viscous SU2 run.
+4. Optional, if usage allows: one read-only review agent on stage B (`volume_extracts.cpp`, `streamlines.cpp`,
+   the vorticity part of `fields.cpp`); stage A's review found real bugs.
 
 ## 8. Decisions and lessons that must not be lost
 
@@ -200,6 +202,9 @@ Scripts/build-core.sh
   sideslip from `INC_VELOCITY_INIT` (`CConfig.cpp` ~3905–3931); vorticity and Q-criterion exist only
   for viscous runs (`CFlowOutput.cpp` 1626).
 - Option lists extracted from `config_template.cfg` must accept `NAME = value` as well as `NAME= value`.
+- `results` stage B: `vtkStreamTracer` ends lines at the last point inside (item 15); its `SeedIds` is cell data in
+  the caller's seed order. doctest's `Approx(v).epsilon(e)` is relative to 1 + |v|: use explicit bounds for small
+  values.
 - `results` (session 11): VTK 9.7's XML reader reports parse errors on its internal parser (only
   `SetParserErrorObserver` catches them) and pipeline failures on the executive; with all three watched nothing
   reaches stderr. SU2's wall dual face per node is vertex - edge midpoint - cell centroid - edge midpoint (one third

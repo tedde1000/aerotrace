@@ -1,12 +1,12 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 07:55 CET (session 11)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part)._
 
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, and `results` stage A;
-`results` stage B and the CLI remain). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
+(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; the CLI
+remains). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
 (session 10).**
 No application (Swift) code exists yet.
 
@@ -117,21 +117,28 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   closedness, SU2's dual faces), integrates forces (SU2's nine totals reproduced within 2e-6 on tiny and the pinned
   wing), info JSON, surface render mesh, C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED` until
   stage B). 34 doctest cases (25,826 assertions). Report: `Documentation/reports/core-results.md`.
+- Module `results`, stage B (session 11, second part, advisor only, no review agent): the core's vorticity and
+  Q-criterion (`vtkGradientFilter`, analytic tests), slice, isosurface, probe and streamlines (`vtkStreamTracer`;
+  default, line, grid and point seeds; `integrationTime`, `seedIndex`), all wired into the C glue and checked
+  through the dylib. A line ends at its last point inside the volume, up to half a cell short of the boundary
+  (deviation 11, a decision for the user). On about a million tetrahedra: open 0.38 s, slice and isosurface 5-6 ms,
+  40 streamlines 0.11 s, 100 probes 0.10 s. 51 doctest cases (50 run, 43,690 assertions; the timing case is
+  opt-in).
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 24 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stage A is done
-(session 11); next: stage B (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 27 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stages A and B are done
+(session 11); next: the CLI, then the Swift app (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- `results` stage B (vorticity/Q, slice, streamlines, isosurface, probe, timings) not implemented; the CLI and the
-  whole app are not started. Stage A reads no viscous SU2 output yet: its viscous conversions are tested on
-  generated grids only.
+- The CLI and the whole app are not started. `results` reads no viscous SU2 output yet: its viscous conversions are
+  tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
+  prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11).
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
 - Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts
@@ -164,12 +171,14 @@ None running. Weekly allowance at 24 %, Fable 9 % (resets 2026-11-23 20:00 CET).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 07:55). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 08:34). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
 - Core unit tests: 10/10 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver, results).
+- Through the C API (`ctypes`, 2026-11-17, stage B): on su2-tiny, slice (530 vertices), Q-criterion isosurface
+  (1667), default streamlines (1676 line vertices, 15 fields), an option error with its key, probe inside.
 - Through the C API (`ctypes`, 2026-11-17): `aero_results_open` / `_info_json` / `_integrate_forces_json` on the
   pinned wing-draft surface: CL 0.297477, CD −0.013366, CMy −0.021295, equal to SU2's `forces_breakdown.dat`.
 - Through the C API (`ctypes`, 2026-11-17): tracer wing STL → Gmsh job → SU2 job → status `converged`, forces

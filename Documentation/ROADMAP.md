@@ -31,7 +31,7 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ⬜ Domain box, `.geo` generation, mesh statistics and quality
 - ⬜ ISA atmosphere, Reynolds / Mach, case validation
 - ⬜ SU2 config generation, history / forces parsing, convergence verdict
-- ⬜ Results: fields, surface extraction, slices, streamlines, probe, force cross-check
+- ✅ Results: fields, surface extraction, slices, isosurfaces, streamlines, probe, force cross-check (session 11)
 - ⬜ CLI runs the whole pipeline headless; unit and end-to-end tests
 
 ### M3 — Application shell ⬜
