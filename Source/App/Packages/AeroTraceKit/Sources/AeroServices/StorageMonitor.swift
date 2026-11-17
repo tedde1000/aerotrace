@@ -1,0 +1,171 @@
+import Foundation
+
+public enum StorageState: Equatable, Sendable {
+    case ok
+    case lowSpace
+    case notSet
+    /// The path does not exist, or its drive is not mounted.
+    case missing
+    case notADirectory
+    case notAccessible(String)
+}
+
+public struct StorageStatus: Equatable, Sendable {
+    public var path: String?
+    public var state: StorageState
+    public var volumeName: String?
+    public var volumeIsInternal: Bool?
+    /// Free bytes, or `nil` when the system did not say (0 counts as unknown).
+    public var freeBytes: Int64?
+    public var totalBytes: Int64?
+    public var checkedAt: Date
+    /// Whether this status includes the read/write check (it does not on timer checks).
+    public var accessChecked: Bool
+
+    public var isUsable: Bool { state == .ok || state == .lowSpace }
+
+    /// One line for Home and the status line.
+    public var summary: String {
+        let place = volumeName.map { " on \($0)" } ?? ""
+        let free = freeBytes.map { ", " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) + " free" } ?? ""
+        switch state {
+        case .ok: return "Ready\(place)\(free)"
+        case .lowSpace: return "Low space\(place)\(free)"
+        case .notSet: return "No folder chosen"
+        case .missing: return "Not found (is the drive connected?)"
+        case .notADirectory: return "Not a folder"
+        case .notAccessible(let reason): return reason
+        }
+    }
+}
+
+public enum Preflight: Equatable, Sendable {
+    case allowed
+    case refused(String)
+}
+
+/// Presence, free space and access of a folder (`Documentation/reports/app-shell.md`, section 6).
+public struct StorageMonitor: Sendable {
+    public static let probeName = ".aerotrace-access"
+    public static let unsignedExternalReason =
+        "macOS does not let this build of AeroTrace use files here (an unsigned build on an external drive, D-012)."
+    private let now: @Sendable () -> Date
+
+    public init(now: @escaping @Sendable () -> Date = { Date() }) { self.now = now }
+
+    /// Full check. `checkAccess` reads a file (and writes the fixed probe file); do it at launch, when the path
+    /// changes and when drives mount, not on the timer.
+    public func check(path: String?, lowSpaceBytes: Int64, checkAccess: Bool) -> StorageStatus {
+        guard let path, !path.isEmpty else {
+            return StorageStatus(path: nil, state: .notSet, checkedAt: now(), accessChecked: false)
+        }
+        var status = StorageStatus(path: path, state: .ok, checkedAt: now(), accessChecked: checkAccess)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            status.state = .missing
+            return status
+        }
+        guard isDirectory.boolValue else {
+            status.state = .notADirectory
+            return status
+        }
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        let values = try? url.resourceValues(forKeys: [
+            .volumeNameKey, .volumeIsInternalKey, .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey, .volumeTotalCapacityKey,
+        ])
+        status.volumeName = values?.volumeName
+        status.volumeIsInternal = values?.volumeIsInternal
+        if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
+            status.freeBytes = important
+        } else if let available = values?.volumeAvailableCapacity, available > 0 {
+            status.freeBytes = Int64(available)
+        }
+        if let total = values?.volumeTotalCapacity, total > 0 { status.totalBytes = Int64(total) }
+
+        if checkAccess, let problem = Self.accessProblem(directory: url, isInternal: status.volumeIsInternal) {
+            status.state = .notAccessible(problem)
+            return status
+        }
+        if let free = status.freeBytes, free < lowSpaceBytes { status.state = .lowSpace }
+        return status
+    }
+
+    /// Timer check: presence and free space again, keeping the earlier access verdict while the path still exists.
+    public func recheck(_ previous: StorageStatus, lowSpaceBytes: Int64) -> StorageStatus {
+        var status = check(path: previous.path, lowSpaceBytes: lowSpaceBytes, checkAccess: false)
+        status.accessChecked = previous.accessChecked
+        if case .notAccessible = previous.state, status.isUsable { status.state = previous.state }
+        return status
+    }
+
+    /// Whether an operation needing `requiredBytes` may start (section 6).
+    public func preflight(_ status: StorageStatus, requiredBytes: Int64, lowSpaceBytes: Int64) -> Preflight {
+        guard status.isUsable else { return .refused(status.summary) }
+        if let free = status.freeBytes, free - requiredBytes < lowSpaceBytes {
+            let formatter = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+            return .refused("Needs \(formatter(requiredBytes)) and would leave less than \(formatter(lowSpaceBytes)) free (\(formatter(free)) free now).")
+        }
+        return .allowed
+    }
+
+    /// Reads one byte of the first regular file; then writes, reads back and removes the fixed probe file. Listing
+    /// alone proves nothing (P2, P6: on the T7 listing works, reading does not).
+    public static func accessProblem(directory: URL, isInternal: Bool?) -> String? {
+        let refusal = isInternal == false ? unsignedExternalReason : "AeroTrace may not use files in this folder."
+        let entries: [URL]
+        do {
+            entries = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.isRegularFileKey], options: [])
+        } catch {
+            return isPermission(error) ? refusal : "The folder cannot be listed: \(error.localizedDescription)"
+        }
+        let probe = directory.appendingPathComponent(probeName)
+        let sample = entries
+            .filter { $0.lastPathComponent != probeName }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .first { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+        if let sample {
+            do {
+                let handle = try FileHandle(forReadingFrom: sample)
+                defer { try? handle.close() }
+                _ = try handle.read(upToCount: 1)
+            } catch {
+                return isPermission(error) ? refusal : "A file in the folder cannot be read: \(error.localizedDescription)"
+            }
+        }
+        let content = Data("AeroTrace access check\n".utf8)
+        do {
+            try content.write(to: probe)
+        } catch {
+            if isPermission(error) { return sample == nil ? refusal : "The folder is read-only for AeroTrace." }
+            return "The folder cannot be written: \(error.localizedDescription)"
+        }
+        do {
+            let back = try Data(contentsOf: probe)
+            if back != content { return "A file written to the folder read back differently." }
+        } catch {
+            try? FileManager.default.removeItem(at: probe)
+            return isPermission(error) ? refusal : "A file written to the folder cannot be read: \(error.localizedDescription)"
+        }
+        do {
+            try FileManager.default.removeItem(at: probe)
+        } catch {
+            return isPermission(error)
+                ? refusal + " (\(probeName) could not be removed.)"
+                : "A file written to the folder cannot be removed: \(error.localizedDescription)"
+        }
+        return nil
+    }
+
+    static func isPermission(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain,
+           [CocoaError.fileReadNoPermission.rawValue, CocoaError.fileWriteNoPermission.rawValue].contains(nsError.code) {
+            return true
+        }
+        if nsError.domain == NSPOSIXErrorDomain, [Int(EPERM), Int(EACCES)].contains(nsError.code) { return true }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error { return isPermission(underlying) }
+        return false
+    }
+}
