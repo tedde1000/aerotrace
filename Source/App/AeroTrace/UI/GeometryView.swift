@@ -3,8 +3,9 @@ import AeroModel
 import AeroServices
 import SwiftUI
 
-/// The Geometry section: the project's models, the core's check of the selected one, and which model each case uses
-/// with its units, scale and axes (`Documentation/reports/app-geometry.md`, sections 4, 5 and 7).
+/// The Geometry section: the project's models, the 3D view of the selected one (`app-viewport.md`), the core's check
+/// of it, and which model each case uses with its units, scale and axes (`Documentation/reports/app-geometry.md`,
+/// sections 4, 5 and 7).
 struct GeometryView: View {
     @Environment(AppModel.self) private var model
 
@@ -40,6 +41,18 @@ struct GeometryView: View {
             }
             .frame(minWidth: 220, idealWidth: 260, maxWidth: 380)
 
+            VSplitView {
+                ViewportPanel()
+                    .frame(minHeight: 320, idealHeight: 440)
+                form
+                    .frame(minHeight: 180)
+            }
+            .frame(minWidth: 380, maxWidth: .infinity)
+        }
+    }
+
+    /// The selected model's check and the cases' geometry (slice 1).
+    private var form: some View {
             Form {
                 if let failure = model.geometryFormatsFailure {
                     Section {
@@ -67,8 +80,6 @@ struct GeometryView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(minWidth: 380, maxWidth: .infinity)
-        }
     }
 }
 

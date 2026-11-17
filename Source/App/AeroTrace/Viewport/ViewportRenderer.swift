@@ -20,6 +20,8 @@ final class ViewportRenderer {
     static let surfaceColor = SIMD4<Float>(0.70, 0.74, 0.80, 1)
     static let wireColor = SIMD4<Float>(0.12, 0.12, 0.15, 1)
     static let markerColor = SIMD4<Float>(1.0, 0.80, 0.0, 1)
+    /// X, Y, Z in the triad and its legend.
+    static let axisColors: [SIMD4<Float>] = [SIMD4(0.85, 0.15, 0.15, 1), SIMD4(0.1, 0.6, 0.15, 1), SIMD4(0.15, 0.35, 0.9, 1)]
     static let triadSize = 64.0
     static let triadMargin = 8.0
 
@@ -139,8 +141,7 @@ final class ViewportRenderer {
         depthReadOnly = try depth(.lessEqual, write: false)
         onTop = try depth(.always, write: false)
         let axes: [Float] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]
-        let colors: [SIMD4<Float>] = [SIMD4(0.85, 0.15, 0.15, 1), SIMD4(0.85, 0.15, 0.15, 1), SIMD4(0.1, 0.6, 0.15, 1),
-                                      SIMD4(0.1, 0.6, 0.15, 1), SIMD4(0.15, 0.35, 0.9, 1), SIMD4(0.15, 0.35, 0.9, 1)]
+        let colors = Self.axisColors.flatMap { [$0, $0] }
         guard let p = device.makeBuffer(bytes: axes, length: axes.count * 4, options: .storageModeShared),
               let c = device.makeBuffer(bytes: colors, length: colors.count * 16, options: .storageModeShared) else {
             throw ViewportError(description: "Metal gave no buffer.")

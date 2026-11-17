@@ -1,0 +1,351 @@
+import AeroApp
+import AppKit
+import MetalKit
+import SwiftUI
+import simd
+
+extension ViewportRenderer {
+    /// One renderer for the app's view: shaders are compiled once, not per SwiftUI update.
+    static let shared: Result<ViewportRenderer, Error> = Result { try ViewportRenderer.makeDefault() }
+}
+
+/// The camera and switches of the 3D view; draws on demand (`Documentation/reports/app-viewport.md`, sections 4-6).
+@MainActor
+final class ViewportController: NSObject, MTKViewDelegate {
+    var onPick: ((SIMD3<Double>, SIMD3<Double>) -> Void)?
+    private weak var view: ViewportMTKView?
+    private var camera: ViewCamera?
+    private var placement = Placement.identity
+    private var box: PlacedBox?
+    private var needsFit = false
+    private var marker: SIMD3<Double>?
+    private var options = ViewportRenderer.Options()
+
+    var renderer: ViewportRenderer? { try? ViewportRenderer.shared.get() }
+
+    func makeView() -> ViewportMTKView {
+        let view = ViewportMTKView(frame: .zero, device: renderer?.device)
+        view.controller = self
+        view.colorPixelFormat = ViewportFormats.color
+        view.depthStencilPixelFormat = ViewportFormats.depth
+        view.sampleCount = ViewportFormats.sampleCount
+        view.isPaused = true
+        view.enableSetNeedsDisplay = true
+        view.delegate = self
+        self.view = view
+        camera = nil  // a new view frames the model again
+        return view
+    }
+
+    /// New meshes or a new placement frame the model again, keeping the direction (advisor, slice 2).
+    func update(meshes: ViewMeshes, placement: Placement, marker: SIMD3<Double>?, wireframe: Bool, defects: Bool) {
+        guard let renderer else { return }
+        if renderer.meshes !== meshes {
+            renderer.setMeshes(meshes)
+            needsFit = true
+        }
+        if placement != self.placement {
+            self.placement = placement
+            needsFit = true
+        }
+        if needsFit || box == nil { box = placement.placedBox(fileBounds: meshes.surface.bounds) }
+        self.marker = marker
+        options.defects = defects
+        options.wireframe = wireframe
+        if wireframe, !renderer.wireframeReady {
+            Task { [weak self] in
+                await renderer.prepareWireframe()
+                self?.redraw()
+            }
+        }
+        redraw()
+    }
+
+    func redraw() { view?.needsDisplay = true }
+
+    private var aspect: Double {
+        guard let view, view.bounds.height > 0 else { return 1 }
+        return view.bounds.width / view.bounds.height
+    }
+
+    func fit() {
+        guard let box else { return }
+        camera?.refit(box: box, aspect: aspect)
+        redraw()
+    }
+
+    func show(_ standard: ViewCamera.StandardView) {
+        guard let box else { return }
+        if camera == nil { camera = ViewCamera(box: box, view: standard, aspect: aspect) }
+        camera?.show(standard, aspect: aspect)
+        redraw()
+    }
+
+    func orbit(dx: Double, dy: Double) {
+        camera?.orbit(dx: dx, dy: dy)
+        redraw()
+    }
+
+    func pan(dx: Double, dy: Double) {
+        camera?.pan(dx: dx, dy: dy, viewHeight: Double(view?.bounds.height ?? 1))
+        redraw()
+    }
+
+    func zoom(by factor: Double) {
+        camera?.zoom(by: factor)
+        redraw()
+    }
+
+    /// A click (no drag) at a point in the view's coordinates (y up): the ray goes to the model for the core's ray cast.
+    func click(at point: CGPoint) {
+        guard let camera, let view, view.bounds.width > 0, view.bounds.height > 0 else { return }
+        let ndc = SIMD2(point.x / view.bounds.width * 2 - 1, point.y / view.bounds.height * 2 - 1)
+        let ray = camera.ray(ndc: ndc, aspect: aspect)
+        onPick?(ray.origin, ray.direction)
+    }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in view: MTKView) {
+        guard let renderer, let box else { return }
+        let size = view.drawableSize
+        guard size.width > 0, size.height > 0 else { return }
+        let aspect = size.width / size.height
+        if camera == nil {
+            camera = ViewCamera(box: box, view: .isometric, aspect: aspect)
+        } else if needsFit {
+            camera?.refit(box: box, aspect: aspect)
+        }
+        needsFit = false
+        guard let camera else { return }
+        options.scale = view.bounds.width > 0 ? size.width / view.bounds.width : 1
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if let c = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) {
+                options.background = SIMD4(Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent), 1)
+            }
+        }
+        view.clearColor = renderer.clearColor(options)
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let commands = renderer.queue.makeCommandBuffer(),
+              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+        renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
+                      options: options, marker: marker)
+        encoder.endEncoding()
+        commands.present(drawable)
+        commands.commit()
+    }
+}
+
+/// Drag: orbit. Shift-drag or right-drag: pan. Scroll or pinch: zoom. Click without dragging: pick a point.
+final class ViewportMTKView: MTKView {
+    weak var controller: ViewportController?
+    private var down: CGPoint?
+    private var dragging = false
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        down = convert(event.locationInWindow, from: nil)
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let location = convert(event.locationInWindow, from: nil)
+        if let down, hypot(location.x - down.x, location.y - down.y) > 3 { dragging = true }
+        guard dragging else { return }
+        // deltaY grows downwards; the camera takes y up.
+        if event.modifierFlags.contains(.shift) {
+            controller?.pan(dx: event.deltaX, dy: -event.deltaY)
+        } else {
+            controller?.orbit(dx: event.deltaX, dy: -event.deltaY)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if !dragging { controller?.click(at: convert(event.locationInWindow, from: nil)) }
+        down = nil
+        dragging = false
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        controller?.pan(dx: event.deltaX, dy: -event.deltaY)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 10
+        controller?.zoom(by: exp(-dy * 0.01))
+    }
+
+    override func magnify(with event: NSEvent) {
+        controller?.zoom(by: 1 / max(1 + event.magnification, 0.1))
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
+private struct ViewportRepresentable: NSViewRepresentable {
+    let controller: ViewportController
+    let meshes: ViewMeshes
+    let placement: Placement
+    let marker: SIMD3<Double>?
+    let wireframe: Bool
+    let defects: Bool
+    let onPick: (SIMD3<Double>, SIMD3<Double>) -> Void
+
+    func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
+
+    func updateNSView(_ view: ViewportMTKView, context: Context) {
+        controller.onPick = onPick
+        controller.update(meshes: meshes, placement: placement, marker: marker, wireframe: wireframe, defects: defects)
+    }
+}
+
+/// The 3D view of the selected model with its controls, legend and picked point (section 6).
+struct ViewportPanel: View {
+    @Environment(AppModel.self) private var model
+    @State private var controller = ViewportController()
+    @State private var wireframe = false
+    @State private var defects = true
+
+    static func color(_ c: SIMD4<Float>) -> Color { Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z)) }
+
+    /// Reloads when the selection, its check or its file changes.
+    private var loadKey: String {
+        let state: String
+        switch model.selectedModelItem?.state {
+        case .checking?: state = "checking"
+        case .failed?: state = "failed"
+        case .checked?: state = "checked"
+        case nil: state = "none"
+        }
+        return "\(model.selectedModel ?? "-")|\(state)|\(String(describing: model.viewMeshRequest))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            controls
+            ZStack {
+                Rectangle().fill(.background.secondary)
+                content
+            }
+            .frame(minHeight: 260, idealHeight: 380)
+            legend
+        }
+        .padding(8)
+        .task(id: loadKey) { await model.loadViewMeshes() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.viewMeshes {
+        case .loading:
+            ProgressView("Loading the model…")
+        case .placeholder(let text):
+            Text(text).foregroundStyle(.secondary).padding()
+        case .failed(let text):
+            Label(text, systemImage: "xmark.octagon").foregroundStyle(.red).padding()
+        case .loaded(let meshes):
+            switch ViewportRenderer.shared {
+            case .failure(let error):
+                Label("The 3D view needs Metal: \(error.localizedDescription)", systemImage: "xmark.octagon")
+                    .foregroundStyle(.red).padding()
+            case .success:
+                if let placement = model.viewPlacement.placement {
+                    ViewportRepresentable(controller: controller, meshes: meshes, placement: placement, marker: marker,
+                                          wireframe: wireframe, defects: defects) { origin, direction in
+                        Task { await model.pick(origin: origin, direction: direction) }
+                    }
+                } else if case .unavailable(let name, let reason) = model.viewPlacement {
+                    Label("The core could not place the model with \(name): \(reason)", systemImage: "xmark.octagon")
+                        .foregroundStyle(.red).padding()
+                }
+            }
+        }
+    }
+
+    private var marker: SIMD3<Double>? {
+        if case .hit(let point)? = model.pickResult { return point }
+        return nil
+    }
+
+    private var loaded: ViewMeshes? {
+        if case .loaded(let meshes) = model.viewMeshes { return meshes }
+        return nil
+    }
+
+    @ViewBuilder private var controls: some View {
+        HStack(spacing: 8) {
+            placementControl
+            Spacer(minLength: 8)
+            Button("Fit") { controller.fit() }
+            ForEach(ViewCamera.StandardView.allCases) { view in
+                Button(view.title) { controller.show(view) }
+            }
+            Toggle("Wireframe", isOn: $wireframe).toggleStyle(.checkbox)
+            Toggle("Defect edges", isOn: $defects).toggleStyle(.checkbox)
+        }
+        .controlSize(.small)
+        .disabled(loaded == nil)
+    }
+
+    @ViewBuilder private var placementControl: some View {
+        switch model.viewPlacement {
+        case .fileCoordinates:
+            Text("File coordinates (no case uses this model)").foregroundStyle(.secondary)
+        case .unavailable(let name, _):
+            Text("Placed by \(name): no placement").foregroundStyle(.red)
+        case .byCase(let id, let name, _):
+            if model.viewCases.count > 1 {
+                Picker("Placed by", selection: Binding(get: { id }, set: { model.setViewCase($0) })) {
+                    ForEach(model.viewCases) { summary in Text(summary.entry.name).tag(summary.id) }
+                }
+                .fixedSize()
+            } else {
+                Text("Placed by \(name)").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var legend: some View {
+        HStack(spacing: 12) {
+            key("X downstream", ViewportPanel.color(ViewportRenderer.axisColors[0]))
+            key("Y starboard", ViewportPanel.color(ViewportRenderer.axisColors[1]))
+            key("Z up", ViewportPanel.color(ViewportRenderer.axisColors[2]))
+            if defects, let meshes = loaded {
+                ForEach(meshes.kindsPresent) { kind in
+                    key(kind.title, ViewportPanel.color(ViewportRenderer.defectColor(Float(kind.rawValue))))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        pickText.font(.caption).textSelection(.enabled)
+    }
+
+    private func key(_ title: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
+            Text(title)
+        }
+    }
+
+    @ViewBuilder private var pickText: some View {
+        switch model.pickResult {
+        case .hit(let p)?:
+            if model.viewPlacement == .fileCoordinates {
+                Text("Point: \(Fmt.number(p.x)), \(Fmt.number(p.y)), \(Fmt.number(p.z)) (file units, file coordinates)")
+            } else {
+                Text("Point: \(Fmt.number(p.x)), \(Fmt.number(p.y)), \(Fmt.number(p.z)) m (wind axes)")
+            }
+        case .miss?:
+            Text("No surface under the pointer.").foregroundStyle(.secondary)
+        case .failed(let why)?:
+            Text("The core's ray cast failed: \(why)").foregroundStyle(.red)
+        case nil:
+            Text(loaded == nil ? " " : "Drag to orbit, shift-drag to pan, scroll or pinch to zoom, click to read a point.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
