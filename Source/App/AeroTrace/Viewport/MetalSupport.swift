@@ -87,6 +87,7 @@ struct OffscreenImage {
 
 /// A render target without a window: 4× multisampled colour and depth resolved into one texture, read back through
 /// a shared buffer.
+@MainActor
 final class OffscreenTarget {
     let width: Int
     let height: Int
@@ -160,6 +161,7 @@ final class OffscreenTarget {
 
 /// Step (a) of slice 2: does the staged app get a Metal device without a window, compile shader source at run time
 /// (the Metal Toolchain is not installed) and read a multisampled render back? One triangle, a fixed matrix.
+@MainActor
 enum MetalProbe {
     private static let source = """
     #include <metal_stdlib>

@@ -6,6 +6,9 @@ import Testing
 
 struct FakeCore: CoreAccess {
     var validation = #"{"ok":true,"errors":0,"warnings":1,"issues":[{"severity":"warning","code":"w","path":"flow.speed","message":"slow"}]}"#
+    /// Counts `viewMeshes` calls; holds a load of a file whose text contains "slow" until opened.
+    var counter: CallCounter? = nil
+    var gate: Gate? = nil
     func version() -> String { "0.0.0-test" }
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
     func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilities.utf8) }
@@ -15,6 +18,11 @@ struct FakeCore: CoreAccess {
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)
     }
+    func viewMeshes(file: URL) throws -> ViewMeshes {
+        counter?.add("viewMeshes")
+        return try FakeCore.meshes(file: file, gate: gate)
+    }
+    func placementMatrix(caseJSON: Data) throws -> [Double] { try FakeCore.placement(caseJSON) }
 }
 
 struct Sandbox {

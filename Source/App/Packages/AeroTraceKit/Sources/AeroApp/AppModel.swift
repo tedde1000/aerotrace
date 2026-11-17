@@ -2,6 +2,7 @@ import AeroModel
 import AeroServices
 import Foundation
 import Observation
+import simd
 
 /// The application's state: lifecycle, navigation, the open project, recents, storage and errors
 /// (`Documentation/reports/app-shell.md`, sections 4-9). Views only read it and call its methods; everything here is
@@ -70,6 +71,13 @@ public final class AppModel {
     @ObservationIgnored private var checkCache: [String: CachedCheck] = [:]
     /// The last case edit; the next one waits for it (review, session 13).
     @ObservationIgnored private var caseEdits: Task<Void, Never>?
+    /// What the 3D view shows for the selected model (app-viewport.md, section 3).
+    public private(set) var viewMeshes: ViewMeshState = .placeholder("No model selected.")
+    @ObservationIgnored private var viewMeshesKey: ViewMeshKey?
+    /// The case the view places the model with, as picked; nil or a case not using the model: the first that does.
+    public private(set) var viewCaseID: String?
+    /// The last pick and the placement it was made with.
+    private var lastPick: (result: PickResult, placement: ViewPlacement)?
     public private(set) var runs: [RunItem] = []
     public private(set) var workspaceStatus: StorageStatus
     public private(set) var projectStatus: StorageStatus?
@@ -276,6 +284,10 @@ public final class AppModel {
         selectedModel = nil
         geometryNotice = nil
         checkCache = [:]
+        viewMeshes = .placeholder("No model selected.")
+        viewMeshesKey = nil
+        viewCaseID = nil
+        lastPick = nil
         runs = []
         projectStatus = nil
         saveFailure = nil
@@ -390,6 +402,8 @@ public final class AppModel {
             var validation: CaseValidation?
             var geometry: CaseGeometry?
             var geometryFailure: String?
+            var placement: [Double]?
+            var placementFailure: String?
             if let data {
                 caseJSONs[entry.id] = data
                 do {
@@ -405,6 +419,11 @@ public final class AppModel {
                 } catch {
                     geometryFailure = Self.describe(error)
                 }
+                do {
+                    placement = try await Task.detached { try core.placementMatrix(caseJSON: data) }.value
+                } catch {
+                    placementFailure = Self.describe(error)
+                }
             }
             let caseDirectory = project.caseDirectory(entry.id)
             let runNames = ((try? FileManager.default.contentsOfDirectory(
@@ -413,7 +432,8 @@ public final class AppModel {
             allRuns += runNames.map { RunItem(caseName: entry.name, caseID: entry.id, runID: $0) }
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
-                                         geometry: geometry, geometryFailure: geometryFailure))
+                                         geometry: geometry, geometryFailure: geometryFailure, placement: placement,
+                                         placementFailure: placementFailure))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
@@ -592,6 +612,116 @@ public final class AppModel {
         // case.json is written; a failed manifest write offers Save Again (app-shell.md section 4, rule 4).
         mutateProject("The project was not saved") { store, project in try store.touchCase(caseID, in: &project) }
         return true
+    }
+
+    // MARK: 3D view
+
+    public var selectedModelItem: ModelItem? { models.first { $0.id == selectedModel } }
+
+    /// The selected model's file when the view can show it (checked, with triangles); the view loads on a change.
+    public var viewMeshRequest: ViewMeshKey? {
+        guard let item = selectedModelItem, case .checked(let check) = item.state, check.triangles > 0 else { return nil }
+        return ViewMeshKey(file: item.file)
+    }
+
+    /// Loads the selected model's render meshes off the main actor, once per file: a units or axes edit changes only
+    /// the placement (advisor, slice 2). A load overtaken by another selection is dropped.
+    public func loadViewMeshes() async {
+        guard let item = selectedModelItem else {
+            viewMeshesKey = nil
+            viewMeshes = .placeholder(models.isEmpty ? "No model in this project." : "No model selected.")
+            return
+        }
+        switch item.state {
+        case .checking:
+            viewMeshesKey = nil
+            viewMeshes = .placeholder("Checking…")
+            return
+        case .failed:
+            viewMeshesKey = nil
+            viewMeshes = .placeholder("The core could not read this model, so there is nothing to show.")
+            return
+        case .checked(let check) where check.triangles == 0:
+            viewMeshesKey = nil
+            viewMeshes = .placeholder("The model has no triangles.")
+            return
+        case .checked:
+            break
+        }
+        let key = ViewMeshKey(file: item.file)
+        if viewMeshesKey == key {
+            switch viewMeshes {
+            case .loaded, .loading: return
+            default: break
+            }
+        }
+        viewMeshesKey = key
+        viewMeshes = .loading
+        lastPick = nil
+        let core = self.core
+        let url = item.file.url
+        let result: ViewMeshState
+        do {
+            result = .loaded(try await Task.detached { try core.viewMeshes(file: url) }.value)
+        } catch {
+            result = .failed("The core could not load the model for the view: " + Self.describe(error))
+        }
+        guard viewMeshesKey == key, viewMeshRequest == key else { return }
+        viewMeshes = result
+        if case .failed(let why) = result { log.log(.warning, "geometry", "\(item.file.relativePath): \(why)") }
+    }
+
+    /// The cases using the selected model, in manifest order.
+    public var viewCases: [CaseSummary] {
+        guard let selectedModel else { return [] }
+        return cases.filter { $0.geometry?.file == selectedModel }
+    }
+
+    public func setViewCase(_ id: String?) {
+        viewCaseID = id
+    }
+
+    /// The placement the view uses: the picked case's matrix while it uses the model, else the first such case's,
+    /// else file coordinates (section 3, rule 2).
+    public var viewPlacement: ViewPlacement {
+        let using = viewCases
+        guard let summary = using.first(where: { $0.id == viewCaseID }) ?? using.first else { return .fileCoordinates }
+        if let numbers = summary.placement, let placement = Placement(columnMajor: numbers) {
+            return .byCase(id: summary.id, name: summary.entry.name, placement)
+        }
+        return .unavailable(caseName: summary.entry.name,
+                            reason: summary.placementFailure ?? "The core gave no placement matrix.")
+    }
+
+    /// The last pick while the placement it was made with still holds.
+    public var pickResult: PickResult? {
+        guard let lastPick, lastPick.placement == viewPlacement else { return nil }
+        return lastPick.result
+    }
+
+    /// Casts a ray given in the view's axes at the model through the core (section 5): the origin and direction
+    /// are taken into file coordinates, the core's hit is placed back.
+    public func pick(origin: SIMD3<Double>, direction: SIMD3<Double>) async {
+        guard case .loaded(let meshes) = viewMeshes, let raycaster = meshes.raycaster else { return }
+        let placementUsed = viewPlacement
+        guard let placement = placementUsed.placement, placement.isInvertible else { return }
+        let fileOrigin = placement.unplace(origin)
+        let stretched = placement.unplaceDirection(direction)
+        let length = simd_length(stretched)
+        guard length > 0, length.isFinite else { return }
+        let fileDirection = stretched / length
+        let key = viewMeshesKey
+        let result: PickResult
+        do {
+            let distance = try await Task.detached {
+                try raycaster.raycast(origin: fileOrigin, direction: fileDirection)
+            }.value
+            result = distance.map { .hit(placement.place(fileOrigin + fileDirection * $0)) } ?? .miss
+        } catch {
+            result = .failed(Self.describe(error))
+        }
+        guard key == viewMeshesKey else { return }
+        lastPick = (result, placementUsed)
     }
 
     nonisolated static func describe(_ error: Error) -> String {

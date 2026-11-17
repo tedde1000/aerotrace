@@ -70,6 +70,71 @@ struct CoreBridge: CoreAccess {
         return GeometryCoreOutput(info: info, validation: validation, placed: placed)
     }
 
+    /// One load, released at once: the surface's render mesh and the defect edges are copied for the view; the
+    /// surface's render mesh stays with a CoreSurface for ray casts (app-viewport.md, section 3).
+    func viewMeshes(file: URL) throws -> ViewMeshes {
+        var handle: OpaquePointer? = nil
+        let status = file.path.withCString { aero_geometry_load($0, nil, &handle) }
+        defer { if let handle { aero_geometry_release(handle) } }
+        guard status == AERO_OK, let handle else { throw lastError(status) }
+        var surfaceMesh: OpaquePointer? = nil
+        let surfaceStatus = aero_geometry_render_mesh(handle, &surfaceMesh)
+        guard surfaceStatus == AERO_OK, let surfaceMesh else { throw lastError(surfaceStatus) }
+        let surface = CoreSurface(mesh: surfaceMesh)  // owns the render mesh from here
+        let surfaceData = try Self.copy(surfaceMesh, expecting: AERO_PRIMITIVE_TRIANGLES)
+        var defectMesh: OpaquePointer? = nil
+        let defectStatus = aero_geometry_defect_edges(handle, &defectMesh)
+        guard defectStatus == AERO_OK, let defectMesh else { throw lastError(defectStatus) }
+        defer { aero_render_mesh_release(defectMesh) }
+        let defects = try Self.copy(defectMesh, expecting: AERO_PRIMITIVE_LINES)
+        var kinds: [Float] = []
+        if defects.vertexCount > 0 {
+            var field = aero_field_view()
+            let fieldStatus = aero_render_mesh_find_field(defectMesh, "defectKind", &field)
+            guard fieldStatus == AERO_OK else { throw lastError(fieldStatus) }
+            guard Int(field.count) == defects.vertexCount, let values = field.values else {
+                throw CoreError(status: -1, message: "defectKind has \(field.count) values for \(defects.vertexCount) vertices")
+            }
+            kinds = Array(UnsafeBufferPointer(start: values, count: Int(field.count)))
+        }
+        return ViewMeshes(surface: surfaceData, defects: defects, defectKinds: kinds, raycaster: surface)
+    }
+
+    func placementMatrix(caseJSON: Data) throws -> [Double] {
+        var matrix = [Double](repeating: 0, count: 16)
+        let status = try caseText(caseJSON).withCString { input in
+            matrix.withUnsafeMutableBufferPointer { aero_case_placement_matrix(input, $0.baseAddress) }
+        }
+        guard status == AERO_OK else { throw lastError(status) }
+        return matrix
+    }
+
+    /// A render mesh's arrays copied out (`aero_render_mesh_get_view`); indices are checked against the vertex count,
+    /// since the GPU must never read past a buffer.
+    private static func copy(_ mesh: OpaquePointer, expecting primitive: aero_primitive) throws -> RenderMeshData {
+        var view = aero_mesh_view()
+        let status = aero_render_mesh_get_view(mesh, &view)
+        guard status == AERO_OK else { throw coreError(status) }
+        guard view.primitive == primitive else {
+            throw CoreError(status: -1, message: "the render mesh has primitive \(view.primitive.rawValue)")
+        }
+        let vertices = Int(view.vertex_count), count = Int(view.index_count)
+        func array<T>(_ pointer: UnsafePointer<T>?, _ n: Int) -> [T] {
+            guard n > 0, let pointer else { return [] }
+            return Array(UnsafeBufferPointer(start: pointer, count: n))
+        }
+        let positions = array(view.positions, 3 * vertices)
+        let normals = array(view.normals, 3 * vertices)
+        let indices = array(view.indices, count)
+        guard positions.count == 3 * vertices, indices.count == count,
+              indices.allSatisfy({ Int($0) < vertices }),
+              count % (primitive == AERO_PRIMITIVE_TRIANGLES ? 3 : 2) == 0 else {
+            throw CoreError(status: -1, message: "the render mesh's arrays do not fit together")
+        }
+        let bounds = withUnsafeBytes(of: view.bounds) { Array($0.bindMemory(to: Double.self)) }
+        return RenderMeshData(positions: positions, normals: normals, indices: indices, bounds: bounds)
+    }
+
     /// The case as text: no silent repair of bad UTF-8, no truncation at a NUL (review, session 12).
     private func caseText(_ caseJSON: Data) throws -> String {
         guard let text = String(data: caseJSON, encoding: .utf8), !caseJSON.contains(0) else {
@@ -78,9 +143,7 @@ struct CoreBridge: CoreAccess {
         return text
     }
 
-    private func lastError(_ status: aero_status) -> CoreError {
-        CoreError(status: Int32(status.rawValue), message: aero_last_error().map { String(cString: $0) } ?? "no message")
-    }
+    private func lastError(_ status: aero_status) -> CoreError { coreError(status) }
 
     /// Calls a core function that returns a string through an out pointer, copies it and frees it exactly once.
     private func takeString(_ call: (UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> aero_status) throws -> Data {
@@ -95,5 +158,34 @@ struct CoreBridge: CoreAccess {
             throw CoreError(status: Int32(status.rawValue), message: "the core returned no text")
         }
         return Data(String(cString: out).utf8)
+    }
+}
+
+/// The status and `aero_last_error()` of the calling thread.
+func coreError(_ status: aero_status) -> CoreError {
+    CoreError(status: Int32(status.rawValue), message: aero_last_error().map { String(cString: $0) } ?? "no message")
+}
+
+/// The core's render mesh of a surface, kept for ray casts and released with the last reference. The core allows
+/// one thread at a time per handle, so calls are serialised.
+final class CoreSurface: SurfaceRaycaster, @unchecked Sendable {
+    private let mesh: OpaquePointer
+    private let lock = NSLock()
+
+    init(mesh: OpaquePointer) { self.mesh = mesh }
+
+    deinit { aero_render_mesh_release(mesh) }
+
+    func raycast(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> Double? {
+        lock.lock()
+        defer { lock.unlock() }
+        let o = [origin.x, origin.y, origin.z], d = [direction.x, direction.y, direction.z]
+        var hit: Int32 = 0
+        var distance = 0.0
+        var vertices: [UInt32] = [0, 0, 0]
+        var weights = [0.0, 0.0, 0.0]
+        let status = aero_render_mesh_raycast(mesh, o, d, &hit, &distance, &vertices, &weights)
+        guard status == AERO_OK else { throw coreError(status) }
+        return hit != 0 ? distance : nil
     }
 }

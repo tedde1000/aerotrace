@@ -19,6 +19,11 @@ public protocol CoreAccess: Sendable {
     /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8). Throws when the
     /// core cannot load the file.
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput
+    /// Loads a model for the 3D view: `aero_geometry_render_mesh` and `aero_geometry_defect_edges` copied out, the
+    /// surface kept by the core for ray casts (`Documentation/reports/app-viewport.md`, section 3).
+    func viewMeshes(file: URL) throws -> ViewMeshes
+    /// `aero_case_placement_matrix`: 16 numbers, column-major, file coordinates to wind axes in metres.
+    func placementMatrix(caseJSON: Data) throws -> [Double]
 }
 
 /// A case's JSON with its ID, as stored in the project.

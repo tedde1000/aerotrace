@@ -72,6 +72,10 @@ enum SelfTest {
             // Slice 2, step (a): Metal without a window, shader source compiled at run time, read back as PNG.
             try MetalProbe.run(directory: directory)
         }
+        await check("viewport.offscreenRender") {
+            // Steps (b) and (c): the core's meshes and matrix through the window's draw path, PNGs into DIR.
+            try await ViewportCheck.run(core: core, directory: directory)
+        }
 
         let model = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
                              projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),

@@ -97,6 +97,9 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     /// The case's geometry section as the core reads it, or why it could not be had.
     public var geometry: CaseGeometry? = nil
     public var geometryFailure: String? = nil
+    /// The core's placement matrix for the case (column-major), or why there is none.
+    public var placement: [Double]? = nil
+    public var placementFailure: String? = nil
     public var id: String { entry.id }
 }
 
