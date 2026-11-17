@@ -68,7 +68,8 @@ No Swift code exists. The CLI is complete (stages A and B): every command, inclu
 
 ## 2. Most recently done
 
-Session 11, sixth part (60 % to about 70 % of the 5-hour window): the user asked to solve item 12. Gmsh 4.15.2 was
+Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
+one advisor call): the user asked to solve item 12. Gmsh 4.15.2 was
 tested setting by setting (V-2, "Troubleshooting"; tools in `Validation/tools/gmsh-repeat/`): no option makes a mesh
 repeatable (Frontal-Delaunay, Delaunay, HXT, classic 3-D Delaunay, 1 or 4 threads, `Mesh.Reproducible`,
 `Mesh.Optimize = 0`); MeshAdapt surfaces repeat only sometimes; surface and volume both move CL by percent; SU2 on
@@ -196,7 +197,12 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
    item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Items 12 and 16 are decided (D-019, D-020). The app keeps meshes in the project and meshes again only when the
    geometry or the mesh or domain settings change (D-020).
-   Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either.
+   Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either. Before writing the
+   specification, build a throwaway Xcode target with `xcodebuild` and see whether its product and its XCTest bundle
+   run from the T7 or must be staged on the internal disk (like the CLI, D-018); that decides the build layout.
+   The user may be away from the Mac: nothing may wait on a click there (signing, permission prompts, looking at a
+   window). Verify headless (`xcodebuild test`) and list what needs the user at the Mac.
+   Session 11 stopped before M3: the 5-hour window was at 88 % after the Gmsh work (stop rule: below 15 % left).
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
    prism, pyramid and hexahedron cells, and any viscous SU2 run.
