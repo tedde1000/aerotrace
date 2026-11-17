@@ -192,10 +192,13 @@ replaces it with a plain removal); imports from the home folder.
 | (d) glTF external buffers: a `.gltf` with separate buffers is imported into `geometry/<stem>/` with them | done (`b307421`) | 3 importer tests (subfolder and percent-encoded buffer, `data:` URI, refusals); self-test `geometry.importGltf` (tetrahedron with an external `.bin`, 4 triangles, meshable) |
 
 Package tests: 76 (38 services, 20 model, 18 app). App build without warnings. Self-test 11/11 on the staged copy in
-the temp folder; before step (d), 10/10 also with DIR inside the workspace (`Temporary/m4-selftest/`), no DeepGuard block logged
+the temp folder; 11/11 also with DIR inside the workspace (after all fixes) (`Temporary/m4-selftest/`), no DeepGuard block logged
 (advisor's point 3).
 
-**Deviations from sections 3-10.** Removing a model is not in this slice (advisor; section 1). `CoreError` now names
+**Deviations from sections 3-10.** Removing a model is not in this slice (advisor; section 1). The self-test has
+three geometry checks (11 in all), not one (9). A single file is staged as a hidden file, not in a folder. A case's
+placement is read through `normalizeCaseJSON` (the core's view of the case). A file the core cannot read shows the
+core's error and no verdict (section 4, rule 4 said "counts as not meshable"; review). `CoreError` now names
 the status (`format error: …`) instead of a bare code. The view: an `HSplitView` with the model list left and one form
 right (check, issues, cases); the Simulation section shows each case's model.
 
@@ -212,5 +215,5 @@ case using it.
 `gltf`/`glb` types; imports from the home folder or from the T7 outside the workspace (expected: refused with the
 DeepGuard hint); large models (the check loads the file on the import and after every change of a case using it).
 
-**Usage.** 5-hour window 3 % → 25 % for start-of-session checks, specification, advisor review and steps (a)-(c);
-weekly 58 % → 60 %. The conversation's context, not the window, set the pace (79 % used after step c).
+**Usage.** 5-hour window 3 % → 34 % for everything (checks, specification, two advisor calls, steps (a)-(d), one review
+agent and its fixes); weekly 58 % → 62 %. The conversation's context, not the window, set the pace (79 % used after step c).

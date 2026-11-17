@@ -37,7 +37,7 @@ view (slice 2) is next.
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json`. **Session 13 (2026-11-17 23:50):** `graphify query` fails with EPERM reading `graph.json` (Apple's `head` reads it); `graphify update .` was killed (exit 137); the commit hook's rebuild logged "no topology changes" |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json`. **Session 13 (2026-11-17 23:50):** `graphify query` fails with EPERM reading `graph.json` (Apple's `head` reads it); `graphify update .` was killed (exit 137); the commit hook's rebuild logged "no topology changes"; a second `graphify update .` after the code changes: exit 137 again |
 
 ## The file-access restriction that shapes everything (F-Secure DeepGuard, D-023)
 
@@ -156,7 +156,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 60 % (resets 2026-11-23 20:00 CET). M4 slice 1 built and tested headless
+None running. Weekly allowance at 62 % (resets 2026-11-23 20:00 CET). M4 slice 1 built and tested headless
 (session 13), steps (a)-(d) and the review fixes. Waits for the user to look at the app (`NEXT_SESSION.md`
 section 4, item 17).
 
@@ -207,8 +207,8 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
-- App (2026-11-17 23:50, session 13): `Scripts/build-app.sh`: 71 package tests pass, no warnings, staged self-test
-  10/10 (`geometry.coreCheck`, `geometry.importAndPlace` with the real core); the same binary's self-test 10/10 with
+- App (2026-11-17 23:50, session 13): `Scripts/build-app.sh`: 76 package tests pass, no warnings, staged self-test
+  11/11 (`geometry.coreCheck`, `geometry.importAndPlace` with the real core); the same binary's self-test 11/11 with
   DIR inside `Temporary/m4-selftest/` on the T7, no DeepGuard block. Core 11/11 suites and `Scripts/cli-e2e.sh` 17/17
   at the session's start.
 

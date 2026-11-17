@@ -19,8 +19,8 @@ Development runs on Claude Pro. Measured:
 - A session here starts at about **175k tokens** before any work (plugins, connectors, skills; measured
   2026-11-17), and resuming a long conversation after a limit reset is costly. **Keep sessions short and start
   fresh ones**; the documents in this repository carry the context.
-- M4 slice 1 (session 13, implemented directly, advisor before coding, no agent): about **22 %** of a 5-hour window
-  (3 % to 25 %) for start checks, specification, review and steps (a)-(c); weekly 58 % to 60 %. The conversation's
+- M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
+  tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - CLI (session 11): stage A about 61 % to 78 % of a 5-hour window; stage B item 7 82 % to 88 % (after a
@@ -144,7 +144,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 71 package tests, app build, staged self-test 10/10 (about 1 minute)
+Scripts/build-app.sh      # 76 package tests, app build, staged self-test 11/11 (about 1 minute)
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -196,7 +196,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 17. **The app on the Mac (needs the user).** M4 (session 13): open a project, File ▸ Import Geometry… (⇧⌘I),
-   import `Validation/runs/gmsh-dev/wing.stl` (expected meshable) and `wing_leaky.stl` (expected not meshable), set the
+   import `Validation/runs/gmsh-dev/wing.stl` (the core: meshable, 13,116 triangles, 1 × 4 × 0.12 file units) and
+   `wing_leaky.stl` (not meshable, 5 open edges), set the
    case's units, scale and axes in the Geometry section and read the placed size; try a file from the T7 outside the
    workspace (expected: refused, naming DeepGuard). M3 items: Since the user's DeepGuard rule (item 1) the staged app may use the T7
    workspace; it still cannot change files in the home folder. At the user's request the session set the app's stored
@@ -249,7 +250,7 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
-   `Scripts/build-app.sh` (50 package tests, app build, staged self-test 8/8). Open the app only with
+   `Scripts/build-app.sh` (76 package tests, app build, staged self-test 11/11). Open the app only with
    `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
    they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
    grows (`aero_geometry_*`, render meshes); write its specification first, like M3's.
