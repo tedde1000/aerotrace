@@ -1,6 +1,6 @@
 # AEROTRACE — Prompt plan for the remaining work
 
-_Written 2026-11-18 02:00 CET (session 14), at the user's request: every remaining step as one prompt, placed against
+_Written 2026-11-18 00:55 CET (session 14), at the user's request: every remaining step as one prompt, placed against
 Claude Pro's 5-hour and weekly windows. Update it when a step is done or the plan changes; the session that does a
 step ticks it here._
 
@@ -12,7 +12,7 @@ step ticks it here._
 - **Paste the step's prompt, then the standing rules (section 2).** If you want Fable as the advisor, send
   `/advisor fable` as a message of its own first.
 - **When to send:** at most two Claude steps per 5-hour window (one step costs 20-35 % of a window), and only when
-  the window shows at least 40 % left. The weekly window resets **Sunday 2026-11-23 20:00 CET**; it stood at 66 % after
+  the window shows at least 40 % left. The weekly window resets **Monday 2026-11-23 20:00 CET**; it stood at 65 % after
   session 14 and a step costs 3-5 % of it, so about five more steps fit this week with a margin.
 - **Your steps (marked YOU)** need no Claude prompt, or only a short message with what you found or decided. Steps that
   need something from you say so under "Needs".
@@ -41,20 +41,20 @@ a two-agent review workflow about 40 % (too dear for routine work).
 |---|---|---|---|---|
 | P1 | YOU | Look at the app; answer the open decisions | none | before P2 |
 | P2 | Claude | M4 close-out: your findings, rotation and translation, decided small fixes | 20-30 % / 3-4 % | Wed 18 Nov |
-| P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed-Thu |
+| P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed 18-Thu 19 |
 | P4 | YOU | DeepGuard rules for the engines, only if P3 says they are needed | none | after P3 |
-| P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu |
-| P6 | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview | 30-40 % / 4-5 % | Thu-Fri |
-| P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri-Sat |
-| — | — | **Weekly window near 85-90 %: stop until Sun 23 Nov 20:00 CET** | | |
-| P8 | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel | 30-40 % / 4-5 % | Sun-Mon |
-| P9 | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend | 30-35 % / 4 % | Mon 24 |
-| P10 | Claude | M6 slice 2: slices, streamlines, point probe | 25-35 % / 4 % | Tue 25 |
-| P11 | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results | 25-30 % / 4 % | Tue-Wed |
+| P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu 19 |
+| P6 | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview | 30-40 % / 4-5 % | Thu 19-Fri 20 |
+| P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri 20-Sat 21 |
+| — | — | **Weekly window near 85-90 %: stop until Mon 23 Nov 20:00 CET** | | |
+| P8 | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel | 30-40 % / 4-5 % | Mon 23 evening |
+| P9 | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend | 30-35 % / 4 % | Tue 24 |
+| P10 | Claude | M6 slice 2: slices, streamlines, point probe | 25-35 % / 4 % | Wed 25 |
+| P11 | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results | 25-30 % / 4 % | Wed 25-Thu 26 |
 | P12 | YOU | The whole workflow on the wing: import, domain, mesh, run, results | none | after P11 |
-| P13 | Claude | M7 validation 1: NACA 0012 2-D RANS-SA against NASA TMR | 30-40 % + compute | Wed-Thu |
-| P14 | Claude | M7 validation 2: flat plate vs Blasius, wing mesh and far-field studies, VALIDATION.md | 30-40 % + compute | Thu-Fri |
-| P15 | Claude + YOU | M8 packaging: engines and core in the .app, licences, DMG, signing path | 25-35 % / 4 % | Fri 28 |
+| P13 | Claude | M7 validation 1: NACA 0012 2-D RANS-SA against NASA TMR | 30-40 % + compute | Thu 26-Fri 27 |
+| P14 | Claude | M7 validation 2: flat plate vs Blasius, wing mesh and far-field studies, VALIDATION.md | 30-40 % + compute | Fri 27-Sat 28 |
+| P15 | Claude + YOU | M8 packaging: engines and core in the .app, licences, DMG, signing path | 25-35 % / 4 % | Sat 28-Sun 29 |
 | P16 | Claude | Housekeeping, whenever a window has 25 % to spare | 15-25 % / 3 % | any time |
 
 The dates are a proposal; the order matters more. P5-P8 depend on P3's engine answer; P9-P11 need a run from P8;
@@ -63,9 +63,12 @@ P13-P14 need P8 (they use the app or the CLI with the same engines). P16 can go 
 ## 4. Your steps
 
 **P1 — look at the app (about 20 minutes at the Mac).** Run `Scripts/run-app.sh`. Follow `NEXT_SESSION.md` section
-4, item 17: Home, Projects, New Project, Settings (M3); File ▸ Import Geometry… with
+4, item 17. First: does the model appear in the 3D view without touching anything, and after resizing the window?
+Then Home, Projects, New Project, Settings (M3); File ▸ Import Geometry… with
 `Validation/runs/gmsh-dev/wing.stl` and `wing_leaky.stl` (M4 slice 1); the 3D view: orbit, pan, zoom, Fit, the four
-views, Wireframe, Defect edges, click to read a point (M4 slice 2). Note what is wrong or unclear.
+views, Wireframe, Defect edges, click to read a point (M4 slice 2). Note what is wrong or unclear. One question: the
+Side view looks from starboard (+Y), so the flow runs right to left; most CFD pictures look from port, flow left to
+right. Keep it or switch?
 Also decide, if you can (each is explained in `NEXT_SESSION.md` section 4):
 - item 11, reference values in "auto" mode: (a) the core compares and fails on a mismatch, (b) hosts switch to manual
   and the core refuses auto, or (c) document and leave it. P5 needs this answer.

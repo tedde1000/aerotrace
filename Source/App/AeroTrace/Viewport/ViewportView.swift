@@ -104,7 +104,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
         onPick?(ray.origin, ray.direction)
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.needsDisplay = true }
 
     func draw(in view: MTKView) {
         guard let renderer, let box else { return }
@@ -310,9 +310,11 @@ struct ViewportPanel: View {
 
     @ViewBuilder private var legend: some View {
         HStack(spacing: 12) {
-            key("X downstream", ViewportPanel.color(ViewportRenderer.axisColors[0]))
-            key("Y starboard", ViewportPanel.color(ViewportRenderer.axisColors[1]))
-            key("Z up", ViewportPanel.color(ViewportRenderer.axisColors[2]))
+            // Wind axes when a case places the model; the file's own axes otherwise.
+            let wind = model.viewPlacement != .fileCoordinates
+            key(wind ? "X downstream" : "X (file)", ViewportPanel.color(ViewportRenderer.axisColors[0]))
+            key(wind ? "Y starboard" : "Y (file)", ViewportPanel.color(ViewportRenderer.axisColors[1]))
+            key(wind ? "Z up" : "Z (file)", ViewportPanel.color(ViewportRenderer.axisColors[2]))
             if defects, let meshes = loaded {
                 ForEach(meshes.kindsPresent) { kind in
                     key(kind.title, ViewportPanel.color(ViewportRenderer.defectColor(Float(kind.rawValue))))

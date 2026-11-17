@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 02:00 CET (session 14: M4 slice 2, the Metal 3D view;
+_Rewritten at every checkpoint. Last update: 2026-11-18 00:55 CET (session 14: M4 slice 2, the Metal 3D view;
 built and tested headless, not looked at; the prompt plan `Documentation/PROMPT_PLAN.md`)._
 
 ## 0. Read this first: usage is the schedule
@@ -23,7 +23,7 @@ Development runs on Claude Pro. Measured:
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
 - M4 slice 2 (session 14, directly, the advisor on the specification, no review agent): about **20 %** of a 5-hour
-  window (42 % to about 62 %), weekly 63 % to 66 %, in a conversation resumed after one compaction.
+  window (42 % to 62 %), weekly 63 % to 65 %, in a conversation resumed after one compaction.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - CLI (session 11): stage A about 61 % to 78 % of a 5-hour window; stage B item 7 82 % to 88 % (after a
   compaction); weekly 28 % to 32 %.
@@ -209,10 +209,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 17. **The app on the Mac (needs the user).** M4 slice 2 (session 14), the 3D view above the check in the Geometry
-   section: select a model; drag to orbit, shift-drag or right-drag to pan, scroll or pinch to zoom; Fit and
+   section. Its on-screen draw path (ViewportController, the MTKView) has never run: first, does the model appear
+   without touching anything, and after resizing the window? Then select a model; drag to orbit, shift-drag or right-drag to pan, scroll or pinch to zoom; Fit and
    Front/Side/Top/Isometric; Wireframe; Defect edges (`wing_leaky.stl`: red open edges); click the model to read
    "Point: x, y, z m (wind axes)"; change File units and watch the view refit; with two cases on one model, the
-   "Placed by" picker. What it should look like: `Logs/build-app/viewport-front.png`, `viewport-open-cube.png`.
+   "Placed by" picker. Question: Side view looks from starboard, flow right to left; keep or switch to port? What it
+   should look like: `Logs/build-app/viewport-front.png`, `viewport-open-cube.png`.
    M4 slice 1 (session 13): open a project, File ▸ Import Geometry… (⇧⌘I),
    import `Validation/runs/gmsh-dev/wing.stl` (the core: meshable, 13,116 triangles, 1 × 4 × 0.12 file units) and
    `wing_leaky.stl` (not meshable, 5 open edges), set the

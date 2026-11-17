@@ -88,8 +88,8 @@ the view.
   core, picks the placement case, and drops a stale load after another selection.
 - Self-test `viewport.metalProbe` (step a): a Metal device without a window, `makeLibrary(source:)`, one triangle with
   a fixed matrix rendered into a texture with 4× MSAA and resolve, read back and written as PNG.
-- Self-test `viewport.offscreenRender`: an **asymmetric** body (a 4 × 2 × 1 box off the origin, in millimetres, with a
-  forward/up remap) from the real core, placed by the core's matrix, rendered through the **same** pipelines, formats
+- Self-test `viewport.offscreenRender`: an **asymmetric** body (an L-shaped prism off the origin, 4 × 3 × 2 mm, with a
+  forward/up remap; a centred box looks the same mirrored, so the advisor's 4 × 2 × 1 box became an L) from the real core, placed by the core's matrix, rendered through the **same** pipelines, formats
   and MSAA as the window, 320 × 240, fit camera, Front view. Requires covered pixels between 5 % and 80 %, none on the
   border; one known corner projected by the package camera must be covered and its mirror across the centre must not
   (catches mirrored handedness, a transposed matrix or swapped axes). A second render of the open cube with wireframe
@@ -108,7 +108,7 @@ Commit after each; usage checked between steps.
 ## 10. Report
 
 Session 14, 2026-11-18 (the user's task: "continue with the metal 3D view"; written directly, no workflow, no review
-agent). Usage: 5-hour window 42 % to about 62 %, weekly 63 % to 66 %.
+agent). Usage: 5-hour window 42 % to 62 %, weekly 63 % to 65 %.
 
 **(a) Probe** (`8b67111`): `viewport.metalProbe` in the staged binary: Apple M4, `MTLCreateSystemDefaultDevice` without
 a window, `makeLibrary(source:)`, 4× MSAA resolved and read back through a shared buffer, PNG. Passed inside Claude's
@@ -131,12 +131,14 @@ What the self-test proves (`Logs/build-app/viewport-front.png`, `viewport-open-c
 - The open cube draws with wireframe, red open edges and the marker at the centre ray's hit (line and point pipelines
   run headless).
 
-Not checked (headless): drag, shift- or right-drag, scroll, pinch, click versus drag, the redraw on an appearance
-change, the panel's layout. They are the user's first look (`NEXT_SESSION.md` section 4, item 17).
+Not checked (headless): the on-screen draw path itself (ViewportController and the MTKView have never run: first
+draw after layout, redraw on resize), drag, shift- or right-drag, scroll, pinch, click versus drag, the redraw on an
+appearance change, the panel's layout. They are the user's first look (`NEXT_SESSION.md` section 4, item 17).
 
 Deviations: (1) the head light sits a little above and right of the camera: an exact head light shades the three
 faces of an isometric view alike; (2) triad labels and the defect legend are SwiftUI text under the view (advisor);
 (3) one renderer for the app, shaders compiled once; (4) the view frames on load and on a placement change, keeping
 its direction; the standard views refit; (5) a model no case uses shows in file coordinates and its point in file
-units. Limits: the arrays exist twice (Swift copy and GPU buffer); lines are 1 pixel wide; `graphify update .` ends
+units; (6) the axes legend says "file axes" then. Open question for the user: Side view looks from starboard, so the
+flow runs right to left. Limits: the arrays exist twice (Swift copy and GPU buffer); lines are 1 pixel wide; `graphify update .` ends
 with exit 137 (DeepGuard, `NEXT_SESSION.md` section 4, item 2).

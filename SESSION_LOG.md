@@ -518,4 +518,4 @@ all remaining work. Resumed after a compaction.
 - (d) `8723295`: the view in the Geometry section with controls, legend and picked point.
 - 89 package tests, self-test 13/13, no warnings. Interactive input not checked (no one at the Mac).
 - `Documentation/PROMPT_PLAN.md`: the remaining work as prompts, placed against the 5-hour and weekly windows.
-- Usage: 5-hour window 42 % to about 62 %; weekly 63 % to 66 %.
+- Usage: 5-hour window 42 % to 62 %; weekly 63 % to 65 %.

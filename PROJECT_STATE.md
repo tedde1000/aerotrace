@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 02:00 CET (session 14, M4 slice 2)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 00:55 CET (session 14, M4 slice 2)._
 
 ## Stage
 
@@ -161,7 +161,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 66 % (resets 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
+None running. Weekly allowance at 65 % (resets Monday 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
 (sessions 13 and 14). Waits for the user to look at the app (`NEXT_SESSION.md` section 4, item 17); then
 `Documentation/PROMPT_PLAN.md`.
 
@@ -212,7 +212,7 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
-- App (2026-11-18 02:00, session 14): `Scripts/build-app.sh`: 89 package tests pass, no warnings, staged self-test
+- App (2026-11-18 00:45, session 14): `Scripts/build-app.sh`: 89 package tests pass, no warnings, staged self-test
   13/13: `viewport.metalProbe` (Apple M4, no window) and `viewport.offscreenRender` (L body from the front, box equal to
   the core's placed bounds, core ray cast on the projected point; open cube with wireframe, defect edges, marker).
 - App (2026-11-17 23:50, session 13): `Scripts/build-app.sh`: 76 package tests pass, no warnings, staged self-test
