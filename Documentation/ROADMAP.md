@@ -24,16 +24,17 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - 🚧 Mesh refinement study
 - ⬜ RANS-SA run; stop-signal test
 
-### M2 — AeroCore v0 and the `aerotrace` CLI 🚧
+### M2 — AeroCore v0 and the `aerotrace` CLI ✅
 - ✅ C API and case schema; atmosphere, flow state, case validation; render-mesh types
-- 🚧 geometry, domain + meshing, mesh inspection, solver modules (four agents, 2026-11-11)
-- ⬜ Geometry import (STL, OBJ, PLY, glTF/GLB), welding, validation report, transform
-- ⬜ Domain box, `.geo` generation, mesh statistics and quality
-- ⬜ ISA atmosphere, Reynolds / Mach, case validation
-- ⬜ SU2 config generation, history / forces parsing, convergence verdict
+- ✅ geometry, domain + meshing, mesh inspection, solver modules (built 2026-11-11 to 11-17)
+- ✅ Geometry import (STL, OBJ, PLY, glTF/GLB), welding, validation report, transform
+- ✅ Domain box, `.geo` generation, mesh statistics and quality
+- ✅ ISA atmosphere, Reynolds / Mach, case validation
+- ✅ SU2 config generation, history / forces parsing, convergence verdict
 - ✅ Results: fields, surface extraction, slices, isosurfaces, streamlines, probe, force cross-check (session 11)
 - ✅ CLI: stage A (every command without engines) and stage B (Gmsh/SU2 jobs, `mesh run`, `solve run`, `run`,
   end to end through the launcher, `Scripts/cli-e2e.sh`), session 11
+- Open: the user's decisions in `NEXT_SESSION.md` section 4 (items 11–14, 16)
 
 ### M3 — Application shell ⬜
 - ⬜ Xcode project, app lifecycle, navigation (Home, Projects, Geometry, Simulation, Results, Analysis, Settings)

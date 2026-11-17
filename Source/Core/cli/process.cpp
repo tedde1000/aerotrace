@@ -141,7 +141,11 @@ StopSignals::StopSignals() {
     action.sa_handler = on_stop_signal;
     sigemptyset(&action.sa_mask);
     action.sa_flags = 0; // no SA_RESTART: a signal ends a wait early
-    for (std::size_t i = 0; i < kStopSignalCount; ++i) sigaction(kStopSignals[i], &action, &g_previous[i]);
+    for (std::size_t i = 0; i < kStopSignalCount; ++i) {
+        sigaction(kStopSignals[i], &action, &g_previous[i]);
+        // nohup: a hangup the caller chose to ignore stays ignored, so the run survives a logout.
+        if (kStopSignals[i] == SIGHUP && g_previous[i].sa_handler == SIG_IGN) sigaction(SIGHUP, &g_previous[i], nullptr);
+    }
     // An inherited SIG_IGN for SIGCHLD would let the kernel reap the engine and make waitpid fail.
     struct sigaction child {};
     child.sa_handler = SIG_DFL;

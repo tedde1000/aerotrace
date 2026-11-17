@@ -8,11 +8,11 @@ coding. Code written by the lead session; no workflow for the code._
 
 Stages A and B are done: every item of the specification is implemented and tested, except item 9's section in
 `Documentation/DEVELOPMENT.md` (that file does not exist; the usage notes are below). The [B] criterion "CL within 5 %
-of 0.2975" is tighter than Gmsh's mesh-to-mesh scatter and failed in two of four attempts (see "End to end").
+of 0.2975" is tighter than Gmsh's mesh-to-mesh scatter and failed in three of ten CL checks over five attempts (see "End to end").
 
 ```
 Scripts/build-core.sh   ->  100% tests passed out of 11 (test_cli: 13 cases, 246 assertions)
-Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/16, 16/16, 14/16 checks in four attempts
+Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/16, 16/16, 14/16, 16/16 checks in five attempts
 ```
 
 | Item | State |
@@ -27,7 +27,7 @@ Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/1
 | 8 pipelines (`cli/pipelines.cpp`: `mesh run`, `solve run`, `run`) | tested: failing engines in `test_cli`; the tracer wing with `Scripts/cli-e2e.sh` |
 | 9 help text | tested; usage notes below |
 | 10 launcher `Scripts/aerotrace.sh` | checked by hand and by `Scripts/cli-e2e.sh` |
-| 11 tests [A] / [B] | passing; the [B] CL criterion failed in two of four attempts (above) |
+| 11 tests [A] / [B] | passing; the [B] CL criterion failed in three of ten checks (above) |
 
 ## End to end (`Scripts/cli-e2e.sh`, 2026-11-17)
 
@@ -41,12 +41,15 @@ mesh `solve run` then uses) and once inside `run`. Every attempt is listed; none
 | 2 | 91,442 | **0.281660** (−5.3 %) | 91,202 | 0.283796 | 4.8e-7 | 15/16 |
 | 3 | 91,744 | 0.287796 | 91,564 | 0.299001 | −2.0e-7 | 16/16 |
 | 4 (after the review fixes) | – | **0.274381** (−7.8 %) | 91,206 | **0.278012** (−6.6 %) | – | 14/16 |
+| 5 (after the advisor's fixes) | – | 0.289098 | 92,017 | 0.294266 | – | 16/16 |
 
 Every run converged (37–38 iterations, SU2 about 4 s; Gmsh about 0.6 s; the script about 13 s). Mesh verdicts:
-acceptable. The eight CL values (0.2744–0.2990, mean 0.286, σ 0.009) scatter like V-2's seven meshes of the same case
-(0.280–0.308, mean 0.294, σ 0.010): re-meshing alone moves draft CL by about ±5 %, so a ±5 % criterion around one
-earlier value fails now and then. One difference from session 10: the launcher gives Gmsh `-nt 8` (CPUs − 2),
-session 10 used `-nt 4`; whether that shifts the mean (0.008 lower here, about 1.6 standard errors) is not known.
+acceptable. The ten CL values: 0.2744–0.2990, mean 0.287, σ 0.008; three are more than 5 % below 0.2975, and two (attempt 4)
+are below the lowest of V-2's seven meshes (0.280). Checks that separate the CLI from the mesh: the CLI's
+`config.cfg` equals session 10's byte for byte; its `domain.geo` and `mesh-inputs.json` differ from session 10's only
+in Gmsh's thread count (`General.NumThreads` 8 from the launcher, CPUs − 2, against 4); SU2 gives CL 0.278012 twice on
+one mesh, the value `run` reported. So the spread comes from the meshes. Whether 8 threads lower the mean (0.287
+here, 0.294 in V-2) is not established; `AEROTRACE_JOBS=4 Scripts/cli-e2e.sh` would test it.
 Decision for the user: `NEXT_SESSION.md` section 4, item 16. The other checks: labels (draft, inviscid, converged,
 indicative, drag not reliable), the reference area copied into the case (4.0 m², not the case's 1.0), and the stop.
 
@@ -63,10 +66,13 @@ four-agent review workflow was refused by the permission check). Five findings, 
 2. A stop during a core call between engines in `run` (validation, domain, prepare, cross-check) killed the CLI
    without the document. Fixed: `run` holds a `StopSignals` guard for its whole run and checks it before each step
    (test: `run` stopped in its mesh step).
-3. SIGHUP and SIGQUIT were not handled, so a closed terminal left SU2 running. Fixed: they stop the job like SIGINT.
+3. SIGHUP and SIGQUIT were not handled, so a closed terminal left SU2 running. Fixed: they stop the job like SIGINT;
+   a SIGHUP the caller ignores (`nohup`) stays ignored (the advisor caught the first fix overriding it). Checked by
+   hand through the launcher: SIGHUP gives exit 130 with no `SU2_CFD` left; with SIGHUP ignored the run goes on and
+   SIGTERM then gives 130.
 4. A stop while the engine was still starting (child blocked before `execve`) was not seen; an inherited SIG_IGN for
    SIGCHLD would make `waitpid` fail. Fixed: the start-up wait polls and kills the child on a stop; SIGCHLD gets its
-   default action while a guard exists.
+   default action while a guard exists. Not tested.
 5. Processes an engine leaves behind after it exits on its own are not stopped. Not fixed: doing it safely needs
    `waitid(WNOWAIT)` before reaping (otherwise `kill(-pid)` could reach a reused process group); Gmsh and SU2 leave
    none. Known limitation.
@@ -101,7 +107,8 @@ Also from the review: the polling test now shows ticks while the engine runs (no
    errno), not as text the child writes: `strerror` is not async-signal-safe. The CLI appends the text to the log
    and fails with exit 3, so an engine's own exit code 127 stays an ordinary result.
 4. `run_job` sends SIGKILL to the group after a second stop signal or 10 s after SIGTERM; the engine's stdin is
-   `/dev/null`; SIGHUP and SIGQUIT stop a job like SIGINT and SIGTERM. Besides the signal count the CLI keeps the
+   `/dev/null`; SIGHUP and SIGQUIT stop a job like SIGINT and SIGTERM, but an ignored SIGHUP (`nohup`) stays
+   ignored. Besides the signal count the CLI keeps the
    number of live `StopSignals` guards and the handlers they replaced (item 1 allows only the signal flag).
    Leading arguments of a tool command (`gmsh-run.py`'s path) are passed unchanged: give absolute paths.
 5. Items 2 and 8 conflict for failures. `mesh run` and `solve run` print their document for exit 0, 3, 4 and 130,

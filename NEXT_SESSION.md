@@ -70,8 +70,8 @@ No Swift code exists. The CLI is complete (stages A and B): every command, inclu
 
 Session 11, fifth part (after the 5-hour window reset; same conversation): CLI stage B item 8 (`6402cb7`):
 `cli/pipelines.cpp` with `mesh run`, `solve run` and `run`; `Scripts/cli-e2e.sh` runs them through the launcher on
-the tracer wing plus a SIGINT stop. Four attempts: 16/16, 15/16, 16/16, 14/16 (the failures: CL more than 5 % low,
-V-2 scatter). The advisor reviewed `run_job` and the plan before coding; one review agent then found 5 issues, 4 fixed
+the tracer wing plus a SIGINT stop. Five attempts: 16/16, 15/16, 16/16, 14/16, 16/16 (the failures: CL more than 5 % low,
+from the meshes). The advisor reviewed `run_job` and the plan before coding; one review agent then found 5 issues, 4 fixed
 in `cd21d7a` (`core-cli.md`, "Review").
 Session 11, fourth part (after a compaction; 82 % to 88 % of the 5-hour window): CLI stage B item 7, the job runner
 `cli/process.cpp` (`83d97ef`): fork/exec with the engine in its own process group, stdout and stderr into the log,
@@ -154,11 +154,11 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. **The CLI's end-to-end CL criterion (decision needed).** The specification asks for CL within 5 % of 0.2975,
-   but re-meshing alone moves draft CL by about ±5 % (item 12, V-2): `Scripts/cli-e2e.sh` failed it once in three
-   attempts and twice in the fourth (CL 0.2744 and 0.2780; eight values 0.2744–0.2990, mean 0.286, `core-cli.md`).
-   Options: keep 5 % and accept failures; widen it (V-2 and these runs: 0.274–0.308); or settle item 12 first.
-   The launcher meshes with `-nt 8`, session 10 with `-nt 4`; an effect on the mean is not established. Nothing
-   changed yet.
+   but re-meshing alone moves draft CL by about ±5 % (item 12, V-2). `Scripts/cli-e2e.sh`, five attempts: ten CL
+   values 0.2744–0.2990 (mean 0.287), three more than 5 % low, two below V-2's lowest. The CLI's SU2 input equals
+   session 10's; only Gmsh's thread count differs (8 against 4), and SU2 repeats its CL exactly on one mesh
+   (`core-cli.md`). Options: keep 5 % and accept failures; widen it (0.274–0.308 seen); test `AEROTRACE_JOBS=4`;
+   or settle item 12 first. Nothing changed yet.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 

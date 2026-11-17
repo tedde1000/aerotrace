@@ -410,9 +410,13 @@ Chronological record of development sessions. Newest entry last.
   confirmed; 4 fixed in `cd21d7a` (relative executable, stop between steps of `run`, SIGHUP/SIGQUIT, a stop during
   the start, SIGCHLD), 1 documented (processes an engine leaves behind). `test_cli` 13 cases, 246 assertions.
 - A fourth end-to-end attempt: 14/16, CL 0.274381 (`solve run`) and 0.278012 (`run`), both more than 5 % low.
+- The advisor's closing check: the SIGHUP fix overrode `nohup`; fixed (an ignored SIGHUP stays ignored) and checked
+  through the launcher. The CLI's `config.cfg` equals session 10's; `domain.geo` differs only in Gmsh's thread count
+  (8 against 4); SU2 gives CL 0.278012 twice on one mesh. A fifth attempt: 16/16 (CL 0.289098, 0.294266).
+- `ROADMAP.md` M2 brought up to date (its module lines still showed ⬜/🚧); M2 marked done, decisions open.
 
 ### Cost
-- 5-hour window 5 % to about 35 %; weekly 34 % to about 39 %.
+- 5-hour window 5 % to about 47 %; weekly 34 % to about 40 %. Context near its limit at the end.
 
 ### Remaining work
 - M3 (the application shell); items 11–14 and 16 of `NEXT_SESSION.md` section 4 wait for the user.
