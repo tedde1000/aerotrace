@@ -161,7 +161,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    **The app has one** (the user's, 2026-11-17; confirmed, also after a rebuild): the staged app may use the T7
    workspace. Gmsh, core tests, SU2 and the CLI have none and keep their workarounds; more rules are the user's
    decision. **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
-2. **Session 13: `graphify query` fails with EPERM reading `graphify-out/graph.json`** (Apple's `head` reads it; no
+2. **Graphify (2026-11-18, diagnosed):** graphify's own Python (`~/.local/share/uv/tools/graphifyy/bin/python3`,
+   uv's build) is refused **every** file on the T7 (EPERM), also outside Claude's command sandbox, while Apple's
+   `/usr/bin/python3` reads the same files: DeepGuard's pattern for programs it does not know (no "Got block" line is
+   logged). The fix is a DeepGuard rule for that Python on the workspace, like the app's (D-023): **the user's decision
+   and action**. Until then sessions grep.
+   Earlier: **Session 13: `graphify query` fails with EPERM reading `graphify-out/graph.json`** (Apple's `head` reads it; no
    DeepGuard block was logged), and `graphify update .` was killed (exit 137); the commit hook's rebuild still runs.
    Not chased (advisor). Earlier: graphify worked (`graphify query`; the commit hook rebuilds the graph). It does not index
    `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install` gets `EPERM` on `CLAUDE.md`.
@@ -239,6 +244,10 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 ```
 
 ## 7. Exact next task
+
+**Owed to the user (asked 2026-11-18):** after the 3D view (slice 2, `Documentation/reports/app-viewport.md`), a
+prompt-by-prompt plan of all remaining work (one step = one prompt/session, placed against the 5-hour and weekly
+windows, user-only actions as their own steps), written to `Documentation/PROMPT_PLAN.md` and given in the report.
 
 1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
