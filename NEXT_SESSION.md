@@ -179,7 +179,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    The user's failed open (session 12, about 17:40-17:50): a dialog said it could not open the app, with an error
    code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,
    Finder, Dock). Until 17:52 Finder and Spotlight knew only the T7 build, which cannot start; since then only the
-   staged copy. Next time: open with `Scripts/run-app.sh` and note the error code if it fails again.
+   staged copy. At about 18:25 the user ran `Scripts/run-app.sh`: the staged app started (no error output, no crash
+   report, the process kept running). What the window showed is not yet reported.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
