@@ -6,8 +6,8 @@ _Session 11, third part, 2026-11-17. Specification: `CLI` + `PRE` in `Scripts/wo
 ## Status
 
 Stage A is done: items 1–6 and the [A] tests, plus the launcher (item 10). Stage B (items 7 and 8: running Gmsh and
-SU2, `mesh run`, `solve run`, `run`, the end-to-end test on the tracer wing) is not started. Item 9 (help text) is
-done; its `DEVELOPMENT.md` section is written.
+SU2, `mesh run`, `solve run`, `run`, the end-to-end test on the tracer wing) is not started. Item 9: the help text is done;
+the usage section lives in this report (no `DEVELOPMENT.md` exists).
 
 ```
 Scripts/build-core.sh --target test_cli  ->  100% tests passed out of 1 (6 cases)
@@ -28,7 +28,7 @@ launcher (exit 2) and, given to the staged CLI directly, gives "Operation not pe
 | 6 prepared and finished runs (incl. the auto-mode reference copy) | tested |
 | 7 running an engine | not started |
 | 8 pipelines | not started |
-| 9 help text, `DEVELOPMENT.md` | written |
+| 9 help text | tested; usage notes below (no `DEVELOPMENT.md` exists) |
 | 10 launcher `Scripts/aerotrace.sh` | checked by hand (staging, tools, T7 refusal) |
 | 11 tests [A] / [B] | [A] passing / [B] not started |
 
@@ -52,6 +52,22 @@ launcher (exit 2) and, given to the staged CLI directly, gives "Operation not pe
 
 - The D-012 hint inside a test (EPERM cannot be produced on the internal disk); checked by hand.
 - `--out` for `surface` and `isosurface` (only `slice` and `streamlines` were written and read back).
+
+## Usage
+
+`aerotrace` (`Source/Core/cli`) prints one JSON document per command; `Scripts/aerotrace.sh help` lists the commands.
+On this Mac it runs only through `Scripts/aerotrace.sh`, which copies the CLI, `libAeroCore.0.dylib` and `SU2_CFD`
+to the internal disk and sets `AEROTRACE_TOOLS` (D-018). Its inputs and outputs must be on the internal disk too:
+
+```bash
+W="$TMPDIR/aerotrace-run" && mkdir -p "$W" && cp Validation/runs/gmsh-dev/wing.stl "$W/"
+Scripts/aerotrace.sh case default > "$W/case.json"
+Scripts/aerotrace.sh geometry validate "$W/wing.stl"
+Scripts/aerotrace.sh mesh prepare "$W/wing.stl" --case "$W/case.json" --dir "$W/mesh"
+```
+
+Exit codes: 0 success, 1 failed, 2 usage error, 3 unusable, 4 not converged. Running Gmsh and SU2 (`mesh run`,
+`solve run`, `run`) is CLI stage B.
 
 ## Files
 

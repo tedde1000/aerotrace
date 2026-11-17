@@ -344,3 +344,24 @@ Chronological record of development sessions. Newest entry last.
 - The CLI, then the Swift app. Items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
 - Addendum 08:44 CET: the user accepted deviation 11 (where a streamline ends) "as is for now": D-017. Documents only;
   no code changed.
+
+## Session 11, third part — 2026-11-17, 08:45 to 09:05 CET (same conversation; no workflow, as asked earlier; advisor Fable)
+
+### Work completed
+- The user accepted deviation 11 for now (D-017), then asked to start the CLI.
+- CLI specification (`CLI` in `Scripts/workflows/core-modules.workflow.js`), reviewed by the advisor and revised;
+  D-018 (the CLI runs from a staged copy on the internal disk).
+- CLI stage A (`18946d4`): every command that starts no engine, `test_cli` (6 cases, static copy of the core), the
+  launcher `Scripts/aerotrace.sh`; full build 11/11 suites. Report `Documentation/reports/core-cli.md`.
+
+### Important discoveries
+- An ad-hoc-signed program cannot even load `libAeroCore.dylib` from the T7 (dyld errno 1); a staged copy runs.
+- The core's IO messages carry no errno, so the CLI opens each path itself to give the D-012 hint.
+
+### Cost
+- 5-hour window 61 % to about 78 %; weekly 28 % to 30 %. Stopped at the checkpoint because the conversation's context
+  reached 91 % (compaction at 93 %).
+
+### Remaining work
+- CLI stage B (`NEXT_SESSION.md` section 7); items 11-14 of section 4 wait for the user.
+
