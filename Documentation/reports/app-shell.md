@@ -1,0 +1,221 @@
+# M3 — Application shell: specification and report
+
+_Session 12, 2026-11-17. Specification first (this part), then the report sections below it as the work lands._
+
+## 1. Probe: what runs from the T7 (2026-11-17, Xcode 27.2, no signing identity)
+
+A throwaway project (`Temporary/xcode-probe/`, git-ignored: SwiftUI app with `ENABLE_DEBUG_DYLIB = NO`, one
+hostless Swift Testing bundle, one app-hosted XCTest bundle, and a one-target Swift package) gave:
+
+| # | Check | Result |
+|---|---|---|
+| P1 | `xcodebuild build`, DerivedData on the T7 | works (15 s; 434 MB DerivedData, mostly SDK module caches) |
+| P2 | the ad-hoc app's executable, started from the T7 | starts (it loads only system libraries); **cannot read T7 files** (EPERM); creating a file worked, removing it did not. A copy on the internal disk behaves the same: the restriction follows the process's signature, not where the binary lies |
+| P3 | hostless test bundle, `xcodebuild test`, DerivedData on the T7 | runs inside Apple's `xctest` agent; the test code **can read and write the T7** |
+| P4 | app-hosted test bundle | fails: the ad-hoc host cannot `dlopen` the bundle from the T7 (errno 1) |
+| P5 | Swift package: `swift test` and `xcodebuild test -scheme Kit` (build directory on the T7) | both run (Apple's `swiftpm-testing-helper` / `xctest`) and can write the T7 |
+
+Consequences (D-021): everything testable lives in a Swift package tested hostless from the T7; the app target holds
+the UI and the core bridge and has no hosted unit tests; the app is checked by building it and by a headless
+`--self-test` run of a copy staged on the internal disk (staging is required anyway once `libAeroCore.0.dylib` is
+embedded: D-018). **The app cannot open projects on the T7 until it is signed with a real identity** (D-012); the
+storage monitor reports this instead of failing obscurely. Whether a Finder-launched app gets a removable-volume
+consent prompt instead of EPERM is not known (testing it could leave a prompt waiting at the Mac).
+
+Also measured: `aero_meshing_prepare` is deterministic. Two preparations of the tracer wing with the same case give
+byte-identical `surface.stl`, `domain.geo` and `mesh-inputs.json`; a case with α = 7° instead of 0°, or 1.5× the
+speed, gives the same `surface.stl` and `domain.geo` (only `mesh-inputs.json`, which embeds the case, differs). The
+domain is built in body axes, so **one mesh serves a whole α polar**; D-020's "consequence" paragraph is wrong for
+this core (corrected in D-022).
+
+## 2. Scope
+
+In: the Xcode project; app lifecycle and navigation; project create / open / save / close (`.aerotrace` package,
+D-008, ARCHITECTURE section 6); cases (add, rename, remove); the settings registry, the searchable Settings section and
+project overrides; the storage monitor (presence, free space, access); logging; a minimal core bridge (core version,
+default case, case validation) so a new case is the core's own default; the mesh store of D-020 (logic and on-disk
+layout; Gmsh is not run by the app until M5).
+
+Out: geometry import and the viewport (M4); domain, mesh and solver panels, the job runner (M5); results (M6).
+No control for an M4-M6 action appears in the UI. The sections Geometry, Simulation, Results and Analysis show what
+the open project contains (files, cases, kept meshes, runs) and nothing else.
+
+## 3. Layout and build
+
+```
+Source/App/
+  AeroTrace.xcodeproj           objectVersion 77, synchronised folder groups; one target "AeroTrace" (macOS app);
+                                links the package products AeroModel and AeroServices (static) and libAeroCore
+  AeroTrace/                    SwiftUI sources: entry point, AppModel, sections, settings views, commands
+  AeroTrace/CoreBridge/         Swift wrapper over aerocore.h (module CAeroCore via a module map)
+  AeroTrace-Info.plist          document type and exported type only; other keys generated
+  Packages/AeroTraceKit/        Swift package, no C dependency, no third-party code (D-009)
+    Sources/AeroModel/          JSONValue, ProjectManifest, SettingDefinition/Registry/Value, MeshKey
+    Sources/AeroServices/       ProjectStore, SettingsStore, StorageMonitor, LogSink, CaseMeshStore
+    Tests/AeroModelTests/, Tests/AeroServicesTests/   Swift Testing
+Scripts/build-app.sh            package tests + app build (DerivedData Build/DerivedData on the T7) + staged self-test
+Scripts/run-app.sh              stage the app on the internal disk, set the workspace default, open it
+```
+
+Build settings: macOS 15.0, Swift 6 language mode, `ENABLE_DEBUG_DYLIB = NO` (an ad-hoc debug dylib cannot load
+from the T7), no App Sandbox (the app starts Gmsh and SU2 in M5), no hardened runtime yet (M8), `CODE_SIGN_IDENTITY =
+"-"`, bundle identifier `local.aerotrace.AeroTrace`, project type `local.aerotrace.project` (placeholders until a
+signing identity and a domain exist, M8). `libAeroCore.0.dylib` (install name `@rpath/libAeroCore.0.dylib`) is
+copied into `Contents/Frameworks` by a script phase from `Build/core/install/lib`; the build fails with a clear
+message when the core is not installed.
+
+`Scripts/build-app.sh` (sources `Scripts/env.sh`, uses `~/T7/aerotrace`):
+1. `xcodebuild test` on the package scheme, DerivedData `Build/DerivedData/kit` (hostless, runs from the T7, P3/P5);
+2. `xcodebuild build` of the app, DerivedData `Build/DerivedData/app`;
+3. stage `AeroTrace.app` into `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-app/` (about 35 MB) and run
+   `AeroTrace.app/Contents/MacOS/AeroTrace --self-test <internal temp dir>`; it must print `"ok": true` and exit 0.
+Nothing in the script needs a click, a window or a signing identity.
+
+## 4. Project format (schema 1)
+
+```
+Name.aerotrace/
+  manifest.json
+  geometry/
+  cases/<case-id>/case.json
+  cases/<case-id>/meshes/<mesh-id>/   kept meshes (section 7), immutable once committed
+  cases/<case-id>/meshes/.staging/    the mesher's working directory while a mesh is prepared or made
+  cases/<case-id>/runs/<run-id>/      M5
+  views/  exports/
+```
+
+`manifest.json` (written with sorted keys, pretty, ISO 8601 UTC dates):
+```json
+{"format": "aerotrace.project", "schema": 1, "id": "<UUID>", "name": "Wing study",
+ "created": "...", "modified": "...", "createdBy": "AeroTrace 0.1 (core 0.1.0)",
+ "cases": [{"id": "case-1a2b3c4d", "name": "Baseline", "created": "...", "modified": "..."}],
+ "settings": {"storage.lowSpaceWarningGB": 20}}
+```
+Rules:
+1. Open: the path must be a directory with `manifest.json`; `format` must be `aerotrace.project`; `schema` above 1
+   is refused ("made by a newer AeroTrace"); a malformed manifest is refused with the JSON error and the file name.
+   Unknown keys (top level and per case) are kept and written back unchanged.
+2. Open reports, without changing anything: cases listed without `cases/<id>/case.json` (shown as missing), case
+   directories not listed (shown as "not in the manifest"), and an interrupted mesh commit it repaired (section 7).
+3. Create: `<parent>/<name>.aerotrace` must not exist; the name is trimmed, 1–100 characters, no `/`, `:` or leading
+   `.`; the tree is created and the manifest written; the new project has one case, "Case 1", whose `case.json` is
+   the core's `aero_case_default_json` output. Creating refuses a parent the storage monitor does not report as
+   usable (section 6); there is no fallback location.
+4. Every change (rename the project, add, rename or remove a case, set or clear an override) is written at once:
+   `manifest.json` with an atomic replace, `modified` updated. There is no unsaved state. A failed write keeps the
+   in-memory change, shows the error and offers "Save Again" (⌘S); that command is enabled only then.
+5. Case IDs are `case-` plus 8 random lowercase hex digits, unique in the project. Removing a case moves
+   `cases/<id>` to the Trash (`FileManager.trashItem`, injectable for tests), then updates the manifest.
+6. A project's `case.json` is the core's JSON, stored as the core returned it; the app does not rewrite it in M3.
+7. One project is open at a time; opening another closes the first. Recent projects (paths, newest first, at most
+   `projects.recentLimit`) live in the user's preferences; missing ones are shown as missing, not dropped silently.
+
+## 5. Settings registry
+
+A setting is declared once: key, category, title, description, kind (bool, integer with range, choice, directory
+path), default, unit, scope (`global` or `globalAndProject`). The Settings section, its search, reset-to-default and
+the project-override controls are generated from the registry. Values: project override (scope permitting, when a
+project is open) > the user's value (UserDefaults of the app; an injectable key-value backend for tests) > default.
+Setting a value outside its range or of the wrong kind is refused with a message; a stored value that is invalid is
+ignored (default used) and logged. Search matches every word of the query (case- and diacritic-insensitive) against
+key, title, description, category and unit.
+
+M3 declares only settings that M3 uses:
+
+| Key | Kind | Default | Scope | Used by |
+|---|---|---|---|---|
+| `storage.workspaceRoot` | directory | `AEROTRACE_ROOT` from the environment, else unset | global | storage monitor; default folder for new projects (`<root>/Projects`); log files (`<root>/Logs/app`) |
+| `storage.lowSpaceWarningGB` | integer 1–1000 GB | 10 | global and project | storage monitor's "low space" state |
+| `storage.checkIntervalSeconds` | integer 5–3600 s | 30 | global | storage monitor timer (volume mount/unmount also trigger a check) |
+| `projects.recentLimit` | integer 0–50 | 10 | global | recent projects |
+| `projects.reopenLast` | bool | true | global | open the last project at launch |
+| `logging.level` | choice debug/info/warning/error | info | global | the file log |
+
+## 6. Storage monitor
+
+`StorageMonitor.check(path:lowSpaceBytes:) -> StorageStatus` with `state` one of `ok`, `lowSpace`, `notSet`,
+`missing` (path absent, or its volume is not mounted), `notADirectory`, `notAccessible(reason)`; plus volume name,
+whether the volume is internal, free bytes (`volumeAvailableCapacityForImportantUsage`, else
+`volumeAvailableCapacity`), total bytes, time of the check. Access is checked by listing the directory first; only if
+that works, by creating and removing a probe file `.aerotrace-access-<UUID>` (P2: on the T7 creating works but
+removing does not, so the write probe is never tried where reading already fails). EPERM/EACCES give
+`notAccessible` with the text "macOS does not let this build of AeroTrace use files here (an unsigned build on an
+external drive, D-012)". `preflight(path:requiredBytes:lowSpaceBytes:)` answers whether an operation that needs
+`requiredBytes` may start: refused when the state is not `ok`/`lowSpace` or when free − required < the low-space
+threshold. The app checks the workspace root at launch, every `storage.checkIntervalSeconds`, on
+`NSWorkspace` mount/unmount/rename notifications, and the open project's folder the same way. Jobs (M5) will
+subscribe to state changes; M3 shows the states on Home and in the status line.
+
+## 7. Mesh store (D-020, D-022)
+
+A kept mesh lives in `cases/<case-id>/meshes/<mesh-id>/` with the mesher's inputs and outputs (`surface.stl`,
+`domain.geo`, `mesh-inputs.json`, `mesh.su2`, `gmsh.log`, `mesh-report.json` when the host wrote it) and
+`mesh-key.json`:
+```json
+{"schema": 1, "surfaceSHA256": "<hex>", "domainSHA256": "<hex>", "mesher": "<identity>", "created": "..."}
+```
+`mesher` is the host's description of the Gmsh it ran (M5: version and command); two different strings never match.
+`mesh-id` is `mesh-` plus the first 16 hex digits of SHA-256 over `surfaceSHA256 + "\n" + domainSHA256 + "\n" +
+mesher`: equal inputs give an equal ID, so a kept mesh is found by its ID.
+
+`CaseMeshStore(caseDirectory:)`:
+1. `prepareStaging()` empties and creates `meshes/.staging` (the directory `aero_meshing_prepare` writes into).
+2. `decide(mesher:) -> .reuse(meshID) | .mesh(meshID, reason)` hashes the staged `surface.stl` and `domain.geo`
+   (streamed, CryptoKit SHA-256); reuse when `meshes/<id>/mesh-key.json` equals the computed key in all three fields
+   and `meshes/<id>/mesh.su2` exists and is not empty. Reasons: `noKeptMesh` (no mesh with this ID),
+   `keptMeshIncomplete` (key or `mesh.su2` missing, unreadable or different). Missing staged inputs is an error.
+3. After `.reuse`: `discardStaging()`. After `.mesh`: the host runs Gmsh in `.staging`, writes `mesh-report.json`,
+   and calls `commit(mesher:)`, which requires a non-empty `.staging/mesh.su2`, recomputes the key from the staged
+   files, writes `mesh-key.json` and renames `.staging` to `meshes/<id>` (an incomplete directory with that ID is
+   moved aside first and removed after the rename; a crash in between is repaired at the next open: section 4,
+   rule 2). On failure or cancel the host leaves `.staging` (its `gmsh.log` explains) and nothing kept changes.
+4. `keptMeshes()` lists committed meshes (ID, key, `mesh.su2` size, the report's `cells` and `verdict` when present),
+   newest first; the Simulation section shows them per case.
+
+Runs (M5) record the mesh ID they used. A kept mesh is never modified or replaced by a different mesh, so a run's
+mesh link stays true. Removing unused meshes is a later, explicit user action. Note for M5: `aero_solver_prepare`
+links the mesh with the path it is given (absolute paths break when a project moves).
+
+## 8. Core bridge (app target)
+
+`CoreBridge` wraps: `aero_version`, `aero_build_info_json`, `aero_case_default_json`, `aero_case_validate_json`,
+`aero_last_error`, `aero_string_free`. Every call returns Swift values or throws `CoreError(status, message)`;
+strings are freed exactly once. Simulation shows each case's validation (`ok`, errors, warnings, issues) as the
+core returns it. Calls are made off the main actor.
+
+## 9. Navigation and lifecycle
+
+One main window (`Window` scene) with a sidebar: Home, Projects, then — with a project open — Geometry, Simulation,
+Results, Analysis, and Settings (also the standard ⌘, Settings window). Home: workspace status, recent projects,
+New Project…, Open Project…. Projects: the `.aerotrace` packages in `<workspace>/Projects` (one level) and the recent
+list. Geometry: files in `geometry/` (name, size) or "No geometry in this project.". Simulation: cases (add, rename,
+remove), each with its core validation and kept meshes. Results and Analysis: runs found under `cases/*/runs/*`, or
+"No runs in this project.". Menu: New Project… ⌘N, Open Project… ⌘O, Open Recent, Close Project ⇧⌘W, Save Again ⌘S
+(only after a failed write). Finder opens (`.aerotrace` double-click) arrive through the app delegate. A status line
+shows the workspace and project storage state. Errors appear in an alert with the underlying message.
+
+## 10. Self-test (`AeroTrace --self-test DIR`)
+
+Headless (no `NSApplication`): checks core version and build info; default case validates `ok`; creates a project in
+DIR, adds and renames a case, reopens it and compares; resolves settings with an in-memory backend and a project
+override; storage check of DIR is `ok`/`lowSpace`; mesh store round trip with fake mesher files (prepare, decide
+→ mesh, commit, decide → reuse, changed `domain.geo` → mesh). Prints one JSON document `{"ok", "checks": [...]}`,
+exit 0 only when every check passed. DIR must be on the internal disk (P2).
+
+## 11. Tests (package, Swift Testing, hostless)
+
+JSONValue round trips; manifest decode/encode with unknown keys kept; schema/format refusals; project create (name
+rules, existing path, tree, default case written as given), open (missing and orphan cases), every change written
+atomically, recent list; settings resolution order, range/kind refusal, invalid stored values, search; storage states
+for an existing directory, a missing path, a file, an unset root, low space (threshold above free), the preflight; the
+log sink's level filter and daily file names; mesh store: decide on empty store, commit, reuse, each input change,
+mesher change, incomplete kept mesh, commit without `mesh.su2`, crash repair. Tests use temporary directories; T7
+access from tests works (P3) but tests do not depend on it.
+
+## 12. What needs the user at the Mac
+
+1. A signing identity (D-012): until then the app cannot open the T7 workspace or projects there; the storage
+   monitor says so. With an identity: sign, then check that the app opens `Projects/` on the T7.
+2. Looking at the app: launch it (`Scripts/run-app.sh`), click through Home, Projects, a new project, Settings.
+   Nothing in the build or tests needs this.
+3. Whether a Finder launch shows a removable-volume consent prompt (instead of EPERM).
