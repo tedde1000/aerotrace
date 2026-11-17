@@ -193,7 +193,11 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **Next: M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
+2. **In progress (session 12): M3.** Spec, probe and decisions: `Documentation/reports/app-shell.md`, D-021, D-022.
+   Done and committed: the build slice (`Scripts/build-app.sh` passes), AeroModel and AeroServices (39 tests). Left:
+   `Sources/AeroApp/AppModel.swift` with tests, the SwiftUI views, the full `--self-test`, `Scripts/run-app.sh`
+   (`bash -n` only), documents. Original task text follows.
+   **M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
    project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
    item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Items 12 and 16 are decided (D-019, D-020). The app keeps meshes in the project and meshes again only when the
    geometry or the mesh or domain settings change (D-020).

@@ -437,3 +437,16 @@ Chronological record of development sessions. Newest entry last.
   (3 runs). Tools: `Validation/tools/gmsh-repeat/`; raw outputs `Validation/runs/gmsh-repeatability/` (git-ignored).
 - The user chose: keep and reuse meshes, 10 % end-to-end check (D-020). `Scripts/cli-e2e.sh` now solves twice on one
   mesh (identical coefficients required): 17/17.
+
+## Session 12, 2026-11-17 17:10– CET — M3, the application shell (scheduled run "aerotrace-m3-start", then the user live)
+- Probe (`Temporary/xcode-probe/`, git-ignored): xcodebuild builds with DerivedData on the T7; hostless test bundles
+  run from the T7 and may use it; app-hosted tests cannot load; the ad-hoc app lists T7 folders but cannot read T7
+  files. Mesh preparation is deterministic and does not change with α, β or speed. `Documentation/reports/app-shell.md`
+  section 1; D-021, D-022 (corrects D-020's consequence).
+- Specification `Documentation/reports/app-shell.md`, reviewed by the advisor (access must be checked by reading;
+  degraded mode; AppModel into the package; build the untested slice first; no workflow). Commits `e93ee33`, `078563c`.
+- Build slice `4b4fd54`: `Source/App/AeroTrace.xcodeproj`, package `AeroTraceKit`, embedded `libAeroCore.0.dylib`,
+  `Scripts/build-app.sh` (package tests from the T7, app build, staged `--self-test`): passes.
+- AeroModel + AeroServices `6708e2e`: 39 package tests pass.
+- Usage: 5-hour window 0 % → 31 % by 17:47; weekly 47 % → 51 %. No workflow, no subagent (the task said to write the
+  code directly; the user's switch to Ultracode came after the task was set, and the last spec workflow cost ~40 %).
