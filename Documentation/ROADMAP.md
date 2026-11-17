@@ -36,11 +36,12 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
   end to end through the launcher, `Scripts/cli-e2e.sh`), session 11
 - Open: the user's decisions in `NEXT_SESSION.md` section 4 (items 11–14)
 
-### M3 — Application shell ⬜
-- ⬜ Xcode project, app lifecycle, navigation (Home, Projects, Geometry, Simulation, Results, Analysis, Settings)
-- ⬜ Project create / open / save (`.aerotrace` package)
-- ⬜ Settings registry, searchable Settings section, project overrides
-- ⬜ Storage monitor (drive presence, free space), logging
+### M3 — Application shell 🚧 (built and tested headless 2026-11-17; waits for the user to look at it)
+- ✅ Xcode project, app lifecycle, navigation (Home, Projects, Geometry, Simulation, Results, Analysis, Settings)
+- ✅ Project create / open / save (`.aerotrace` package; kept meshes per D-022)
+- ✅ Settings registry, searchable Settings section, project overrides
+- ✅ Storage monitor (drive presence, free space, access), logging
+- ⬜ Looked at on the Mac (needs the user); the T7 workspace needs a signing identity (D-012, D-021)
 
 ### M4 — Viewport and geometry ⬜
 - ⬜ Metal renderer, camera, wireframe, picking

@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 13:40 CET (session 11, sixth part; D-020)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 18:00 CET (session 12, M3)._
 
 ## Stage
 
@@ -8,7 +8,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 (10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; and the
 `aerotrace` CLI, stages A and B). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
 (session 10).**
-No application (Swift) code exists yet.
+**M3 Application shell: built and tested headless (session 12); not yet looked at on the Mac.** The app
+(`Source/App`) runs only from a copy staged on the internal disk and cannot use the T7 until it is signed (D-021).
 
 ## Environment (audited 2026-11-10)
 
@@ -129,6 +130,11 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   `Scripts/aerotrace.sh`, which stages it on the internal disk (D-018); inputs must be on the internal disk.
   Stage B (session 11, fourth and fifth parts): `run_job` (`cli/process.cpp`) and `mesh run`, `solve run`, `run`
   (`cli/pipelines.cpp`); `Scripts/cli-e2e.sh` runs the tracer wing through the launcher (16 checks).
+- M3 application shell (session 12; `Documentation/reports/app-shell.md`, D-021, D-022): `AeroTrace.xcodeproj` with
+  the Swift package `AeroTraceKit` (AeroModel, AeroServices, AeroApp: manifest, settings registry and overrides, recents,
+  storage monitor with a read-based access check, app log file, content-addressed mesh store, AppModel) and SwiftUI
+  views; the core embedded and reached through a bridging header. `Scripts/build-app.sh`: 47 package tests hostless
+  from the T7, app build, `AeroTrace --self-test` 8/8 on the staged copy. `Scripts/run-app.sh` opens the staged copy.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
@@ -141,7 +147,8 @@ done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7)
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- The app is not started. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
+- The app (M3) cannot open the T7 workspace or projects there while unsigned (D-021); its windows have not been looked
+  at. Opening the build on the T7 fails at launch ("Library missing"); use `Scripts/run-app.sh`. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
   the CLI's end-to-end check allows a fresh mesh's CL 10 % (D-020; 29 draft values 0.2744–0.3080). `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
@@ -182,6 +189,9 @@ done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7)
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
+
+- App (2026-11-17 17:58): `Scripts/build-app.sh`: 47 package tests pass, app builds without warnings, staged
+  `--self-test` 8/8; the T7 root is reported not accessible with the D-012 reason.
 
 - Core unit tests: 10/10 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver, results).
 - Through the C API (`ctypes`, 2026-11-17, stage B): on su2-tiny, slice (530 vertices), Q-criterion isosurface

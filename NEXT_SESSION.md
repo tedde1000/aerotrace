@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 13:40 CET (session 11, sixth part: Gmsh repeatability, D-020)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 18:00 CET (session 12: M3, the application shell)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -63,10 +63,19 @@ Rules that follow:
   (git-ignored).
 - Complete written specifications for the built modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. The CLI is complete (stages A and B): every command, including `mesh run`, `solve run` and
+The application shell exists (M3, session 12; `Source/App`, `Documentation/reports/app-shell.md`). The CLI is complete (stages A and B): every command, including `mesh run`, `solve run` and
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 12 (scheduled run "aerotrace-m3-start", then the user live; 5-hour window 0 % → about 40 %, weekly 47 % → 52 %):
+M3. A throwaway Xcode probe decided the layout (D-021): logic in the Swift package `AeroTraceKit`, tested hostless from
+the T7; the app embeds the core and runs only from a copy staged on the internal disk. The specification
+(`app-shell.md`) was reviewed by the advisor before coding. Built: the Xcode project, AeroModel, AeroServices (including
+the content-addressed mesh store of D-022: one mesh serves an α or β polar, which corrects D-020's consequence), AeroApp
+(AppModel), SwiftUI views, `--self-test`, `Scripts/build-app.sh`, `Scripts/run-app.sh`. The user's attempt to open the
+app failed ("Library missing": the build on the T7 was opened); fixed by registering the staged copy. No workflow was
+used (the task said to write the code directly); one read-only review agent at the end.
 
 Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
 one advisor call): the user asked to solve item 12. Gmsh 4.15.2 was
@@ -115,6 +124,8 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
+Scripts/build-app.sh      # 47 package tests, app build, staged self-test (about 1 minute)
+Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
 - SU2: only against files on the internal disk (see 4.1). Copy the binary to a scratch directory there and
@@ -161,6 +172,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
+17. **The app and the T7 (needs the user at the Mac).** The unsigned app cannot read the T7 (D-012, D-021): the
+   workspace there shows "not accessible"; try the app with a project folder on the internal disk. To check: run
+   `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings; say whether a removable-volume prompt appears.
+   A signing identity (item 1) should end this; then re-test the app on the T7.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -193,21 +208,13 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **In progress (session 12): M3.** Spec, probe and decisions: `Documentation/reports/app-shell.md`, D-021, D-022.
-   Done and committed: the build slice (`Scripts/build-app.sh` passes), AeroModel and AeroServices (39 tests). Left:
-   `Sources/AeroApp/AppModel.swift` with tests, the SwiftUI views, the full `--self-test`, `Scripts/run-app.sh`
-   (`bash -n` only), documents. Original task text follows.
-   **M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
-   project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
-   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Items 12 and 16 are decided (D-019, D-020). The app keeps meshes in the project and meshes again only when the
-   geometry or the mesh or domain settings change (D-020).
-   Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either. Before writing the
-   specification, build a throwaway Xcode target with `xcodebuild` and see whether its product and its XCTest bundle
-   run from the T7 or must be staged on the internal disk (like the CLI, D-018); that decides the build layout.
-   The user may be away from the Mac: nothing may wait on a click there (signing, permission prompts, looking at a
-   window). Verify headless (`xcodebuild test`) and list what needs the user at the Mac.
-   Session 11 stopped before M3: the 5-hour window was at 88 % after the Gmsh work (stop rule: below 15 % left).
-3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
+2. **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
+   `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022. Check with
+   `Scripts/build-app.sh` (47 package tests, app build, staged self-test 8/8). Open the app only with
+   `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
+   they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
+   grows (`aero_geometry_*`, render meshes); write its specification first, like M3's.
+   3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
    prism, pyramid and hexahedron cells, and any viscous SU2 run.
 4. Optional, if usage allows: one read-only review agent on stage B (`volume_extracts.cpp`, `streamlines.cpp`,

@@ -243,3 +243,35 @@ temporary directories; T7 access from tests works (P3) but tests do not depend o
 2. Looking at the app: launch it (`Scripts/run-app.sh`), click through Home, Projects, a new project, Settings.
    Nothing in the build or tests needs this.
 3. Whether a Finder launch shows a removable-volume consent prompt (instead of EPERM).
+
+## 13. Report (session 12, 2026-11-17)
+
+| Item | State | Checked by |
+|---|---|---|
+| Xcode project, local package, embedded core, bridging header | done | `Scripts/build-app.sh` (clean build, no warnings) |
+| AeroModel: manifest (unknown keys kept), settings registry, mesh key | done | 11 package tests |
+| AeroServices: project store, settings store, recents, storage monitor, log file, mesh store (D-022) | done | 28 package tests |
+| AeroApp: AppModel (lifecycle, navigation, project session, overrides, Save Again) | done | 8 package tests with a fake core |
+| SwiftUI views, menus, status line, Finder opens, volume notifications, timer | done, **never looked at** | compiles; nobody could look at a window |
+| `AeroTrace --self-test` (core, project, settings, mesh store, storage report) | done | 8/8 on the staged copy |
+| D-020 in the project | done as format and logic | the app runs no Gmsh before M5 |
+
+Package tests: 47 (`xcodebuild test`, hostless, from the T7). The self-test reports the T7 workspace root as not
+accessible with the D-012 reason, as expected for the unsigned app.
+
+**Found while testing.** The user opened AeroTrace at 17:38 and it did not start: the crash report says
+`DYLD Library missing`; the copy opened was the build on the T7, which Xcode had registered with LaunchServices and
+which cannot load its embedded core there (D-021). `Scripts/build-app.sh` now unregisters that copy and registers the
+staged one; `Scripts/run-app.sh` opens the staged copy. The access check first sampled `.DS_Store`, which the unsigned
+app could read on the T7 although it cannot read the user's files; the probe file it then wrote could not be removed.
+It now samples ordinary files first, removes a leftover probe where it may, and gives the D-012 reason for every
+refusal on an external drive.
+
+**Deviations from sections 3-10.** `ARCHS = arm64` only (the core is arm64). The workspace default reaches the app
+through `open --env AEROTRACE_ROOT` (no preference is written). LaunchServices registration (above) is new.
+
+**Not checked.** How the window looks and behaves; the save and open panels; Finder double-click of a `.aerotrace`
+package; menu enabling; the Settings window. Whether a Finder launch gets a removable-volume prompt instead of EPERM.
+
+**Usage.** 5-hour window 0 % → 37 % for probe, specification, advisor review and all code (17:10–17:58);
+weekly 47 % → 52 %. One read-only review agent at the end.
