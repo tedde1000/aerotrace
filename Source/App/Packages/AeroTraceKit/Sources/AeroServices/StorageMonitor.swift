@@ -47,11 +47,22 @@ public enum Preflight: Equatable, Sendable {
 /// Presence, free space and access of a folder (`Documentation/reports/app-shell.md`, section 6).
 public struct StorageMonitor: Sendable {
     public static let probeName = ".aerotrace-access"
-    public static let unsignedExternalReason =
-        "macOS does not let this build of AeroTrace use files here (an unsigned build on an external drive, D-012)."
+    /// F-Secure DeepGuard's file-access daemon (XFENCE). Where it runs, it blocks programs it has no reputation for
+    /// (every build of AeroTrace) from writing in the home folder and from reading or writing on other drives (D-023).
+    public static let deepGuardDaemonPath = "/Library/F-Secure/bin/fscxfenced.xpc"
+    public static let refusedReason = "AeroTrace may not use files in this folder."
+    public static let deepGuardReason =
+        "AeroTrace may not use files in this folder. F-Secure DeepGuard may be blocking it: it blocks programs it does not know (D-023)."
     private let now: @Sendable () -> Date
+    private let deepGuardInstalled: @Sendable () -> Bool
 
-    public init(now: @escaping @Sendable () -> Date = { Date() }) { self.now = now }
+    public init(now: @escaping @Sendable () -> Date = { Date() },
+                deepGuardInstalled: @escaping @Sendable () -> Bool = {
+                    FileManager.default.fileExists(atPath: StorageMonitor.deepGuardDaemonPath)
+                }) {
+        self.now = now
+        self.deepGuardInstalled = deepGuardInstalled
+    }
 
     /// Full check. `checkAccess` reads a file (and writes the fixed probe file); do it at launch, when the path
     /// changes and when drives mount, not on the timer.
@@ -85,7 +96,7 @@ public struct StorageMonitor: Sendable {
 
         if checkAccess {
             status.accessChecked = true
-            if let problem = Self.accessProblem(directory: url, isInternal: status.volumeIsInternal) {
+            if let problem = Self.accessProblem(directory: url, deepGuardInstalled: deepGuardInstalled()) {
                 status.state = .notAccessible(problem)
                 return status
             }
@@ -122,11 +133,11 @@ public struct StorageMonitor: Sendable {
 
     /// Reads one byte of the first regular file; then writes, reads back and removes the fixed probe file. Listing
     /// alone proves nothing (P2, P6: on the T7 listing works, reading does not).
-    public static func accessProblem(directory: URL, isInternal: Bool?) -> String? {
-        // On an external drive every refusal has the one cause this Mac shows (D-012); P2 found some files there
-        // readable and others not, so a readable sample does not make the folder "read-only".
-        let refusal = isInternal == false ? unsignedExternalReason : "AeroTrace may not use files in this folder."
-        let readOnly = isInternal == false ? unsignedExternalReason : "The folder is read-only for AeroTrace."
+    public static func accessProblem(directory: URL, deepGuardInstalled: Bool) -> String? {
+        // Where DeepGuard runs it is the likely cause of every refusal (D-023). It lets some reads through (in the
+        // home folder all, on the T7 some: P2), so a readable sample does not make the folder "read-only" there.
+        let refusal = deepGuardInstalled ? deepGuardReason : refusedReason
+        let readOnly = deepGuardInstalled ? deepGuardReason : "The folder is read-only for AeroTrace."
         let entries: [URL]
         do {
             entries = try FileManager.default.contentsOfDirectory(

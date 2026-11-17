@@ -168,6 +168,9 @@ Root: `CLAUDE.md`, `README.md`, `PROJECT_STATE.md`, `NEXT_SESSION.md`, `SESSION_
 ## D-012 — Interim handling of the macOS restriction on ad-hoc-signed programs
 *2026-11-11 · Provisional (to be replaced once a signing identity exists)*
 
+> Cause corrected by D-023 (2026-11-17): the blocker is F-Secure DeepGuard, not macOS or the signature. The measures
+> below stay.
+
 **Finding.** On this machine macOS denies ad-hoc-signed programs access to files on the T7
 (open/rename fail with EPERM). Apple-signed and Developer-ID-signed programs are unaffected.
 There is no code-signing identity on the machine.
@@ -265,6 +268,8 @@ boundary, would be new numerical code in `streamlines.cpp`; changing to it needs
 ## D-018 — The command-line tool runs from a staged copy on the internal disk
 *2026-11-17 · Provisional, like D-012, which it extends (session 11, CLI specification)*
 
+> Cause corrected by D-023: F-Secure DeepGuard, not the ad-hoc signature, refuses the dylib. The measures stay.
+
 **Finding.** An ad-hoc-signed program cannot load `libAeroCore.dylib` from the T7: dyld's `open()` fails with
 errno 1, so the installed `aerotrace` does not start at all. A copy of `bin/aerotrace` with the one real file
 `lib/libAeroCore.0.dylib` on the internal disk runs (checked 2026-11-17 with a probe program). The core's messages
@@ -319,6 +324,9 @@ polar; not decided.
 ## D-021 — App build layout: logic in a Swift package tested hostless; the app runs staged
 *2026-11-17 · Provisional, like D-012 and D-018 (session 12, M3 probe; `Documentation/reports/app-shell.md` section 1)*
 
+> Cause corrected by D-023: F-Secure DeepGuard, not the missing signing identity (a free Apple Development signature
+> did not help). The measures stay. Besides the T7, the app cannot change or remove files in the home folder either.
+
 **Finding.** With no signing identity: `xcodebuild` builds with DerivedData on the T7; hostless test bundles (Swift
 Testing or XCTest, run by Apple's `xctest` or `swiftpm-testing-helper`) run from the T7 and may read and write it;
 app-hosted test bundles cannot load (the ad-hoc host's `dlopen` from the T7 fails with errno 1); the ad-hoc app
@@ -350,3 +358,44 @@ different mesh afterwards, so a run's mesh link stays true. Removing unused mesh
 7°, β 0° → 5° and 1.5× the speed leave `surface.stl` and `domain.geo` byte-identical (only `mesh-inputs.json`, which
 embeds the case, changes). The domain is built in body axes, so with this core and recipe one mesh serves an α or β
 polar. D-020's decision stands; only its consequence paragraph was wrong. Other case fields were not tried.
+
+## D-023 — The file-access restriction is F-Secure DeepGuard, not macOS
+*2026-11-17 · Accepted as the evidenced cause; corrects the findings of D-012, D-018 and D-021 (session 12). The
+confirming test needs the user.*
+
+**Finding.** F-Secure Mac Protection (installed with Telia's Trygghetspaketet) runs DeepGuard, a file-access monitor
+(daemon `fscxfenced`, "XFENCE"). It, not macOS, refuses our programs:
+- The system log has `fscxfenced` "Got block message" lines for exactly the operations that failed this session:
+  reading `CLAUDE.md` and `libAeroCore.0.dylib` on the T7 (operation 1) and removing `.aerotrace-access` in the home
+  folder and on the T7 (operation 2). They name the Xcode probe app, the ad-hoc AeroTrace and a copy signed with the
+  user's free Apple Development certificate (team Z3735KU4X3) alike; DeepGuard's Security Cloud verdict on each was
+  `unknown`.
+- The active rule set (`/Library/F-Secure/xfence/support_files/xfence.rc`, version 706) watches `/Users/` for writes
+  and `/Volumes/` for reads and writes. The temp folder is not watched, and creating a file is not a watched
+  operation. That is the pattern P2 and P6 saw: listing and creating work, reading (T7) and removing do not, the temp
+  folder works.
+- Programs DeepGuard knows pass: Apple's, CMake, and the user's ad-hoc `uv` Python, which DeepGuard scanned as
+  `known_clean` (the unexplained exception in `PROJECT_STATE.md`).
+- A signature alone therefore does not help: a freshly built program has no reputation.
+
+**Decision.**
+- Every measure of D-012, D-018 and D-021 stays (staged CLI and app, Gmsh inside Apple's Python, Unix Makefiles,
+  staged core tests, solver runs in a scratch folder) until a test shows it is no longer needed. Only the stated
+  cause changes.
+- When the app refuses a folder and DeepGuard is installed, it names DeepGuard as the likely cause
+  (`StorageMonitor.deepGuardReason`).
+- Changing DeepGuard is the user's decision and action. Sessions never edit F-Secure's rule files, run its tools or
+  drive its configuration app.
+- The narrowest rule that should let the app use the workspace, made by the user in "F-Secure DeepGuard
+  Configuration": policy Allow; application the staged binary
+  `/private/var/folders/…/T/aerotrace-app/AeroTrace.app/Contents/MacOS/AeroTrace` (`getconf DARWIN_USER_TEMP_DIR`);
+  file path of type Prefix, the workspace `/Volumes/Samsung T7 SSD/aerotrace/` (or the user's projects folder);
+  Read, Write and Create. It covers neither Gmsh, Ninja, the core tests, the CLI nor SU2: they are separate programs.
+
+**Confirming test (pending).** With the rule in place, the staged ad-hoc app's `--self-test` in a home-folder
+subfolder and its `--report-storage` on the workspace both pass; then once more after a rebuild, since every build is
+a new binary and a rule tied to its hash would not survive. Only that result may end D-012's measures for the app.
+
+**Older documents** that give the old cause stay as dated records: `Documentation/research/gmsh.md`,
+`Documentation/research/tracer-bullet.md`, `Documentation/reports/core-cli.md`,
+`Documentation/reports/core-integration.md`, `Validation/tracer/README.md` and earlier `SESSION_LOG.md` entries.

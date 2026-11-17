@@ -3,10 +3,11 @@
 inside the Apple-signed system Python process via the official SDK API
 (gmsh.py + libgmsh.dylib from R/MeshingTools/gmsh/lib).
 
-Why: on this machine every ad-hoc-signed binary (the SDK's bin/gmsh, anything
-built locally with clang) gets EPERM when it open()s any file on the external
-SSD, including its own libgmsh dylib. Developer-ID-signed and Apple binaries
-are not affected, and /usr/bin/python3 can dlopen libgmsh and do the file I/O.
+Why: on this machine F-Secure DeepGuard blocks every program it does not know
+(the SDK's bin/gmsh, anything built locally with clang): it gets EPERM when it
+open()s any file on the external SSD, including its own libgmsh dylib (D-023).
+Apple's binaries are trusted, and /usr/bin/python3 can dlopen libgmsh and do
+the file I/O.
 
 Usage: /usr/bin/python3 -I R/MeshingTools/gmsh-run.py <normal gmsh arguments>
 e.g.   gmsh-run.py wing_domain.geo -3 -nt 8 -log run.log

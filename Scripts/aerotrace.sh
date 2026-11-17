@@ -1,9 +1,10 @@
 #!/bin/bash
 # Runs the aerotrace command-line tool from a staged copy on the internal disk (D-018).
 #
-# macOS lets no ad-hoc-signed program open files on the T7, not even libAeroCore.dylib, so the
-# CLI, the one real dylib file and SU2_CFD are copied to the internal disk (about 43 MB,
-# temporary, refreshed when the build on the T7 is newer). The CLI's own inputs and outputs
+# F-Secure DeepGuard lets no program it does not know (anything built here) open files on the T7,
+# not even libAeroCore.dylib (D-023), so the CLI, the one real dylib file and SU2_CFD are copied
+# to the internal disk (about 43 MB, temporary, refreshed when the build on the T7 is newer).
+# The CLI's own inputs and outputs
 # must be on the internal disk as well; arguments that are existing paths on the T7 are
 # refused here (best effort) and by the CLI itself.
 #

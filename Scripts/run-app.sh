@@ -3,11 +3,11 @@
 #
 #   Scripts/run-app.sh
 #
-# The app built on the T7 cannot start from there: macOS refuses the unsigned app its embedded core library on the
-# external drive and stops it at launch ("Library missing", D-012, D-018). Scripts/build-app.sh builds, checks and
-# stages the app; this script refreshes the staged copy when the build is newer and opens it. The workspace folder
-# defaults to this workspace (AEROTRACE_ROOT); while the app is unsigned, the app will report that folder as not
-# accessible, and projects to try it with must be on the internal disk (chosen in the app).
+# The app built on the T7 cannot start from there: F-Secure DeepGuard does not let it read its embedded core library
+# on the external drive, so it stops at launch ("Library missing", D-023, D-018). Scripts/build-app.sh builds, checks
+# and stages the app; this script refreshes the staged copy when the build is newer and opens it. The workspace folder
+# defaults to this workspace (AEROTRACE_ROOT); until DeepGuard has a rule for AeroTrace, the app reports that folder
+# as not accessible, and projects to try it with must be in a folder DeepGuard does not watch (D-023).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"

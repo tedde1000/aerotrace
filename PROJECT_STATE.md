@@ -28,27 +28,30 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 | Tool | Version | Location | State |
 |---|---|---|---|
 | CMake | 4.4.4 | `Dependencies/toolchain-venv` | works (Developer-ID signed). Generator: Unix Makefiles |
-| Ninja | 1.13.2 | same venv | **unusable on the T7** (ad-hoc signed, see below) |
+| Ninja | 1.13.2 | same venv | **unusable on the T7** (blocked by DeepGuard, see below) |
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
 | Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
 
-## The macOS restriction that shapes everything
+## The file-access restriction that shapes everything (F-Secure DeepGuard, D-023)
 
-Ad-hoc-signed programs (anything built locally, plus Gmsh's and Ninja's shipped binaries) get
-`EPERM` when they open, rename or (often) create files on the T7. Apple-signed and
-Developer-ID-signed programs do not. The same ad-hoc program works on internal-disk files.
-One exception observed: the user's `uv`-managed Python (ad-hoc) can read the T7, which suggests
-per-program consent is involved; the system log gave no reason. Not caused by Claude's sandbox.
+F-Secure Mac Protection's DeepGuard (daemon `fscxfenced`) blocks programs it has no reputation for (anything built
+locally, plus Gmsh's and Ninja's shipped binaries): no reading or writing on the T7, no changing or removing files in
+the home folder; creating a file is allowed. Apple's programs and ones DeepGuard knows (CMake, the user's `uv` Python)
+pass. The temp folder (`getconf DARWIN_USER_TEMP_DIR`) is not watched. The system log shows each block
+(`log show --last 1h --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`). Signing with the
+user's free Apple Development certificate (in the keychain since 2026-11-17, team Z3735KU4X3) did not help. Until
+2026-11-17 this was blamed on macOS (D-012).
 
 Interim measures in force:
 - Gmsh runs inside `/usr/bin/python3` via `Scripts/gmsh-run.py`.
 - Core unit tests stage temp files and `tests/data` on the internal disk (`build-core.sh`).
 - SU2 was built in, and runs in, a scratch directory on the internal disk; results are copied
   to the T7 with Apple's `cp`. A 195k-cell run needs ~10 MB of scratch.
-- Expected proper fix: sign tools and app with a real identity (free "Apple Development"
-  certificate from Xcode ▸ Settings ▸ Accounts). **Needs the user; unverified until tried.**
+- The CLI and the app run from copies in the temp folder (D-018, D-021).
+- Possible fix: rules in "F-Secure DeepGuard Configuration" (D-023 gives the narrowest one for the app). **The user's
+  decision and action; untested.** Sessions never change DeepGuard themselves.
 
 ## First real simulation (tracer bullet, 2026-11-11)
 
@@ -140,15 +143,16 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 52 % (resets 2026-11-23 20:00 CET). M3 built and tested headless (session 12);
-waits for the user to look at the app and to report how it failed to open (`NEXT_SESSION.md` section 4, item 17).
+None running. Weekly allowance at 56 % (resets 2026-11-23 20:00 CET). M3 built and tested headless (session 12).
+Waits for the user: whether to add a DeepGuard rule for AeroTrace (D-023), and to look at the app (`NEXT_SESSION.md`
+section 4, items 1 and 17).
 
 ## Outstanding problems / risks
 
-- Signing identity (above): blocks running engines against T7 files and probably the app itself.
+- DeepGuard (above): blocks engines and the app on T7 files; a signing identity does not help (D-023).
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- The app (M3) cannot open the T7 workspace or projects there while unsigned (D-021); its windows have not been looked
-  at. Opening the build on the T7 fails at launch ("Library missing"); use `Scripts/run-app.sh`. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
+- The app (M3) cannot open the T7 workspace or projects there, nor change files in the home folder, until DeepGuard
+  allows it (D-021, D-023); its windows have not been looked at. Opening the build on the T7 fails at launch ("Library missing"); use `Scripts/run-app.sh`. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
   the CLI's end-to-end check allows a fresh mesh's CL 10 % (D-020; 29 draft values 0.2744–0.3080). `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
@@ -190,8 +194,8 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
-- App (2026-11-17 17:58): `Scripts/build-app.sh`: 47 package tests pass, app builds without warnings, staged
-  `--self-test` 8/8; the T7 root is reported not accessible with the D-012 reason.
+- App (2026-11-17 18:56): `Scripts/build-app.sh`: 48 package tests pass, app builds without warnings, staged
+  `--self-test` 8/8; the T7 root is reported not accessible, naming F-Secure DeepGuard (D-023).
 
 - Core unit tests: 10/10 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver, results).
 - Through the C API (`ctypes`, 2026-11-17, stage B): on su2-tiny, slice (530 vertices), Q-criterion isosurface

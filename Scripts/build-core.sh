@@ -40,10 +40,10 @@ export TMPDIR="$AEROTRACE_TMP/$TAG"
 [ -s "$SRC/third_party/nlohmann/json.hpp" ] && [ -s "$SRC/third_party/doctest/doctest.h" ] \
   || Scripts/fetch-core-deps.sh
 
-# Generator: Unix Makefiles by default. Ninja (from the PyPI wheel) is an ad-hoc-signed
-# program, and macOS denies those file access on the external volume
-# ("loading 'build.ninja': Operation not permitted"). Opt in with
-# AEROTRACE_CMAKE_GENERATOR=Ninja only where that restriction does not apply.
+# Generator: Unix Makefiles by default. F-Secure DeepGuard does not know Ninja (from the
+# PyPI wheel) and blocks it on the external volume ("loading 'build.ninja': Operation not
+# permitted", D-023). Opt in with AEROTRACE_CMAKE_GENERATOR=Ninja only where that
+# restriction does not apply.
 GENERATOR="${AEROTRACE_CMAKE_GENERATOR:-Unix Makefiles}"
 if [ -f "$BLD/CMakeCache.txt" ] && ! grep -q "^CMAKE_GENERATOR:INTERNAL=$GENERATOR\$" "$BLD/CMakeCache.txt"; then
   rm -rf "$BLD"   # generator changed: CMake cannot reuse the directory
@@ -82,8 +82,8 @@ if [ "$RUN_TESTS" = 1 ]; then
     if [ -z "$PATTERN" ]; then echo "no test targets requested"; exit 0; fi
     CTEST_ARGS+=(-R "$PATTERN")
   fi
-  # macOS denies ad-hoc-signed programs (freshly built test binaries) file access on
-  # external volumes. File-based tests therefore use a small staging directory on the
+  # F-Secure DeepGuard blocks programs it does not know (freshly built test binaries) on
+  # external volumes (D-023). File-based tests therefore use a small staging directory on the
   # internal disk: scratch space plus a copy of tests/data. Removed afterwards.
   STAGE="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp/)aerotrace-$TAG-tests"
   rm -rf "$STAGE"

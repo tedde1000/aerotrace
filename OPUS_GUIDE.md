@@ -123,7 +123,9 @@ redone. None of them is about effort; they are about not fooling yourself.
 ## Constraints you cannot work around
 
 - Everything large lives on the T7. Build tools use the space-free path `~/T7/aerotrace`.
-- macOS denies ad-hoc-signed programs (anything you compile) file access on the T7.
+- F-Secure DeepGuard on this Mac blocks programs it does not know (anything you compile) from using files on the T7
+  and from changing files in the home folder (D-023; first blamed on macOS, D-012). Never change DeepGuard's rules:
+  that is the user's decision.
   Tests read from `test_data_dir()` and write to `test_tmp_dir()`; `build-core.sh` points
   those at the internal disk. Gmsh runs through `MeshingTools/gmsh-run.py` under
   `/usr/bin/python3`. SU2 runs only against files in the session scratch directory.

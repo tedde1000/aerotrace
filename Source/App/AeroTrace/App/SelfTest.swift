@@ -5,7 +5,8 @@ import Foundation
 
 /// Headless checks of the app binary: the embedded core through the bridge, and the shell's services as the app
 /// links them (`Documentation/reports/app-shell.md`, section 10). Prints one JSON document; returns the exit code.
-/// DIR must be on the internal disk (an unsigned app cannot read the T7, D-012, D-021).
+/// DIR must be a folder F-Secure DeepGuard does not watch, such as the temp folder: it blocks AeroTrace from writing
+/// in the home folder and from using other drives (D-023).
 @MainActor
 enum SelfTest {
     private struct Check {

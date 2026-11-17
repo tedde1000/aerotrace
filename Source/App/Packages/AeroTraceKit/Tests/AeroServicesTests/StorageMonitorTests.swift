@@ -50,17 +50,23 @@ import Testing
     try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: false)
     _ = try tmp.file("closed/a.txt", "x")
     try setMode(0o000, closed)
-    let monitor = StorageMonitor()
+    let monitor = StorageMonitor(deepGuardInstalled: { false })
     guard case .notAccessible(let why) = monitor.check(path: closed.path, lowSpaceBytes: 1, checkAccess: true).state else {
         Issue.record("mode 000 should not be accessible"); return
     }
     #expect(why == "AeroTrace may not use files in this folder.")
+    // Where DeepGuard is installed, every refusal names it as the likely cause (D-023).
+    let guarded = StorageMonitor(deepGuardInstalled: { true })
+    #expect(guarded.check(path: closed.path, lowSpaceBytes: 1, checkAccess: true).state
+        == .notAccessible(StorageMonitor.deepGuardReason))
     let readOnly = tmp.url.appendingPathComponent("readonly", isDirectory: true)
     try FileManager.default.createDirectory(at: readOnly, withIntermediateDirectories: false)
     _ = try tmp.file("readonly/a.txt", "x")
     try setMode(0o555, readOnly)
     #expect(monitor.check(path: readOnly.path, lowSpaceBytes: 1, checkAccess: true).state
         == .notAccessible("The folder is read-only for AeroTrace."))
+    #expect(guarded.check(path: readOnly.path, lowSpaceBytes: 1, checkAccess: true).state
+        == .notAccessible(StorageMonitor.deepGuardReason))
     // Timer checks keep the access verdict.
     let first = monitor.check(path: readOnly.path, lowSpaceBytes: 1, checkAccess: true)
     let again = monitor.recheck(first, lowSpaceBytes: 1)
@@ -73,7 +79,7 @@ import Testing
 @Test func aFolderThatAppearsLaterIsAccessChecked() throws {
     let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
     let later = tmp.url.appendingPathComponent("later", isDirectory: true)
-    let monitor = StorageMonitor()
+    let monitor = StorageMonitor(deepGuardInstalled: { false })
     let first = monitor.check(path: later.path, lowSpaceBytes: 1, checkAccess: true)
     #expect(first.state == .missing && !first.accessChecked)
     try FileManager.default.createDirectory(at: later, withIntermediateDirectories: false)
@@ -103,6 +109,8 @@ import Testing
     guard case .notAccessible(let why) = StorageMonitor().check(path: tmp.url.path, lowSpaceBytes: 1, checkAccess: true).state
     else { Issue.record("expected not accessible"); return }
     #expect(why.contains("left by an earlier check"))
-    // An external drive gets the D-012 reason whatever step was refused.
-    #expect(StorageMonitor.accessProblem(directory: tmp.url, isInternal: false)?.hasPrefix(StorageMonitor.unsignedExternalReason) == true)
+    // Where DeepGuard is installed the reason names it whatever step was refused (D-023); elsewhere it does not.
+    #expect(StorageMonitor.accessProblem(directory: tmp.url, deepGuardInstalled: true)?
+        .hasPrefix(StorageMonitor.deepGuardReason) == true)
+    #expect(StorageMonitor.accessProblem(directory: tmp.url, deepGuardInstalled: false)?.contains("DeepGuard") == false)
 }

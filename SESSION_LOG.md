@@ -459,3 +459,15 @@ Chronological record of development sessions. Newest entry last.
 - Usage at 17:58: 5-hour window 37 %, weekly 52 %. One read-only review agent (Sonnet) launched at the end.
 - Review agent (Sonnet, read-only): 10 findings, 8 fixed with tests (48 package tests, self-test 8/8), 3 open and
   listed in `app-shell.md` section 13. Usage at 18:10: 5-hour window about 40 %, weekly 52 %.
+- With the user, 18:15-18:57: the staged app started from `Scripts/run-app.sh` (the user's run) and refused the T7
+  and `/Users/theodor` as workspace. The user made a free Apple Development certificate (Xcode, Accounts) and
+  installed Apple's WWDR G3 intermediate; a copy signed with it (team Z3735KU4X3) was refused exactly like the ad-hoc
+  build.
+- Cause found in the system log and F-Secure's rule files: F-Secure DeepGuard (`fscxfenced`, part of F-Secure Mac
+  Protection) blocks programs it has no reputation for: reading and writing under `/Volumes/`, changing or removing
+  under `/Users/`; the temp folder and file creation are not watched. This is the restriction of D-012; macOS and
+  signing are not involved (D-023; pointers in D-012, D-018, D-021). Every workaround stays. Changing DeepGuard is the
+  user's decision; D-023 gives the narrowest rule and the confirming test.
+- The app names DeepGuard as the likely cause when it refuses a folder and DeepGuard is installed (detection injected,
+  so tests do not depend on the Mac); script comments and state documents give the new cause. 48 package tests,
+  self-test 8/8. Usage at 18:57: 5-hour window 65 %, weekly 56 %.

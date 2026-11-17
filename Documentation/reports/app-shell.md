@@ -10,7 +10,7 @@ hostless Swift Testing bundle, one app-hosted XCTest bundle, and a one-target Sw
 | # | Check | Result |
 |---|---|---|
 | P1 | `xcodebuild build`, DerivedData on the T7 | works (15 s; 434 MB DerivedData, mostly SDK module caches) |
-| P2 | the ad-hoc app's executable, started from the T7 | starts (it loads only system libraries); **cannot read T7 files** (EPERM); creating a file worked, removing it did not. A copy on the internal disk behaves the same: the restriction follows the process's signature, not where the binary lies |
+| P2 | the ad-hoc app's executable, started from the T7 | starts (it loads only system libraries); **cannot read T7 files** (EPERM); creating a file worked, removing it did not. A copy on the internal disk behaves the same: the restriction follows the process (F-Secure DeepGuard's verdict on it, D-023), not where the binary lies |
 | P3 | hostless test bundle, `xcodebuild test`, DerivedData on the T7 | runs inside Apple's `xctest` agent; the test code **can read and write the T7** |
 | P4 | app-hosted test bundle | fails: the ad-hoc host cannot `dlopen` the bundle from the T7 (errno 1) |
 | P5 | Swift package: `swift test` and `xcodebuild test -scheme Kit` (build directory on the T7) | both run (Apple's `swiftpm-testing-helper` / `xctest`) and can write the T7 |
@@ -19,9 +19,9 @@ hostless Swift Testing bundle, one app-hosted XCTest bundle, and a one-target Sw
 Consequences (D-021): everything testable lives in a Swift package tested hostless from the T7; the app target holds
 the UI and the core bridge and has no hosted unit tests; the app is checked by building it and by a headless
 `--self-test` run of a copy staged on the internal disk (staging is required anyway once `libAeroCore.0.dylib` is
-embedded: D-018). **The app cannot open projects on the T7 until it is signed with a real identity** (D-012); the
-storage monitor reports this instead of failing obscurely. Whether a Finder-launched app gets a removable-volume
-consent prompt instead of EPERM is not known (testing it could leave a prompt waiting at the Mac).
+embedded: D-018). **The app cannot open projects on the T7 until F-Secure DeepGuard allows it** (D-023; first blamed
+on the missing signature, D-012); the storage monitor reports this instead of failing obscurely. The refusal comes
+from DeepGuard, not from a macOS consent prompt.
 
 Also measured (CLI `mesh prepare`, the tracer wing, the default case): `aero_meshing_prepare` is deterministic. Two
 preparations with the same case give byte-identical `surface.stl`, `domain.geo` and `mesh-inputs.json`; α 0° → 7°,
@@ -149,16 +149,16 @@ Access (P2, P6: listing and `isReadableFile` succeed on the T7 although reading 
 open the first ordinary (not hidden) regular file in the directory (`.DS_Store` can be readable on the T7 when the
 user's files are not) and read one byte. If the directory has no regular file, or the read
 worked, write, read back and remove a probe file with the fixed name `.aerotrace-access` (a refused removal can
-leave at most this one file). EPERM/EACCES give `notAccessible` with the text "macOS does not let this build of
-AeroTrace use files here (an unsigned build on an external drive, D-012)" or, for a write refusal on a readable
-directory, "read-only". The access check runs at launch, when the path setting changes and on volume
+leave at most this one file). EPERM/EACCES give `notAccessible` with "AeroTrace may not use files in this folder."
+or, for a write refusal on a readable directory, "read-only"; where F-Secure DeepGuard is installed, every refusal
+says that DeepGuard may be blocking AeroTrace (D-023). The access check runs at launch, when the path setting changes and on volume
 mount/unmount/rename, never on the timer; the timer (`storage.checkIntervalSeconds`) re-checks presence and free
 space only. `preflight(path:requiredBytes:lowSpaceBytes:)` answers whether an operation that needs `requiredBytes`
 may start: refused when the state is not `ok`/`lowSpace` or when free − required < the low-space threshold. The
 workspace root and the open project's folder are both monitored. Jobs (M5) will subscribe to state changes; M3 shows
 the states on Home and in the status line.
 
-Degraded mode (the normal state on this Mac while the app is unsigned and the root is on the T7): Home shows the
+Degraded mode (the normal state on this Mac while DeepGuard blocks the app and the root is on the T7): Home shows the
 root's state with its reason and "Choose Workspace Folder…"; Projects lists no workspace projects but keeps the
 recent list, each entry with its own state; New Project's save panel starts in `<root>/Projects` only when that is
 usable and otherwise in the panel's own default, and creation still refuses an unusable parent; the file log is off
@@ -239,11 +239,12 @@ temporary directories; T7 access from tests works (P3) but tests do not depend o
 
 ## 12. What needs the user at the Mac
 
-1. A signing identity (D-012): until then the app cannot open the T7 workspace or projects there; the storage
-   monitor says so. With an identity: sign, then check that the app opens `Projects/` on the T7.
+1. A DeepGuard rule for AeroTrace (D-023; a signing identity does not help): until then the app cannot open the T7
+   workspace or projects there, nor change files in the home folder; the storage monitor says so. With the rule:
+   D-023's confirming test, then check that the app opens `Projects/` on the T7.
 2. Looking at the app: launch it (`Scripts/run-app.sh`), click through Home, Projects, a new project, Settings.
    Nothing in the build or tests needs this.
-3. Whether a Finder launch shows a removable-volume consent prompt (instead of EPERM).
+3. (Answered: no macOS consent prompt is involved; DeepGuard refuses, D-023.)
 
 ## 13. Report (session 12, 2026-11-17)
 
@@ -257,23 +258,23 @@ temporary directories; T7 access from tests works (P3) but tests do not depend o
 | `AeroTrace --self-test` (core, project, settings, mesh store, storage report) | done | 8/8 on the staged copy |
 | D-020 in the project | done as format and logic | the app runs no Gmsh before M5 |
 
-Package tests: 47 (`xcodebuild test`, hostless, from the T7). The self-test reports the T7 workspace root as not
-accessible with the D-012 reason, as expected for the unsigned app.
+Package tests: 48 (`xcodebuild test`, hostless, from the T7). The self-test reports the T7 workspace root as not
+accessible, naming F-Secure DeepGuard as the likely cause (D-023).
 
 **Found while testing.** The user reported that AeroTrace would not open on the Mac. The only crash report
 (17:38, `DYLD Library missing`) was this session's own test run of the build on the T7 (responsible process: the
 session), so the user's attempt left no report and is **not diagnosed**. Known regardless: Xcode registers the build
 on the T7 with LaunchServices, and that copy cannot load its embedded core there (D-021). `Scripts/build-app.sh` now
-unregisters it and registers the staged copy; `Scripts/run-app.sh` opens the staged copy. The access check first sampled `.DS_Store`, which the unsigned
-app could read on the T7 although it cannot read the user's files; the probe file it then wrote could not be removed.
-It now samples ordinary files first, removes a leftover probe where it may, and gives the D-012 reason for every
-refusal on an external drive.
+unregisters it and registers the staged copy; `Scripts/run-app.sh` opens the staged copy. The access check first sampled `.DS_Store`, which the app
+could read on the T7 although it cannot read the user's files; the probe file it then wrote could not be removed.
+It now samples ordinary files first, removes a leftover probe where it may, and names DeepGuard as the likely cause of
+every refusal where DeepGuard is installed (D-023).
 
 **Deviations from sections 3-10.** `ARCHS = arm64` only (the core is arm64). The workspace default reaches the app
 through `open --env AEROTRACE_ROOT` (no preference is written). LaunchServices registration (above) is new.
 
 **Not checked.** How the window looks and behaves; the save and open panels; Finder double-click of a `.aerotrace`
-package; menu enabling; the Settings window. Whether a Finder launch gets a removable-volume prompt instead of EPERM.
+package; menu enabling; the Settings window.
 
 **Review (one read-only Sonnet agent, 10 findings; no manifest corruption, every core string freed once).** Fixed and
 tested (48 package tests): a commit deleted a kept `mesh.su2` whose key was unreadable (now moved to

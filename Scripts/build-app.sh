@@ -6,8 +6,9 @@
 #
 # 1. AeroTraceKit's tests run hostless with xcodebuild from the T7 (Apple's test runner may use the T7).
 # 2. The app builds with DerivedData in Build/DerivedData on the T7.
-# 3. The app embeds libAeroCore.0.dylib, which an unsigned app cannot load from the T7 (D-012, D-018), so it is
-#    copied to $(getconf DARWIN_USER_TEMP_DIR)aerotrace-app (about 31 MB) and `AeroTrace --self-test` runs there.
+# 3. The app embeds libAeroCore.0.dylib, which F-Secure DeepGuard does not let it load from the T7 (D-023, D-018),
+#    so it is copied to $(getconf DARWIN_USER_TEMP_DIR)aerotrace-app (about 31 MB) and `AeroTrace --self-test` runs
+#    there.
 # Nothing here opens a window, needs a click or a signing identity. Logs: Logs/build-app/.
 # AEROTRACE_APP_CONFIG=Release builds the release configuration.
 set -euo pipefail

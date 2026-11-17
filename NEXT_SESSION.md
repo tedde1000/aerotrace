@@ -1,6 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 18:00 CET (session 12: M3, the application shell)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 18:56 CET (session 12: M3, the application shell; the file-access
+blocker is F-Secure DeepGuard, D-023)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -76,6 +77,9 @@ the content-addressed mesh store of D-022: one mesh serves an α or β polar, wh
 (AppModel), SwiftUI views, `--self-test`, `Scripts/build-app.sh`, `Scripts/run-app.sh`. The user reported that the app would
 not open; not diagnosed (the only crash report was the session's own test of the T7 build). Ask how it was opened. No workflow was
 used (the task said to write the code directly); one read-only review agent at the end.
+Later, with the user: the file-access restriction behind D-012, D-018 and D-021 is **F-Secure DeepGuard**, not macOS
+(D-023, from the system log and F-Secure's rule files). The user's free Apple Development certificate (now in the
+keychain, team Z3735KU4X3) did not change it. The app now names DeepGuard when it refuses a folder.
 
 Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
 one advisor call): the user asked to solve item 12. Gmsh 4.15.2 was
@@ -135,10 +139,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 
 ## 4. Broken, blocked or waiting for the user
 
-1. **macOS denies ad-hoc-signed programs file access on the T7** (D-012). Workarounds are in
-   place for Gmsh, core tests and SU2. The likely real fix is a code-signing identity
-   (Xcode ▸ Settings ▸ Accounts ▸ add Apple ID ▸ Manage Certificates ▸ Apple Development),
-   then sign engines, test binaries and the app and re-test. **Only the user can do this.**
+1. **F-Secure DeepGuard blocks our programs' file access** (D-023; blamed on macOS in D-012): reading and writing on
+   the T7, changing or removing files in the home folder. Workarounds are in place for Gmsh, core tests, SU2, the CLI
+   and the app. A signing identity does not help (tried 2026-11-17 with the user's free Apple Development
+   certificate). The possible fix is a rule in "F-Secure DeepGuard Configuration" (D-023 gives the narrowest one).
+   **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.** After a rule is added,
+   run D-023's confirming test.
 2. Graphify works (`graphify query`; the commit hook rebuilds the graph). It does not index
    `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install` gets `EPERM` on `CLAUDE.md`.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
@@ -172,10 +178,11 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app and the T7 (needs the user at the Mac).** The unsigned app cannot read the T7 (D-012, D-021): the
-   workspace there shows "not accessible"; try the app with a project folder on the internal disk. To check: run
-   `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings; say whether a removable-volume prompt appears.
-   A signing identity (item 1) should end this; then re-test the app on the T7.
+17. **The app and the T7 (needs the user at the Mac).** DeepGuard blocks the app on the T7 and from changing files in
+   the home folder (item 1, D-023); without a rule only its temp folder works (the user was given
+   `<temp>/aerotrace-workspace`; macOS may clear temp folders, so nothing of value belongs there). Home says so. To
+   check: run `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings. With a DeepGuard rule: D-023's
+   confirming test, then re-test the app on the T7.
    The user's failed open (session 12, about 17:40-17:50): a dialog said it could not open the app, with an error
    code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,
    Finder, Dock). Until 17:52 Finder and Spotlight knew only the T7 build, which cannot start; since then only the
@@ -183,8 +190,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    report, the process kept running) and showed the T7 workspace "not accessible", as expected. The user then chose
    `/Users/theodor` as workspace: also refused. Checked from the shell with the staged app's `--self-test`: the unsigned
    app cannot remove files it created in the home folder or in a subfolder of it either (EPERM), only in its temp
-   folder (`getconf DARWIN_USER_TEMP_DIR`). So D-012 is not T7-specific: until the app is signed it can only work in
-   that temp folder (the user was given `<temp>/aerotrace-workspace`). D-021's "internal disk" wording is too wide.
+   folder (`getconf DARWIN_USER_TEMP_DIR`). Cause: DeepGuard (D-023); signing does not lift it. DeepGuard logged no
+   block from a Finder launch in 17:40-17:50, so the app's process probably never started then (inference).
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -218,8 +225,9 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
-   `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022. Check with
-   `Scripts/build-app.sh` (47 package tests, app build, staged self-test 8/8). Open the app only with
+   `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023. If the user has added
+   a DeepGuard rule, run D-023's confirming test first. Check with
+   `Scripts/build-app.sh` (48 package tests, app build, staged self-test 8/8). Open the app only with
    `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
    they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
    grows (`aero_geometry_*`, render meshes); write its specification first, like M3's.
@@ -234,12 +242,14 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 - `Documentation/DECISIONS.md` is binding: Swift/SwiftUI + Metal; C++ core behind the C API;
   Gmsh and SU2 as child processes; VTK headless; T7 first; surface patches along sharp edges
   are produced by the core; draft results are labelled indicative.
-- CMake uses Unix Makefiles (Ninja is ad-hoc signed and cannot read the T7).
+- CMake uses Unix Makefiles (DeepGuard blocks Ninja on the T7, D-023).
+- Before blaming macOS for an EPERM, read the system log: `log show --last 1h --style compact --predicate
+  'process == "fscxfenced"' | grep "Got block"` lists each DeepGuard block (D-023).
 - SU2 8.6.0 builds only with the build directory inside the source root.
 - Subagents are refused permission to run downloaded binaries and external build scripts;
   the lead session has to run Gmsh and SU2.
-- The unsigned app on the T7 (session 12): listing a folder works and `isReadableFile` says yes, but opening the user's
-  files fails; `.DS_Store` can be readable; creating a file works, removing it does not. Xcode registers each build
+- The app on the T7 (session 12): listing a folder works and `isReadableFile` says yes, but opening the user's files
+  fails; `.DS_Store` can be readable; creating a file works, removing it does not (DeepGuard's rules, D-023). Xcode registers each build
   with LaunchServices (the T7 copy cannot start); pass DerivedData by its real path, not through `~/T7`.
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before

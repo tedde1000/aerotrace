@@ -14,7 +14,8 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ✅ Architecture and decisions written down
 - ✅ Engines on the T7: SU2 8.6.0 (arm64, built from source), Gmsh 4.15.2
 - ✅ VTK 9.7.2 minimal headless static build
-- ⬜ Code-signing identity so engines and app may touch the T7 directly (needs the user)
+- ⬜ Engines and app may touch the T7 directly: a DeepGuard rule, the user's decision (D-023; a signing identity alone
+  does not help)
 
 ### M1 — Tracer bullet: the physics pipeline by hand ✅ (2026-11-11)
 - ✅ Wing STL generator (NACA 4-digit, watertight)
@@ -41,7 +42,7 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ✅ Project create / open / save (`.aerotrace` package; kept meshes per D-022)
 - ✅ Settings registry, searchable Settings section, project overrides
 - ✅ Storage monitor (drive presence, free space, access), logging
-- ⬜ Looked at on the Mac (needs the user); the T7 workspace needs a signing identity (D-012, D-021)
+- ⬜ Looked at on the Mac (needs the user); the T7 workspace needs a DeepGuard rule (D-021, D-023)
 
 ### M4 — Viewport and geometry ⬜
 - ⬜ Metal renderer, camera, wireframe, picking
