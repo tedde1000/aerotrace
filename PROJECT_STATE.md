@@ -5,8 +5,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; the CLI has
-stage A and the stage B job runner; `mesh run`, `solve run`, `run` remain). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
+(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; and the
+`aerotrace` CLI, stages A and B). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
 (session 10).**
 No application (Swift) code exists yet.
 
@@ -127,21 +127,22 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 - CLI `aerotrace`, stage A (session 11, third part; `Documentation/reports/core-cli.md`): every command that starts
   no engine, JSON on stdout, exit codes 0-4, `test_cli` (static core, 6 cases). Runs only through
   `Scripts/aerotrace.sh`, which stages it on the internal disk (D-018); inputs must be on the internal disk.
-  Stage B item 7 (session 11, fourth part): the job runner `cli/process.cpp` (`run_job`), 4 `/bin/sh` test cases.
+  Stage B (session 11, fourth and fifth parts): `run_job` (`cli/process.cpp`) and `mesh run`, `solve run`, `run`
+  (`cli/pipelines.cpp`); `Scripts/cli-e2e.sh` runs the tracer wing through the launcher (16 checks).
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 32 % (resets 2026-11-23 20:00 CET). `results`, CLI stage A and the stage B job
-runner are done (session 11); next: CLI stage B item 8 (`mesh run`, `solve run`, `run`), then the Swift app
-(`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 32 % (resets 2026-11-23 20:00 CET). `results` and the CLI (stages A and B) are
+done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- No CLI command runs Gmsh or SU2 yet (stage B item 8); the app is not started. `results` reads no viscous SU2 output yet: its viscous conversions are
+- The app is not started. The CLI's end-to-end CL criterion (±5 %) is as wide as Gmsh's mesh-to-mesh scatter and
+  failed once in three attempts (`NEXT_SESSION.md` section 4, item 16). `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
   accepted for now, D-017).

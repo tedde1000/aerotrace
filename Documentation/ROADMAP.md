@@ -32,7 +32,8 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ⬜ ISA atmosphere, Reynolds / Mach, case validation
 - ⬜ SU2 config generation, history / forces parsing, convergence verdict
 - ✅ Results: fields, surface extraction, slices, isosurfaces, streamlines, probe, force cross-check (session 11)
-- 🚧 CLI: stage A (every command without engines, unit tests) done in session 11; stage B (Gmsh/SU2 jobs, pipelines, end-to-end) next
+- ✅ CLI: stage A (every command without engines) and stage B (Gmsh/SU2 jobs, `mesh run`, `solve run`, `run`,
+  end to end through the launcher, `Scripts/cli-e2e.sh`), session 11
 
 ### M3 — Application shell ⬜
 - ⬜ Xcode project, app lifecycle, navigation (Home, Projects, Geometry, Simulation, Results, Analysis, Settings)

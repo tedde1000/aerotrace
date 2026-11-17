@@ -42,7 +42,7 @@ whole pipeline headless and is what validation and regression runs use.
 | Model | Codable project / case / settings types | `Source/App/Packages/AeroTraceKit` (`AeroModel`) | Swift | ⬜ |
 | Services | Project store, settings store, job runner, storage monitor, logging | `AeroTraceKit` (`AeroServices`) | Swift | ⬜ |
 | Geometry, domain, meshing, physics, solver, results | see diagram | `Source/Core` | C++17 | ⬜ |
-| CLI | Headless pipeline | `Source/Core/cli` | C++17 | 🚧 |
+| CLI | Headless pipeline | `Source/Core/cli` | C++17 | ✅ |
 | Engines | Gmsh 4.15.2, SU2 8.6.0 (external executables) | `MeshingTools/`, `Solvers/` | — | 🚧 |
 
 `AeroModel` and `AeroServices` are pure Swift with no C dependency, so they build and test

@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 09:25 CET (session 11, fourth part: CLI stage B item 7)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 12:55 CET (session 11, fifth part: CLI stage B done)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -63,11 +63,15 @@ Rules that follow:
   (git-ignored).
 - Complete written specifications for the built modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. The CLI has stage A (every command that starts no engine) and stage B item 7 (the job
-runner `run_job`); item 8 (`mesh run`, `solve run`, `run`) is next.
+No Swift code exists. The CLI is complete (stages A and B): every command, including `mesh run`, `solve run` and
+`run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
 
+Session 11, fifth part (after the 5-hour window reset; same conversation): CLI stage B item 8 (`6402cb7`):
+`cli/pipelines.cpp` with `mesh run`, `solve run` and `run`; `Scripts/cli-e2e.sh` runs them through the launcher on
+the tracer wing plus a SIGINT stop. Three attempts: 16/16, 15/16 (one CL 5.3 % low, V-2 scatter), 16/16. The
+advisor reviewed `run_job` and the plan before coding.
 Session 11, fourth part (after a compaction; 82 % to 88 % of the 5-hour window): CLI stage B item 7, the job runner
 `cli/process.cpp` (`83d97ef`): fork/exec with the engine in its own process group, stdout and stderr into the log,
 200 ms polling, SIGINT/SIGTERM forwarded, start failures exit 3; 4 `/bin/sh` test cases; 11/11 suites. Stopped with
@@ -148,6 +152,10 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    Small fix in `src/geometry/`.
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
+16. **The CLI's end-to-end CL criterion (decision needed).** The specification asks for CL within 5 % of 0.2975,
+   but re-meshing alone moves draft CL by about ±5 % (item 12, V-2): `Scripts/cli-e2e.sh` failed it once in three
+   attempts (CL 0.2817, −5.3 %; the six values 0.2817–0.2990, `core-cli.md`). Options: keep 5 % and accept an
+   occasional failure; widen it to V-2's observed range (0.280–0.308); or settle item 12 first. Nothing changed yet.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -171,6 +179,7 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 cd "/Volumes/Samsung T7 SSD/aerotrace"
 git status && git log --oneline -8
 Scripts/build-core.sh
+Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 ```
 
 ## 7. Exact next task
@@ -179,11 +188,10 @@ Scripts/build-core.sh
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **Next: CLI stage B item 8** (`Documentation/reports/core-cli.md`, "For stage B", lists the steps; spec `CLI`
-   item 8 and the [B] tests in `Scripts/workflows/core-modules.workflow.js`): `mesh run`, `solve run` and `run` on
-   top of `run_job` (item 7, done and tested in `83d97ef`), then the end-to-end test through `Scripts/aerotrace.sh` on
-   the tracer wing copied to the internal disk. First one advisor look at `cli/process.cpp` (not reviewed yet).
-   Then the Swift app (M3).
+2. **Next: M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
+   project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
+   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Item 16 of section 4 waits for the user.
+   Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either.
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
    prism, pyramid and hexahedron cells, and any viscous SU2 run.

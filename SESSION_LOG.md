@@ -386,3 +386,28 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - CLI stage B item 8 (`mesh run`, `solve run`, `run`) and the end-to-end test (`NEXT_SESSION.md` section 7, item 2);
   items 11-14 of section 4 wait for the user.
+
+## Session 11, fifth part — 2026-11-17, 12:10 to 12:55 CET (same conversation, after the 5-hour window reset)
+
+### Work completed
+- The advisor reviewed `run_job` and the item 8 plan before coding (non-throwing progress callbacks, absolute job
+  paths, exit codes decided from the job result, best-effort follow-up calls, the cross-check on the copied case).
+- CLI stage B item 8 (`6402cb7`): `cli/pipelines.cpp` with `mesh run`, `solve run` and `run`; `job_from_json` makes
+  the working directory absolute; the helpers shared with `commands.cpp` moved to `internal.hpp`. `test_cli`: a
+  failing engine (`/usr/bin/false`) gives exit 3 with the document, an open box stops `run` at "geometry";
+  11 cases, 234 assertions. Full build 11/11 suites.
+- `Scripts/cli-e2e.sh`: `mesh run`, `solve run`, `run` and a SIGINT stop through the launcher on the tracer wing.
+  Three attempts: 16/16, 15/16, 16/16. CL 0.296931/0.286469, 0.281660/0.283796, 0.287796/0.299001 (`solve run`/`run`);
+  cross-check within 5e-7 of SU2 every time.
+
+### Important discoveries
+- The staged (unsigned) CLI can start Apple's Python with Gmsh's wrapper on the T7.
+- SU2 exits with code 0 after SIGTERM.
+- The [B] criterion "CL within 5 % of 0.2975" is as wide as the mesh-to-mesh scatter (V-2) and failed once
+  (CL 0.2817): `NEXT_SESSION.md` section 4, item 16.
+
+### Cost
+- 5-hour window 5 % to about 30 %; weekly 34 % to about 38 %.
+
+### Remaining work
+- M3 (the application shell); items 11–14 and 16 of `NEXT_SESSION.md` section 4 wait for the user.
