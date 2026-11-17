@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 08:15 CET (session 11: `results` stage A)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 07:55 CET (session 11: `results` stage A)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -67,7 +67,7 @@ No Swift code exists. `results` stage B and the CLI do not exist yet.
 Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
 and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's
 dual faces, force integration equal to SU2's nine totals within 2e-6 on tiny and the pinned wing, info JSON, surface
-render mesh, all C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED`). 32 cases, 23,787 assertions;
+render mesh, all C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED`). 33 cases, 23,797 assertions;
 10/10 suites; checked through the dylib with `ctypes`. Commits `0f63b61`, `e34dbdd`, `6c89047`, `b669ee6`.
 Session 10, second part: the `results` specification (`RESULTS`), reviewed by two agents and rewritten in two
 stages. Facts F1–F5 were checked on real output: SU2 writes non-dimensional values; integrating the nodal Cp

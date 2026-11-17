@@ -61,7 +61,18 @@ TEST_CASE("[A] the wall normal at the highest vertex points up, whatever the win
         CHECK(data.topology.closed);
         CHECK(data.topology.componentsReversed == 1);
         CHECK(data.topology.enclosedVolume == doctest::Approx(0.31862).epsilon(1e-4));
-        CHECK(normal_z_at_top(surface_render_mesh(data)) > 0.0);
+        const RenderMesh mesh = surface_render_mesh(data);
+        CHECK(normal_z_at_top(mesh) > 0.0);
+        // The triangles were flipped too: their winding encloses a positive volume.
+        double volume = 0.0;
+        for (std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+            const float* a = &mesh.positions[mesh.indices[i] * 3];
+            const float* b = &mesh.positions[mesh.indices[i + 1] * 3];
+            const float* c = &mesh.positions[mesh.indices[i + 2] * 3];
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) +
+                       a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0;
+        }
+        CHECK(volume == doctest::Approx(0.31862).epsilon(1e-3));
     }
 }
 

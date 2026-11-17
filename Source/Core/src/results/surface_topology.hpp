@@ -13,7 +13,8 @@
 namespace aero {
 
 struct SurfaceTopology {
-    /// Triangles as wound in the file; a quadrilateral (a, b, c, d) gives (a, b, c) and (a, c, d).
+    /// Triangles; a quadrilateral (a, b, c, d) gives (a, b, c) and (a, c, d). Wound outward when
+    /// the wall is closed (a reversed component's triangles are flipped), as in the file otherwise.
     std::vector<std::array<vtkIdType, 3>> triangles;
     std::size_t edges = 0;          ///< undirected edges of the triangles
     std::size_t offendingEdges = 0; ///< edges not used exactly once in each direction

@@ -2,6 +2,10 @@
 
 #include <string>
 
+#include <vtkIdList.h>
+#include <vtkNew.h>
+#include <vtkPoints.h>
+
 #include "results/force_integration.hpp"
 #include "results/results_data.hpp"
 #include "results_test_support.hpp"
@@ -106,12 +110,53 @@ TEST_CASE("[A] closed box of quadrilaterals with Cp = x") {
     CHECK(forces["reference"]["dynamicPressure"].get<double>() == doctest::Approx(9.0));
 }
 
+TEST_CASE("[A] each component is oriented on its own") {
+    // Two boxes in one wall: the second, 5 m downstream, wound inward.
+    const std::string dir = fresh_dir("forces-two-boxes");
+    auto first = quad_box(1.0, 2.0, 3.0);
+    auto second = reversed_winding(quad_box(1.0, 2.0, 3.0));
+    vtkNew<vtkUnstructuredGrid> wall;
+    vtkNew<vtkPoints> points;
+    for (vtkIdType p = 0; p < 8; ++p) points->InsertNextPoint(first->GetPoint(p));
+    for (vtkIdType p = 0; p < 8; ++p) {
+        const double* q = second->GetPoint(p);
+        points->InsertNextPoint(q[0] + 5.0, q[1], q[2]);
+    }
+    wall->SetPoints(points);
+    vtkNew<vtkIdList> ids;
+    for (vtkIdType c = 0; c < 6; ++c) {
+        first->GetCellPoints(c, ids);
+        wall->InsertNextCell(VTK_QUAD, ids);
+    }
+    for (vtkIdType c = 0; c < 6; ++c) {
+        second->GetCellPoints(c, ids);
+        for (vtkIdType k = 0; k < 4; ++k) ids->SetId(k, ids->GetId(k) + 8);
+        wall->InsertNextCell(VTK_QUAD, ids);
+    }
+    set_su2_arrays(wall, [](const double* p) { return p[0]; }, [](const double*, double* v) { v[0] = 1.0; v[1] = v[2] = 0.0; });
+    write_grid(wall, join_path(dir, "surface_flow.vtu"));
+    write_snapshot(dir, generated_case());
+    const json forces = integrate_forces_json(open_results(dir), generated_case());
+    CHECK(forces["surface"]["components"] == 2);
+    CHECK(forces["surface"]["componentsReversed"] == 1);
+    CHECK(forces["surface"]["orientationReversed"] == true);
+    CHECK(forces["surface"]["enclosedVolume"].get<double>() == doctest::Approx(12.0));
+    // Each outward box with Cp = x gives cfx = -1.5; an inward second box would cancel the first.
+    CHECK(total(forces, "cfx") == doctest::Approx(-3.0).epsilon(1e-9));
+    CHECK(std::fabs(total(forces, "cfy")) < 1e-9);
+    CHECK(std::fabs(total(forces, "cfz")) < 1e-9);
+}
+
 TEST_CASE("[A] friction: Cf times the node's dual area, with its note") {
     // Each box corner's dual area vector is (1.5, 0.75, 0.5) in length 1.75; 8 corners.
     const json forces = box_forces("forces-friction", true);
     CHECK(forces["coefficients"]["cfx"]["friction"].get<double>() == doctest::Approx(0.003 * 8 * 1.75 / 4.0));
     CHECK(forces["coefficients"]["cfx"]["pressure"].get<double>() == doctest::Approx(-1.5));
     CHECK(total(forces, "cfx") == doctest::Approx(-1.5 + 0.0105));
+    // Moment about the origin: (sum of corner positions (4, 8, 12)) x (0.003 * 1.75, 0, 0) / (S L = 4).
+    CHECK(forces["coefficients"]["cmx"]["friction"].get<double>() == doctest::Approx(0.0));
+    CHECK(forces["coefficients"]["cmy"]["friction"].get<double>() == doctest::Approx(0.01575));
+    CHECK(forces["coefficients"]["cmz"]["friction"].get<double>() == doctest::Approx(-0.0105));
     CHECK(any_note_contains(forces, "The friction part integrates SU2's skin-friction coefficient"));
 }
 

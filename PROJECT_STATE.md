@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:15 CET (session 11)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 07:55 CET (session 11)._
 
 ## Stage
 
@@ -116,7 +116,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   wall quantities from the wall file only, unknown arrays as `su2:*`), orients the wall per component (directed-edge
   closedness, SU2's dual faces), integrates forces (SU2's nine totals reproduced within 2e-6 on tiny and the pinned
   wing), info JSON, surface render mesh, C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED` until
-  stage B). 32 doctest cases (23,787 assertions). Report: `Documentation/reports/core-results.md`.
+  stage B). 33 doctest cases (23,797 assertions). Report: `Documentation/reports/core-results.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
@@ -164,7 +164,7 @@ None running. Weekly allowance at 24 %, Fable 9 % (resets 2026-11-23 20:00 CET).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 08:05). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 07:55). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test

@@ -10,7 +10,7 @@ Stage A is complete: items 1, 2 (without vorticity and Q-criterion), 3, 4, 9 and
 
 ```
 Scripts/build-core.sh --target test_results   ->  100% tests passed out of 1
-doctest (direct run):  test cases: 32 | 32 passed | assertions: 23787 | 23787 passed;  stderr: 0 lines
+doctest (direct run):  test cases: 33 | 33 passed | assertions: 23797 | 23797 passed;  stderr: 0 lines
 Scripts/build-core.sh                         ->  100% tests passed out of 10 (only the known duplicate-library linker warning)
 ```
 
@@ -76,7 +76,10 @@ implemented yet."
 7. VTK's executive notice "Algorithm … returned failure for request: <request dump>" is dropped from the
    `AERO_ERR_FORMAT` message when the reader or parser already described the failure (it repeated the failure with
    pointer addresses); it is replaced by a short sentence when it is the only error.
-8. Definitions state the free-stream factor used (e.g. "times rho_inf V_inf^2 = 1102.5 Pa"); numbers are written
+8. `wallShearStress` has kind `magnitude` (it is |Cf| q_inf). The render triangles of a reversed component are
+   flipped as well, so winding and normals agree (a host may cull by winding); triangles of an open wall keep the
+   file's winding.
+9. Definitions state the free-stream factor used (e.g. "times rho_inf V_inf^2 = 1102.5 Pa"); numbers are written
    with `format_significant` (6 significant digits, locale independent), added to `fields.hpp`.
 
 ## Not checked (written but untested, or unverifiable here)
@@ -85,6 +88,8 @@ implemented yet."
   its definition ends with "Conversion not yet checked against a real viscous run." The friction integral is tested
   on a generated box only.
 - Quadrilateral walls are not checked against an SU2 run (the box test is exact for any rule with a linear Cp).
+- Tested only in part: the two F3 triggers (Pressure vs Cp/2, median Density) fire together in the one mismatch
+  test; `"range": null` (a field with no finite value) and `"liftToDrag": null` (cd = 0) are not exercised.
 - Written but untested: corner-count and point-index checks, non-numeric arrays, arrays shorter than the point
   count (VTK's reader fails first, so these only guard in-memory inconsistencies), `vtkWarning` issues (no file
   that makes VTK warn was found), values beyond float's range, an unknown array whose component counts differ

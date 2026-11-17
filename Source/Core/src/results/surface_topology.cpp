@@ -5,6 +5,7 @@
 #include <limits>
 #include <numeric>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "common/error.hpp"
@@ -120,6 +121,11 @@ SurfaceTopology surface_topology(vtkUnstructuredGrid& surface) {
         reversed[k] = topology.closed && volume[k] < 0.0;
         if (reversed[k]) ++topology.componentsReversed;
         topology.enclosedVolume += reversed[k] ? -volume[k] : volume[k];
+    }
+
+    // Renderers may cull by winding: make each reversed component's triangles agree with its normals.
+    for (std::size_t t = 0; t < topology.triangles.size(); ++t) {
+        if (reversed[triangleComponent[t]]) std::swap(topology.triangles[t][1], topology.triangles[t][2]);
     }
 
     // Dual area vectors per node, as SU2 builds them (CPhysicalGeometry::SetBoundControlVolume).
