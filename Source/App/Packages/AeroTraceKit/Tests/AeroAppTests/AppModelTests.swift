@@ -160,3 +160,37 @@ private func makeModel(_ backend: MemoryBackend = MemoryBackend(), core: FakeCor
     let parsed = CaseValidation.parse(Data(#"{"ok":false,"errors":2,"warnings":0,"issues":[]}"#.utf8))
     #expect(parsed.ok == false && parsed.errors == 2 && parsed.failure == nil)
 }
+
+@MainActor @Test func unsavedChangesAreSettledBeforeClosing() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = makeModel()
+    #expect(model.resolveUnsavedChanges(.cancel))  // nothing open
+    #expect(await model.newProject(named: "P", in: try box.folder("p")))
+    #expect(!model.hasUnsavedChanges)
+    #expect(model.resolveUnsavedChanges(.cancel))  // nothing unsaved
+    let url = try #require(model.project?.url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: url.path)
+    model.renameProject(to: "Unsaved")
+    #expect(model.hasUnsavedChanges)
+    #expect(!model.resolveUnsavedChanges(.cancel))
+    #expect(!model.resolveUnsavedChanges(.saveAgain))  // still refused
+    #expect(model.hasUnsavedChanges)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    #expect(model.resolveUnsavedChanges(.saveAgain))
+    #expect(!model.hasUnsavedChanges)
+    #expect(try ProjectStore().open(url).0.manifest.name == "Unsaved")
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: url.path)
+    model.renameProject(to: "Again")
+    #expect(model.resolveUnsavedChanges(.discard))
+    #expect(!model.hasUnsavedChanges)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+}
+
+@MainActor @Test func themeSetting() {
+    let model = makeModel()
+    #expect(model.theme == "system")
+    model.setSetting(SettingKey.appearanceTheme, to: .string("dark"))
+    #expect(model.theme == "dark")
+    model.setSetting(SettingKey.appearanceTheme, to: .string("purple"))  // refused: not a choice
+    #expect(model.theme == "dark")
+}

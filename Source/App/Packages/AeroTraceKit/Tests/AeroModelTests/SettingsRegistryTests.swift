@@ -4,7 +4,7 @@ import Testing
 
 @Test func standardRegistryIsConsistent() {
     let registry = SettingsRegistry.standard(environment: [:])
-    #expect(registry.definitions.map(\.key) == [SettingKey.workspaceRoot, SettingKey.lowSpaceWarningGB,
+    #expect(registry.definitions.map(\.key) == [SettingKey.appearanceTheme, SettingKey.workspaceRoot, SettingKey.lowSpaceWarningGB,
                                                  SettingKey.checkIntervalSeconds, SettingKey.recentLimit,
                                                  SettingKey.reopenLast, SettingKey.loggingLevel])
     for definition in registry.definitions {

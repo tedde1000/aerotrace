@@ -6,6 +6,9 @@ import Observation
 /// The application's state: lifecycle, navigation, the open project, recents, storage and errors
 /// (`Documentation/reports/app-shell.md`, sections 4-9). Views only read it and call its methods; everything here is
 /// tested hostless with a fake core (D-021).
+/// What to do with changes that could not be written, before the project closes or the app quits.
+public enum UnsavedChanges: Sendable { case saveAgain, discard, cancel }
+
 @MainActor
 @Observable
 public final class AppModel {
@@ -269,6 +272,31 @@ public final class AppModel {
     public func removeCase(_ id: String) async {
         mutateProject("The case was not removed") { store, project in try store.removeCase(id, from: &project) }
         await refreshProjectContent()
+    }
+
+    /// Whether the open project holds changes that are not on disk (a failed write).
+    public var hasUnsavedChanges: Bool { project != nil && saveFailure != nil }
+
+    /// Settles unsaved changes before the project closes or the app quits; true when that may go ahead.
+    public func resolveUnsavedChanges(_ choice: UnsavedChanges) -> Bool {
+        guard hasUnsavedChanges else { return true }
+        switch choice {
+        case .saveAgain:
+            saveAgain()
+            return saveFailure == nil
+        case .discard:
+            log.log(.warning, "project", "closed without saving: \(saveFailure ?? "")")
+            saveFailure = nil
+            return true
+        case .cancel:
+            return false
+        }
+    }
+
+    /// `appearance.theme`: "system", "light" or "dark".
+    public var theme: String {
+        _ = settingsGeneration
+        return settings.string(SettingKey.appearanceTheme) ?? "system"
     }
 
     /// Writes the manifest again after a failed write.

@@ -25,7 +25,7 @@ struct HomeView: View {
                     ForEach(Array(model.openIssues.enumerated()), id: \.offset) { _, issue in
                         Label(issue.description, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
-                    Button("Close Project") { model.closeProject() }
+                    Button("Close Project") { Actions.closeProject(model) }
                 }
             }
             Section("Projects") {
@@ -55,7 +55,7 @@ struct RecentList: View {
                 }
                 Spacer()
                 if entry.exists {
-                    Button("Open") { Task { await model.openProject(entry.url) } }
+                    Button("Open") { Actions.open(entry.url, model) }
                 } else {
                     Text("Missing").foregroundStyle(.secondary)
                     Button("Forget") { model.forgetRecent(entry.url) }
@@ -80,7 +80,7 @@ struct ProjectsView: View {
                     HStack {
                         Text(url.deletingPathExtension().lastPathComponent)
                         Spacer()
-                        Button("Open") { Task { await model.openProject(url) } }
+                        Button("Open") { Actions.open(url, model) }
                     }
                 }
             }

@@ -16,9 +16,41 @@ enum Actions {
         panel.allowedContentTypes = [projectType]
         panel.canCreateDirectories = true
         if let folder = model.defaultProjectFolder() { panel.directoryURL = folder }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url, confirmUnsaved(model, action: "Close") else { return }
         let name = url.deletingPathExtension().lastPathComponent
         Task { await model.newProject(named: name, in: url.deletingLastPathComponent()) }
+    }
+
+    /// Opens a project from a list or menu, after settling unsaved changes of the open one.
+    static func open(_ url: URL, _ model: AppModel) {
+        guard confirmUnsaved(model, action: "Close") else { return }
+        Task { await model.openProject(url) }
+    }
+
+    static func closeProject(_ model: AppModel) {
+        if confirmUnsaved(model, action: "Close") { model.closeProject() }
+    }
+
+    static func showInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Asks what to do with changes that could not be written; true when closing or quitting may go ahead.
+    static func confirmUnsaved(_ model: AppModel, action: String) -> Bool {
+        guard model.hasUnsavedChanges, let project = model.project else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "“\(project.manifest.name)” has changes that could not be saved."
+        alert.informativeText = (model.saveFailure.map { $0 + "\n\n" } ?? "")
+            + "If you \(action.lowercased()) without saving, these changes are lost."
+        alert.addButton(withTitle: "Save Again")
+        alert.addButton(withTitle: "\(action) Without Saving")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return model.resolveUnsavedChanges(.saveAgain)
+        case .alertSecondButtonReturn: return model.resolveUnsavedChanges(.discard)
+        default: return model.resolveUnsavedChanges(.cancel)
+        }
     }
 
     static func openProject(_ model: AppModel) {
@@ -30,7 +62,7 @@ enum Actions {
         panel.treatsFilePackagesAsDirectories = false
         if let folder = model.defaultProjectFolder() { panel.directoryURL = folder }
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await model.openProject(url) }
+        open(url, model)
     }
 
     static func chooseWorkspace(_ model: AppModel) {

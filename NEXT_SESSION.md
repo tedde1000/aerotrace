@@ -81,6 +81,9 @@ Later, with the user: the file-access restriction behind D-012, D-018 and D-021 
 (D-023, from the system log and F-Secure's rule files). The user's free Apple Development certificate (now in the
 keychain, team Z3735KU4X3) did not change it. The app now names DeepGuard when it refuses a folder. The user then
 added a DeepGuard rule for the staged app: its self-test passes inside the T7 workspace, also after a rebuild.
+Then, at the user's request: a Theme setting, a question before closing or quitting with changes that could not be
+written, Show in Finder items and ⌘1-⌘7 section shortcuts (`app-shell.md`, end of section 13). The user wants M4
+next (import a geometry from the File menu, look at it, check it).
 
 Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
 one advisor call): the user asked to solve item 12. Gmsh 4.15.2 was
@@ -227,7 +230,7 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 2. **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
-   `Scripts/build-app.sh` (48 package tests, app build, staged self-test 8/8). Open the app only with
+   `Scripts/build-app.sh` (50 package tests, app build, staged self-test 8/8). Open the app only with
    `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
    they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
    grows (`aero_geometry_*`, render meshes); write its specification first, like M3's.

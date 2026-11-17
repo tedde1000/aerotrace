@@ -64,10 +64,11 @@ public enum SettingScope: Equatable, Sendable {
 }
 
 public enum SettingCategory: String, CaseIterable, Sendable {
-    case storage, projects, logging
+    case appearance, storage, projects, logging
 
     public var title: String {
         switch self {
+        case .appearance: return "Appearance"
         case .storage: return "Storage"
         case .projects: return "Projects"
         case .logging: return "Logging"
@@ -124,6 +125,7 @@ public struct SettingDefinition: Identifiable, Equatable, Sendable {
 
 /// Keys of the settings M3 declares.
 public enum SettingKey {
+    public static let appearanceTheme = "appearance.theme"
     public static let workspaceRoot = "storage.workspaceRoot"
     public static let lowSpaceWarningGB = "storage.lowSpaceWarningGB"
     public static let checkIntervalSeconds = "storage.checkIntervalSeconds"
@@ -160,6 +162,12 @@ public struct SettingsRegistry: Sendable {
     public static func standard(environment: [String: String] = ProcessInfo.processInfo.environment) -> SettingsRegistry {
         let root = environment["AEROTRACE_ROOT"].flatMap { $0.hasPrefix("/") ? $0 : nil }
         return SettingsRegistry([
+            SettingDefinition(
+                key: SettingKey.appearanceTheme, category: .appearance, title: "Theme",
+                description: "Light or dark windows, or follow the Mac's own setting.",
+                kind: .choice([SettingChoice("system", "Match System"), SettingChoice("light", "Light"),
+                               SettingChoice("dark", "Dark")]),
+                defaultValue: .string("system")),
             SettingDefinition(
                 key: SettingKey.workspaceRoot, category: .storage, title: "Workspace folder",
                 description: "Holds Projects, Logs and the engines. New projects are suggested in its Projects folder; the app log is written to its Logs/app folder.",

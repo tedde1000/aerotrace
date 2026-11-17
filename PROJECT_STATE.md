@@ -198,7 +198,7 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 - DeepGuard rule (2026-11-17 19:30): the staged app's self-test inside the T7 workspace 8/8, workspace "Ready",
   also with a different (Release) binary at the same path; no DeepGuard block (D-023).
-- App (2026-11-17 18:56): `Scripts/build-app.sh`: 48 package tests pass, app builds without warnings, staged
+- App (2026-11-17 19:58): `Scripts/build-app.sh`: 50 package tests pass, app builds without warnings, staged
   `--self-test` 8/8; the T7 root is reported not accessible, naming F-Secure DeepGuard (D-023).
 
 - Core unit tests: 10/10 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver, results).

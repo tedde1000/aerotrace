@@ -292,3 +292,10 @@ weekly 47 % → 52 %. One read-only review agent at the end.
 **DeepGuard (later in session 12).** The access refusals were F-Secure DeepGuard's, not macOS's (D-023); a free Apple
 Development signature did not change them. With the user's DeepGuard rule for the staged app, the self-test passes
 inside the T7 workspace and the workspace reads "Ready", also with a different binary at the same path.
+
+**Added after the report (session 12, the user's request).** A Theme setting (Appearance: Match System, Light, Dark;
+`appearance.theme`, applied to every window). Closing the project, opening or creating another, or quitting while a
+write has failed asks first: Save Again, close or quit without saving, or Cancel (`AppModel.resolveUnsavedChanges`).
+Every other change is written at once, so there is nothing else to lose. File menu: Show Project in Finder (⌥⌘R),
+Show Workspace in Finder. View menu: the seven sections on ⌘1-⌘7. No menu item for features that do not exist yet
+(geometry import comes with M4). 50 package tests, self-test 8/8.

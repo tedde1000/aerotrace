@@ -481,3 +481,6 @@ Chronological record of development sessions. Newest entry last.
   5-hour window 70 %, weekly 56 %.
 - 19:39: at the user's request, `defaults write local.aerotrace.AeroTrace storage.workspaceRoot` set to the T7 workspace
   (was `/Users/theodor`; the app was not running). An explicit value also covers launches without `AEROTRACE_ROOT`.
+- 19:58: at the user's request: Theme setting (Appearance), a question before closing or quitting with an unsaved
+  (failed) write, Show Project/Workspace in Finder, ⌘1-⌘7 sections. No menu items for features not built yet. 50
+  package tests, self-test 8/8. Usage at 19:58: 5-hour window 77 %, weekly 57 %.

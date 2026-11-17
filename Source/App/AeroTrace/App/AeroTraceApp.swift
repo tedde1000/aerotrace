@@ -29,6 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Quitting with changes that could not be written asks first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Actions.confirmUnsaved(model, action: "Quit") ? .terminateNow : .terminateCancel
+    }
+
     func start() async {
         guard !launched else { return }
         launched = true
@@ -44,6 +49,7 @@ struct AeroTraceApp: App {
     var body: some Scene {
         Window("AeroTrace", id: "main") {
             ContentView()
+                .modifier(ThemeFollower())
                 .environment(delegate.model)
                 .task { await delegate.start() }
                 .frame(minWidth: 820, minHeight: 520)
@@ -70,21 +76,51 @@ struct AppCommands: Commands {
             Menu("Open Recent") {
                 ForEach(model.recents) { entry in
                     Button(entry.url.deletingPathExtension().lastPathComponent + (entry.exists ? "" : " (missing)")) {
-                        Task { await model.openProject(entry.url) }
+                        Actions.open(entry.url, model)
                     }
                     .disabled(!entry.exists)
                 }
             }
             .disabled(model.recents.isEmpty)
             Divider()
-            Button("Close Project") { model.closeProject() }
+            Button("Close Project") { Actions.closeProject(model) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
                 .disabled(model.project == nil)
+            Divider()
+            Button("Show Project in Finder") { if let url = model.project?.url { Actions.showInFinder(url) } }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .disabled(model.project == nil)
+            Button("Show Workspace in Finder") {
+                if let root = model.workspaceRoot { Actions.showInFinder(URL(fileURLWithPath: root, isDirectory: true)) }
+            }
+            .disabled(!model.workspaceStatus.isUsable)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save Again") { model.saveAgain() }
                 .keyboardShortcut("s")
                 .disabled(model.saveFailure == nil)
+        }
+        CommandGroup(after: .sidebar) {
+            Divider()
+            ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { index, section in
+                Button(section.title) { model.selection = section }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+        }
+    }
+}
+
+/// Applies `appearance.theme` to every window of the app.
+struct ThemeFollower: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.theme, initial: true) { _, theme in
+            switch theme {
+            case "light": NSApp.appearance = NSAppearance(named: .aqua)
+            case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+            default: NSApp.appearance = nil
+            }
         }
     }
 }
