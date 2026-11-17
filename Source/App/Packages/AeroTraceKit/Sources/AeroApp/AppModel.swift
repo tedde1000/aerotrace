@@ -24,6 +24,12 @@ struct CheckKey: Equatable {
     }
 }
 
+extension CheckKey {
+    func sameFile(as other: CheckKey) -> Bool {
+        relativePath == other.relativePath && bytes == other.bytes && modified == other.modified
+    }
+}
+
 struct CachedCheck {
     var key: CheckKey
     var item: ModelItem
@@ -62,6 +68,8 @@ public final class AppModel {
     public private(set) var geometryFormats: [GeometryFormat] = []
     public private(set) var geometryFormatsFailure: String?
     @ObservationIgnored private var checkCache: [String: CachedCheck] = [:]
+    /// The last case edit; the next one waits for it (review, session 13).
+    @ObservationIgnored private var caseEdits: Task<Void, Never>?
     public private(set) var runs: [RunItem] = []
     public private(set) var workspaceStatus: StorageStatus
     public private(set) var projectStatus: StorageStatus?
@@ -430,16 +438,24 @@ public final class AppModel {
                 return CaseJSON(id: summary.id, json: json)
             }
         }
-        var items = files.map { file -> ModelItem in
-            if let cached = checkCache[file.relativePath], cached.key == CheckKey(file: file, cases: using(file)) {
-                return cached.item
+        var items: [ModelItem] = []
+        var stale: [Int] = []
+        for file in files {
+            let key = CheckKey(file: file, cases: using(file))
+            let cached = checkCache[file.relativePath]
+            if let cached, cached.key == key {
+                items.append(cached.item)
+                continue
             }
-            return ModelItem(file: file, state: .checking, placed: [:])
+            // Same file, other cases: its report still holds while the placed bounds are redone (review, session 13).
+            let kept = cached.flatMap { $0.key.sameFile(as: key) ? $0.item.state : nil }
+            items.append(ModelItem(file: file, state: kept ?? .checking, placed: [:]))
+            stale.append(items.count - 1)
         }
         models = items
         if selectedModel.map({ id in !items.contains { $0.id == id } }) ?? true { selectedModel = items.first?.id }
         let core = self.core
-        for index in items.indices where items[index].state == .checking {
+        for index in stale {
             let file = items[index].file
             let cases = using(file)
             let item = await Task.detached { () -> ModelItem in
@@ -521,7 +537,7 @@ public final class AppModel {
             selectedModel = relative
             var assigned: [String] = []
             for summary in cases where summary.geometry?.file == "" {
-                if await applyCaseGeometry(summary.id, CaseGeometryChange(file: relative)) {
+                if await applyCaseGeometry(summary.id, CaseGeometryChange(file: relative), in: project.url) {
                     assigned.append(summary.entry.name)
                 }
             }
@@ -537,14 +553,27 @@ public final class AppModel {
 
     /// Changes a case's geometry section, judged by the core first (section 5, rule 7).
     public func changeCaseGeometry(_ caseID: String, _ change: CaseGeometryChange) async {
-        await applyCaseGeometry(caseID, change)
+        guard let url = project?.url else { return }
+        await applyCaseGeometry(caseID, change, in: url)
         await refreshProjectContent()
     }
 
+    /// Case edits run one after another, so an edit never starts from a file another edit is replacing; an edit meant
+    /// for a project that is no longer open does nothing (review, session 13).
     @discardableResult
-    private func applyCaseGeometry(_ caseID: String, _ change: CaseGeometryChange) async -> Bool {
-        guard let project, let entry = project.manifest.cases.first(where: { $0.id == caseID }) else { return false }
-        let title = "\(entry.name) was not changed"
+    private func applyCaseGeometry(_ caseID: String, _ change: CaseGeometryChange, in projectURL: URL) async -> Bool {
+        let previous = caseEdits
+        let edit = Task { @MainActor () -> Bool in
+            await previous?.value
+            return await self.applyCaseGeometryNow(caseID, change, in: projectURL)
+        }
+        caseEdits = Task { _ = await edit.value }
+        return await edit.value
+    }
+
+    private func applyCaseGeometryNow(_ caseID: String, _ change: CaseGeometryChange, in projectURL: URL) async -> Bool {
+        guard let project, project.url == projectURL,
+              let entry = project.manifest.cases.first(where: { $0.id == caseID }) else { return false }
         let core = self.core
         do {
             let edited = try change.apply(to: try Data(contentsOf: project.caseFile(caseID)))
@@ -553,18 +582,16 @@ public final class AppModel {
             if !validation.geometryErrors.isEmpty {
                 throw CaseEditError(detail: validation.geometryErrors.joined(separator: " "))
             }
-            guard self.project?.url == project.url else { return false }
-            var written = false
-            mutateProject(title) { store, project in
-                try store.writeCase(caseID, json: edited, in: &project)
-                written = true
-            }
-            if written { log.log(.info, "cases", "\(entry.name) (\(caseID)): geometry changed: \(change)") }
-            return written
+            guard self.project?.url == projectURL else { return false }
+            try projectStore.writeCaseFile(caseID, json: edited, in: project)
         } catch {
-            show(title, error)
+            show("\(entry.name) was not changed", error)
             return false
         }
+        log.log(.info, "cases", "\(entry.name) (\(caseID)): geometry changed: \(change)")
+        // case.json is written; a failed manifest write offers Save Again (app-shell.md section 4, rule 4).
+        mutateProject("The project was not saved") { store, project in try store.touchCase(caseID, in: &project) }
+        return true
     }
 
     nonisolated static func describe(_ error: Error) -> String {

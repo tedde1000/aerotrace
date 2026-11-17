@@ -108,7 +108,6 @@ private struct ModelCheckSections: View {
                 HStack { ProgressView().controlSize(.small); Text("Checking…") }
             case .failed(let why):
                 Label(why, systemImage: "xmark.octagon").foregroundStyle(.red)
-                LabeledContent("Meshable", value: "No")
             case .checked(let c):
                 Label(c.meshable ? "Meshable" : "Not meshable",
                       systemImage: c.meshable ? "checkmark.circle.fill" : "xmark.octagon.fill")
@@ -116,7 +115,9 @@ private struct ModelCheckSections: View {
                     .foregroundStyle(c.meshable ? Color.green : Color.red)
                     .help("The core's verdict on whether a volume mesh may be attempted: the surface is watertight and consistently oriented.")
                 LabeledContent("Format", value: c.format.uppercased())
-                LabeledContent("Units", value: "Not stated by the file: lengths are in file units")
+                LabeledContent("Units", value: ["stl", "obj", "ply"].contains(c.format.lowercased())
+                               ? "Not stated by the file: lengths are in file units"
+                               : "Lengths are in file units; the core applies no unit")
                 LabeledContent("Size (file units)", value: Fmt.vector(c.size))
                 LabeledContent("Bounds (file units)", value: "\(Fmt.vector(c.boundsMin))  to  \(Fmt.vector(c.boundsMax))")
                 LabeledContent("Triangles", value: c.triangles.formatted())
@@ -176,9 +177,10 @@ private struct CaseGeometryRows: View {
                         Text("Custom (\(Fmt.number(g.unitScale)) m per file unit)").tag(LengthUnit?.none)
                     }
                 }
-                TextField("Scale", value: Binding(get: { g.scale },
-                                                  set: { if $0 != g.scale { change(CaseGeometryChange(scale: $0)) } }),
-                          format: .number)
+                TextField("Scale", value: Binding(get: { g.scale }, set: { value in
+                    // Written only when really changed: a field that rounds for display must not rewrite the case.
+                    if abs(value - g.scale) > 1e-12 * max(1, abs(g.scale)) { change(CaseGeometryChange(scale: value)) }
+                }), format: .number.precision(.significantDigits(1...15)))
                     .help("Model scale, applied after the units: 1 = the size the units give.")
                 axisPicker("Forward (towards the nose)", current: g.forwardAxis, other: g.upAxis) {
                     CaseGeometryChange(forward: $0)

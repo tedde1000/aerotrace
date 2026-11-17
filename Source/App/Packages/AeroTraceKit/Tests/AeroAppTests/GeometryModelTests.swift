@@ -110,3 +110,32 @@ private func storedGeometry(_ model: AppModel, _ caseID: String) throws -> [Stri
     guard case .checked(let open) = model.models[0].state else { Issue.record("not checked"); return }
     #expect(!open.meshable)
 }
+
+@MainActor @Test func overlappingEditsOfOneCaseAreBothKept() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let model = try await openProject(box)
+    let id = model.cases[0].id
+    async let first: Void = model.changeCaseGeometry(id, CaseGeometryChange(unitScale: 0.001))
+    async let second: Void = model.changeCaseGeometry(id, CaseGeometryChange(scale: 3))
+    _ = await (first, second)
+    let stored = try storedGeometry(model, id)
+    #expect(stored["unitScale"] == .number(0.001) && stored["scale"] == .number(3))
+}
+
+@MainActor @Test func aCaseWrittenWithAFailedManifestOffersSaveAgain() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let clock = CallCounter()  // a second per call, so the manifest's `modified` really changes
+    let model = AppModel(core: FakeCore(), registry: .standard(environment: [:]), backend: MemoryBackend(),
+                         projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }, now: {
+                             clock.add("now")
+                             return Date(timeIntervalSince1970: 1_800_000_000 + Double(clock.count("now")))
+                         }), appVersion: "test")
+    #expect(await model.newProject(named: "Geo", in: try box.folder("projects")))
+    let id = model.cases[0].id
+    let root = try #require(model.project).url
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
+    await model.changeCaseGeometry(id, CaseGeometryChange(scale: 2))
+    #expect(try storedGeometry(model, id)["scale"] == .number(2))
+    #expect(model.alert?.title == "The project was not saved" && model.saveFailure != nil)
+}

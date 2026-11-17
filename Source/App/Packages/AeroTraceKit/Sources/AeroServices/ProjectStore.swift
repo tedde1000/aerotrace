@@ -193,13 +193,17 @@ public struct ProjectStore: Sendable {
         try save(&project)
     }
 
-    /// Replaces a case's `case.json` atomically, then records the change in the manifest (`modified`) and saves it
-    /// (app-geometry.md, section 5, rule 7). A failed `case.json` write changes nothing.
-    public func writeCase(_ id: String, json: Data, in project: inout Project) throws {
+    /// Replaces a case's `case.json` atomically (app-geometry.md, section 5, rule 7). The manifest is not touched.
+    public func writeCaseFile(_ id: String, json: Data, in project: Project) throws {
+        guard project.manifest.cases.contains(where: { $0.id == id }) else { throw ProjectError.unknownCase(id) }
+        try json.write(to: project.caseFile(id), options: .atomic)
+    }
+
+    /// Records that a case changed: its `modified` in the manifest, then the manifest written.
+    public func touchCase(_ id: String, in project: inout Project) throws {
         guard let index = project.manifest.cases.firstIndex(where: { $0.id == id }) else {
             throw ProjectError.unknownCase(id)
         }
-        try json.write(to: project.caseFile(id), options: .atomic)
         project.manifest.cases[index].modified = AeroJSON.stored(now())
         try save(&project)
     }
