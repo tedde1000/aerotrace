@@ -125,8 +125,13 @@ TEST_CASE("[A] surface render mesh: one vertex per node, unit normals, every sur
                                         mesh.normals[v * 3 + 2] * mesh.normals[v * 3 + 2]);
         REQUIRE(length == doctest::Approx(1.0).epsilon(1e-5));
     }
-    REQUIRE(mesh.fields.size() == data.fields.size());
-    for (std::size_t i = 0; i < mesh.fields.size(); ++i) CHECK(mesh.fields[i].name == data.fields[i].id);
+    std::vector<std::string> surfaceIds;
+    for (const FieldInfo& info : data.fields) {
+        if (info.onSurface) surfaceIds.push_back(info.id);
+    }
+    REQUIRE(mesh.fields.size() == surfaceIds.size());
+    for (std::size_t i = 0; i < mesh.fields.size(); ++i) CHECK(mesh.fields[i].name == surfaceIds[i]);
+    CHECK(mesh.find_field("qCriterion") == nullptr);
     const RenderField* cp = mesh.find_field("pressureCoefficient");
     REQUIRE(cp != nullptr);
     CHECK(cp->values[10] == doctest::Approx(data.surface->GetPointData()->GetArray("pressureCoefficient")->GetComponent(10, 0)));
@@ -145,7 +150,9 @@ TEST_CASE("[A] info: the documented layout with files, physics, free stream, wal
     CHECK(info["cells"] == 4267);
     CHECK(info["bounds"]["min"][0].get<double>() == doctest::Approx(-10.0));
     CHECK(info["bounds"]["max"][1].get<double>() == doctest::Approx(12.0));
-    REQUIRE(info["fields"].size() == 8);
+    REQUIRE(info["fields"].size() == 13);
+    CHECK(info["fields"][12]["id"] == "qCriterion");
+    CHECK(info["fields"][12]["onSurface"] == false);
     const json& pressure = info["fields"][0];
     std::vector<std::string> fieldKeys;
     for (const auto& item : pressure.items()) fieldKeys.push_back(item.key());

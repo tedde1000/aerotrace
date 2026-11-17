@@ -70,10 +70,11 @@ TEST_CASE("[A] tiny: SI fields in the documented order replace SU2's arrays") {
     const ResultsData data = open_results(tiny_run("fields-order"));
     CHECK(field_ids(data) == std::vector<std::string>{"pressure", "pressureCoefficient", "totalPressureCoefficient",
                                                       "velocityMagnitude", "velocityX", "velocityY", "velocityZ",
-                                                      "density"});
+                                                      "density", "vorticityMagnitude", "vorticityX", "vorticityY",
+                                                      "vorticityZ", "qCriterion"});
     for (const FieldInfo& info : data.fields) {
         CHECK_MESSAGE(info.onVolume, info.id);
-        CHECK_MESSAGE(info.onSurface, info.id);
+        CHECK_MESSAGE(info.onSurface == (info.group != "vorticity"), info.id);
         CHECK(info.hasRange);
         CHECK(info.volumeNonFinite == 0);
     }
@@ -187,6 +188,7 @@ TEST_CASE("[A] generated: every converted array with density 2 kg/m^3 and speed 
     CHECK(field_ids(data) ==
           std::vector<std::string>{"pressure", "pressureCoefficient", "totalPressureCoefficient", "velocityMagnitude",
                                    "velocityX", "velocityY", "velocityZ", "density", "temperature",
+                                   "vorticityMagnitude", "vorticityX", "vorticityY", "vorticityZ", "qCriterion",
                                    "skinFrictionMagnitude", "skinFrictionX", "skinFrictionY", "skinFrictionZ",
                                    "wallShearStress", "yPlus", "heatFlux", "laminarViscosity", "eddyViscosity",
                                    "nuTilde", "turbulentKineticEnergy", "specificDissipationRate"});
@@ -278,8 +280,11 @@ TEST_CASE("[A] generated: arrays unknown to AeroCore become su2:* fields, unchan
     CHECK(magnitude.source == "derived");
     CHECK(value_at(data.volume, "su2:Vorticity:magnitude", 5) == doctest::Approx(3.0));
     CHECK(contains(field(data, "su2:Vorticity:x").definition, "Multiply by V_inf / 1 m = 3 1/s for SI"));
-    // The su2:* fields follow the known ones.
+    // The su2:* fields follow the known ones; SU2's Vorticity stays beside the core's own.
     CHECK(data.fields.back().id == "su2:Vorticity:magnitude");
+    CHECK(field(data, "vorticityZ").source == "derived");
+    CHECK(value_at(data.volume, "vorticityZ", 5) == doctest::Approx(0.0)); // uniform velocity
+    CHECK(value_at(data.volume, "su2:Vorticity:z", 5) == doctest::Approx(2.0));
 }
 
 TEST_CASE("[A] generated: a value that is not a number is kept as NaN, counted and reported") {
@@ -308,6 +313,41 @@ TEST_CASE("[A] a known SU2 array with the wrong number of components is a format
     const auto error = error_of([&] { open_results(dir); });
     CHECK(error.first == AERO_ERR_FORMAT);
     CHECK(contains(error.second, "Velocity array has 2 components; AeroCore expects 3."));
+}
+
+TEST_CASE("[B] the core's vorticity and Q-criterion on analytic velocity fields") {
+    // File Velocity times V_inf = 3 m/s: (-y, x, 0) is a solid-body rotation, (x, -y, 0) pure strain.
+    struct Expected {
+        const char* name;
+        void (*velocity)(const double*, double*);
+        double vorticityZ;
+        double q;
+    };
+    const Expected cases[] = {
+        {"rotation", [](const double* p, double* v) { v[0] = -p[1]; v[1] = p[0]; v[2] = 0.0; }, 6.0, 9.0},
+        {"strain", [](const double* p, double* v) { v[0] = p[0]; v[1] = -p[1]; v[2] = 0.0; }, 0.0, -9.0},
+    };
+    for (const Expected& expected : cases) {
+        CAPTURE(expected.name);
+        const std::string dir = fresh_dir(std::string("fields-vorticity-") + expected.name);
+        auto volume = tet_box(4, {0.0, 0.0, 0.0}, {1.0, 1.0, 1.0});
+        set_su2_arrays(volume, [](const double*) { return 0.0; }, expected.velocity);
+        write_grid(volume, join_path(dir, "flow.vtu"));
+        write_snapshot(dir, generated_case());
+        const ResultsData data = open_results(dir);
+        const FieldInfo& q = field(data, "qCriterion");
+        CHECK(q.unit == "1/s^2");
+        CHECK(q.group == "vorticity");
+        CHECK(!q.onSurface);
+        CHECK(contains(q.definition, "Q = 0.5 (||Omega||^2 - ||S||^2)"));
+        for (vtkIdType node = 0; node < data.volume->GetNumberOfPoints(); ++node) {
+            REQUIRE(value_at(data.volume, "vorticityX", node) == doctest::Approx(0.0).epsilon(1e-5));
+            REQUIRE(std::fabs(value_at(data.volume, "vorticityY", node)) < 1e-5);
+            REQUIRE(std::fabs(value_at(data.volume, "vorticityZ", node) - expected.vorticityZ) < 1e-5);
+            REQUIRE(std::fabs(value_at(data.volume, "vorticityMagnitude", node) - std::fabs(expected.vorticityZ)) < 1e-5);
+            REQUIRE(std::fabs(value_at(data.volume, "qCriterion", node) - expected.q) < 1e-5);
+        }
+    }
 }
 
 TEST_CASE("[A] format_significant rounds without locale or float noise") {

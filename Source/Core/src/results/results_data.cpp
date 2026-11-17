@@ -12,56 +12,20 @@
 #include <vtkExecutive.h>
 #include <vtkNew.h>
 #include <vtkPointData.h>
+#include <vtkStaticCellLocator.h>
+#include <vtkStaticPointLocator.h>
 #include <vtkXMLUnstructuredGridReader.h>
 
 #include "common/error.hpp"
 #include "common/files.hpp"
 #include "common/text.hpp"
+#include "results/vtk_messages.hpp"
 
 namespace aero {
 namespace {
 
-/// Collects VTK's errors and warnings instead of letting them reach stderr. Watching
-/// the reader alone is not enough: the pipeline executive and the XML parser report
-/// their own errors.
-class VtkMessageLog : public vtkCommand {
-public:
-    static VtkMessageLog* New() { return new VtkMessageLog; }
-
-    void Execute(vtkObject*, unsigned long event, void* callData) override {
-        if (callData == nullptr) return;
-        std::string text = static_cast<const char*>(callData);
-        const std::size_t start = text.find("): ");
-        if (start != std::string::npos) text.erase(0, start + 3);
-        text = std::string(trim(text));
-        if (text.empty()) return;
-        // The same observer may be registered twice on one object (directly and through
-        // the reader's own observer hook); keep each message once.
-        std::vector<std::string>& list = event == vtkCommand::ErrorEvent ? errors : warnings;
-        if (std::find(list.begin(), list.end(), text) == list.end()) list.push_back(text);
-    }
-
-    void watch(vtkObject* object) {
-        object->AddObserver(vtkCommand::ErrorEvent, this);
-        object->AddObserver(vtkCommand::WarningEvent, this);
-    }
-
-    std::vector<std::string> errors;
-    std::vector<std::string> warnings;
-};
-
-/// The errors for a message. The executive's "Algorithm ... returned failure for request:"
-/// notice repeats a failure the reader or parser has already described, and it carries a
-/// dump of the pipeline request: it is kept only when nothing else was reported.
-std::string describe_errors(const std::vector<std::string>& errors) {
-    std::string result;
-    for (const std::string& text : errors) {
-        if (text.find("returned failure for request") != std::string::npos) continue;
-        if (!result.empty()) result += " ";
-        result += text;
-    }
-    return result.empty() ? std::string("VTK's pipeline reported a failure without details.") : result;
-}
+using results_detail::describe_errors;
+using results_detail::VtkMessageLog;
 
 /// Plural name of a VTK cell type for messages; empty for types not named here.
 std::string cell_type_name(int type) {
@@ -231,6 +195,15 @@ ResultsData open_results(const std::string& runDir) {
         check_point_arrays(*data.surface, results_files::kSurface);
     }
     data.fields = build_fields(data.volume.Get(), data.surface.Get(), data.snapshot, data.flow, data.issues);
+    if (data.volume) {
+        // One cell locator and one point locator, shared by probes (and the streamline seed check).
+        data.cellLocator = vtkSmartPointer<vtkStaticCellLocator>::New();
+        data.cellLocator->SetDataSet(data.volume);
+        data.cellLocator->BuildLocator();
+        data.pointLocator = vtkSmartPointer<vtkStaticPointLocator>::New();
+        data.pointLocator->SetDataSet(data.volume);
+        data.pointLocator->BuildLocator();
+    }
     if (data.surface) {
         data.topology = surface_topology(*data.surface);
         if (!data.topology.closed) {

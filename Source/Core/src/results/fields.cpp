@@ -10,12 +10,16 @@
 #include <vector>
 
 #include <vtkDataArray.h>
+#include <vtkDataObject.h>
+#include <vtkDataSet.h>
 #include <vtkFloatArray.h>
+#include <vtkGradientFilter.h>
 #include <vtkNew.h>
 #include <vtkPointData.h>
 
 #include "common/error.hpp"
 #include "common/text.hpp"
+#include "results/vtk_messages.hpp"
 
 namespace aero {
 namespace {
@@ -226,6 +230,63 @@ void check_non_dimensional(vtkUnstructuredGrid* volume, vtkUnstructuredGrid* sur
                           measured + ")."});
 }
 
+/// The core's own vorticity and Q-criterion from the SI velocity, whatever SU2 wrote, so that
+/// every run uses one tested definition. Volume only.
+void add_vorticity_fields(TableBuilder& table, vtkUnstructuredGrid* volume) {
+    if (volume == nullptr || volume->GetPointData()->GetArray(kVelocityArray) == nullptr) return;
+    // Structure plus the velocity only: the filter copies every input array to its output.
+    vtkNew<vtkUnstructuredGrid> input;
+    input->CopyStructure(volume);
+    input->GetPointData()->AddArray(volume->GetPointData()->GetArray(kVelocityArray));
+    vtkNew<results_detail::VtkMessageLog> log;
+    vtkNew<vtkGradientFilter> gradient;
+    log->watch_algorithm(gradient);
+    gradient->SetInputData(input);
+    gradient->SetInputArrayToProcess(0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, kVelocityArray);
+    gradient->SetComputeGradient(false);
+    gradient->SetComputeVorticity(true);
+    gradient->SetComputeQCriterion(true);
+    gradient->SetFasterApproximation(false);
+    // Own names: the default "Vorticity" is SU2's array name.
+    gradient->SetVorticityArrayName("aero:vorticity");
+    gradient->SetQCriterionArrayName("aero:q");
+    gradient->Update();
+    results_detail::check_filter(*log, "Computing the vorticity");
+    vtkPointData* output = vtkDataSet::SafeDownCast(gradient->GetOutput())->GetPointData();
+    vtkDataArray* vorticity = output->GetArray("aero:vorticity");
+    vtkDataArray* q = output->GetArray("aero:q");
+    if (vorticity == nullptr || q == nullptr) fail(AERO_ERR_INTERNAL, "VTK's gradient filter returned no vorticity.");
+    // Keep the arrays alive for the value functions below (they read from `output`).
+    vtkSmartPointer<vtkDataArray> keepVorticity = vorticity;
+    vtkSmartPointer<vtkDataArray> keepQ = q;
+    const std::string method =
+        " Node value = average of the linear gradients of the cells around the node (one-sided at walls); "
+        "indicative on coarse meshes. Computed by AeroCore from the velocity, whatever SU2 wrote.";
+    const auto from = [](vtkSmartPointer<vtkDataArray> array, int component) -> NodeValue {
+        return [array, component](vtkIdType node) { return array->GetComponent(node, component); };
+    };
+    table.add(make_info("vorticityMagnitude", "Vorticity magnitude", "1/s", FieldKind::Magnitude, "vorticity",
+                        "derived", "|curl V|." + method),
+              [keepVorticity](vtkIdType node) {
+                  double sum = 0.0;
+                  for (int c = 0; c < 3; ++c) sum += keepVorticity->GetComponent(node, c) * keepVorticity->GetComponent(node, c);
+                  return std::sqrt(sum);
+              },
+              NodeValue());
+    const char* const ids[] = {"vorticityX", "vorticityY", "vorticityZ"};
+    const char* const axes[] = {"x", "y", "z"};
+    for (int c = 0; c < 3; ++c) {
+        table.add(make_info(ids[c], std::string("Vorticity ") + axes[c], "1/s", FieldKind::VectorComponent, "vorticity",
+                            "derived", std::string("Component ") + axes[c] + " of curl V." + method),
+                  from(keepVorticity, c), NodeValue());
+    }
+    table.add(make_info("qCriterion", "Q-criterion", "1/s^2", FieldKind::Scalar, "vorticity", "derived",
+                        "Q = 0.5 (||Omega||^2 - ||S||^2), Omega and S being the antisymmetric and symmetric parts of "
+                        "the velocity gradient (tensor norms); positive where rotation dominates strain (vortex "
+                        "cores)." + method),
+              from(keepQ, 0), NodeValue());
+}
+
 /// The fields AeroCore converts or derives, in the documented order.
 void add_known_fields(TableBuilder& table, vtkUnstructuredGrid* volume, vtkUnstructuredGrid* surface,
                       const Scales& s) {
@@ -292,6 +353,8 @@ void add_known_fields(TableBuilder& table, vtkUnstructuredGrid* volume, vtkUnstr
                                 kNotYetSeen),
                   values.first, values.second);
     }
+
+    add_vorticity_fields(table, volume);
 
     // surface group: wall quantities from surface_flow.vtu only
     vtkDataArray* friction = raw(surface, "Skin_Friction_Coefficient");
@@ -535,10 +598,10 @@ std::vector<FieldInfo> build_fields(vtkUnstructuredGrid* volume, vtkUnstructured
     check_components(surface, kSurfaceFile);
     check_non_dimensional(volume, surface, issues);
 
+    add_velocity_array(volume, s.speed); // before the table: the core's vorticity is computed from it
     TableBuilder table(volume, surface);
     add_known_fields(table, volume, surface, s);
     add_solver_fields(table, volume, surface, volumeNames, surfaceNames, s);
-    add_velocity_array(volume, s.speed);
     remove_arrays(volume, volumeNames);
     remove_arrays(surface, surfaceNames);
 

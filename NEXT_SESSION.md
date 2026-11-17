@@ -162,7 +162,7 @@ Scripts/build-core.sh
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **STAGE B IN PROGRESS (session 11, second part, same conversation; may be compacted).** Checkpoints, ticked when
-   committed: [ ] item 2 [B] vorticity/Q (`vtkGradientFilter` on a structure copy with only `aero:velocity`, names
+   committed: [x] item 2 [B] vorticity/Q (`vtkGradientFilter` on a structure copy with only `aero:velocity`, names
    `aero:vorticity`/`aero:q`; locators built at open) [ ] items 5 + 7 slice, isosurface [ ] item 8 probe [ ] item 6
    streamlines [ ] item 12 timings (opt-in `doctest::skip` test, run once with `--no-skip`) [ ] docs. Stage A tests
    that must change with vorticity: tiny id list (8 -> 13), generated 21-id list, the onVolume&&onSurface loop, info

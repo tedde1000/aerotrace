@@ -4,6 +4,8 @@
 #include <vector>
 
 #include <vtkSmartPointer.h>
+#include <vtkStaticCellLocator.h>
+#include <vtkStaticPointLocator.h>
 #include <vtkUnstructuredGrid.h>
 
 #include "model/case.hpp"
@@ -33,6 +35,8 @@ struct ResultsData {
     vtkSmartPointer<vtkUnstructuredGrid> surface; ///< null when surface_flow.vtu is absent
     std::vector<FieldInfo> fields;                ///< computed once, at open
     SurfaceTopology topology;                     ///< of the wall; empty without one
+    vtkSmartPointer<vtkStaticCellLocator> cellLocator;   ///< of the volume, built at open
+    vtkSmartPointer<vtkStaticPointLocator> pointLocator; ///< of the volume, built at open
     std::vector<Issue> issues;
     double openSeconds = 0.0;
 };
