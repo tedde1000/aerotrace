@@ -7,6 +7,55 @@
 #include "internal.hpp"
 
 namespace aerotrace {
+
+// ------------------------------------------------------------------ shared with pipelines.cpp
+
+std::string tools_text(const Args& args, const Context& context) {
+    if (args.has("tools")) return read_text(args.value("tools"));
+    if (!context.env.tools.empty()) return context.env.tools;
+    usage_error("this command needs the engines: give --tools FILE or set AEROTRACE_TOOLS (tools_json in aerocore.h)");
+}
+
+json normalized_case(const std::string& caseText) {
+    return core_json("aero_case_normalize_json",
+                     [&](char** out) { return aero_case_normalize_json(caseText.c_str(), out); });
+}
+
+std::string copy_reference(const std::string& caseText, const json& domain, std::ostream& err) {
+    json value = json::parse(caseText);
+    json& reference = value["reference"];
+    for (const char* key : {"length", "area", "momentOrigin"}) reference[key] = domain.at("reference").at(key);
+    err << "aerotrace: reference values copied from the geometry: length " << reference["length"].dump()
+        << " m, area " << reference["area"].dump() << " m^2, moment origin " << reference["momentOrigin"].dump()
+        << " m\n";
+    return value.dump();
+}
+
+/// In "auto" reference mode aerocore.h asks hosts to copy aero_domain_json's reference values into
+/// the case first; without the geometry that is impossible, so it is a usage error
+/// (NEXT_SESSION.md item 11 is about the core checking it).
+std::string solver_case_text(const Args& args, Context& context) {
+    const std::string text = read_text(args.value("case"));
+    const std::string mode = normalized_case(text).at("reference").at("mode").get<std::string>();
+    if (mode != "auto") {
+        if (args.has("geometry")) {
+            context.err << "aerotrace: note: the case's reference mode is \"" << mode
+                        << "\", so --geometry is not used.\n";
+        }
+        return text;
+    }
+    if (!args.has("geometry")) {
+        usage_error("the case's reference mode is \"auto\": give --geometry FILE (the geometry the mesh was made "
+                    "from) so that its derived reference values are copied into the case, as aerocore.h asks hosts "
+                    "to do before aero_solver_prepare");
+    }
+    const GeometryHandle geometry = load_geometry(args.value("geometry"), "");
+    const json domain = core_json("aero_domain_json", [&](char** out) {
+        return aero_domain_json(geometry.get(), text.c_str(), out);
+    });
+    return copy_reference(text, domain, context.err);
+}
+
 namespace {
 
 using Handler = int (*)(const Args&, Context&);
@@ -35,12 +84,6 @@ std::string weld_options(const Args& args) {
     return options.dump();
 }
 
-std::string tools_text(const Args& args, const Context& context) {
-    if (args.has("tools")) return read_text(args.value("tools"));
-    if (!context.env.tools.empty()) return context.env.tools;
-    usage_error("this command needs the engines: give --tools FILE or set AEROTRACE_TOOLS (tools_json in aerocore.h)");
-}
-
 std::array<double, 3> vec3(const Args& args, const std::string& option) {
     const std::vector<std::string>& v = args.values(option);
     const std::string what = "--" + option;
@@ -50,39 +93,6 @@ std::array<double, 3> vec3(const Args& args, const std::string& option) {
 /// The case of a finished or prepared run: --case, else the run's own snapshot.
 std::string run_case_text(const Args& args, const std::string& runDir) {
     return read_text(args.has("case") ? args.value("case") : join_path(runDir, "case.snapshot.json"));
-}
-
-/// The case for aero_solver_prepare. In "auto" reference mode aerocore.h asks hosts to copy
-/// aero_domain_json's reference values into the case first; without the geometry that is
-/// impossible, so it is a usage error (NEXT_SESSION.md item 11 is about the core checking it).
-std::string solver_case_text(const Args& args, Context& context) {
-    const std::string text = read_text(args.value("case"));
-    const json normalized = core_json("aero_case_normalize_json",
-                                      [&](char** out) { return aero_case_normalize_json(text.c_str(), out); });
-    const std::string mode = normalized.at("reference").at("mode").get<std::string>();
-    if (mode != "auto") {
-        if (args.has("geometry")) {
-            context.err << "aerotrace: note: the case's reference mode is \"" << mode
-                        << "\", so --geometry is not used.\n";
-        }
-        return text;
-    }
-    if (!args.has("geometry")) {
-        usage_error("the case's reference mode is \"auto\": give --geometry FILE (the geometry the mesh was made "
-                    "from) so that its derived reference values are copied into the case, as aerocore.h asks hosts "
-                    "to do before aero_solver_prepare");
-    }
-    const GeometryHandle geometry = load_geometry(args.value("geometry"), "");
-    const json domain = core_json("aero_domain_json", [&](char** out) {
-        return aero_domain_json(geometry.get(), text.c_str(), out);
-    });
-    json value = json::parse(text);
-    json& reference = value["reference"];
-    for (const char* key : {"length", "area", "momentOrigin"}) reference[key] = domain.at("reference").at(key);
-    context.err << "aerotrace: reference values copied from the geometry: length " << reference["length"].dump()
-                << " m, area " << reference["area"].dump() << " m^2, moment origin "
-                << reference["momentOrigin"].dump() << " m\n";
-    return value.dump();
 }
 
 int print_mesh(const Args& args, Context& context, const MeshHandle& mesh) {
@@ -111,8 +121,9 @@ int cmd_help(const Args&, Context& context) {
         out << "  " << std::left << std::setw(66) << line << ' ' << command.help << '\n';
     }
     out << "\nExit codes: 0 success, 1 a core call or file operation failed, 2 usage error, 3 unusable (a check\n"
-           "said no or an engine failed), 4 the solver did not converge. Engines (--tools FILE or the\n"
-           "environment variable AEROTRACE_TOOLS) use the tools_json layout of aerocore.h.\n";
+           "said no or an engine failed), 4 the solver did not converge, 130 stopped (Ctrl-C). Engines\n"
+           "(--tools FILE or the environment variable AEROTRACE_TOOLS) use the tools_json layout of\n"
+           "aerocore.h.\n";
     return kExitOk;
 }
 
@@ -371,11 +382,21 @@ const std::vector<Command>& commands() {
          "write the mesher's inputs; print the Gmsh job",
          cmd_mesh_prepare},
         {{"mesh", "report"}, {"DIR"}, {}, "the mesh report (exit 3 when unusable)", cmd_mesh_report},
+        {{"mesh", "run"},
+         {"FILE"},
+         {kCase, {"dir", 1, true, "DIR"}, kTools},
+         "mesh with Gmsh, then the mesh report (exit 3 when it fails)",
+         cmd_mesh_run},
         {{"solve", "prepare"},
          {},
          {kCase, {"mesh", 1, true, "MESH"}, {"dir", 1, true, "RUN"}, kTools, {"geometry", 1, false, "FILE"}},
          "write SU2's inputs; print the SU2 job",
          cmd_solve_prepare},
+        {{"solve", "run"},
+         {},
+         {kCase, {"mesh", 1, true, "MESH"}, {"dir", 1, true, "RUN"}, kTools, {"geometry", 1, false, "FILE"}},
+         "run SU2: status, forces, labels (exit 3 failed, 4 not converged)",
+         cmd_solve_run},
         {{"solve", "history"}, {"RUN"}, {{"from", 1, false, "ROW"}}, "convergence history", cmd_solve_history},
         {{"solve", "status"}, {"RUN"}, {kCaseOptional}, "the core's verdict on the run", cmd_solve_status},
         {{"solve", "forces"}, {"RUN"}, {kCaseOptional}, "SU2's forces and coefficients", cmd_solve_forces},
@@ -398,6 +419,11 @@ const std::vector<Command>& commands() {
          {{"options", 1, false, "FILE"}, kOut},
          "streamlines (summary)",
          cmd_results_streamlines},
+        {{"run"},
+         {"FILE"},
+         {kCase, {"dir", 1, true, "WORK"}, kTools},
+         "validate, domain, mesh, solve, cross-check (exit 3, 4)",
+         cmd_run},
     };
     return table;
 }

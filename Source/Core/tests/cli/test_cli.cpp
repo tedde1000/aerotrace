@@ -321,3 +321,65 @@ TEST_CASE("[A] cli: results of su2-tiny print the core's JSON") {
     CHECK(nothing.code == 1);
     CHECK_MESSAGE(contains(nothing.err, "aerotrace: aero_results_open: IO: "), nothing.err);
 }
+
+TEST_CASE("[B] cli: an engine that fails gives exit 3 and the document") {
+    const std::string dir = results_test::fresh_dir("cli-failing-engines");
+    const std::string box = box_stl(dir + "/box.stl", 2.0, 3.0, 1.0);
+    const std::string casePath = write_file(dir + "/case.json", default_case_text());
+    const aerotrace::Environment env{R"({"gmsh":"/usr/bin/false","su2":"/usr/bin/false","threads":1})"};
+
+    const Outcome help = cli({"help"});
+    CHECK(contains(help.out, "mesh run FILE --case CASE --dir DIR [--tools TOOLS]"));
+    CHECK(contains(help.out, "solve run --case CASE --mesh MESH --dir RUN [--tools TOOLS] [--geometry FILE]"));
+    CHECK(contains(help.out, "run FILE --case CASE --dir WORK [--tools TOOLS]"));
+    CHECK(contains(help.out, "130 stopped"));
+
+    const Outcome mesh = cli({"mesh", "run", box, "--case", casePath, "--dir", dir + "/mesh"}, env);
+    CHECK_MESSAGE(mesh.code == 3, mesh.err);
+    const json meshValue = mesh.value();
+    CHECK(meshValue["job"]["tool"] == "gmsh");
+    CHECK(meshValue["exit"] == 1);
+    CHECK(meshValue["signal"].is_null());
+    CHECK(meshValue["report"].is_null());
+    CHECK(meshValue["events"]["errors"].empty());
+    CHECK_MESSAGE(contains(mesh.err, "gmsh exited with code 1"), mesh.err);
+    CHECK(fs::exists(dir + "/mesh/gmsh.log"));
+
+    json manual = json::parse(default_case_text());
+    manual["reference"]["mode"] = "manual";
+    const std::string manualPath = write_file(dir + "/manual.json", manual.dump());
+    const Outcome solve = cli({"solve", "run", "--case", manualPath, "--mesh", results_test::data_path("su2-tiny/tiny.su2"),
+                               "--dir", dir + "/run"},
+                              env);
+    CHECK_MESSAGE(solve.code == 3, solve.err);
+    const json solveValue = solve.value();
+    CHECK(solveValue["job"]["tool"] == "su2");
+    CHECK(solveValue["exit"] == 1);
+    CHECK(solveValue["forces"].is_null());
+    CHECK(solveValue["labels"]["meshPreset"] == "draft");
+    CHECK(solveValue["labels"]["physics"] == "inviscid");
+    CHECK(solveValue["labels"]["indicative"] == true);
+    CHECK(solveValue["labels"]["dragReliable"] == false);
+    CHECK_MESSAGE(contains(solve.err, "su2 exited with code 1"), solve.err);
+
+    // run stops at the failed mesh step and prints what it has, the copied reference included.
+    const Outcome run = cli({"run", box, "--case", casePath, "--dir", dir + "/work"}, env);
+    CHECK_MESSAGE(run.code == 3, run.err);
+    const json runValue = run.value();
+    CHECK(runValue["stoppedAt"] == "mesh");
+    CHECK(runValue["geometry"]["meshable"] == true);
+    CHECK(runValue["domain"]["reference"]["area"].get<double>() == doctest::Approx(6.0));
+    CHECK(runValue["case"]["reference"]["area"].get<double>() == doctest::Approx(6.0));
+    CHECK(runValue["mesh"]["exit"] == 1);
+    CHECK(runValue["solver"].is_null());
+    CHECK(runValue["crossCheck"].is_null());
+    CHECK(runValue["labels"]["convergence"].is_null());
+
+    // An open box is not meshable: run stops before any engine.
+    const std::string open = box_stl(dir + "/open.stl", 2.0, 3.0, 1.0, true);
+    const Outcome refused = cli({"run", open, "--case", casePath, "--dir", dir + "/work2"}, env);
+    CHECK(refused.code == 3);
+    CHECK(refused.value()["stoppedAt"] == "geometry");
+    CHECK(refused.value()["mesh"].is_null());
+    CHECK(!fs::exists(dir + "/work2/mesh"));
+}

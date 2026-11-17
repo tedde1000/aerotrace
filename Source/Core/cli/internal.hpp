@@ -144,4 +144,21 @@ Job job_from_json(const json& spec);
 /// reason also appended to the log.
 JobResult run_job(const Job& job, const std::function<void()>& onTick);
 
+// ------------------------------------------------------------- shared by the commands
+
+/// --tools FILE, else AEROTRACE_TOOLS, else a usage error.
+std::string tools_text(const Args& args, const Context& context);
+/// aero_case_normalize_json of a case text.
+json normalized_case(const std::string& caseText);
+/// The case text with aero_domain_json's reference length, area and moment origin copied in (the
+/// host's step for "auto" mode, aerocore.h), noted on stderr.
+std::string copy_reference(const std::string& caseText, const json& domain, std::ostream& err);
+/// The case for aero_solver_prepare: --case, with the reference copied from --geometry in "auto" mode.
+std::string solver_case_text(const Args& args, Context& context);
+
+/// The stage B pipelines (pipelines.cpp, specification item 8).
+int cmd_mesh_run(const Args& args, Context& context);
+int cmd_solve_run(const Args& args, Context& context);
+int cmd_run(const Args& args, Context& context);
+
 } // namespace aerotrace

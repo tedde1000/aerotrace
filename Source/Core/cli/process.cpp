@@ -159,7 +159,7 @@ Job job_from_json(const json& spec) {
     };
     Job job;
     job.executable = text("executable");
-    job.workingDirectory = text("workingDirectory");
+    job.workingDirectory = absolute_path(text("workingDirectory")); // the core keeps a relative one
     const std::string logName = text("log");
     job.log = logName.front() == '/' ? logName : join_path(job.workingDirectory, logName);
     if (spec.contains("arguments")) {
