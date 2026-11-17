@@ -180,7 +180,11 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,
    Finder, Dock). Until 17:52 Finder and Spotlight knew only the T7 build, which cannot start; since then only the
    staged copy. At about 18:25 the user ran `Scripts/run-app.sh`: the staged app started (no error output, no crash
-   report, the process kept running). What the window showed is not yet reported.
+   report, the process kept running) and showed the T7 workspace "not accessible", as expected. The user then chose
+   `/Users/theodor` as workspace: also refused. Checked from the shell with the staged app's `--self-test`: the unsigned
+   app cannot remove files it created in the home folder or in a subfolder of it either (EPERM), only in its temp
+   folder (`getconf DARWIN_USER_TEMP_DIR`). So D-012 is not T7-specific: until the app is signed it can only work in
+   that temp folder (the user was given `<temp>/aerotrace-workspace`). D-021's "internal disk" wording is too wide.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
