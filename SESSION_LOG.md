@@ -365,3 +365,24 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - CLI stage B (`NEXT_SESSION.md` section 7); items 11-14 of section 4 wait for the user.
 
+
+## Session 11, fourth part — 2026-11-17, 09:10 to 09:25 CET (after a compaction; no workflow, as asked earlier)
+
+### Work completed
+- CLI stage B item 7 (`83d97ef`): `cli/process.cpp`, `run_job`: fork/exec with the engine in its own process group,
+  stdout and stderr into the job's log, 200 ms polling, SIGINT/SIGTERM forwarded as SIGTERM (SIGKILL after a second
+  signal or 10 s), a failed start reported through a close-on-exec pipe as exit 3. `tests/cli/test_process.cpp`:
+  4 cases with `/bin/sh` scripts (exit code, signal, log, working directory, environment, missing executable or
+  directory, stop forwarding to the whole group), 24 assertions. Full build 11/11 suites.
+
+### Important discoveries
+- A test binary run by hand uses `Build/core/Release/test-tmp` on the T7 and fails with EPERM (D-012); set
+  `AERO_TEST_TMP_DIR` to a directory on the internal disk, as `Scripts/build-core.sh` does.
+
+### Cost
+- 5-hour window 82 % to 88 %; weekly 31 % to 32 %. Stopped below 15 % left, as agreed. No advisor call this part
+  (the reviewed specification was followed); `cli/process.cpp` is unreviewed.
+
+### Remaining work
+- CLI stage B item 8 (`mesh run`, `solve run`, `run`) and the end-to-end test (`NEXT_SESSION.md` section 7, item 2);
+  items 11-14 of section 4 wait for the user.

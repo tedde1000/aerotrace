@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 09:04 CET (session 11, third part: CLI stage A)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 09:25 CET (session 11, fourth part: CLI stage B item 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -19,6 +19,8 @@ Development runs on Claude Pro. Measured:
   2026-11-17), and resuming a long conversation after a limit reset is costly. **Keep sessions short and start
   fresh ones**; the documents in this repository carry the context.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
+- CLI (session 11): stage A about 61 % to 78 % of a 5-hour window; stage B item 7 82 % to 88 % (after a
+  compaction); weekly 28 % to 32 %.
 - `results` stage A (session 11, implemented directly, advisor before coding, no workflow): about **20 %** of a
   5-hour window (7 % to 27 %, including start-of-session reading); one read-only Sonnet review plus fixes another
   10 % (to 37 %); weekly 21 % to 25 %. The estimate was a full window. The conversation reached about 420k tokens
@@ -61,10 +63,15 @@ Rules that follow:
   (git-ignored).
 - Complete written specifications for the built modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. The CLI has stage A (every command that starts no engine).
+No Swift code exists. The CLI has stage A (every command that starts no engine) and stage B item 7 (the job
+runner `run_job`); item 8 (`mesh run`, `solve run`, `run`) is next.
 
 ## 2. Most recently done
 
+Session 11, fourth part (after a compaction; 82 % to 88 % of the 5-hour window): CLI stage B item 7, the job runner
+`cli/process.cpp` (`83d97ef`): fork/exec with the engine in its own process group, stdout and stderr into the log,
+200 ms polling, SIGINT/SIGTERM forwarded, start failures exit 3; 4 `/bin/sh` test cases; 11/11 suites. Stopped with
+less than 15 % left, as agreed.
 Session 11, third part: the CLI specification (`CLI` in `core-modules.workflow.js`, advisor-reviewed) and
 CLI stage A (`Documentation/reports/core-cli.md`): every command that starts no engine, `test_cli` (6 cases, static
 core), launcher `Scripts/aerotrace.sh` staging the CLI, the dylib and SU2 on the internal disk (D-018: an unsigned
@@ -172,10 +179,11 @@ Scripts/build-core.sh
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **Next: CLI stage B** (`Documentation/reports/core-cli.md`, "For stage B"; spec `CLI` items 7, 8 and the
-   [B] tests in `Scripts/workflows/core-modules.workflow.js`): `cli/process.cpp` (POSIX job runner), then `mesh run`,
-   `solve run` and `run`, tested with `/bin/sh` scripts and end to end through `Scripts/aerotrace.sh` on the tracer
-   wing copied to the internal disk. Stage A is done and committed. Then the Swift app (M3).
+2. **Next: CLI stage B item 8** (`Documentation/reports/core-cli.md`, "For stage B", lists the steps; spec `CLI`
+   item 8 and the [B] tests in `Scripts/workflows/core-modules.workflow.js`): `mesh run`, `solve run` and `run` on
+   top of `run_job` (item 7, done and tested in `83d97ef`), then the end-to-end test through `Scripts/aerotrace.sh` on
+   the tracer wing copied to the internal disk. First one advisor look at `cli/process.cpp` (not reviewed yet).
+   Then the Swift app (M3).
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
    prism, pyramid and hexahedron cells, and any viscous SU2 run.
