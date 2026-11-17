@@ -161,13 +161,21 @@ Scripts/build-core.sh
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **`results` module, stage B**, implemented directly from `PRE` + `RESULTS` (items 2 [B], 5, 6, 7, 8, 12 and the
+2. **STAGE B IN PROGRESS (session 11, second part, same conversation; may be compacted).** Checkpoints, ticked when
+   committed: [ ] item 2 [B] vorticity/Q (`vtkGradientFilter` on a structure copy with only `aero:velocity`, names
+   `aero:vorticity`/`aero:q`; locators built at open) [ ] items 5 + 7 slice, isosurface [ ] item 8 probe [ ] item 6
+   streamlines [ ] item 12 timings (opt-in `doctest::skip` test, run once with `--no-skip`) [ ] docs. Stage A tests
+   that must change with vorticity: tiny id list (8 -> 13), generated 21-id list, the onVolume&&onSurface loop, info
+   `fields.size()==8`, render-mesh field comparison (onSurface fields only), test_api's "wait for stage B" case.
+   Direct test run with stderr check: `/private/tmp/claude-501/-Volumes-Samsung-T7-SSD-aerotrace/6012527e-ada8-4c8c-91de-9d1f4d0b9430/scratchpad/run_results_tests.sh`
+   (stages tests/data on the internal disk, runs Build/core/Release/test_results).
+3. **`results` module, stage B**, implemented directly from `PRE` + `RESULTS` (items 2 [B], 5, 6, 7, 8, 12 and the
    tests tagged [B]), continuing from `Documentation/reports/core-results.md` ("For stage B"). Stage A is done and
    committed. Estimate: about one 5-hour window by the spec; stage A took 20 %, so 25-40 % is likely. Replace the
    four `AERO_ERR_UNSUPPORTED` stubs in `src/api/api_results.cpp` and their test in `tests/results/test_api.cpp`.
    Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume (its orientation is then arbitrary); wall points in no cell get a zero normal silently.
-3. Then the CLI and the Swift app.
+4. Then the CLI and the Swift app.
 
 ## 8. Decisions and lessons that must not be lost
 
