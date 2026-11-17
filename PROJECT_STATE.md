@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part; docs commit)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:44 CET (session 11, second part; D-017)._
 
 ## Stage
 
@@ -121,7 +121,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   Q-criterion (`vtkGradientFilter`, analytic tests), slice, isosurface, probe and streamlines (`vtkStreamTracer`;
   default, line, grid and point seeds; `integrationTime`, `seedIndex`), all wired into the C glue and checked
   through the dylib. A line ends at its last point inside the volume, up to half a cell short of the boundary
-  (deviation 11, a decision for the user). On about a million tetrahedra: open 0.38 s, slice and isosurface 5-6 ms,
+  (deviation 11, accepted by the user for now: D-017). On about a million tetrahedra: open 0.38 s, slice and isosurface 5-6 ms,
   40 streamlines 0.11 s, 100 probes 0.10 s (warm cache). 50 doctest cases run (43,691 assertions) plus one
   opt-in timing case.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
@@ -138,7 +138,8 @@ None running. Weekly allowance at 28 %, Fable 9 % (resets 2026-11-23 20:00 CET).
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
 - The CLI and the whole app are not started. `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
-  prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11).
+  prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
+  accepted for now, D-017).
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
 - Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts

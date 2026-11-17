@@ -313,7 +313,7 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - `results` stage B; items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
 
-## Session 11, second part — 2026-11-17, after 08:00 to 08:45 CET (first stage B commit 08:19) (same conversation, compacted once; Opus 5.5, max effort; no workflow, as the user asked; advisor Fable)
+## Session 11, second part — 2026-11-17, after 08:00 to 08:44 CET (first stage B commit 08:19) (same conversation, compacted once; Opus 5.5, max effort; no workflow, as the user asked; advisor Fable)
 
 ### Work completed
 - `results` stage B in five checkpoints, each built, tested and committed: item 2 [B] the core's vorticity and
@@ -327,7 +327,7 @@ Chronological record of development sessions. Newest entry last.
 - `vtkStreamTracer` drops the step that would leave the volume: a line ends up to half a cell length short of the
   boundary (0.0206 m on the unit cube at 10 and 20 cells a side; the last time 2.6 % short at 10 cells). The
   specification's 1 % end-time test cannot pass without about 100 cells a side; the tests check time = distance /
-  speed at every vertex and the half-cell bound instead (`core-results.md`, deviation 11, a decision for the user).
+  speed at every vertex and the half-cell bound instead (`core-results.md`, deviation 11; accepted for now, D-017).
 - `SeedIds` is cell data indexing the source points, so seed order is the caller's; "both" gives two lines a seed.
 - doctest's `Approx(v).epsilon(e)` adds a scale of 1 to the magnitude: a "1 %" check passed at 2.6 % off. Use
   explicit bounds for relative tolerances on small values.
@@ -341,4 +341,6 @@ Chronological record of development sessions. Newest entry last.
   `RESULTS` text re-read: it matched, except one missing case (every seed inside the body), now added.
 
 ### Remaining work
-- The CLI, then the Swift app. Deviation 11 and items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
+- The CLI, then the Swift app. Items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
+- Addendum 08:44 CET: the user accepted deviation 11 (where a streamline ends) "as is for now": D-017. Documents only;
+  no code changed.

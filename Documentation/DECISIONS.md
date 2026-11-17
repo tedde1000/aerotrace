@@ -243,3 +243,21 @@ issues `reader_warning` (at most ten, then a count); they never block meshing.
 file whose image is missing still loads; a reader warning says how many images were not read.
 
 **Consequence.** Larger mesher input files for `remeshSurface = false` (about four times the binary size).
+
+## D-017 — Streamlines end at the last point inside the flow volume
+*2026-11-17 · Accepted for now (session 11, the user's answer to `core-results.md` deviation 11); changes the [B] streamline test of the `RESULTS` specification*
+
+**Finding.** VTK's `vtkStreamTracer` drops the integration step that would leave the volume and takes no
+closing step to the boundary. A line therefore ends at its last point inside, up to half a cell length (the
+largest step) short of the boundary, and its last `integrationTime` is the time to that point. In uniform
+3 m/s flow on the unit cube a line ended 0.0206 m short of the outflow face at 10 and at 20 cells a side; at 10
+cells its last time was 2.6 % below (xmax − x_seed)/3. The specification's test (ends on the face, last time
+within 1 %) would need about 100 cells a side.
+
+**Decision.** Accepted as is for now. `aerocore.h` and `streamlines.hpp` say where a line ends. The [B] test
+checks what holds exactly instead: 3 |t| equals the distance travelled at every vertex (1e-5), and a line ends
+between 0 and half a cell diagonal short of the face, forward and backward, at 10 and 20 cells a side.
+
+**Consequence.** On a coarse mesh a drawn streamline stops short of the outflow face and of the body; hosts must
+not present the last `integrationTime` as the time to the boundary. The alternative, a closing sub-step to the
+boundary, would be new numerical code in `streamlines.cpp`; changing to it needs a new entry here.

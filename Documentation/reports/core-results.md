@@ -8,7 +8,7 @@ streamlines, isosurface, probe, timings._
 ## Status
 
 Stages A and B are complete: items 1–12 and every test tagged [A] or [B]. Deviations 11–15 below are stage B's;
-deviation 11 (where a streamline ends) is a decision for the user.
+deviation 11 (where a streamline ends) was accepted by the user for now (D-017).
 
 ```
 Scripts/build-core.sh --target test_results   ->  100% tests passed out of 1
@@ -33,7 +33,7 @@ Through the installed `libAeroCore.dylib` (`ctypes`, `/usr/bin/python3`):
 | 3 `aero_results_info_json` (`results_info.*`) | tested |
 | 4 Orientation and `aero_results_surface` (`surface_topology.*`, `results_info.*`) | tested |
 | 5 slice (`volume_extracts.*`) | tested |
-| 6 streamlines (`streamlines.*`) | tested (where a line ends: deviation 11); the 20-million-vertex refusal untested |
+| 6 streamlines (`streamlines.*`) | tested (where a line ends: deviation 11, D-017); the 20-million-vertex refusal untested |
 | 7 isosurface (`volume_extracts.*`) | tested |
 | 8 probe (`volume_extracts.*`) | tested |
 | 9 `aero_results_integrate_forces_json` (`force_integration.*`) | tested |
@@ -116,7 +116,7 @@ Through the installed `libAeroCore.dylib` (`ctypes`, `/usr/bin/python3`):
 
 Stage B:
 
-11. **Where a streamline ends (decision for the user).** The specification's test expected a line to end on the
+11. **Where a streamline ends (accepted for now: D-017).** The specification's test expected a line to end on the
    outflow face with its last `integrationTime` equal to (xmax − x_seed)/V within 1 %. VTK drops the step that would
    leave the volume and has no closing step to the boundary, so a line ends at its last point inside, up to half a
    cell length (the largest step) short of the face, and its last time is the time to that point. Measured in
@@ -125,7 +125,8 @@ Stage B:
    tetrahedra). The tests instead check what holds exactly: 3 |t| equals the distance travelled at every vertex
    (1e-5), and the gap to the face lies between 0 and half a cell diagonal (0.5·√3/n), forward and backward, at
    n = 10 and n = 20; `maxLength` stops a line at exactly that length. `aerocore.h` and `streamlines.hpp` say where a
-   line ends. Options: accept this, or add a closing sub-step to the boundary (new numerical code, not built).
+   line ends. The user accepted this for now (D-017); the alternative, a closing sub-step to the boundary, would
+   be new numerical code and was not built.
 12. `parse_json` (common) now maps nlohmann's number overflow (`1e999`, an `out_of_range` exception it did not
    catch) to `AERO_ERR_INVALID_JSON`, for every caller; tested in `test_common`. Non-finite numbers therefore cannot
    arrive through JSON text: the specification's "non-finite → `AERO_ERR_INVALID_ARGUMENT` naming the key" is
@@ -213,6 +214,5 @@ end-point question, which changed the test from a widened tolerance to the exact
 ## Next
 
 - The hosts: the CLI (`aerotrace results …`) and the Swift layer can now call every `aero_results_*` function.
-- Deviation 11 is the user's call (accept, or a closing sub-step to the boundary).
 - Before trusting results on SU2 boundary-layer meshes: run the probe and the tracer on prism cells, and read a
   viscous run (every viscous conversion row is still checked on generated grids only).

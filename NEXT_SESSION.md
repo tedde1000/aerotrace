@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part: `results` stage B)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 08:44 CET (session 11, second part: `results` stage B; D-017)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -48,7 +48,7 @@ Rules that follow:
 ## 1. What AEROTRACE currently contains
 
 - Workspace + git repository on the T7 (`develop`), recovery documents, architecture,
-  decisions (D-001…D-016), roadmap, validation record (V-0, V-1, V-2).
+  decisions (D-001…D-017), roadmap, validation record (V-0, V-1, V-2).
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
   SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
@@ -68,7 +68,8 @@ No Swift code exists. The CLI does not exist yet.
 Session 11, second part: `results` stage B (`core-results.md`, deviations 11-15): the core's vorticity and
 Q-criterion, slice, isosurface, probe and streamlines, all in the C glue and checked through the dylib; opt-in
 timings (1M tetrahedra: open 0.38 s, 40 streamlines 0.11 s). 50 cases run (43,691 assertions); 10/10 suites.
-Commits `c84104b`, `e31b743`, `1c5d71f`, `c3aaaa8` and the docs commit. No review agent this time.
+Commits `c84104b`, `e31b743`, `1c5d71f`, `c3aaaa8` and the docs commits. No review agent this time. The user
+accepted deviation 11 (where a streamline ends) for now: D-017.
 Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
 and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's
 dual faces, force integration equal to SU2's nine totals within 2e-6 on tiny and the pinned wing, info JSON, surface
@@ -136,10 +137,8 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    Small fix in `src/geometry/`.
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
-15. **Where a streamline ends (decision needed).** VTK's tracer stops at the last point inside the volume, up to
-   half a cell length short of the boundary, and the last `integrationTime` is the time to that point
-   (`core-results.md`, deviation 11; documented in `aerocore.h`). Accept, or add a closing sub-step to the
-   boundary (new numerical code).
+15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
+   the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
 ## 5. Most relevant files
 
@@ -165,14 +164,14 @@ Scripts/build-core.sh
 
 ## 7. Exact next task
 
-1. Items 11–15 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
+1. Items 11–14 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **Next: the `aerotrace` CLI** (ROADMAP M2, last open item): a headless host over the C API that runs the
    whole pipeline (geometry → domain → Gmsh job → SU2 job → results) and prints the JSON the core returns. Write
    its specification first (as for the modules: `PRE` + a new entry in `Scripts/workflows/core-modules.workflow.js`),
-   with the user's answers to items 11, 12 and 15 if they have arrived. `CMakeLists.txt` already globs `cli/*.cpp`.
+   with the user's answers to items 11 and 12 if they have arrived. `CMakeLists.txt` already globs `cli/*.cpp`.
    `Validation/tools/smoke_solver.py` is the reference for the call order. Then the Swift app (M3).
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
@@ -202,7 +201,7 @@ Scripts/build-core.sh
   sideslip from `INC_VELOCITY_INIT` (`CConfig.cpp` ~3905–3931); vorticity and Q-criterion exist only
   for viscous runs (`CFlowOutput.cpp` 1626).
 - Option lists extracted from `config_template.cfg` must accept `NAME = value` as well as `NAME= value`.
-- `results` stage B: `vtkStreamTracer` ends lines at the last point inside (item 15); its `SeedIds` is cell data in
+- `results` stage B: `vtkStreamTracer` ends lines at the last point inside (D-017); its `SeedIds` is cell data in
   the caller's seed order. doctest's `Approx(v).epsilon(e)` is relative to 1 + |v|: use explicit bounds for small
   values.
 - `results` (session 11): VTK 9.7's XML reader reports parse errors on its internal parser (only
