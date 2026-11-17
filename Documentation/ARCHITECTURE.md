@@ -40,7 +40,8 @@ whole pipeline headless and is what validation and regression runs use.
 | Viewport | Metal renderer, camera, picking, overlays | `Source/App/AeroTrace/Viewport` | Swift + Metal | ⬜ |
 | Core bridge | Swift wrapper over `aerocore.h` | `Source/App/AeroTrace/CoreBridge` | Swift | ⬜ |
 | Model | Codable project / case / settings types | `Source/App/Packages/AeroTraceKit` (`AeroModel`) | Swift | ⬜ |
-| Services | Project store, settings store, job runner, storage monitor, logging | `AeroTraceKit` (`AeroServices`) | Swift | ⬜ |
+| Services | Project store, settings store, job runner, storage monitor, logging, mesh store | `AeroTraceKit` (`AeroServices`) | Swift | ⬜ |
+| App state | Lifecycle, navigation, open project, recents (D-021) | `AeroTraceKit` (`AeroApp`) | Swift | ⬜ |
 | Geometry, domain, meshing, physics, solver, results | see diagram | `Source/Core` | C++17 | ⬜ |
 | CLI | Headless pipeline | `Source/Core/cli` | C++17 | ✅ |
 | Engines | Gmsh 4.15.2, SU2 8.6.0 (external executables) | `MeshingTools/`, `Solvers/` | — | 🚧 |
@@ -108,7 +109,9 @@ Name.aerotrace/
   geometry/                     imported originals + normalised surface
   cases/<case-id>/
     case.json                   the case model
-    mesh/                       domain.geo, surface.stl, mesh.su2, mesh-report.json, gmsh.log
+    meshes/<mesh-id>/           kept meshes (D-022): surface.stl, domain.geo, mesh-inputs.json, mesh.su2,
+                                gmsh.log, mesh-report.json, mesh-key.json; immutable once committed
+    meshes/.staging/            the mesher's working directory while a mesh is prepared or made
     runs/<run-id>/              config.cfg, case.snapshot.json, solver.log, history.csv,
                                 flow.vtu, surface_flow.vtu, forces_breakdown.dat, run.json
   views/                        camera, active field, colour map, slices, streamline seeds
@@ -147,8 +150,10 @@ events and are cancellable. Each core handle is used from one task at a time.
 - `Scripts/bootstrap-toolchain.sh` — tools, engines and VTK into the workspace.
 - `Scripts/build-core.sh` — CMake + Ninja → `Build/core/install` (`libAeroCore.dylib`,
   `aerocore.h`, `aerotrace` CLI).
-- `Source/App/AeroTrace.xcodeproj` — the app; links and embeds `libAeroCore.dylib`.
-  `Scripts/build-app.sh` runs `xcodebuild` with DerivedData on the T7.
+- `Source/App/AeroTrace.xcodeproj` — the app; links and embeds `libAeroCore.0.dylib`.
+  `Scripts/build-app.sh` tests the package `AeroTraceKit` hostless, builds the app (DerivedData `Build/DerivedData`
+  on the T7) and runs `AeroTrace --self-test` from a copy staged on the internal disk (D-021);
+  `Scripts/run-app.sh` stages and opens the app.
 - `Scripts/doctor.sh` — verifies drive, free space and every tool.
 
 ## 11. Testing

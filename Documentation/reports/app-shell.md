@@ -14,6 +14,7 @@ hostless Swift Testing bundle, one app-hosted XCTest bundle, and a one-target Sw
 | P3 | hostless test bundle, `xcodebuild test`, DerivedData on the T7 | runs inside Apple's `xctest` agent; the test code **can read and write the T7** |
 | P4 | app-hosted test bundle | fails: the ad-hoc host cannot `dlopen` the bundle from the T7 (errno 1) |
 | P5 | Swift package: `swift test` and `xcodebuild test -scheme Kit` (build directory on the T7) | both run (Apple's `swiftpm-testing-helper` / `xctest`) and can write the T7 |
+| P6 | the ad-hoc app on a T7 directory: list it, `isReadableFile`/`isWritableFile`, volume values | listing **works**, both access checks say **true**, volume name, capacities (`volumeAvailableCapacityForImportantUsage` 106 GB) and `volumeIsInternal = false` are right (`volumeIsRemovable` and `volumeIsEjectable` are false for the T7). Only opening a file for reading shows the refusal |
 
 Consequences (D-021): everything testable lives in a Swift package tested hostless from the T7; the app target holds
 the UI and the core bridge and has no hosted unit tests; the app is checked by building it and by a headless
@@ -22,11 +23,14 @@ embedded: D-018). **The app cannot open projects on the T7 until it is signed wi
 storage monitor reports this instead of failing obscurely. Whether a Finder-launched app gets a removable-volume
 consent prompt instead of EPERM is not known (testing it could leave a prompt waiting at the Mac).
 
-Also measured: `aero_meshing_prepare` is deterministic. Two preparations of the tracer wing with the same case give
-byte-identical `surface.stl`, `domain.geo` and `mesh-inputs.json`; a case with α = 7° instead of 0°, or 1.5× the
-speed, gives the same `surface.stl` and `domain.geo` (only `mesh-inputs.json`, which embeds the case, differs). The
-domain is built in body axes, so **one mesh serves a whole α polar**; D-020's "consequence" paragraph is wrong for
-this core (corrected in D-022).
+Also measured (CLI `mesh prepare`, the tracer wing, the default case): `aero_meshing_prepare` is deterministic. Two
+preparations with the same case give byte-identical `surface.stl`, `domain.geo` and `mesh-inputs.json`; α 0° → 7°,
+β 0° → 5° and 1.5× the speed each give the same `surface.stl` and `domain.geo` (only `mesh-inputs.json`, which embeds
+the case, differs). So with this core and recipe a polar over α (and β) can reuse one mesh; D-020's "consequence"
+paragraph does not hold for it (D-022). Other case fields were not tried.
+
+Build order (advisor, 2026-11-17): first the untested slice — project file, local package dependency, embedded
+`libAeroCore.0.dylib`, staged `--self-test` printing `aero_version` — then the model and services.
 
 ## 2. Scope
 
@@ -46,13 +50,15 @@ the open project contains (files, cases, kept meshes, runs) and nothing else.
 Source/App/
   AeroTrace.xcodeproj           objectVersion 77, synchronised folder groups; one target "AeroTrace" (macOS app);
                                 links the package products AeroModel and AeroServices (static) and libAeroCore
-  AeroTrace/                    SwiftUI sources: entry point, AppModel, sections, settings views, commands
-  AeroTrace/CoreBridge/         Swift wrapper over aerocore.h (module CAeroCore via a module map)
+  AeroTrace/                    SwiftUI views, menu commands, the entry point and CoreBridge only
+  AeroTrace/CoreBridge/         Swift wrapper over aerocore.h (bridging header), conforms to AeroApp's CoreAccess
   AeroTrace-Info.plist          document type and exported type only; other keys generated
   Packages/AeroTraceKit/        Swift package, no C dependency, no third-party code (D-009)
     Sources/AeroModel/          JSONValue, ProjectManifest, SettingDefinition/Registry/Value, MeshKey
     Sources/AeroServices/       ProjectStore, SettingsStore, StorageMonitor, LogSink, CaseMeshStore
-    Tests/AeroModelTests/, Tests/AeroServicesTests/   Swift Testing
+    Sources/AeroApp/            AppModel: lifecycle, navigation, the open project, recents, errors (@MainActor,
+                                @Observable); the core is reached through the CoreAccess protocol (injected)
+    Tests/AeroModelTests/, Tests/AeroServicesTests/, Tests/AeroAppTests/   Swift Testing (AppModel with a fake core)
 Scripts/build-app.sh            package tests + app build (DerivedData Build/DerivedData on the T7) + staged self-test
 Scripts/run-app.sh              stage the app on the internal disk, set the workspace default, open it
 ```
@@ -95,8 +101,9 @@ Rules:
 1. Open: the path must be a directory with `manifest.json`; `format` must be `aerotrace.project`; `schema` above 1
    is refused ("made by a newer AeroTrace"); a malformed manifest is refused with the JSON error and the file name.
    Unknown keys (top level and per case) are kept and written back unchanged.
-2. Open reports, without changing anything: cases listed without `cases/<id>/case.json` (shown as missing), case
-   directories not listed (shown as "not in the manifest"), and an interrupted mesh commit it repaired (section 7).
+2. Open reports cases listed without `cases/<id>/case.json` (shown as missing) and case directories not listed
+   (shown as "not in the manifest"). The only change open makes is finishing an interrupted mesh commit (section
+   7), which it reports.
 3. Create: `<parent>/<name>.aerotrace` must not exist; the name is trimmed, 1–100 characters, no `/`, `:` or leading
    `.`; the tree is created and the manifest written; the new project has one case, "Case 1", whose `case.json` is
    the core's `aero_case_default_json` output. Creating refuses a parent the storage monitor does not report as
@@ -136,15 +143,26 @@ M3 declares only settings that M3 uses:
 `StorageMonitor.check(path:lowSpaceBytes:) -> StorageStatus` with `state` one of `ok`, `lowSpace`, `notSet`,
 `missing` (path absent, or its volume is not mounted), `notADirectory`, `notAccessible(reason)`; plus volume name,
 whether the volume is internal, free bytes (`volumeAvailableCapacityForImportantUsage`, else
-`volumeAvailableCapacity`), total bytes, time of the check. Access is checked by listing the directory first; only if
-that works, by creating and removing a probe file `.aerotrace-access-<UUID>` (P2: on the T7 creating works but
-removing does not, so the write probe is never tried where reading already fails). EPERM/EACCES give
-`notAccessible` with the text "macOS does not let this build of AeroTrace use files here (an unsigned build on an
-external drive, D-012)". `preflight(path:requiredBytes:lowSpaceBytes:)` answers whether an operation that needs
-`requiredBytes` may start: refused when the state is not `ok`/`lowSpace` or when free − required < the low-space
-threshold. The app checks the workspace root at launch, every `storage.checkIntervalSeconds`, on
-`NSWorkspace` mount/unmount/rename notifications, and the open project's folder the same way. Jobs (M5) will
-subscribe to state changes; M3 shows the states on Home and in the status line.
+`volumeAvailableCapacity`; 0 or absent counts as unknown), total bytes, time of the check.
+
+Access (P2, P6: listing and `isReadableFile` succeed on the T7 although reading fails) is checked by **reading**:
+open the first regular file in the directory and read one byte. If the directory has no regular file, or the read
+worked, write, read back and remove a probe file with the fixed name `.aerotrace-access` (a refused removal can
+leave at most this one file). EPERM/EACCES give `notAccessible` with the text "macOS does not let this build of
+AeroTrace use files here (an unsigned build on an external drive, D-012)" or, for a write refusal on a readable
+directory, "read-only". The access check runs at launch, when the path setting changes and on volume
+mount/unmount/rename, never on the timer; the timer (`storage.checkIntervalSeconds`) re-checks presence and free
+space only. `preflight(path:requiredBytes:lowSpaceBytes:)` answers whether an operation that needs `requiredBytes`
+may start: refused when the state is not `ok`/`lowSpace` or when free − required < the low-space threshold. The
+workspace root and the open project's folder are both monitored. Jobs (M5) will subscribe to state changes; M3 shows
+the states on Home and in the status line.
+
+Degraded mode (the normal state on this Mac while the app is unsigned and the root is on the T7): Home shows the
+root's state with its reason and "Choose Workspace Folder…"; Projects lists no workspace projects but keeps the
+recent list, each entry with its own state; New Project's save panel starts in `<root>/Projects` only when that is
+usable and otherwise in the panel's own default, and creation still refuses an unusable parent; the file log is off
+(unified logging only) and the status line says "File log off: <reason>". The app never picks an internal-disk
+location by itself.
 
 ## 7. Mesh store (D-020, D-022)
 
@@ -181,7 +199,9 @@ links the mesh with the path it is given (absolute paths break when a project mo
 `CoreBridge` wraps: `aero_version`, `aero_build_info_json`, `aero_case_default_json`, `aero_case_validate_json`,
 `aero_last_error`, `aero_string_free`. Every call returns Swift values or throws `CoreError(status, message)`;
 strings are freed exactly once. Simulation shows each case's validation (`ok`, errors, warnings, issues) as the
-core returns it. Calls are made off the main actor.
+core returns it. Calls are made off the main actor. The bridge uses a bridging header that includes `aerocore.h`
+(less fragile than a module map inside a synchronised folder); the dylib is copied with `cp -L` (the installed name is
+a symlink) by a script phase whose input and output files are declared (user script sandboxing stays on).
 
 ## 9. Navigation and lifecycle
 
@@ -199,18 +219,22 @@ shows the workspace and project storage state. Errors appear in an alert with th
 Headless (no `NSApplication`): checks core version and build info; default case validates `ok`; creates a project in
 DIR, adds and renames a case, reopens it and compares; resolves settings with an in-memory backend and a project
 override; storage check of DIR is `ok`/`lowSpace`; mesh store round trip with fake mesher files (prepare, decide
-→ mesh, commit, decide → reuse, changed `domain.geo` → mesh). Prints one JSON document `{"ok", "checks": [...]}`,
-exit 0 only when every check passed. DIR must be on the internal disk (P2).
+→ mesh, commit, decide → reuse, changed `domain.geo` → mesh). With `--report-storage PATH` it also reports, without
+judging, the storage state of PATH as this app process sees it (the T7 root: expected `notAccessible`). Prints one
+JSON document `{"ok", "checks": [...], "reported": {...}}`, exit 0 only when every check passed. DIR must be on the
+internal disk (P2).
 
 ## 11. Tests (package, Swift Testing, hostless)
 
 JSONValue round trips; manifest decode/encode with unknown keys kept; schema/format refusals; project create (name
 rules, existing path, tree, default case written as given), open (missing and orphan cases), every change written
 atomically, recent list; settings resolution order, range/kind refusal, invalid stored values, search; storage states
-for an existing directory, a missing path, a file, an unset root, low space (threshold above free), the preflight; the
-log sink's level filter and daily file names; mesh store: decide on empty store, commit, reuse, each input change,
-mesher change, incomplete kept mesh, commit without `mesh.su2`, crash repair. Tests use temporary directories; T7
-access from tests works (P3) but tests do not depend on it.
+for an existing directory, a missing path, a file, an unset root, low space (threshold above free), `notAccessible`
+(a directory with mode 000; a readable directory with mode 555 → read-only), the preflight; the log sink's level
+filter and daily file names; mesh store: decide on empty store, commit, reuse, each input change, mesher change,
+incomplete kept mesh, commit without `mesh.su2`, crash repair; AppModel with a fake core: launch with and without a
+last project, new/open/close, navigation availability, a failed write and "Save Again", degraded workspace. Tests use
+temporary directories; T7 access from tests works (P3) but tests do not depend on it.
 
 ## 12. What needs the user at the Mac
 

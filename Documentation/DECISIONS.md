@@ -315,3 +315,38 @@ mesh gives identical results every time. The recipe's 29 draft CL values so far:
 **Consequence.** A changed angle of attack moves the body in the wind-axes domain and so needs a new mesh: every point
 of a polar gets its own meshing spread. Meshing in body axes and turning the flow instead would let one mesh serve a
 polar; not decided.
+
+## D-021 — App build layout: logic in a Swift package tested hostless; the app runs staged
+*2026-11-17 · Provisional, like D-012 and D-018 (session 12, M3 probe; `Documentation/reports/app-shell.md` section 1)*
+
+**Finding.** With no signing identity: `xcodebuild` builds with DerivedData on the T7; hostless test bundles (Swift
+Testing or XCTest, run by Apple's `xctest` or `swiftpm-testing-helper`) run from the T7 and may read and write it;
+app-hosted test bundles cannot load (the ad-hoc host's `dlopen` from the T7 fails with errno 1); the ad-hoc app
+starts from the T7 while it loads only system libraries, but cannot read files on the T7 (listing a directory works,
+opening a file does not; creating a file works, removing it does not).
+
+**Decision.** Everything testable lives in the Swift package `Source/App/Packages/AeroTraceKit` (AeroModel,
+AeroServices, AeroApp) and is tested hostless with `xcodebuild test`, DerivedData in `Build/DerivedData` on the T7.
+The app target holds views, menu commands and the core bridge, has no hosted unit tests and is checked by building
+it and by `AeroTrace --self-test` on a copy staged in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-app`
+(`Scripts/build-app.sh`). The app embeds `libAeroCore.0.dylib`, so it is always run from a staged copy
+(`Scripts/run-app.sh`), as the CLI is (D-018). The storage monitor reports the T7 as not accessible to the app
+instead of falling back to the internal disk.
+
+**Consequence.** Until a signing identity exists, the app cannot open the T7 workspace or projects on it; projects for
+trying the app must be on the internal disk, chosen by the user. Ends with D-012.
+
+## D-022 — A project keeps every mesh, content-addressed by the mesher's inputs
+*2026-11-17 · Accepted for M3 (session 12; implements D-020 in the project format; amends ARCHITECTURE section 6)*
+
+**Decision.** A kept mesh lives in `cases/<case-id>/meshes/<mesh-id>/` with the mesher's inputs and outputs and
+`mesh-key.json` (SHA-256 of `surface.stl` and of `domain.geo`, and the host's description of the Gmsh it ran). The ID
+is derived from that key, so equal inputs find the same mesh. Preparation and meshing happen in
+`meshes/.staging/`; a mesh is committed by renaming the staging directory and is never modified or replaced by a
+different mesh afterwards, so a run's mesh link stays true. Removing unused meshes is an explicit user action
+(later).
+
+**Correction to D-020's consequence.** Measured on the tracer wing with the default case (CLI `mesh prepare`): α 0° →
+7°, β 0° → 5° and 1.5× the speed leave `surface.stl` and `domain.geo` byte-identical (only `mesh-inputs.json`, which
+embeds the case, changes). The domain is built in body axes, so with this core and recipe one mesh serves an α or β
+polar. D-020's decision stands; only its consequence paragraph was wrong. Other case fields were not tried.
