@@ -38,7 +38,7 @@ private:
 [[noreturn]] void usage_error(const std::string& message);
 /// "aerotrace: <function>: <STATUS>: <aero_last_error()>", exit 1.
 [[noreturn]] void core_error(const std::string& function, aero_status status);
-/// "aerotrace: <path>: IO: <message>", exit 1; with the D-012 line when macOS refused access.
+/// "aerotrace: <path>: IO: <message>", exit 1; with the DeepGuard hint (D-023) when access was refused.
 [[noreturn]] void io_error(const std::string& path, const std::string& message, bool notPermitted);
 /// The status's enum name without the AERO_ERR_ prefix ("IO", "INVALID_ARGUMENT", ...).
 const char* status_name(aero_status status);
@@ -98,7 +98,7 @@ void write_vtk(const aero_render_mesh& mesh, const std::string& path);
 
 // ------------------------------------------------------------------ files and output
 
-/// Opens an input file or directory; stops with the D-012 hint when macOS refuses it. A
+/// Opens an input file or directory; stops with the DeepGuard hint (D-023) when access is refused. A
 /// path that does not exist is left to the core to report.
 void check_input(const std::string& path);
 /// The same for the nearest existing directory of an output path.

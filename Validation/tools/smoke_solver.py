@@ -8,7 +8,7 @@ then the glue's error paths. Jobs are run exactly as aerocore.h describes: execu
 workingDirectory, environment added, stdout+stderr captured into the job's "log".
 
 Run with Apple's Python:   /usr/bin/python3 -I smoke_solver.py WORK OUT [ALPHA_DEG]
-WORK must be on the internal disk: SU2 is ad-hoc signed and cannot open files on the T7 (D-012).
+WORK must be on the internal disk: F-Secure DeepGuard blocks SU2 (built here) on the T7 (D-012, D-023).
 OUT (on the T7) receives copies of the inputs and outputs and summary.json.
 """
 import csv, ctypes, json, os, re, shutil, subprocess, sys, time

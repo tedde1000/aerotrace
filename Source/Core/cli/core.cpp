@@ -38,8 +38,8 @@ void core_error(const std::string& function, aero_status status) {
 void io_error(const std::string& path, const std::string& message, bool notPermitted) {
     std::string text = "aerotrace: " + path + ": IO: " + message;
     if (notPermitted) {
-        text += "\naerotrace: macOS lets this unsigned program open no file on the external drive (D-012): use files "
-                "on the internal disk.";
+        text += "\naerotrace: access refused, probably by F-Secure DeepGuard (D-023): it blocks this program on the "
+                "external drive and from changing files in the home folder. Use files under $TMPDIR.";
     }
     throw CliError(kExitFailed, text);
 }

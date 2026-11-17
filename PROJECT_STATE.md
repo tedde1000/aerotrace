@@ -38,8 +38,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 
 F-Secure Mac Protection's DeepGuard (daemon `fscxfenced`) blocks programs it has no reputation for (anything built
 locally, plus Gmsh's and Ninja's shipped binaries): no reading or writing on the T7, no changing or removing files in
-the home folder; creating a file is allowed. Apple's programs and ones DeepGuard knows (CMake, the user's `uv` Python)
-pass. The temp folder (`getconf DARWIN_USER_TEMP_DIR`) is not watched. The system log shows each block
+the home folder; creating a file is allowed. Apple's programs, CMake (why was not looked up) and the user's `uv`
+Python (DeepGuard: `known_clean`) pass. The temp folder (`getconf DARWIN_USER_TEMP_DIR`) is not watched. The system log shows each block
 (`log show --last 1h --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`). Signing with the
 user's free Apple Development certificate (in the keychain since 2026-11-17, team Z3735KU4X3) did not help. Until
 2026-11-17 this was blamed on macOS (D-012).
@@ -189,7 +189,7 @@ section 4, items 1 and 17).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-17 09:04; `cli` added). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-17 19:00; CLI hint names DeepGuard). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test

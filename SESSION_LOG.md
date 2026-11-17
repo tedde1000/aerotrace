@@ -471,3 +471,6 @@ Chronological record of development sessions. Newest entry last.
 - The app names DeepGuard as the likely cause when it refuses a folder and DeepGuard is installed (detection injected,
   so tests do not depend on the Mac); script comments and state documents give the new cause. 48 package tests,
   self-test 8/8. Usage at 18:57: 5-hour window 65 %, weekly 56 %.
+- Follow-up (19:00): the CLI's EPERM hint and the core test comments name DeepGuard (D-023); D-023 and PROJECT_STATE
+  now claim only what the log shows (a Security Cloud verdict was logged for the probe app alone; why CMake passes was
+  not looked up). `Scripts/build-core.sh`: 11/11 suites pass, the known linker warning only.

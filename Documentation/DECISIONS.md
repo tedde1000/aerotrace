@@ -368,15 +368,16 @@ confirming test needs the user.*
 - The system log has `fscxfenced` "Got block message" lines for exactly the operations that failed this session:
   reading `CLAUDE.md` and `libAeroCore.0.dylib` on the T7 (operation 1) and removing `.aerotrace-access` in the home
   folder and on the T7 (operation 2). They name the Xcode probe app, the ad-hoc AeroTrace and a copy signed with the
-  user's free Apple Development certificate (team Z3735KU4X3) alike; DeepGuard's Security Cloud verdict on each was
-  `unknown`.
+  user's free Apple Development certificate (team Z3735KU4X3) alike, all with the same decision codes (engine 3,
+  reputation 0). A Security Cloud verdict was logged only for the probe app: `unknown`.
 - The active rule set (`/Library/F-Secure/xfence/support_files/xfence.rc`, version 706) watches `/Users/` for writes
   and `/Volumes/` for reads and writes. The temp folder is not watched, and creating a file is not a watched
   operation. That is the pattern P2 and P6 saw: listing and creating work, reading (T7) and removing do not, the temp
   folder works.
-- Programs DeepGuard knows pass: Apple's, CMake, and the user's ad-hoc `uv` Python, which DeepGuard scanned as
-  `known_clean` (the unexplained exception in `PROJECT_STATE.md`).
-- A signature alone therefore does not help: a freshly built program has no reputation.
+- Other programs pass: Apple's, CMake (why was not looked up), and the user's ad-hoc `uv` Python, which DeepGuard
+  scanned as `known_clean` (the unexplained exception in `PROJECT_STATE.md`).
+- So a signature alone does not help: DeepGuard passes what it trusts, and it does not know a freshly built
+  program.
 
 **Decision.**
 - Every measure of D-012, D-018 and D-021 stays (staged CLI and app, Gmsh inside Apple's Python, Unix Makefiles,
