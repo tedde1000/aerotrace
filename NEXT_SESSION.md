@@ -180,8 +180,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 17. **The app on the Mac (needs the user).** Since the user's DeepGuard rule (item 1) the staged app may use the T7
-   workspace; it still cannot change files in the home folder. The app's stored workspace was `/Users/theodor` (the
-   user's earlier choice): choose the T7 folder again on Home ("Choose Workspace Folder…"). To check: run
+   workspace; it still cannot change files in the home folder. At the user's request the session set the app's stored
+   workspace (`storage.workspaceRoot`, was `/Users/theodor`) to the T7 workspace. To check: run
    `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings, and create a project in `Projects/` on the T7.
    The user's failed open (session 12, about 17:40-17:50): a dialog said it could not open the app, with an error
    code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,

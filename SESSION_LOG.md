@@ -479,3 +479,5 @@ Chronological record of development sessions. Newest entry last.
   workspace "Ready", no block; the same with a Release binary staged at the same path; Debug restaged and passing.
   D-023 records it. The app's stored workspace is still `/Users/theodor` (the user's earlier choice). Usage at 19:30:
   5-hour window 70 %, weekly 56 %.
+- 19:39: at the user's request, `defaults write local.aerotrace.AeroTrace storage.workspaceRoot` set to the T7 workspace
+  (was `/Users/theodor`; the app was not running). An explicit value also covers launches without `AEROTRACE_ROOT`.
