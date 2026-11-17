@@ -270,3 +270,16 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - Lead decisions on `NEXT_SESSION.md` section 4 items 11–14; then the `results` specification and module.
+
+### Session 10, second part — 01:05–01:50 CET (after the 5-hour reset; advisor Fable from about 01:30)
+- The user continued in this conversation (Remote Control). `/advisor` with a whole message as its argument is
+  refused; `/advisor fable` alone worked.
+- `results` specification: facts checked on su2-tiny, the 3-D wing run and the tracer run, and in SU2's source
+  (non-dimensional output, Cp integration equal to SU2's nine totals, Bernoulli broken near walls: V-3). Draft
+  committed (`dd06faf`), then a two-agent review (Fable design, 15 findings; Sonnet fact check, 58 verified, 6
+  findings), all 21 applied: two implementation stages with tagged tests, wall quantities surface-only, own
+  vorticity/Q array names, per-component orientation with a closedness check, friction as coefficients, sideslip
+  note, squared locator tolerance, explicit stream-tracer limits. Commit `6757353`.
+- The wing fixture is pinned in `tests/data/results/wing-draft/` (a rerun would give a different mesh, V-2).
+- Cost: the review took about 40 % of a 5-hour window (10 % to 50 %).
+- Remaining: items 11–14 for the user; `results` stage A in a fresh session.

@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 01:00 CET (session 10: integration, solver half)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 01:50 CET (session 10: integration, solver half; `results` specification)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -18,15 +18,19 @@ Development runs on Claude Pro. Measured:
 - A session here starts at about **175k tokens** before any work (plugins, connectors, skills; measured
   2026-11-17), and resuming a long conversation after a limit reset is costly. **Keep sessions short and start
   fresh ones**; the documents in this repository carry the context.
-- Weekly allowance on 2026-11-17 00:50 CET: all models **12 %**, Fable 0 % (resets 2026-11-23 20:00 CET).
+- Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - integration, solver half (session 10, no review, no workflow): about 10 % of a 5-hour window (83 % to 93 %),
   weekly 11 % to 12 %, inside the 15-25 % estimate.
+- `results` specification (session 10, after the 01:00 reset): writing it about 10 %; a two-agent review workflow
+  (Fable design + Sonnet fact check, 390k subagent tokens, 15 minutes) **about 40 %** of a 5-hour window (10 % to
+  50 %), weekly 14 % to 19 %, Fable 0 % to 9 %. It found 21 real problems: worth it for a specification, too dear
+  for routine work.
 - geometry (session 9, no review): about 33 % of a 5-hour window including the C API run and one Gmsh run.
 - domain + meshing (session 8, no review): about 56 % of a 5-hour window including a manual Gmsh check.
 - volmesh (session 7): implementation 27 %; a two-agent review (about 40 tool calls each) 23 %; fixes 15 %.
 - The user's chosen setup: Opus 5.5, max effort, Ultracode on, Fable 5.2 as advisor. The user
   switches the advisor on with `/advisor fable` (`/advisor Fable 5.2` is refused; a session cannot
-  do it; inside pasted text it is not run). In session 10 no advisor tool was visible.
+  do it; inside pasted text it is not run). In session 10 the advisor came on once `/advisor fable` was sent as a message of its own.
 
 Rules that follow:
 1. Call the usage tool before launching anything. Never run more than one or two agents at once
@@ -55,6 +59,11 @@ No Swift code exists. The `results` module and the CLI do not exist yet.
 
 ## 2. Most recently done
 
+Session 10, second part: the `results` specification (`RESULTS`), reviewed by two agents and rewritten in two
+stages. Facts F1–F5 were checked on real output: SU2 writes non-dimensional values; integrating the nodal Cp
+reproduces SU2's nine force totals exactly; near-wall velocities of the inviscid runs break Bernoulli (V-3). The
+3-D wing surface is pinned as a test fixture (`tests/data/results/wing-draft/`); `aerocore.h` comments now match
+the forces layouts and list the group `solver`.
 Session 10: the solver half of the integration, no core code changed. The script runs Gmsh and SU2 from the job
 specs exactly as `aerocore.h` describes and checks the glue's numbers against SU2's own files: converged in
 37 iterations, CL 0.2975 (tracer bullet 0.3052, −2.5 %), live polling clean, 39 error-path checks, every documented code right.
@@ -134,16 +143,15 @@ Scripts/build-core.sh
 
 ## 7. Exact next task
 
-Start a **fresh session**.
-
-1. If the user has answered items 11–14, apply the answers first (each is small; record decisions in
-   `Documentation/DECISIONS.md` as D-017 onward) and rerun `Validation/tools/smoke_solver.py`.
-2. Then the **`results` module**. Its contract is in `aerocore.h` (section "results", from about line 334), but no
-   written specification exists in `Scripts/workflows/core-modules.workflow.js`: write it first (VTU reading,
-   surface fields, slices, streamlines, isosurfaces, probing, force integration cross-check; test data
-   `tests/data/su2-tiny/flow.vtu`, `surface_flow.vtu`; the 3-D wing run in
-   `Validation/runs/solver-check/evidence/run/` for checks). Estimate: specification 10-15 % of a 5-hour window,
-   implementation one or two windows.
+1. Items 11–14 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
+   (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
+   evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
+   `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
+2. **`results` module, stage A**, implemented directly per `OPUS_GUIDE.md` from `PRE` + `RESULTS` in
+   `Scripts/workflows/core-modules.workflow.js`. Its ORDER OF WORK paragraph defines stage A: opening, fields without
+   the gradient fields, info, orientation and surface, force integration, all C glue (slice, streamlines,
+   isosurface and probe as `AERO_ERR_UNSUPPORTED` stubs) and the tests tagged [A]. Estimate one 5-hour window.
+   Stage B (gradients, slice, streamlines, isosurface, probe, timings) follows in a later session.
 3. Then the CLI and the Swift app.
 
 ## 8. Decisions and lessons that must not be lost
@@ -159,6 +167,9 @@ Start a **fresh session**.
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); the core does not check (item 11).
 - Gmsh 4.15.2 does not repeat a mesh between runs, also single-threaded; SU2 8.6.0 serial repeats a run exactly.
+- SU2's `.vtu` values are non-dimensional (`INC_NONDIM= INITIAL_VALUES`): `Pressure` = Cp/2 (gauge over
+  rho_inf V_inf^2), `Velocity` = V/V_inf, `Density` = 1 (V-3). One third of each triangle's area vector per corner,
+  times the nodal Cp, reproduces SU2's force totals exactly.
 - SU2 facts verified in its source (session 6): `relrms[...]` is measured from the running maximum
   (`COutput.cpp` 1918–1922); the two `Time(sec)` history columns are the time per iteration and its
   running average, not elapsed time (`COutput.cpp` 2198/2200); incompressible runs take AOA and

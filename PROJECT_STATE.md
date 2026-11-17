@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 01:00 CET (session 10)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 01:50 CET (session 10)._
 
 ## Stage
 
@@ -114,14 +114,14 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 12 % (resets 2026-11-23 20:00 CET). Next: the lead's answers to the integration
-findings, then the `results` specification (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 19 %, Fable 9 % (resets 2026-11-23 20:00 CET). The `results` specification is
+written and reviewed (`RESULTS`, two stages); next: stage A (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- `results` module (VTU reading, slices, streamlines, probing), CLI and the whole app are not started.
+- `results` module specified and reviewed (two stages) but not implemented; the CLI and the whole app are not started.
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
 - Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts
