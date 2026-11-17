@@ -24,7 +24,7 @@ json parse_json(const char* text, const char* what) {
     if (is_blank(text)) return json::object();
     try {
         return json::parse(text);
-    } catch (const nlohmann::json::parse_error& e) {
+    } catch (const nlohmann::json::exception& e) { // parse errors and number overflow (1e999)
         fail(AERO_ERR_INVALID_JSON, std::string(what) + " is not valid JSON: " + e.what());
     }
 }

@@ -80,6 +80,12 @@ TEST_CASE("JSON reader reports the path of a bad member") {
         CHECK(std::string(e.what()).find("root.a.n") != std::string::npos);
     }
     CHECK_THROWS_AS(parse_json("{not json", "test"), Error);
+    try {
+        parse_json("[1e999]", "test"); // nlohmann reports a number overflow, not a parse error
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_INVALID_JSON);
+    }
     CHECK(parse_json(nullptr, "test").is_object());
 }
 

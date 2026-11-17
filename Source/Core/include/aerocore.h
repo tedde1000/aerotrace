@@ -354,7 +354,12 @@ AERO_API aero_status aero_results_slice(aero_results* results, const double orig
                                         const double normal[3], aero_render_mesh** out_mesh);
 
 /* Streamlines of the computed velocity field as line segments with the volume
- * fields sampled along them. options_json:
+ * fields sampled along them, plus "integrationTime" (s, negative backward) and
+ * "seedIndex" (the seed's index in the order given). A line ends at its last
+ * point inside the volume, up to half a cell length short of the boundary.
+ * options_json may be null: 40 seeds on a line a quarter body length upstream
+ * of the wall. AERO_ERR_INVALID_ARGUMENT when no seed lies in the volume;
+ * AERO_ERR_UNSUPPORTED above 20 million line vertices. options_json:
  * {"seed":{"type":"line","from":[x,y,z],"to":[x,y,z],"count":40}
  *       | {"type":"grid","origin":[..],"u":[..],"v":[..],"countU":8,"countV":8}
  *       | {"type":"points","points":[[x,y,z],...]},

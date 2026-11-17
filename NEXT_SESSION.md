@@ -163,8 +163,9 @@ Scripts/build-core.sh
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **STAGE B IN PROGRESS (session 11, second part, same conversation; may be compacted).** Checkpoints, ticked when
    committed: [x] item 2 [B] vorticity/Q (`vtkGradientFilter` on a structure copy with only `aero:velocity`, names
-   `aero:vorticity`/`aero:q`; locators built at open) [x] items 5 + 7 slice, isosurface [x] item 8 probe [ ] item 6
-   streamlines [ ] item 12 timings (opt-in `doctest::skip` test, run once with `--no-skip`) [ ] docs. Stage A tests
+   `aero:vorticity`/`aero:q`; locators built at open) [x] items 5 + 7 slice, isosurface [x] item 8 probe [x] item 6
+   streamlines (lines end at the last point inside, up to half a cell short of the boundary: deviation to record;
+   `parse_json` now maps number overflow to INVALID_JSON) [ ] item 12 timings (opt-in `doctest::skip` test, run once with `--no-skip`) [ ] docs. Stage A tests
    that must change with vorticity: tiny id list (8 -> 13), generated 21-id list, the onVolume&&onSurface loop, info
    `fields.size()==8`, render-mesh field comparison (onSurface fields only), test_api's "wait for stage B" case.
    Direct test run with stderr check: `/private/tmp/claude-501/-Volumes-Samsung-T7-SSD-aerotrace/6012527e-ada8-4c8c-91de-9d1f4d0b9430/scratchpad/run_results_tests.sh`

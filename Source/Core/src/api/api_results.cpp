@@ -10,21 +10,14 @@
 #include "results/force_integration.hpp"
 #include "results/results_data.hpp"
 #include "results/results_info.hpp"
+#include "results/streamlines.hpp"
 #include "results/volume_extracts.hpp"
 
 /// The opaque handle: the opened run (volume, wall, field table, wall orientation,
-/// snapshot). The point locators shared by streamlines and probes arrive with stage B.
+/// snapshot, and the locators shared by streamlines and probes).
 struct aero_results {
     aero::ResultsData data;
 };
-
-namespace {
-
-[[noreturn]] void not_implemented(const char* what) {
-    aero::fail(AERO_ERR_UNSUPPORTED, std::string(what) + " is not implemented yet.");
-}
-
-} // namespace
 
 extern "C" {
 
@@ -76,8 +69,7 @@ aero_status aero_results_streamlines(aero_results* results, const char* options_
         aero::api::require(results != nullptr, "results are null");
         aero::api::require(out_mesh != nullptr, "output mesh is null");
         *out_mesh = nullptr;
-        static_cast<void>(options_json); // null means the default seed (stage B)
-        not_implemented("Tracing streamlines");
+        *out_mesh = aero::make_render_mesh_handle(aero::streamlines_render_mesh(results->data, options_json));
     });
 }
 

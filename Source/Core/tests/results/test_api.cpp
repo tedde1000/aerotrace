@@ -94,7 +94,7 @@ TEST_CASE("[A] C API: null pointers are invalid arguments") {
     aero_results_release(results);
 }
 
-TEST_CASE("[B] C API: slice, isosurface and probe; streamlines wait") {
+TEST_CASE("[B] C API: slice, isosurface, probe and streamlines") {
     const std::string dir = tiny_run("api-stage-b");
     aero_results* results = nullptr;
     REQUIRE(aero_results_open(dir.c_str(), &results) == AERO_OK);
@@ -116,8 +116,15 @@ TEST_CASE("[B] C API: slice, isosurface and probe; streamlines wait") {
     CHECK(aero::parse_json(take(text).c_str(), "probe")["inside"] == true);
     const double zero[3] = {0.0, 0.0, 0.0};
     CHECK(aero_results_slice(results, origin, zero, &mesh) == AERO_ERR_INVALID_ARGUMENT);
+    REQUIRE(aero_results_streamlines(results, nullptr, &mesh) == AERO_OK); // the default seed
+    CHECK(mesh->mesh.primitive == AERO_PRIMITIVE_LINES);
+    CHECK(mesh->mesh.vertex_count() > 0);
+    delete mesh;
     mesh = reinterpret_cast<aero_render_mesh*>(0x1);
-    CHECK(aero_results_streamlines(results, nullptr, &mesh) == AERO_ERR_UNSUPPORTED);
+    CHECK(aero_results_streamlines(results, "{", &mesh) == AERO_ERR_INVALID_JSON);
+    CHECK(mesh == nullptr);
+    mesh = reinterpret_cast<aero_render_mesh*>(0x1);
+    CHECK(aero_results_streamlines(results, R"({"direction": "sideways"})", &mesh) == AERO_ERR_INVALID_ARGUMENT);
     CHECK(mesh == nullptr);
     aero_results_release(results);
 }
