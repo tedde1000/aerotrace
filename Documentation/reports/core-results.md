@@ -10,7 +10,7 @@ Stage A is complete: items 1, 2 (without vorticity and Q-criterion), 3, 4, 9 and
 
 ```
 Scripts/build-core.sh --target test_results   ->  100% tests passed out of 1
-doctest (direct run):  test cases: 33 | 33 passed | assertions: 23797 | 23797 passed;  stderr: 0 lines
+doctest (direct run):  test cases: 34 | 34 passed | assertions: 25826 | 25826 passed;  stderr: 0 lines
 Scripts/build-core.sh                         ->  100% tests passed out of 10 (only the known duplicate-library linker warning)
 ```
 
@@ -79,6 +79,8 @@ implemented yet."
 8. `wallShearStress` has kind `magnitude` (it is |Cf| q_inf). The render triangles of a reversed component are
    flipped as well, so winding and normals agree (a host may cull by winding); triangles of an open wall keep the
    file's winding.
+10. The `su2:*` definitions are sentences: "Written by SU2 as Name, non-dimensional, not converted (unknown to
+   AeroCore)." (capital, final period); components add "(component x)".
 9. Definitions state the free-stream factor used (e.g. "times rho_inf V_inf^2 = 1102.5 Pa"); numbers are written
    with `format_significant` (6 significant digits, locale independent), added to `fields.hpp`.
 
@@ -94,6 +96,19 @@ implemented yet."
   count (VTK's reader fails first, so these only guard in-memory inconsistencies), `vtkWarning` issues (no file
   that makes VTK warn was found), values beyond float's range, an unknown array whose component counts differ
   between the two files, the "undefined" forces note.
+
+## Review
+
+One read-only review agent (Sonnet, about 18 tool calls, after the code was committed) re-derived F3, F4, the dual
+area vectors, closedness, orientation, note order and JSON key order: no physics, sign or normalisation bug. Fixed:
+a non-finite skin-friction coefficient now gets its own "undefined" note; the turbulence definitions end with
+"Conversion not yet checked against a real viscous run." (the turbulence sentence now comes before it);
+`aero_results_info_json` nulls its output first; tests strengthened (total-pressure counts and maximum computed
+from the arrays, info range over both grids, Cf with three non-zero components and its moments, SU2's sideslip
+angle in the note, the "differs" rule on area, length and origin, a 2-component Velocity, the wall-less surface
+through the glue). Parked (stage B session or later): a closed component with near-zero enclosed volume gets an
+arbitrary orientation without a warning; a wall point in no cell gets a zero normal and is skipped silently; the
+normal test checks the sign at one vertex per wall.
 
 ## Facts observed (keep)
 

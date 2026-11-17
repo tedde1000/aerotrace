@@ -345,7 +345,7 @@ void add_known_fields(TableBuilder& table, vtkUnstructuredGrid* volume, vtkUnstr
         table.add(make_info("nuTilde", "Spalart-Allmaras variable nu-tilde", "m^2/s", FieldKind::Scalar, "turbulence",
                             "solver",
                             "SU2's Nu_Tilde (non-dimensional) times V_inf 1 m = " + format_significant(s.speed, 6) +
-                                " m^2/s." + kNotYetSeen + kTurbulenceNote),
+                                " m^2/s." + kTurbulenceNote + kNotYetSeen),
                   values.first, values.second);
     }
     {
@@ -353,7 +353,7 @@ void add_known_fields(TableBuilder& table, vtkUnstructuredGrid* volume, vtkUnstr
         table.add(make_info("turbulentKineticEnergy", "Turbulent kinetic energy", "m^2/s^2", FieldKind::Scalar,
                             "turbulence", "solver",
                             "SU2's Turb_Kin_Energy (non-dimensional) times V_inf^2 = " +
-                                format_significant(s.speed * s.speed, 6) + " m^2/s^2." + kNotYetSeen + kTurbulenceNote),
+                                format_significant(s.speed * s.speed, 6) + " m^2/s^2." + kTurbulenceNote + kNotYetSeen),
                   values.first, values.second);
     }
     {
@@ -361,7 +361,7 @@ void add_known_fields(TableBuilder& table, vtkUnstructuredGrid* volume, vtkUnstr
         table.add(make_info("specificDissipationRate", "Specific dissipation rate (omega)", "1/s", FieldKind::Scalar,
                             "turbulence", "solver",
                             "SU2's Omega (non-dimensional) times V_inf / 1 m = " + format_significant(s.speed, 6) +
-                                " 1/s." + kNotYetSeen + kTurbulenceNote),
+                                " 1/s." + kTurbulenceNote + kNotYetSeen),
                   values.first, values.second);
     }
 }

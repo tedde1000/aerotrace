@@ -51,6 +51,14 @@ TEST_CASE("[A] C API: errors of open reach the caller with a message") {
     CHECK(contains(aero::api::last_error(), "does not exist"));
     const std::string noVtu = tiny_run("api-no-vtu", false, false);
     CHECK(aero_results_open(noVtu.c_str(), &results) == AERO_ERR_NOT_FOUND);
+    // A run without a wall file: the surface is not found and the output stays null.
+    const std::string volumeOnly = tiny_run("api-volume-only", true, false);
+    REQUIRE(aero_results_open(volumeOnly.c_str(), &results) == AERO_OK);
+    aero_render_mesh* mesh = reinterpret_cast<aero_render_mesh*>(0x1);
+    CHECK(aero_results_surface(results, &mesh) == AERO_ERR_NOT_FOUND);
+    CHECK(mesh == nullptr);
+    CHECK(contains(aero::api::last_error(), "surface_flow.vtu"));
+    aero_results_release(results);
 }
 
 TEST_CASE("[A] C API: null pointers are invalid arguments") {

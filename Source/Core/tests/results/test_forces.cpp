@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <string>
+
+#include "common/text.hpp"
 
 #include <vtkIdList.h>
 #include <vtkNew.h>
@@ -38,7 +41,7 @@ json box_forces(const std::string& name, bool friction) {
     set_su2_arrays(box, [](const double* p) { return p[0]; }, [](const double*, double* v) { v[0] = 1.0; v[1] = v[2] = 0.0; });
     if (friction) {
         set_point_array(box, "Skin_Friction_Coefficient", 3, [](const double*, double* v) {
-            v[0] = 0.003; v[1] = 0.0; v[2] = 0.0;
+            v[0] = 0.003; v[1] = 0.002; v[2] = 0.001;
         });
     }
     write_grid(box, join_path(dir, "surface_flow.vtu"));
@@ -151,12 +154,14 @@ TEST_CASE("[A] friction: Cf times the node's dual area, with its note") {
     // Each box corner's dual area vector is (1.5, 0.75, 0.5) in length 1.75; 8 corners.
     const json forces = box_forces("forces-friction", true);
     CHECK(forces["coefficients"]["cfx"]["friction"].get<double>() == doctest::Approx(0.003 * 8 * 1.75 / 4.0));
+    CHECK(forces["coefficients"]["cfy"]["friction"].get<double>() == doctest::Approx(0.007));
+    CHECK(forces["coefficients"]["cfz"]["friction"].get<double>() == doctest::Approx(0.0035));
     CHECK(forces["coefficients"]["cfx"]["pressure"].get<double>() == doctest::Approx(-1.5));
     CHECK(total(forces, "cfx") == doctest::Approx(-1.5 + 0.0105));
-    // Moment about the origin: (sum of corner positions (4, 8, 12)) x (0.003 * 1.75, 0, 0) / (S L = 4).
-    CHECK(forces["coefficients"]["cmx"]["friction"].get<double>() == doctest::Approx(0.0));
-    CHECK(forces["coefficients"]["cmy"]["friction"].get<double>() == doctest::Approx(0.01575));
-    CHECK(forces["coefficients"]["cmz"]["friction"].get<double>() == doctest::Approx(-0.0105));
+    // Moment about the origin: (sum of corner positions (4, 8, 12)) x 1.75 Cf / (S L = 4).
+    CHECK(forces["coefficients"]["cmx"]["friction"].get<double>() == doctest::Approx(-0.007));
+    CHECK(forces["coefficients"]["cmy"]["friction"].get<double>() == doctest::Approx(0.014));
+    CHECK(forces["coefficients"]["cmz"]["friction"].get<double>() == doctest::Approx(-0.007));
     CHECK(any_note_contains(forces, "The friction part integrates SU2's skin-friction coefficient"));
 }
 
@@ -173,14 +178,27 @@ TEST_CASE("[A] sideslip: drag and side force on the case's wind axes, with the n
     CHECK(total(slip, "cd") == doctest::Approx(dot(cf, flow.dragDirection)).epsilon(1e-12));
     CHECK(total(slip, "csf") == doctest::Approx(dot(cf, flow.sideDirection)).epsilon(1e-12));
     CHECK(any_note_contains(slip, "projected on the case's wind axes (sideslip 10 deg)"));
+    const double su2Sideslip = rad_to_deg(std::atan2(flow.velocity.y, flow.velocity.x));
+    CHECK(std::fabs(su2Sideslip - 10.0) > 0.01);
+    CHECK(any_note_contains(slip, "SU2 projected its own on a sideslip of " + format_fixed(su2Sideslip, 4) + " deg"));
     CHECK(!any_note_contains(straight, "sideslip"));
 }
 
 TEST_CASE("[A] a case that differs from the run's gets a note and the run's values") {
-    Case other = tiny_case();
-    other.flow.speed = 40.0;
-    const json forces = integrate_forces_json(open_results(tiny_run("forces-differs", false, true)), other);
-    CHECK(forces["notes"][0].get<std::string>().rfind("The case passed in differs", 0) == 0);
-    CHECK(forces["reference"]["dynamicPressure"].get<double>() == doctest::Approx(551.25));
-    CHECK(total(forces, "cl") == doctest::Approx(0.389545).epsilon(1e-5));
+    const ResultsData data = open_results(tiny_run("forces-differs", false, true));
+    Case faster = tiny_case(), larger = tiny_case(), longer = tiny_case(), shifted = tiny_case();
+    faster.flow.speed = 40.0;
+    larger.reference.area = 5.0;
+    longer.reference.length = 2.0;
+    shifted.reference.momentOrigin.y = 0.1;
+    for (const Case& other : {faster, larger, longer, shifted}) {
+        const json forces = integrate_forces_json(data, other);
+        CHECK(forces["notes"][0].get<std::string>().rfind("The case passed in differs", 0) == 0);
+        CHECK(forces["reference"]["dynamicPressure"].get<double>() == doctest::Approx(551.25));
+        CHECK(forces["reference"]["area"].get<double>() == doctest::Approx(4.0));
+        CHECK(total(forces, "cl") == doctest::Approx(0.389545).epsilon(1e-5));
+    }
+    Case same = tiny_case();
+    same.reference.momentOrigin.x += 1e-12; // within the solver's 1e-9 relative rule
+    CHECK(!any_note_contains(integrate_forces_json(data, same), "differs"));
 }

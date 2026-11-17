@@ -290,9 +290,13 @@ Chronological record of development sessions. Newest entry last.
 - Start-of-session checks: documents read, tree clean on `develop`, drive/space/toolchain checked by hand
   (`Scripts/doctor.sh` does not exist, item 5), baseline `Scripts/build-core.sh` 9/9 suites, 0 warnings.
 - `results` stage A in four checkpoints, each built, tested and committed: item 1 open (`0f63b61`), item 2 fields
-  (`e34dbdd`), items 4, 9, 3 wall orientation, forces, info (`6c89047`), item 10 C glue (`b669ee6`). 33 doctest
-  cases, 23,797 assertions; full build 10/10 suites; through the dylib with `ctypes` the pinned wing gives SU2's CL,
+  (`e34dbdd`), items 4, 9, 3 wall orientation, forces, info (`6c89047`), item 10 C glue (`b669ee6`). 34 doctest
+  cases, 25,826 assertions; full build 10/10 suites; through the dylib with `ctypes` the pinned wing gives SU2's CL,
   CD and CMy exactly. Report `Documentation/reports/core-results.md`.
+
+- Advisor review before "done": timestamps and test counts in the handover corrected, reversed components'
+  render triangles flipped to match their normals, two tests added (`91eb063`). One read-only review agent (Sonnet):
+  no physics bug; three confirmed small findings fixed and six weak tests strengthened; three items parked.
 
 ### Important discoveries
 - VTK's XML parse errors arrive on the reader's internal parser object; the executive repeats every failure with a

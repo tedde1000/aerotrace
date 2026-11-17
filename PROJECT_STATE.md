@@ -110,13 +110,13 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   the tracer wing from STL to forces with `ctypes`, Gmsh and SU2 started from the job specs as a host would; SU2
   converged in 37 iterations, CL 0.2975 (tracer bullet 0.3052); history and status polled live without errors;
   39 error-path checks (28 documented codes, all right). Report: `Documentation/reports/core-integration.md`.
-- Module `results`, stage A (session 11, 2026-11-17, not reviewed): opens a run's `flow.vtu`, `surface_flow.vtu` and
+- Module `results`, stage A (session 11, 2026-11-17, one read-only review, fixes applied): opens a run's `flow.vtu`, `surface_flow.vtu` and
   `case.snapshot.json` (VTK errors caught on reader, executive and XML parser: nothing reaches stderr), converts SU2's
   non-dimensional arrays to SI fields with the run's free stream (F3 check, NaN counted, total-pressure warning,
   wall quantities from the wall file only, unknown arrays as `su2:*`), orients the wall per component (directed-edge
   closedness, SU2's dual faces), integrates forces (SU2's nine totals reproduced within 2e-6 on tiny and the pinned
   wing), info JSON, surface render mesh, C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED` until
-  stage B). 33 doctest cases (23,797 assertions). Report: `Documentation/reports/core-results.md`.
+  stage B). 34 doctest cases (25,826 assertions). Report: `Documentation/reports/core-results.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 

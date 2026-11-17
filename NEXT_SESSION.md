@@ -67,7 +67,7 @@ No Swift code exists. `results` stage B and the CLI do not exist yet.
 Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
 and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's
 dual faces, force integration equal to SU2's nine totals within 2e-6 on tiny and the pinned wing, info JSON, surface
-render mesh, all C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED`). 33 cases, 23,797 assertions;
+render mesh, all C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED`). 34 cases, 25,826 assertions; one read-only review (no physics bug, fixes applied);
 10/10 suites; checked through the dylib with `ctypes`. Commits `0f63b61`, `e34dbdd`, `6c89047`, `b669ee6`.
 Session 10, second part: the `results` specification (`RESULTS`), reviewed by two agents and rewritten in two
 stages. Facts F1–F5 were checked on real output: SU2 writes non-dimensional values; integrating the nodal Cp
@@ -164,6 +164,8 @@ Scripts/build-core.sh
    tests tagged [B]), continuing from `Documentation/reports/core-results.md` ("For stage B"). Stage A is done and
    committed. Estimate: about one 5-hour window by the spec; stage A took 20 %, so 25-40 % is likely. Replace the
    four `AERO_ERR_UNSUPPORTED` stubs in `src/api/api_results.cpp` and their test in `tests/results/test_api.cpp`.
+   Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
+   enclosed volume (its orientation is then arbitrary); wall points in no cell get a zero normal silently.
 3. Then the CLI and the Swift app.
 
 ## 8. Decisions and lessons that must not be lost

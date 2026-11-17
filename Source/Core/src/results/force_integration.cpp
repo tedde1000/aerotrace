@@ -71,7 +71,8 @@ json integrate_forces_json(const ResultsData& data, const Case& caller) {
     const FlowState& flow = data.flow;
     const Vec3 origin = run.reference.momentOrigin;
     Parts sums;
-    std::size_t undefinedNodes = 0;
+    std::size_t undefinedPressure = 0;
+    std::size_t undefinedFriction = 0;
     for (vtkIdType node = 0; node < surface.GetNumberOfPoints(); ++node) {
         const Vec3& area = topology.nodeArea[static_cast<std::size_t>(node)];
         if (area.x == 0.0 && area.y == 0.0 && area.z == 0.0) continue; // in no cell
@@ -79,13 +80,14 @@ json integrate_forces_json(const ResultsData& data, const Case& caller) {
         surface.GetPoint(node, p);
         const Vec3 arm = Vec3{p[0], p[1], p[2]} - origin;
         const double coefficient = cp->GetComponent(node, 0);
-        if (!std::isfinite(coefficient)) ++undefinedNodes;
+        if (!std::isfinite(coefficient)) ++undefinedPressure;
         const Vec3 pressure = (-coefficient) * area;
         sums.forcePressure = sums.forcePressure + pressure;
         sums.momentPressure = sums.momentPressure + cross(arm, pressure);
         if (hasFriction) {
             const Vec3 cf{friction[0]->GetComponent(node, 0), friction[1]->GetComponent(node, 0),
                           friction[2]->GetComponent(node, 0)};
+            if (!std::isfinite(cf.x) || !std::isfinite(cf.y) || !std::isfinite(cf.z)) ++undefinedFriction;
             const Vec3 shear = norm(area) * cf;
             sums.forceFriction = sums.forceFriction + shear;
             sums.momentFriction = sums.momentFriction + cross(arm, shear);
@@ -135,10 +137,15 @@ json integrate_forces_json(const ResultsData& data, const Case& caller) {
         notes.push_back("The friction part integrates SU2's skin-friction coefficient (tangential wall stress only) "
                         "and has not been checked against a viscous run.");
     }
-    if (undefinedNodes > 0) {
-        notes.push_back(std::to_string(undefinedNodes) +
+    if (undefinedPressure > 0) {
+        notes.push_back(std::to_string(undefinedPressure) +
                         " wall nodes have no finite pressure coefficient, so the integrated forces are undefined "
                         "(null).");
+    }
+    if (undefinedFriction > 0) {
+        notes.push_back(std::to_string(undefinedFriction) +
+                        " wall nodes have no finite skin-friction coefficient, so the friction part and the totals "
+                        "are undefined (null).");
     }
 
     const double scale = flow.dynamicPressure * run.reference.area;

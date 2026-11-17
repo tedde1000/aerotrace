@@ -142,8 +142,23 @@ TEST_CASE("[A] tiny: total-pressure coefficient and the issues of an inviscid ru
     const Issue* above = find_issue(data, "totalPressureAboveFreeStream");
     REQUIRE(above != nullptr);
     CHECK(above->severity == Severity::Warning);
-    CHECK(contains(above->message, "of the 1242 nodes in flow.vtu and "));
-    CHECK(contains(above->message, "of the 741 nodes in surface_flow.vtu."));
+    // The counts and the maximum, from the field arrays checked above.
+    std::size_t counts[2] = {0, 0};
+    double maximum = 0.0;
+    int which = 0;
+    for (vtkUnstructuredGrid* grid : {data.volume.Get(), data.surface.Get()}) {
+        for (vtkIdType node = 0; node < grid->GetNumberOfPoints(); ++node) {
+            const double value = value_at(grid, "totalPressureCoefficient", node);
+            maximum = std::max(maximum, value);
+            if (value > 1.02) ++counts[which];
+        }
+        ++which;
+    }
+    CHECK(contains(above->message, "reaches " + format_significant(maximum, 4) + " and exceeds 1.02 at " +
+                                       std::to_string(counts[0]) + " of the 1242 nodes in flow.vtu and " +
+                                       std::to_string(counts[1]) + " of the 741 nodes in surface_flow.vtu."));
+    CHECK(counts[0] > 0);
+    CHECK(counts[1] > 0);
     MESSAGE(above->message);
     const Issue* inviscid = find_issue(data, "inviscid");
     REQUIRE(inviscid != nullptr);
@@ -216,6 +231,10 @@ TEST_CASE("[A] generated: every converted array with density 2 kg/m^3 and speed 
     CHECK(contains(field(data, "temperature").definition, "Conversion not yet checked against a real viscous run."));
     CHECK(!contains(field(data, "pressure").definition, "not yet checked"));
     CHECK(contains(field(data, "nuTilde").definition, "SU2 writes its turbulence solution variables unchanged"));
+    for (const char* id : {"temperature", "laminarViscosity", "eddyViscosity", "nuTilde", "turbulentKineticEnergy",
+                           "specificDissipationRate", "yPlus", "heatFlux", "skinFrictionX", "wallShearStress"}) {
+        CHECK_MESSAGE(ends_with(field(data, id).definition, "Conversion not yet checked against a real viscous run."), id);
+    }
     CHECK(!contains(field(data, "laminarViscosity").definition, "turbulence solution variables"));
     CHECK(field(data, "laminarViscosity").group == "turbulence");
     CHECK(field(data, "heatFlux").unit == "W/m^2");
@@ -280,6 +299,15 @@ TEST_CASE("[A] generated: a value that is not a number is kept as NaN, counted a
     REQUIRE(issue != nullptr);
     CHECK(issue->message == "Pressure (gauge, relative to free stream) (pressure) has no finite value at 1 of the 8 "
                             "nodes in flow.vtu. These values are kept as gaps (NaN) and left out of ranges.");
+}
+
+TEST_CASE("[A] a known SU2 array with the wrong number of components is a format error") {
+    const std::string dir = generated_run("fields-components", generated_case(), [](vtkUnstructuredGrid* grid) {
+        set_point_array(grid, "Velocity", 2, [](const double*, double* v) { v[0] = 1.0; v[1] = 0.0; });
+    });
+    const auto error = error_of([&] { open_results(dir); });
+    CHECK(error.first == AERO_ERR_FORMAT);
+    CHECK(contains(error.second, "Velocity array has 2 components; AeroCore expects 3."));
 }
 
 TEST_CASE("[A] format_significant rounds without locale or float noise") {

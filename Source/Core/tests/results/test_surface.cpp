@@ -154,7 +154,18 @@ TEST_CASE("[A] info: the documented layout with files, physics, free stream, wal
     CHECK(pressure["id"] == "pressure");
     CHECK(pressure["kind"] == "scalar");
     CHECK(pressure["range"].size() == 2);
-    CHECK(pressure["range"][0].get<double>() < 0.0);
+    // The range covers the volume and the wall nodes together.
+    const ResultsData data = open_results(tiny_run("info-range"));
+    double low = 1e300, high = -1e300;
+    for (vtkUnstructuredGrid* grid : {data.volume.Get(), data.surface.Get()}) {
+        vtkDataArray* values = grid->GetPointData()->GetArray("pressure");
+        for (vtkIdType node = 0; node < values->GetNumberOfTuples(); ++node) {
+            low = std::min(low, values->GetComponent(node, 0));
+            high = std::max(high, values->GetComponent(node, 0));
+        }
+    }
+    CHECK(pressure["range"][0].get<double>() == low);
+    CHECK(pressure["range"][1].get<double>() == high);
     CHECK(info["fields"][3]["kind"] == "magnitude");
     CHECK(info["files"]["volume"] == true);
     CHECK(info["files"]["surface"] == true);

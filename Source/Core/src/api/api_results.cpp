@@ -44,6 +44,7 @@ aero_status aero_results_info_json(const aero_results* results, char** out_json)
     return aero::api::guard([&] {
         aero::api::require(results != nullptr, "results are null");
         aero::api::require(out_json != nullptr, "output string is null");
+        *out_json = nullptr;
         aero::api::return_string(out_json, aero::dump_json(aero::results_info_json(results->data)));
     });
 }
