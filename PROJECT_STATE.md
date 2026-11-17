@@ -1,12 +1,13 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 01:50 CET (session 10)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:15 CET (session 11)._
 
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(9 of 10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver; `results` and the
-CLI remain). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API (session 10).**
+(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, and `results` stage A;
+`results` stage B and the CLI remain). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
+(session 10).**
 No application (Swift) code exists yet.
 
 ## Environment (audited 2026-11-10)
@@ -109,19 +110,28 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   the tracer wing from STL to forces with `ctypes`, Gmsh and SU2 started from the job specs as a host would; SU2
   converged in 37 iterations, CL 0.2975 (tracer bullet 0.3052); history and status polled live without errors;
   39 error-path checks (28 documented codes, all right). Report: `Documentation/reports/core-integration.md`.
+- Module `results`, stage A (session 11, 2026-11-17, not reviewed): opens a run's `flow.vtu`, `surface_flow.vtu` and
+  `case.snapshot.json` (VTK errors caught on reader, executive and XML parser: nothing reaches stderr), converts SU2's
+  non-dimensional arrays to SI fields with the run's free stream (F3 check, NaN counted, total-pressure warning,
+  wall quantities from the wall file only, unknown arrays as `su2:*`), orients the wall per component (directed-edge
+  closedness, SU2's dual faces), integrates forces (SU2's nine totals reproduced within 2e-6 on tiny and the pinned
+  wing), info JSON, surface render mesh, C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED` until
+  stage B). 32 doctest cases (23,787 assertions). Report: `Documentation/reports/core-results.md`.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 19 %, Fable 9 % (resets 2026-11-23 20:00 CET). The `results` specification is
-written and reviewed (`RESULTS`, two stages); next: stage A (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 24 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stage A is done
+(session 11); next: stage B (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- `results` module specified and reviewed (two stages) but not implemented; the CLI and the whole app are not started.
+- `results` stage B (vorticity/Q, slice, streamlines, isosurface, probe, timings) not implemented; the CLI and the
+  whole app are not started. Stage A reads no viscous SU2 output yet: its viscous conversions are tested on
+  generated grids only.
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
 - Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts
@@ -154,12 +164,14 @@ written and reviewed (`RESULTS`, two stages); next: stage A (`NEXT_SESSION.md` s
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 9 test suites pass (2026-11-17 00:35). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 08:05). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- Core unit tests: 9/9 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver).
+- Core unit tests: 10/10 suites (common, physics, model, render, geometry, domain, meshing, volmesh, solver, results).
+- Through the C API (`ctypes`, 2026-11-17): `aero_results_open` / `_info_json` / `_integrate_forces_json` on the
+  pinned wing-draft surface: CL 0.297477, CD −0.013366, CMy −0.021295, equal to SU2's `forces_breakdown.dat`.
 - Through the C API (`ctypes`, 2026-11-17): tracer wing STL → Gmsh job → SU2 job → status `converged`, forces
   equal to SU2's own files; CL 0.2975 (`Validation/tools/smoke_solver.py`, `core-integration.md`).
 - Through the C API (`ctypes`, 2026-11-16): tracer wing STL → validate → domain → estimate → `aero_meshing_prepare`

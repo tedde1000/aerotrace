@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 01:50 CET (session 10: integration, solver half; `results` specification)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 08:15 CET (session 11: `results` stage A)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -19,6 +19,9 @@ Development runs on Claude Pro. Measured:
   2026-11-17), and resuming a long conversation after a limit reset is costly. **Keep sessions short and start
   fresh ones**; the documents in this repository carry the context.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
+- `results` stage A (session 11, implemented directly, advisor before coding, no workflow): about **20 %** of a
+  5-hour window (7 % to 27 %, including start-of-session reading), weekly 21 % to 24 %; the estimate was a full
+  window. The conversation itself reached about 390k tokens (sessions start at about 160-175k).
 - integration, solver half (session 10, no review, no workflow): about 10 % of a 5-hour window (83 % to 93 %),
   weekly 11 % to 12 %, inside the 15-25 % estimate.
 - `results` specification (session 10, after the 01:00 reset): writing it about 10 %; a two-agent review workflow
@@ -48,7 +51,8 @@ Rules that follow:
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
   SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
-  `model`, `render`, `solver`, `volmesh`, `domain` + `meshing`, `geometry`, all with C glue and tests.
+  `model`, `render`, `solver`, `volmesh`, `domain` + `meshing`, `geometry`, `results` (stage A), all with C glue
+  and tests.
 - **The whole chain has run through the C API** (session 10): STL → validate → domain → mesh job (Gmsh) →
   mesh report → solver job (SU2, polled live) → status → forces. Script: `Validation/tools/smoke_solver.py`.
 - Real solver output for unit tests: `Source/Core/tests/data/su2-tiny/` and `tests/data/solver/`; a real 3-D
@@ -56,10 +60,15 @@ Rules that follow:
   (git-ignored).
 - Complete written specifications for the built modules: `Scripts/workflows/core-modules.workflow.js`.
 
-No Swift code exists. The `results` module and the CLI do not exist yet.
+No Swift code exists. `results` stage B and the CLI do not exist yet.
 
 ## 2. Most recently done
 
+Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
+and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's
+dual faces, force integration equal to SU2's nine totals within 2e-6 on tiny and the pinned wing, info JSON, surface
+render mesh, all C glue (slice, streamlines, isosurface, probe: `AERO_ERR_UNSUPPORTED`). 32 cases, 23,787 assertions;
+10/10 suites; checked through the dylib with `ctypes`. Commits `0f63b61`, `e34dbdd`, `6c89047`, `b669ee6`.
 Session 10, second part: the `results` specification (`RESULTS`), reviewed by two agents and rewritten in two
 stages. Facts F1–F5 were checked on real output: SU2 writes non-dimensional values; integrating the nodal Cp
 reproduces SU2's nine force totals exactly; near-wall velocities of the inviscid runs break Bernoulli (V-3). The
@@ -76,7 +85,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ## 3. What currently works
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 9
+cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
 - SU2: only against files on the internal disk (see 4.1). Copy the binary to a scratch directory there and
@@ -98,7 +107,8 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    to the build directory), `ninja -C build install`, copy `SU2_CFD` to `Solvers/su2/bin`.
    Rewrite the script accordingly.
 4. `Scripts/gmsh-run.py` is an unchecked copy; use `MeshingTools/gmsh-run.py`.
-5. `CLAUDE.md` tells sessions to run `Scripts/doctor.sh`, which does not exist. Write it or drop the line.
+5. `CLAUDE.md` tells sessions to run `Scripts/doctor.sh`, which does not exist (session 11 checked the drive, free
+   space and toolchain by hand). Write it or drop the line.
 6. The full build prints one linker warning, `ignoring duplicate libraries`. Harmless; fix in `CMakeLists.txt`.
 7. Solver questions (`core-solver.md`): confirm or revert D-015; SU2's incompressible sideslip angle is
    `atan(Vy/Vx)`, not the case's convention; the `stalled` state has no definition; status judges with the
@@ -133,6 +143,8 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
 - `Scripts/workflows/core-modules.workflow.js` — the module specifications (`PRE` preamble)
 - `Documentation/reports/core-*.md` — what each module does and where it deviates; `core-integration.md`
 - `Validation/tools/smoke_solver.py` — the chain through the C API, as a host runs it
+- `Source/Core/src/results/`, `tests/results/results_test_support.hpp` (generated grids, SU2-format writer) and
+  `Documentation/reports/core-results.md` (stage A state, deviations, hints for stage B)
 
 ## 6. Commands to run first
 
@@ -148,11 +160,10 @@ Scripts/build-core.sh
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **`results` module, stage A**, implemented directly per `OPUS_GUIDE.md` from `PRE` + `RESULTS` in
-   `Scripts/workflows/core-modules.workflow.js`. Its ORDER OF WORK paragraph defines stage A: opening, fields without
-   the gradient fields, info, orientation and surface, force integration, all C glue (slice, streamlines,
-   isosurface and probe as `AERO_ERR_UNSUPPORTED` stubs) and the tests tagged [A]. Estimate one 5-hour window.
-   Stage B (gradients, slice, streamlines, isosurface, probe, timings) follows in a later session.
+2. **`results` module, stage B**, implemented directly from `PRE` + `RESULTS` (items 2 [B], 5, 6, 7, 8, 12 and the
+   tests tagged [B]), continuing from `Documentation/reports/core-results.md` ("For stage B"). Stage A is done and
+   committed. Estimate: about one 5-hour window by the spec; stage A took 20 %, so 25-40 % is likely. Replace the
+   four `AERO_ERR_UNSUPPORTED` stubs in `src/api/api_results.cpp` and their test in `tests/results/test_api.cpp`.
 3. Then the CLI and the Swift app.
 
 ## 8. Decisions and lessons that must not be lost
@@ -177,6 +188,10 @@ Scripts/build-core.sh
   sideslip from `INC_VELOCITY_INIT` (`CConfig.cpp` ~3905–3931); vorticity and Q-criterion exist only
   for viscous runs (`CFlowOutput.cpp` 1626).
 - Option lists extracted from `config_template.cfg` must accept `NAME = value` as well as `NAME= value`.
+- `results` (session 11): VTK 9.7's XML reader reports parse errors on its internal parser (only
+  `SetParserErrorObserver` catches them) and pipeline failures on the executive; with all three watched nothing
+  reaches stderr. SU2's wall dual face per node is vertex - edge midpoint - cell centroid - edge midpoint (one third
+  of a triangle). Glue tests compile the glue source into the test (`tests/results/test_api.cpp`).
 - VTK facts verified in session 9 (`tests/geometry/test_load.cpp`): `vtkSTLReader`'s default merging drops
   triangles whose merged corners coincide (the core turns it off and welds itself); STL, OBJ and PLY coordinates
   arrive as float32; `vtkGLTFReader` applies node transforms for .gltf and .glb; reader errors go to an observer

@@ -283,3 +283,27 @@ Chronological record of development sessions. Newest entry last.
 - The wing fixture is pinned in `tests/data/results/wing-draft/` (a rerun would give a different mesh, V-2).
 - Cost: the review took about 40 % of a 5-hour window (10 % to 50 %).
 - Remaining: items 11–14 for the user; `results` stage A in a fresh session.
+
+## Session 11 — 2026-11-17, 06:25–08:20 CET (Opus 5.5, max effort; Ultracode on but no workflow, as the user asked; advisor Fable)
+
+### Work completed
+- Start-of-session checks: documents read, tree clean on `develop`, drive/space/toolchain checked by hand
+  (`Scripts/doctor.sh` does not exist, item 5), baseline `Scripts/build-core.sh` 9/9 suites, 0 warnings.
+- `results` stage A in four checkpoints, each built, tested and committed: item 1 open (`0f63b61`), item 2 fields
+  (`e34dbdd`), items 4, 9, 3 wall orientation, forces, info (`6c89047`), item 10 C glue (`b669ee6`). 32 doctest
+  cases, 23,787 assertions; full build 10/10 suites; through the dylib with `ctypes` the pinned wing gives SU2's CL,
+  CD and CMy exactly. Report `Documentation/reports/core-results.md`.
+
+### Important discoveries
+- VTK's XML parse errors arrive on the reader's internal parser object; the executive repeats every failure with a
+  dump of the pipeline request (dropped from messages when the reader explained it).
+- SU2 builds a wall node's dual face from vertex, edge midpoints and cell centroid; for triangles that is the
+  one-third rule of F4, for quadrilaterals it is not the split-into-triangles rule (used here).
+- tiny's total-pressure coefficient reaches 1.515 (40 volume and 20 wall nodes above 1.02).
+
+### Cost
+- About 20 % of a 5-hour window (7 % to 27 %), weekly 21 % to 24 %, Fable 9 % unchanged; the conversation reached
+  about 390k tokens.
+
+### Remaining work
+- `results` stage B; items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
