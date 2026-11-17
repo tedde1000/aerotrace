@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 19:30 CET (session 12: M3, the application shell; the file-access
-blocker is F-Secure DeepGuard, D-023; the app has a DeepGuard rule)._
+_Rewritten at every checkpoint. Last update: 2026-11-18 00:00 CET (session 13: M4 slice 1, geometry import, check and
+placement in the app, D-024; built and tested headless, not looked at)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -19,6 +19,9 @@ Development runs on Claude Pro. Measured:
 - A session here starts at about **175k tokens** before any work (plugins, connectors, skills; measured
   2026-11-17), and resuming a long conversation after a limit reset is costly. **Keep sessions short and start
   fresh ones**; the documents in this repository carry the context.
+- M4 slice 1 (session 13, implemented directly, advisor before coding, no agent): about **22 %** of a 5-hour window
+  (3 % to 25 %) for start checks, specification, review and steps (a)-(c); weekly 58 % to 60 %. The conversation's
+  context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - CLI (session 11): stage A about 61 % to 78 % of a 5-hour window; stage B item 7 82 % to 88 % (after a
   compaction); weekly 28 % to 32 %.
@@ -68,6 +71,14 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 13 (the user's task "start M4"; no workflow, as asked): `Scripts/doctor.sh` written (item 5). Specification
+`Documentation/reports/app-geometry.md`, reviewed by the advisor (no Remove in this slice; build order (a)-(d); D-024).
+Built and committed: (a) the bridge's `checkGeometry` (`73b8c6b`); (b)+(c) File ▸ Import Geometry… (⇧⌘I), copy into
+`geometry/` under a free name, the core's check in the Geometry section, each case's model, units, scale, forward/up
+and the core's placed size (`64d4891`). 71 package tests; self-test 10/10, also inside the workspace on the T7.
+**Not done: (d) glTF external buffers** (a `.gltf` with a separate `.bin` is copied alone and the check then says the
+core could not read it). Report: `app-geometry.md` section 12.
 
 Session 12 (scheduled run "aerotrace-m3-start", then the user live; 5-hour window 0 % → about 40 %, weekly 47 % → 52 %):
 M3. A throwaway Xcode probe decided the layout (D-021): logic in the Swift package `AeroTraceKit`, tested hostless from
@@ -132,7 +143,8 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
-Scripts/build-app.sh      # 47 package tests, app build, staged self-test (about 1 minute)
+Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
+Scripts/build-app.sh      # 71 package tests, app build, staged self-test 10/10 (about 1 minute)
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -149,7 +161,9 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    **The app has one** (the user's, 2026-11-17; confirmed, also after a rebuild): the staged app may use the T7
    workspace. Gmsh, core tests, SU2 and the CLI have none and keep their workarounds; more rules are the user's
    decision. **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
-2. Graphify works (`graphify query`; the commit hook rebuilds the graph). It does not index
+2. **Session 13: `graphify query` fails with EPERM reading `graphify-out/graph.json`** (Apple's `head` reads it; no
+   DeepGuard block was logged), and `graphify update .` was killed (exit 137); the commit hook's rebuild still runs.
+   Not chased (advisor). Earlier: graphify worked (`graphify query`; the commit hook rebuilds the graph). It does not index
    `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install` gets `EPERM` on `CLAUDE.md`.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
    source tree to a directory on the internal disk, `python meson.py setup build ...` with the
@@ -157,8 +171,7 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    to the build directory), `ninja -C build install`, copy `SU2_CFD` to `Solvers/su2/bin`.
    Rewrite the script accordingly.
 4. `Scripts/gmsh-run.py` is an unchecked copy; use `MeshingTools/gmsh-run.py`.
-5. `CLAUDE.md` tells sessions to run `Scripts/doctor.sh`, which does not exist (session 11 checked the drive, free
-   space and toolchain by hand). Write it or drop the line.
+5. `Scripts/doctor.sh` exists since session 13 (drive, space, toolchain, built pieces, DeepGuard). Done.
 6. The full build prints one linker warning, `ignoring duplicate libraries`. Harmless; fix in `CMakeLists.txt`.
 7. Solver questions (`core-solver.md`): confirm or revert D-015; SU2's incompressible sideslip angle is
    `atan(Vy/Vx)`, not the case's convention; the `stalled` state has no definition; status judges with the
@@ -182,7 +195,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app on the Mac (needs the user).** Since the user's DeepGuard rule (item 1) the staged app may use the T7
+17. **The app on the Mac (needs the user).** M4 (session 13): open a project, File ▸ Import Geometry… (⇧⌘I),
+   import `Validation/runs/gmsh-dev/wing.stl` (expected meshable) and `wing_leaky.stl` (expected not meshable), set the
+   case's units, scale and axes in the Geometry section and read the placed size; try a file from the T7 outside the
+   workspace (expected: refused, naming DeepGuard). M3 items: Since the user's DeepGuard rule (item 1) the staged app may use the T7
    workspace; it still cannot change files in the home folder. At the user's request the session set the app's stored
    workspace (`storage.workspaceRoot`, was `/Users/theodor`) to the T7 workspace. To check: run
    `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings, and create a project in `Projects/` on the T7.
@@ -227,7 +243,12 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
+2. **M4 next (session 14):** (d) glTF external buffers as specified in `app-geometry.md` section 3, rule 3 (import
+   into `geometry/<stem>/` with each buffer at its relative path; refuse `..`, absolute and scheme URIs and missing
+   buffers; tests; extend the self-test with a glTF tetrahedron and an external `.bin`). Then slice 2: the Metal view
+   (`aero_geometry_render_mesh`, `aero_geometry_defect_edges`, camera, picking; ARCHITECTURE section 7). Write slice 2's
+   specification first and have the advisor review it.
+   **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
    `Scripts/build-app.sh` (50 package tests, app build, staged self-test 8/8). Open the app only with

@@ -410,3 +410,22 @@ core tests, the CLI and SU2 keep D-012's measures: they are separate programs wi
 **Older documents** that give the old cause stay as dated records: `Documentation/research/gmsh.md`,
 `Documentation/research/tracer-bullet.md`, `Documentation/reports/core-cli.md`,
 `Documentation/reports/core-integration.md`, `Validation/tracer/README.md` and earlier `SESSION_LOG.md` entries.
+
+## D-024 — Geometry in a project: `geometry/` is the list; cases name their model; the app edits case geometry
+*2026-11-17 · Accepted for M4 slice 1 (session 13; `Documentation/reports/app-geometry.md`, advisor-reviewed). Amends
+`app-shell.md` section 4, rule 6.*
+
+**Decision.** (1) Imported models are copies in the project's `geometry/` folder (a file, or one folder level for a
+glTF with external buffers); the folder is the list, the manifest does not list models. An import never overwrites:
+a taken name gets ` 2`, ` 3`, …. (2) A case uses a model through `case.json` `geometry.file`, the path relative to the
+project (`geometry/wing.stl`), as the core's `GeometryPlacement::file` describes it; `""` means none. The CLI does not
+read the key (it takes the geometry path as an argument). (3) The app rewrites `case.json` to change the keys `file`,
+`unitScale`, `scale`, `forward` and `up` of `geometry`, keeping every other key and value; a change is written only
+when `aero_case_validate_json` reports no error under `case.geometry`. Units are the case's statement (STL, OBJ and PLY
+carry none): metres, centimetres, millimetres, inches and feet set `unitScale` to their exact definitions.
+
+**Why.** The case is the core's contract for placement (ARCHITECTURE section 3: the app edits it); one copy of each
+model keeps a project portable and its runs reproducible (D-008); listing the folder cannot disagree with the disk.
+
+**Consequences.** A model used by several cases is checked once per change of any of them (one core load). Rotation
+and translation keep their stored values until the view (slice 2) can show their effect.

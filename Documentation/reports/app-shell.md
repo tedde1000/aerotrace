@@ -114,6 +114,7 @@ Rules:
 5. Case IDs are `case-` plus 8 random lowercase hex digits, unique in the project. Removing a case moves
    `cases/<id>` to the Trash (`FileManager.trashItem`, injectable for tests), then updates the manifest.
 6. A project's `case.json` is the core's JSON, stored as the core returned it; the app does not rewrite it in M3.
+   (Since M4, D-024: the app rewrites the case's `geometry` keys; `app-geometry.md` section 5, rule 7.)
 7. One project is open at a time; opening another closes the first. Recent projects (paths, newest first, at most
    `projects.recentLimit`) live in the user's preferences; missing ones are shown as missing, not dropped silently.
 

@@ -484,3 +484,18 @@ Chronological record of development sessions. Newest entry last.
 - 19:58: at the user's request: Theme setting (Appearance), a question before closing or quitting with an unsaved
   (failed) write, Show Project/Workspace in Finder, ⌘1-⌘7 sections. No menu items for features not built yet. 50
   package tests, self-test 8/8. Usage at 19:58: 5-hour window 77 %, weekly 57 %.
+
+## Session 13, 2026-11-17 22:20– CET — M4 slice 1: geometry in the app (the user's task; no workflow, as asked)
+- Start: documents read; `Scripts/doctor.sh` did not exist (NEXT_SESSION 4.5): written and committed; core 11/11 suites,
+  `cli-e2e.sh` 17/17, `build-app.sh` 50 package tests and self-test 8/8. `graphify query` gets EPERM on `graph.json`.
+  Usage: 5-hour window 3 %, weekly 58 %.
+- Specification `Documentation/reports/app-geometry.md` (`0ac366b`), reviewed by the advisor: no Remove in this slice
+  (the Trash of a T7 file lies outside the app's DeepGuard rule and `trashItem` never ran in the staged app), build
+  order (a)-(d) with a commit each, a self-test run inside the workspace, the DeepGuard message promises only the
+  workspace, the units row, D-024. The CLI does not read `case.geometry.file` (checked), so the convention is free.
+- (a) `73b8c6b`: `checkGeometry` in the bridge, strict report parsing, self-test `geometry.coreCheck` (9/9).
+- (b)+(c) `64d4891`: import, listing, check, Geometry section, menu item, case units/scale/axes and placed size; one
+  fake-core bug (axis defaults) and one test arithmetic error fixed. 71 package tests; self-test 10/10, also with DIR in
+  `Temporary/m4-selftest/` (no DeepGuard block). `graphify update .` killed (exit 137); hook rebuild: no topology change.
+- Usage at 23:55: 5-hour window 25 %, weekly 60 %; the conversation's context was at 79 %, which set the pace.
+- Checkpoint: D-024, `app-geometry.md` section 12, PROJECT_STATE, NEXT_SESSION.

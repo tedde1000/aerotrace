@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 18:00 CET (session 12, M3)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 00:00 CET (session 13, M4 slice 1)._
 
 ## Stage
 
@@ -9,7 +9,11 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 `aerotrace` CLI, stages A and B). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
 (session 10).**
 **M3 Application shell: built and tested headless (session 12); not yet looked at on the Mac.** The app
-(`Source/App`) runs only from a copy staged on the internal disk and cannot use the T7 until it is signed (D-021).
+(`Source/App`) runs only from a copy staged on the internal disk (D-021); a DeepGuard rule lets that copy use the T7
+workspace (D-023).
+**M4 Geometry in the app: slice 1 built and tested headless (session 13, `Documentation/reports/app-geometry.md`, D-024):**
+File ▸ Import Geometry…, the core's check in the Geometry section, each case's model, units, scale and axes, the
+core's placed size. Not looked at on the Mac. glTF external buffers (step d) and the Metal view (slice 2) are next.
 
 ## Environment (audited 2026-11-10)
 
@@ -32,7 +36,7 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
 | Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
-| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json` |
+| Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json`. **Session 13 (2026-11-17 23:50):** `graphify query` fails with EPERM reading `graph.json` (Apple's `head` reads it); `graphify update .` was killed (exit 137); the commit hook's rebuild logged "no topology changes" |
 
 ## The file-access restriction that shapes everything (F-Secure DeepGuard, D-023)
 
@@ -140,14 +144,19 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   storage monitor with a read-based access check, app log file, content-addressed mesh store, AppModel) and SwiftUI
   views; the core embedded and reached through a bridging header. `Scripts/build-app.sh`: 47 package tests hostless
   from the T7, app build, `AeroTrace --self-test` 8/8 on the staged copy. `Scripts/run-app.sh` opens the staged copy.
+- M4 slice 1 (session 13; `Documentation/reports/app-geometry.md`, D-024): the bridge's `checkGeometry` (one core load:
+  info, validation, placed bounds per case), `GeometryImporter` (copy under a free name, hidden copy then one rename,
+  listing, DeepGuard hint), `CaseGeometry` (the case's geometry keys edited only after the core's validation), the
+  Geometry section and File ▸ Import Geometry… (⇧⌘I). 71 package tests; self-test 10/10, also inside the workspace.
+- `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 56 % (resets 2026-11-23 20:00 CET). M3 built and tested headless (session 12).
-The user added a DeepGuard rule for the app (D-023, confirmed). Waits for the user to look at the app
-(`NEXT_SESSION.md` section 4, item 17).
+None running. Weekly allowance at 60 % (resets 2026-11-23 20:00 CET). M4 slice 1 built and tested headless
+(session 13); step (d), glTF external buffers, not done. Waits for the user to look at the app (`NEXT_SESSION.md`
+section 4, item 17).
 
 ## Outstanding problems / risks
 
@@ -195,6 +204,11 @@ The user added a DeepGuard rule for the app (D-023, confirmed). Waits for the us
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
+
+- App (2026-11-17 23:50, session 13): `Scripts/build-app.sh`: 71 package tests pass, no warnings, staged self-test
+  10/10 (`geometry.coreCheck`, `geometry.importAndPlace` with the real core); the same binary's self-test 10/10 with
+  DIR inside `Temporary/m4-selftest/` on the T7, no DeepGuard block. Core 11/11 suites and `Scripts/cli-e2e.sh` 17/17
+  at the session's start.
 
 - DeepGuard rule (2026-11-17 19:30): the staged app's self-test inside the T7 workspace 8/8, workspace "Ready",
   also with a different (Release) binary at the same path; no DeepGuard block (D-023).

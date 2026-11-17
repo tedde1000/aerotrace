@@ -181,3 +181,27 @@ Looking at the Geometry section after `Scripts/run-app.sh`: import `Validation/r
 refused, with the message of section 3, rule 4). Set units and axes and read the placed size.
 Not checked: moving a file on the T7 to the Trash from the staged app (M3's case removal uses it; the self-test
 replaces it with a plain removal); imports from the home folder.
+
+## 12. Report (session 13, 2026-11-17)
+
+| Step | State | Checked by |
+|---|---|---|
+| (a) bridge `checkGeometry` (one load: info, validation, placed bounds per case), `capabilitiesJSON`, `normalizeCaseJSON`; `GeometryCheck` and `GeometryFormat` parsed strictly | done (`73b8c6b`) | 4 parsing tests on real core output captured with the CLI; self-test `geometry.coreCheck` (closed cube meshable, 12 triangles, placed 10 m; open cube not meshable, `open_edges`) |
+| (b) File ▸ Import Geometry… (⇧⌘I), single-file copy under a free name, listing, the core's check in the Geometry section, cases without geometry use the import | done (`64d4891`), **never looked at** | 6 importer tests, 6 AppModel tests (fake core); self-test `geometry.importAndPlace` with the real core |
+| (c) per case: model, units (exact definitions, "Custom" otherwise), scale, perpendicular forward/up, the core's placed size; edits judged by `aero_case_validate_json` first | done (`64d4891`), **never looked at** | 5 case-edit tests (one on the core's real default case, parsed values compared); AppModel tests; self-test (mm → 0.01 m) |
+| (d) glTF external buffers | not done | a `.gltf` with external buffers is copied alone; the core's check then reports that it could not read it (GLB and embedded glTF are single files and work) |
+
+Package tests: 71 (35 services, 20 model, 16 app). App build without warnings. Self-test 10/10 on the staged copy in
+the temp folder, and 10/10 with DIR inside the workspace (`Temporary/m4-selftest/`), no DeepGuard block logged
+(advisor's point 3).
+
+**Deviations from sections 3-10.** Removing a model is not in this slice (advisor; section 1). `CoreError` now names
+the status (`format error: …`) instead of a bare code. The view: an `HSplitView` with the model list left and one form
+right (check, issues, cases); the Simulation section shows each case's model.
+
+**Not checked.** How the Geometry section looks and behaves (nobody looked at a window); the open panel's filter for
+`gltf`/`glb` types; imports from the home folder or from the T7 outside the workspace (expected: refused with the
+DeepGuard hint); large models (the check loads the file on the import and after every change of a case using it).
+
+**Usage.** 5-hour window 3 % → 25 % for start-of-session checks, specification, advisor review and steps (a)-(c);
+weekly 58 % → 60 %. The conversation's context, not the window, set the pace (79 % used after step c).
