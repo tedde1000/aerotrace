@@ -94,7 +94,7 @@ TEST_CASE("[A] C API: null pointers are invalid arguments") {
     aero_results_release(results);
 }
 
-TEST_CASE("[A] C API: slice, streamlines, isosurface and probe wait for stage B") {
+TEST_CASE("[B] C API: slice, isosurface and probe; streamlines wait") {
     const std::string dir = tiny_run("api-stage-b");
     aero_results* results = nullptr;
     REQUIRE(aero_results_open(dir.c_str(), &results) == AERO_OK);
@@ -102,14 +102,22 @@ TEST_CASE("[A] C API: slice, streamlines, isosurface and probe wait for stage B"
     char* text = reinterpret_cast<char*>(0x1);
     const double origin[3] = {0.5, 0.0, 0.0};
     const double normal[3] = {1.0, 0.0, 0.0};
-    CHECK(aero_results_slice(results, origin, normal, &mesh) == AERO_ERR_UNSUPPORTED);
+    REQUIRE(aero_results_slice(results, origin, normal, &mesh) == AERO_OK);
+    CHECK(mesh->mesh.vertex_count() > 0);
+    delete mesh;
+    REQUIRE(aero_results_isosurface(results, "pressureCoefficient", 0.0, &mesh) == AERO_OK);
+    CHECK(mesh->mesh.vertex_count() > 0);
+    delete mesh;
+    mesh = reinterpret_cast<aero_render_mesh*>(0x1);
+    CHECK(aero_results_isosurface(results, "noSuchField", 0.0, &mesh) == AERO_ERR_NOT_FOUND);
     CHECK(mesh == nullptr);
-    CHECK(contains(aero::api::last_error(), "is not implemented yet"));
+    const double above[3] = {0.5, 0.0, 1.0}; // (0.5, 0, 0) lies inside the wing
+    REQUIRE(aero_results_probe_json(results, above, &text) == AERO_OK);
+    CHECK(aero::parse_json(take(text).c_str(), "probe")["inside"] == true);
+    const double zero[3] = {0.0, 0.0, 0.0};
+    CHECK(aero_results_slice(results, origin, zero, &mesh) == AERO_ERR_INVALID_ARGUMENT);
     mesh = reinterpret_cast<aero_render_mesh*>(0x1);
     CHECK(aero_results_streamlines(results, nullptr, &mesh) == AERO_ERR_UNSUPPORTED);
     CHECK(mesh == nullptr);
-    CHECK(aero_results_isosurface(results, "pressureCoefficient", 0.0, &mesh) == AERO_ERR_UNSUPPORTED);
-    CHECK(aero_results_probe_json(results, origin, &text) == AERO_ERR_UNSUPPORTED);
-    CHECK(text == nullptr);
     aero_results_release(results);
 }

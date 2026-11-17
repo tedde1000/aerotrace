@@ -10,6 +10,7 @@
 #include "results/force_integration.hpp"
 #include "results/results_data.hpp"
 #include "results/results_info.hpp"
+#include "results/volume_extracts.hpp"
 
 /// The opaque handle: the opened run (volume, wall, field table, wall orientation,
 /// snapshot). The point locators shared by streamlines and probes arrive with stage B.
@@ -66,7 +67,7 @@ aero_status aero_results_slice(aero_results* results, const double origin[3], co
         aero::api::require(normal != nullptr, "normal is null");
         aero::api::require(out_mesh != nullptr, "output mesh is null");
         *out_mesh = nullptr;
-        not_implemented("Slicing the volume solution");
+        *out_mesh = aero::make_render_mesh_handle(aero::slice_render_mesh(results->data, origin, normal));
     });
 }
 
@@ -87,8 +88,7 @@ aero_status aero_results_isosurface(aero_results* results, const char* field_id,
         aero::api::require(field_id != nullptr, "field id is null");
         aero::api::require(out_mesh != nullptr, "output mesh is null");
         *out_mesh = nullptr;
-        static_cast<void>(value);
-        not_implemented("Extracting isosurfaces");
+        *out_mesh = aero::make_render_mesh_handle(aero::isosurface_render_mesh(results->data, field_id, value));
     });
 }
 
@@ -98,7 +98,7 @@ aero_status aero_results_probe_json(aero_results* results, const double point[3]
         aero::api::require(point != nullptr, "point is null");
         aero::api::require(out_json != nullptr, "output string is null");
         *out_json = nullptr;
-        not_implemented("Probing the volume solution");
+        aero::api::return_string(out_json, aero::dump_json(aero::probe_json(results->data, point)));
     });
 }
 
