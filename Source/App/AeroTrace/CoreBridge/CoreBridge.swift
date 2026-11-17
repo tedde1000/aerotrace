@@ -24,7 +24,10 @@ struct CoreBridge: CoreAccess {
     }
 
     func validateCaseJSON(_ caseJSON: Data) throws -> Data {
-        let text = String(decoding: caseJSON, as: UTF8.self)
+        // Validate the bytes as they are: no silent repair of bad UTF-8, no truncation at a NUL (review, session 12).
+        guard let text = String(data: caseJSON, encoding: .utf8), !caseJSON.contains(0) else {
+            throw CoreError(status: -1, message: "The case is not UTF-8 text without NUL bytes.")
+        }
         return try text.withCString { input in
             try takeString { aero_case_validate_json(input, $0) }
         }

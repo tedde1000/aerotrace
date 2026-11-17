@@ -70,6 +70,20 @@ import Testing
     #expect(monitor.check(path: readOnly.path, lowSpaceBytes: 1, checkAccess: false).state == .ok)
 }
 
+@Test func aFolderThatAppearsLaterIsAccessChecked() throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let later = tmp.url.appendingPathComponent("later", isDirectory: true)
+    let monitor = StorageMonitor()
+    let first = monitor.check(path: later.path, lowSpaceBytes: 1, checkAccess: true)
+    #expect(first.state == .missing && !first.accessChecked)
+    try FileManager.default.createDirectory(at: later, withIntermediateDirectories: false)
+    _ = try tmp.file("later/a.txt", "x")
+    try setMode(0o555, later)
+    let next = monitor.recheck(first, lowSpaceBytes: 1)
+    #expect(next.state == .notAccessible("The folder is read-only for AeroTrace."))
+    #expect(next.accessChecked)
+}
+
 @Test func permissionErrorsAreRecognised() {
     #expect(StorageMonitor.isPermission(CocoaError(.fileReadNoPermission)))
     #expect(StorageMonitor.isPermission(NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))))

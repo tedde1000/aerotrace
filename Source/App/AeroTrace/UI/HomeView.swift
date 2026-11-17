@@ -100,7 +100,7 @@ struct GeometryView: View {
                     Text("No geometry in this project.").foregroundStyle(.secondary)
                 }
                 ForEach(model.geometryFiles) { file in
-                    LabeledContent(file.name, value: ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file))
+                    LabeledContent(file.name, value: file.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "size unknown")
                 }
             }
         }
@@ -186,6 +186,8 @@ struct CaseSection: View {
     @ViewBuilder private var validation: some View {
         if summary.missing {
             Label("case.json is missing", systemImage: "xmark.octagon").foregroundStyle(.red)
+        } else if let error = summary.readError {
+            Label("case.json cannot be read: \(error)", systemImage: "xmark.octagon").foregroundStyle(.red)
         } else if let result = summary.validation {
             if let failure = result.failure {
                 Label(failure, systemImage: "xmark.octagon").foregroundStyle(.red)

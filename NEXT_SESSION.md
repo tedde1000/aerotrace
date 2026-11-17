@@ -73,8 +73,8 @@ M3. A throwaway Xcode probe decided the layout (D-021): logic in the Swift packa
 the T7; the app embeds the core and runs only from a copy staged on the internal disk. The specification
 (`app-shell.md`) was reviewed by the advisor before coding. Built: the Xcode project, AeroModel, AeroServices (including
 the content-addressed mesh store of D-022: one mesh serves an α or β polar, which corrects D-020's consequence), AeroApp
-(AppModel), SwiftUI views, `--self-test`, `Scripts/build-app.sh`, `Scripts/run-app.sh`. The user's attempt to open the
-app failed ("Library missing": the build on the T7 was opened); fixed by registering the staged copy. No workflow was
+(AppModel), SwiftUI views, `--self-test`, `Scripts/build-app.sh`, `Scripts/run-app.sh`. The user reported that the app would
+not open; not diagnosed (the only crash report was the session's own test of the T7 build). Ask how it was opened. No workflow was
 used (the task said to write the code directly); one read-only review agent at the end.
 
 Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
@@ -229,6 +229,9 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 - SU2 8.6.0 builds only with the build directory inside the source root.
 - Subagents are refused permission to run downloaded binaries and external build scripts;
   the lead session has to run Gmsh and SU2.
+- The unsigned app on the T7 (session 12): listing a folder works and `isReadableFile` says yes, but opening the user's
+  files fails; `.DS_Store` can be readable; creating a file works, removing it does not. Xcode registers each build
+  with LaunchServices (the T7 copy cannot start); pass DerivedData by its real path, not through `~/T7`.
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); the core does not check (item 11).

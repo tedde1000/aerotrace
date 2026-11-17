@@ -18,6 +18,7 @@ public final class AppModel {
     @ObservationIgnored private let recentStore: RecentProjects
     @ObservationIgnored private let projectStore: ProjectStore
     @ObservationIgnored private let monitor: StorageMonitor
+    @ObservationIgnored private var refreshGeneration = 0
 
     public var selection: AppSection = .home
     public var alert: AppAlert?
@@ -239,8 +240,10 @@ public final class AppModel {
 
     public func addCase(named name: String) async {
         let core = self.core
+        let target = project?.url
         do {
             let caseJSON = try await Task.detached { try core.defaultCaseJSON() }.value
+            guard target != nil, project?.url == target else { return }  // another project was opened meanwhile
             mutateProject("The case was not added") { store, project in
                 try store.addCase(named: name, caseJSON: caseJSON, to: &project)
             }
@@ -296,12 +299,19 @@ public final class AppModel {
     /// Re-reads cases (core validation, kept meshes, runs), geometry files and runs from disk.
     public func refreshProjectContent() async {
         guard let project else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
         let core = self.core
         var summaries: [CaseSummary] = []
         var allRuns: [RunItem] = []
         for entry in project.manifest.cases {
             let file = project.caseFile(entry.id)
-            let data = try? Data(contentsOf: file)
+            let exists = FileManager.default.fileExists(atPath: file.path)
+            var data: Data?
+            var readError: String?
+            if exists {
+                do { data = try Data(contentsOf: file) } catch { readError = error.localizedDescription }
+            }
             var validation: CaseValidation?
             if let data {
                 do {
@@ -317,17 +327,18 @@ public final class AppModel {
                 atPath: caseDirectory.appendingPathComponent("runs").path)) ?? [])
                 .filter { !$0.hasPrefix(".") }.sorted()
             allRuns += runNames.map { RunItem(caseName: entry.name, caseID: entry.id, runID: $0) }
-            summaries.append(CaseSummary(entry: entry, missing: data == nil, validation: validation,
+            summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames))
         }
-        guard self.project?.url == project.url else { return }  // closed or replaced meanwhile
+        // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
+        guard generation == refreshGeneration, self.project?.url == project.url else { return }
         cases = summaries
         runs = allRuns
         let items = (try? FileManager.default.contentsOfDirectory(
             at: project.geometryDirectory, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])) ?? []
         geometryFiles = items.filter { !$0.lastPathComponent.hasPrefix(".") }
             .map { FileItem(name: $0.lastPathComponent,
-                            bytes: Int64((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)) }
+                            bytes: (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 }.map(Int64.init)) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 

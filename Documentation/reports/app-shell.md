@@ -146,7 +146,8 @@ whether the volume is internal, free bytes (`volumeAvailableCapacityForImportant
 `volumeAvailableCapacity`; 0 or absent counts as unknown), total bytes, time of the check.
 
 Access (P2, P6: listing and `isReadableFile` succeed on the T7 although reading fails) is checked by **reading**:
-open the first regular file in the directory and read one byte. If the directory has no regular file, or the read
+open the first ordinary (not hidden) regular file in the directory (`.DS_Store` can be readable on the T7 when the
+user's files are not) and read one byte. If the directory has no regular file, or the read
 worked, write, read back and remove a probe file with the fixed name `.aerotrace-access` (a refused removal can
 leave at most this one file). EPERM/EACCES give `notAccessible` with the text "macOS does not let this build of
 AeroTrace use files here (an unsigned build on an external drive, D-012)" or, for a write refusal on a readable
@@ -259,10 +260,11 @@ temporary directories; T7 access from tests works (P3) but tests do not depend o
 Package tests: 47 (`xcodebuild test`, hostless, from the T7). The self-test reports the T7 workspace root as not
 accessible with the D-012 reason, as expected for the unsigned app.
 
-**Found while testing.** The user opened AeroTrace at 17:38 and it did not start: the crash report says
-`DYLD Library missing`; the copy opened was the build on the T7, which Xcode had registered with LaunchServices and
-which cannot load its embedded core there (D-021). `Scripts/build-app.sh` now unregisters that copy and registers the
-staged one; `Scripts/run-app.sh` opens the staged copy. The access check first sampled `.DS_Store`, which the unsigned
+**Found while testing.** The user reported that AeroTrace would not open on the Mac. The only crash report
+(17:38, `DYLD Library missing`) was this session's own test run of the build on the T7 (responsible process: the
+session), so the user's attempt left no report and is **not diagnosed**. Known regardless: Xcode registers the build
+on the T7 with LaunchServices, and that copy cannot load its embedded core there (D-021). `Scripts/build-app.sh` now
+unregisters it and registers the staged copy; `Scripts/run-app.sh` opens the staged copy. The access check first sampled `.DS_Store`, which the unsigned
 app could read on the T7 although it cannot read the user's files; the probe file it then wrote could not be removed.
 It now samples ordinary files first, removes a leftover probe where it may, and gives the D-012 reason for every
 refusal on an external drive.
@@ -272,6 +274,16 @@ through `open --env AEROTRACE_ROOT` (no preference is written). LaunchServices r
 
 **Not checked.** How the window looks and behaves; the save and open panels; Finder double-click of a `.aerotrace`
 package; menu enabling; the Settings window. Whether a Finder launch gets a removable-volume prompt instead of EPERM.
+
+**Review (one read-only Sonnet agent, 10 findings; no manifest corruption, every core string freed once).** Fixed and
+tested (48 package tests): a commit deleted a kept `mesh.su2` whose key was unreadable (now moved to
+`meshes/.superseded-<id>-<time>`, never deleted); a folder that appeared later skipped the access check; overlapping
+refreshes could show an older list; a case could be added to a project opened meanwhile; `create` could remove a folder
+another process made; an unreadable `case.json` showed as "missing" and an unreadable geometry size as 0; the leftover
+probe was removed even if a directory; the bridge repaired bad UTF-8 before validation. Open: storage checks run on the
+main actor (a sleeping drive can stall the UI; move them off it in M4); the access check reads a file in a folder the
+user picks for a new project (an iCloud placeholder may download); a failed manifest write after trashing a case leaves
+the case in the Trash, listed as missing until "Save Again".
 
 **Usage.** 5-hour window 0 % → 37 % for probe, specification, advisor review and all code (17:10–17:58);
 weekly 47 % → 52 %. One read-only review agent at the end.

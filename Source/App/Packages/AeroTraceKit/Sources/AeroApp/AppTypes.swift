@@ -65,6 +65,8 @@ public struct CaseValidation: Equatable, Sendable {
 public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var entry: CaseEntry
     public var missing: Bool
+    /// Why an existing case.json could not be read (an access refusal is not "missing").
+    public var readError: String?
     public var validation: CaseValidation?
     public var meshes: [KeptMesh]
     /// Run folders found under `runs/` (M5 writes them).
@@ -74,7 +76,8 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
 
 public struct FileItem: Identifiable, Equatable, Sendable {
     public var name: String
-    public var bytes: Int64
+    /// `nil` when the size could not be read (never shown as 0).
+    public var bytes: Int64?
     public var id: String { name }
 }
 

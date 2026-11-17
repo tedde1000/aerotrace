@@ -59,7 +59,7 @@ public struct StorageMonitor: Sendable {
         guard let path, !path.isEmpty else {
             return StorageStatus(path: nil, state: .notSet, checkedAt: now(), accessChecked: false)
         }
-        var status = StorageStatus(path: path, state: .ok, checkedAt: now(), accessChecked: checkAccess)
+        var status = StorageStatus(path: path, state: .ok, checkedAt: now(), accessChecked: false)
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
             status.state = .missing
@@ -83,9 +83,12 @@ public struct StorageMonitor: Sendable {
         }
         if let total = values?.volumeTotalCapacity, total > 0 { status.totalBytes = Int64(total) }
 
-        if checkAccess, let problem = Self.accessProblem(directory: url, isInternal: status.volumeIsInternal) {
-            status.state = .notAccessible(problem)
-            return status
+        if checkAccess {
+            status.accessChecked = true
+            if let problem = Self.accessProblem(directory: url, isInternal: status.volumeIsInternal) {
+                status.state = .notAccessible(problem)
+                return status
+            }
         }
         if let free = status.freeBytes, free < lowSpaceBytes { status.state = .lowSpace }
         return status
@@ -94,8 +97,16 @@ public struct StorageMonitor: Sendable {
     /// Timer check: presence and free space again, keeping the earlier access verdict while the path still exists.
     public func recheck(_ previous: StorageStatus, lowSpaceBytes: Int64) -> StorageStatus {
         var status = check(path: previous.path, lowSpaceBytes: lowSpaceBytes, checkAccess: false)
+        if case .notAccessible = previous.state, status.isUsable {
+            status.state = previous.state
+            status.accessChecked = true
+            return status
+        }
+        // A folder that appeared since (or was never read) gets its access check now, not "Ready" unchecked.
+        if status.isUsable, !previous.accessChecked {
+            return check(path: previous.path, lowSpaceBytes: lowSpaceBytes, checkAccess: true)
+        }
         status.accessChecked = previous.accessChecked
-        if case .notAccessible = previous.state, status.isUsable { status.state = previous.state }
         return status
     }
 
@@ -125,7 +136,9 @@ public struct StorageMonitor: Sendable {
         }
         let probe = directory.appendingPathComponent(probeName)
         if FileManager.default.fileExists(atPath: probe.path) {
-            // Left by an earlier check whose removal was refused (or that was interrupted).
+            // Left by an earlier check whose removal was refused (or that was interrupted). Only a file is ours.
+            let type = (try? FileManager.default.attributesOfItem(atPath: probe.path))?[.type] as? FileAttributeType
+            guard type == .typeRegular else { return "\(probeName) in this folder is not a file; AeroTrace leaves it alone." }
             do {
                 try FileManager.default.removeItem(at: probe)
             } catch {

@@ -112,7 +112,16 @@ public struct CaseMeshStore: Sendable {
             to: stagingDirectory.appendingPathComponent(MeshKey.fileName), options: .atomic)
         let aside = meshesDirectory.appendingPathComponent(Self.replacedPrefix + id, isDirectory: true)
         if FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.removeItem(at: aside) }
-        if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.moveItem(at: target, to: aside) }
+        if FileManager.default.fileExists(atPath: target.path) {
+            if Self.fileSize(target.appendingPathComponent(Self.meshFile)) > 0 {
+                // A mesh whose key is missing or different: keep it, a run may use it (D-022; review, session 12).
+                let superseded = meshesDirectory.appendingPathComponent(
+                    ".superseded-\(id)-\(Int(now().timeIntervalSince1970))", isDirectory: true)
+                try FileManager.default.moveItem(at: target, to: superseded)
+            } else {
+                try FileManager.default.moveItem(at: target, to: aside)
+            }
+        }
         try FileManager.default.moveItem(at: stagingDirectory, to: target)
         if FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.removeItem(at: aside) }
         guard let kept = keptMesh(id) else { throw MeshStoreError.noMesh(target.path) }

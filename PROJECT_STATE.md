@@ -140,8 +140,8 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 32 % (resets 2026-11-23 20:00 CET). `results` and the CLI (stages A and B) are
-done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 52 % (resets 2026-11-23 20:00 CET). M3 built and tested headless (session 12);
+waits for the user to look at the app and to report how it failed to open (`NEXT_SESSION.md` section 4, item 17).
 
 ## Outstanding problems / risks
 

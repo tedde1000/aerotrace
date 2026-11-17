@@ -100,8 +100,10 @@ public struct ProjectStore: Sendable {
         let manifest = ProjectManifest(name: name, created: time, createdBy: createdBy,
                                        cases: [CaseEntry(id: caseID, name: "Case 1", created: time, modified: time)])
         let project = Project(url: url, manifest: manifest)
+        var created = false
         do {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            created = true
             for folder in ["geometry", "cases", "views", "exports"] {
                 try FileManager.default.createDirectory(at: url.appendingPathComponent(folder, isDirectory: true),
                                                         withIntermediateDirectories: false)
@@ -110,7 +112,7 @@ public struct ProjectStore: Sendable {
             try firstCaseJSON.write(to: project.caseFile(caseID), options: .atomic)
             try manifest.encoded().write(to: project.manifestURL, options: .atomic)
         } catch {
-            try? FileManager.default.removeItem(at: url)  // only what this call created
+            if created { try? FileManager.default.removeItem(at: url) }  // only what this call created
             throw error
         }
         return project

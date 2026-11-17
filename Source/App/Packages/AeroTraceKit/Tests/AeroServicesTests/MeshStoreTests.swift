@@ -82,6 +82,12 @@ private let gmsh = "gmsh 4.15.2 [python3 gmsh-run.py]"
     try Data("{}".utf8).write(to: store.meshDirectory(id).appendingPathComponent("mesh-key.json"))
     try stage(store)
     #expect(try store.decide(mesher: gmsh) == .mesh(meshID: id, reason: .keptMeshIncomplete))
+    // Its mesh.su2 is not deleted by the next commit: it is kept aside (a run may use it).
+    try finishMesh(store, cells: 9)
+    #expect(try store.commit(mesher: gmsh).cells == 9)
+    let names = try FileManager.default.contentsOfDirectory(atPath: store.meshesDirectory.path)
+    let superseded = try #require(names.first { $0.hasPrefix(".superseded-\(id)-") })
+    #expect(CaseMeshStore.fileSize(store.meshesDirectory.appendingPathComponent(superseded).appendingPathComponent("mesh.su2")) > 0)
 }
 
 @Test func missingInputsAreErrors() throws {

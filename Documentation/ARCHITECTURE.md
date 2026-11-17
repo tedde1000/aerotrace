@@ -36,12 +36,12 @@ whole pipeline headless and is what validation and regression runs use.
 
 | Module | Responsibility | Location | Language | Status |
 |---|---|---|---|---|
-| App / UI | Windows, navigation, panels, toolbars | `Source/App/AeroTrace/UI` | Swift / SwiftUI | ⬜ |
+| App / UI | Windows, navigation, panels, toolbars | `Source/App/AeroTrace/UI` | Swift / SwiftUI | ✅ M3 |
 | Viewport | Metal renderer, camera, picking, overlays | `Source/App/AeroTrace/Viewport` | Swift + Metal | ⬜ |
-| Core bridge | Swift wrapper over `aerocore.h` | `Source/App/AeroTrace/CoreBridge` | Swift | ⬜ |
-| Model | Codable project / case / settings types | `Source/App/Packages/AeroTraceKit` (`AeroModel`) | Swift | ⬜ |
-| Services | Project store, settings store, job runner, storage monitor, logging, mesh store | `AeroTraceKit` (`AeroServices`) | Swift | ⬜ |
-| App state | Lifecycle, navigation, open project, recents (D-021) | `AeroTraceKit` (`AeroApp`) | Swift | ⬜ |
+| Core bridge | Swift wrapper over `aerocore.h` | `Source/App/AeroTrace/CoreBridge` | Swift | ✅ M3 |
+| Model | Codable project / case / settings types | `Source/App/Packages/AeroTraceKit` (`AeroModel`) | Swift | ✅ M3 |
+| Services | Project store, settings store, job runner, storage monitor, logging, mesh store | `AeroTraceKit` (`AeroServices`) | Swift | ✅ M3 |
+| App state | Lifecycle, navigation, open project, recents (D-021) | `AeroTraceKit` (`AeroApp`) | Swift | ✅ M3 |
 | Geometry, domain, meshing, physics, solver, results | see diagram | `Source/Core` | C++17 | ⬜ |
 | CLI | Headless pipeline | `Source/Core/cli` | C++17 | ✅ |
 | Engines | Gmsh 4.15.2, SU2 8.6.0 (external executables) | `MeshingTools/`, `Solvers/` | — | 🚧 |

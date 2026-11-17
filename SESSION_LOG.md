@@ -451,8 +451,11 @@ Chronological record of development sessions. Newest entry last.
 - Usage: 5-hour window 0 % → 31 % by 17:47; weekly 47 % → 51 %. No workflow, no subagent (the task said to write the
   code directly; the user's switch to Ultracode came after the task was set, and the last spec workflow cost ~40 %).
 - AppModel (`af80ae5`, 46 tests), SwiftUI views, full self-test, `Scripts/run-app.sh` (`82a775e`). The user reported
-  that AeroTrace would not open: the crash report (17:38) says `DYLD Library missing`, the T7 build had been opened.
-  Fixed: `build-app.sh` registers the staged copy with LaunchServices instead; `run-app.sh` opens it. The access check
+  that AeroTrace would not open. The only crash report (17:38, `DYLD Library missing`) was this session's own run of
+  the T7 build, so the user's attempt is not diagnosed. `build-app.sh` now registers the staged copy with
+  LaunchServices instead of the T7 build; `run-app.sh` opens it. The access check
   had sampled a readable `.DS_Store` on the T7 and left its probe file: it now samples ordinary files first and clears
   a leftover probe. 47 package tests, self-test 8/8. Report: `app-shell.md` section 13.
 - Usage at 17:58: 5-hour window 37 %, weekly 52 %. One read-only review agent (Sonnet) launched at the end.
+- Review agent (Sonnet, read-only): 10 findings, 8 fixed with tests (48 package tests, self-test 8/8), 3 open and
+  listed in `app-shell.md` section 13. Usage at 18:10: 5-hour window about 40 %, weekly 52 %.
