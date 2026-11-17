@@ -77,3 +77,18 @@ import Testing
         userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))])))
     #expect(!StorageMonitor.isPermission(CocoaError(.fileNoSuchFile)))
 }
+
+@Test func aLeftoverProbeIsRemovedWhereAllowed() throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let probe = try tmp.file(StorageMonitor.probeName, "left over")
+    #expect(StorageMonitor().check(path: tmp.url.path, lowSpaceBytes: 1, checkAccess: true).state == .ok)
+    #expect(!FileManager.default.fileExists(atPath: probe.path))
+    // Where it cannot be removed, the folder is not accessible and the reason says why.
+    _ = try tmp.file(StorageMonitor.probeName, "left over")
+    try setMode(0o555, tmp.url)
+    guard case .notAccessible(let why) = StorageMonitor().check(path: tmp.url.path, lowSpaceBytes: 1, checkAccess: true).state
+    else { Issue.record("expected not accessible"); return }
+    #expect(why.contains("left by an earlier check"))
+    // An external drive gets the D-012 reason whatever step was refused.
+    #expect(StorageMonitor.accessProblem(directory: tmp.url, isInternal: false)?.hasPrefix(StorageMonitor.unsignedExternalReason) == true)
+}

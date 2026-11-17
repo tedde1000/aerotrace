@@ -18,7 +18,9 @@ source "$ROOT/Scripts/env.sh"
 aerotrace_require_drive
 
 R="$AEROTRACE_NOSPACE_ROOT"
-DD="$R/Build/DerivedData"
+# DerivedData by its real path: through the ~/T7 alias Xcode calls its own files "outside the allowed root paths".
+DD="$(cd "$R/Build" && pwd -P)/DerivedData"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 CONFIG="${AEROTRACE_APP_CONFIG:-Debug}"
 STAGE="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp/)aerotrace-app"
 LOG="$R/Logs/build-app"
@@ -48,7 +50,7 @@ if [ "$run_tests" = 1 ]; then
   (cd "$R/Source/App/Packages/AeroTraceKit" &&
     xcodebuild -scheme AeroTraceKit-Package -destination "$DEST" -derivedDataPath "$DD/kit" test) \
     > "$LOG/kit-test.log" 2>&1 || fail "the package tests failed" "$LOG/kit-test.log"
-  grep -E "Test run with .* (passed|failed)|\*\* TEST" "$LOG/kit-test.log" | tail -3
+  grep -E "Test run with .* (passed|failed)|\*\* TEST" "$LOG/kit-test.log"
 fi
 
 echo "== AeroTrace.app ($CONFIG)"
@@ -84,4 +86,8 @@ if [ "$status" != 0 ]; then
   exit 1
 fi
 rm -rf "$WORK"
-echo "staged: $STAGE/AeroTrace.app"
+# Xcode registers the build on the T7 with LaunchServices, but that copy cannot start (D-021): point Finder and
+# Spotlight at the staged copy instead.
+"$LSREGISTER" -u "$APP" 2>/dev/null || true
+"$LSREGISTER" -f "$STAGE/AeroTrace.app" 2>/dev/null || true
+echo "staged: $STAGE/AeroTrace.app (open it with Scripts/run-app.sh)"

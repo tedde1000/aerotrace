@@ -112,7 +112,10 @@ public struct StorageMonitor: Sendable {
     /// Reads one byte of the first regular file; then writes, reads back and removes the fixed probe file. Listing
     /// alone proves nothing (P2, P6: on the T7 listing works, reading does not).
     public static func accessProblem(directory: URL, isInternal: Bool?) -> String? {
+        // On an external drive every refusal has the one cause this Mac shows (D-012); P2 found some files there
+        // readable and others not, so a readable sample does not make the folder "read-only".
         let refusal = isInternal == false ? unsignedExternalReason : "AeroTrace may not use files in this folder."
+        let readOnly = isInternal == false ? unsignedExternalReason : "The folder is read-only for AeroTrace."
         let entries: [URL]
         do {
             entries = try FileManager.default.contentsOfDirectory(
@@ -121,10 +124,22 @@ public struct StorageMonitor: Sendable {
             return isPermission(error) ? refusal : "The folder cannot be listed: \(error.localizedDescription)"
         }
         let probe = directory.appendingPathComponent(probeName)
-        let sample = entries
+        if FileManager.default.fileExists(atPath: probe.path) {
+            // Left by an earlier check whose removal was refused (or that was interrupted).
+            do {
+                try FileManager.default.removeItem(at: probe)
+            } catch {
+                return isPermission(error)
+                    ? refusal + " (\(probeName), left by an earlier check, cannot be removed.)"
+                    : "\(probeName) cannot be removed: \(error.localizedDescription)"
+            }
+        }
+        // Ordinary files first: on the T7, Finder's hidden files (.DS_Store) can be readable while the user's are not.
+        let files = entries
             .filter { $0.lastPathComponent != probeName }
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            .first { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+        let sample = files.first { !$0.lastPathComponent.hasPrefix(".") } ?? files.first
         if let sample {
             do {
                 let handle = try FileHandle(forReadingFrom: sample)
@@ -138,7 +153,7 @@ public struct StorageMonitor: Sendable {
         do {
             try content.write(to: probe)
         } catch {
-            if isPermission(error) { return sample == nil ? refusal : "The folder is read-only for AeroTrace." }
+            if isPermission(error) { return sample == nil ? refusal : readOnly }
             return "The folder cannot be written: \(error.localizedDescription)"
         }
         do {

@@ -41,3 +41,6 @@ __pycache__/
 
 # Graphify knowledge graph: regenerated for free with: graphify update .
 /graphify-out/
+
+# Left by the app's storage access check where macOS refuses its removal (D-012)
+.aerotrace-access
