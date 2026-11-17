@@ -7,8 +7,55 @@ public protocol CoreAccess: Sendable {
     func version() -> String
     /// `aero_build_info_json`, unparsed.
     func buildInfoJSON() throws -> Data
+    /// `aero_capabilities_json`, unparsed.
+    func capabilitiesJSON() throws -> Data
     /// `aero_case_default_json`, unparsed: the case a new project or case starts from.
     func defaultCaseJSON() throws -> Data
     /// `aero_case_validate_json` of a case, unparsed.
     func validateCaseJSON(_ caseJSON: Data) throws -> Data
+    /// `aero_case_normalize_json` of a case, unparsed: the case as the core reads it, every key present.
+    func normalizeCaseJSON(_ caseJSON: Data) throws -> Data
+    /// Loads a model once and reports it: `aero_geometry_info_json`, `aero_geometry_validate_json` and, for each
+    /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8). Throws when the
+    /// core cannot load the file.
+    func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput
+}
+
+/// A case's JSON with its ID, as stored in the project.
+public struct CaseJSON: Sendable, Equatable {
+    public var id: String
+    public var json: Data
+    public init(id: String, json: Data) {
+        self.id = id
+        self.json = json
+    }
+}
+
+/// Bounds after placement (xmin, xmax, ymin, ymax, zmin, zmax; wind axes, metres), or the core's error.
+public struct PlacedBounds: Sendable, Equatable {
+    public var bounds: [Double]?
+    public var failure: String?
+    public init(bounds: [Double]? = nil, failure: String? = nil) {
+        self.bounds = bounds
+        self.failure = failure
+    }
+
+    /// The extents along X, Y and Z.
+    public var size: [Double]? {
+        guard let b = bounds, b.count == 6 else { return nil }
+        return [b[1] - b[0], b[3] - b[2], b[5] - b[4]]
+    }
+}
+
+/// What one `checkGeometry` call returns, unparsed except for the placed bounds.
+public struct GeometryCoreOutput: Sendable, Equatable {
+    public var info: Data
+    public var validation: Data
+    /// By case ID.
+    public var placed: [String: PlacedBounds]
+    public init(info: Data, validation: Data, placed: [String: PlacedBounds]) {
+        self.info = info
+        self.validation = validation
+        self.placed = placed
+    }
 }

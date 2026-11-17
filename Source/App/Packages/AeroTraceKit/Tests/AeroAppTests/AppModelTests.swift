@@ -8,8 +8,13 @@ struct FakeCore: CoreAccess {
     var validation = #"{"ok":true,"errors":0,"warnings":1,"issues":[{"severity":"warning","code":"w","path":"flow.speed","message":"slow"}]}"#
     func version() -> String { "0.0.0-test" }
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
+    func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilities.utf8) }
     func defaultCaseJSON() throws -> Data { Data(#"{"schema":1,"flow":{"speed":30}}"#.utf8) }
     func validateCaseJSON(_ caseJSON: Data) throws -> Data { Data(validation.utf8) }
+    func normalizeCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.normalized(caseJSON) }
+    func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
+        try FakeCore.check(file: file, cases: cases)
+    }
 }
 
 struct Sandbox {

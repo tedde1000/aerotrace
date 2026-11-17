@@ -12,8 +12,14 @@ axes; the placed size the core computes for each case; removing a model no case 
 self-test.
 
 Out: the Metal view (slice 2, next session: render mesh, defect edges, camera, picking); editing rotation and
-translation (they need the view to be judged; the case's values are kept and shown); domain, mesh and solver (M5).
+translation (they need the view to be judged; the case's values are kept and shown); removing a model (advisor: the
+Trash of a T7 file is `/Volumes/Samsung T7 SSD/.Trashes`, outside the app's DeepGuard rule, and `trashItem` has never
+run in the staged app; M3's case removal has the same exposure, section 11); domain, mesh and solver (M5).
 No menu item or button appears for something that does not work yet.
+
+Build order (advisor): (a) the bridge's `checkGeometry` and a self-test check loading an STL cube through the real
+core; (b) single-file import, listing, check, the Geometry view and the menu item; (c) case placement and placed
+size; (d) glTF external buffers. A commit after each step; usage checked between steps.
 
 ## 2. What the core offers (facts this slice relies on)
 
@@ -60,8 +66,8 @@ No menu item or button appears for something that does not work yet.
    with one rename, so a model appears complete or not at all. On failure the staging folder is removed; if that
    fails too, the message says so (hidden folders are never listed). A source that cannot be read gives "AeroTrace
    could not read <path>: <reason>"; when the reason is a permission refusal and F-Secure DeepGuard is installed, the
-   message adds that DeepGuard may be blocking it and that files outside the workspace on the T7 cannot be imported
-   until they are copied into the workspace or the home folder (D-023: the app's rule covers the workspace only).
+   message adds that F-Secure DeepGuard may be blocking AeroTrace and to copy the file into the workspace first
+   (D-023: the app's rule covers the workspace only; other folders are not promised).
    Copying runs off the main actor; the section shows "Importing…".
 5. **After the copy** the model is checked (section 4) and selected. Every case whose `geometry.file` is empty is set
    to use it (section 5, rule 7), and the section says which cases now use it. Cases that already use a model keep it.
@@ -93,7 +99,8 @@ No menu item or button appears for something that does not work yet.
 ## 5. Cases and placement
 
 1. A case uses at most one model: `geometry.file` = its path relative to the project (`geometry/wing.stl`,
-   `geometry/wing/wing.gltf`), or `""`.
+   `geometry/wing/wing.gltf`), or `""`. This is the core's own description of the key (`GeometryPlacement::file`);
+   the CLI does not read it (it takes the geometry path as an argument), so no host disagrees.
 2. The Geometry section lists every case with: **Geometry** (None, or one of the project's models); and, when a model
    is chosen: **Units**, **Scale**, **Forward**, **Up**, the **placed size** (x, y, z extents of the core's placed
    bounds, metres, wind axes) and the case's rotation and translation, read-only, when not zero. A `geometry.file`
@@ -101,7 +108,8 @@ No menu item or button appears for something that does not work yet.
    choice is made.
 3. **Units** set `unitScale` to exactly: metres 1, centimetres 0.01, millimetres 0.001, inches 0.0254, feet 0.3048
    (the units' definitions). Another stored value is shown as "Custom (<value> m per file unit)" and kept until a unit
-   is chosen.
+   is chosen. The picker is labelled as the case's assumption ("File units are"), and the model's check has a row
+   "Units: not stated by the file" (advisor: the core reports none, so the default 1 must not read as detected).
 4. **Scale** sets `scale` (1 = as given by the units). Committed on Return or when the field loses focus; text that is
    not a number is refused by the field; the core judges the value (section 5, rule 7).
 5. **Forward** (the model axis that points to the nose) and **Up**: ±X, ±Y, ±Z. Each picker offers only the four axes
@@ -110,7 +118,8 @@ No menu item or button appears for something that does not work yet.
 7. **Writing a case.** Read `case.json` from disk; change only the keys named by the action among `geometry.file`,
    `geometry.unitScale`, `geometry.scale`, `geometry.forward`, `geometry.up`; keep every other key and value (unknown
    keys too). Validate the result with `aero_case_validate_json`: if it reports an error at a path starting with
-   `case.geometry`, nothing is written and the core's message is shown. Otherwise replace `case.json` atomically
+   `case.geometry`, or if the validation itself fails (a case the core cannot parse), nothing is written and the
+   core's message is shown. Otherwise replace `case.json` atomically
    (AeroJSON: sorted keys, pretty), update the case's `modified` in the manifest and save it (app-shell.md section 4,
    rule 4: a failed manifest write offers Save Again). Errors elsewhere in the case do not block a geometry change;
    the Simulation section shows them as before. This replaces app-shell.md section 4, rule 6 ("the app does not
@@ -119,13 +128,13 @@ No menu item or button appears for something that does not work yet.
 
 ## 6. Removing a model
 
-"Remove…" on a selected model asks first, then moves the file (or the glTF folder) to the Trash with the same
-injectable trash as cases. Refused while a case uses it ("Used by Case 1: choose another geometry for it first").
+Not in this slice (section 1). A model is removed in Finder (File ▸ Show Project in Finder); the section lists what is
+on disk at the next refresh.
 
 ## 7. Geometry section (layout)
 
-Left: the models (name; Meshable / Not meshable / Checking… / Could not be read; triangles), Import Geometry… and
-Remove…; "Other files" below when there are any. Right: the selected model's check (section 4, rule 3) and its issues.
+Left: the models (name; Meshable / Not meshable / Checking… / Could not be read; triangles) and Import Geometry…;
+"Other files" below when there are any. Right: the selected model's check (section 4, rule 3) and its issues.
 Below or after it: "Cases" (section 5, rule 2). With no model: "No geometry in this project." and the import button.
 
 ## 8. Core bridge additions (app target, `CoreAccess`)
@@ -150,8 +159,9 @@ Below or after it: "Cases" (section 5, rule 2). With no model: "No geometry in t
   with a buffer in a subfolder, glTF with a `data:` URI, missing buffer, `..`, absolute and scheme URIs); the staged
   copy and a failed copy; model listing (hidden items, folders, other files); AppModel: import without a project
   refused, import → copied, listed, checked, cases without geometry assigned; placement change written and the case's
-  `modified` updated; a core validation error at `case.geometry` → nothing written, alert; a failed load shown; removal
-  refused while used, to the Trash when unused; a stale check never shown for a changed file.
+  `modified` updated; a core validation error at `case.geometry` → nothing written, alert; a failed load shown; a
+  stale check never shown for a changed file. The case rewrite is also tested on the core's real default case
+  (captured), comparing parsed values, not bytes.
 
 ## 10. Self-test
 
@@ -160,11 +170,14 @@ A new check `geometry.importAndPlace` on the staged app with the real core, in D
 `AppModel`; requires: both copied (the glTF as a folder with its buffer), the cube meshable, watertight, outward,
 12 triangles, Case 1 assigned to the cube; units set to millimetres → placed size 0.01 m on each axis; the
 tetrahedron read by the core as 4 triangles, meshable; a cube with one triangle removed → not meshable with an
-`open_edges` error. The self-test then has 9 checks.
+`open_edges` error. The self-test then has 9 checks. It runs in the temp folder, which DeepGuard does not watch;
+after step (b) the staged binary's self-test also runs once with DIR inside the workspace (`Temporary/`), as session
+12's rule check did, and that result is reported separately (advisor).
 
-## 11. What needs the user at the Mac
+## 11. What needs the user at the Mac, and what is not checked
 
 Looking at the Geometry section after `Scripts/run-app.sh`: import `Validation/runs/gmsh-dev/wing.stl` (meshable) and
-`wing_leaky.stl` (not meshable) from the workspace, one file from the home folder, and try a file from the T7 outside
-the workspace (refused by DeepGuard, with the message of section 3, rule 4). Set units and axes and read the placed
-size.
+`wing_leaky.stl` (not meshable) from the workspace, and try a file from the T7 outside the workspace (expected:
+refused, with the message of section 3, rule 4). Set units and axes and read the placed size.
+Not checked: moving a file on the T7 to the Trash from the staged app (M3's case removal uses it; the self-test
+replaces it with a plain removal); imports from the home folder.

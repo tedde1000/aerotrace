@@ -1,0 +1,57 @@
+import AeroModel
+import Foundation
+@testable import AeroApp
+
+struct FakeCoreError: Error, LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+/// Counts calls across copies of the fake core.
+final class CallCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+    func add(_ name: String) { lock.lock(); counts[name, default: 0] += 1; lock.unlock() }
+    func count(_ name: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[name, default: 0] }
+}
+
+extension FakeCore {
+    /// The case with the core's geometry defaults for missing keys, like `aero_case_normalize_json`.
+    static func normalized(_ caseJSON: Data) throws -> Data {
+        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: caseJSON) else {
+            throw FakeCoreError(message: "invalid case: not an object")
+        }
+        var geometry: [String: JSONValue] = [:]
+        if case .object(let stored)? = root["geometry"] { geometry = stored }
+        let defaults: [String: JSONValue] = [
+            "file": .string(""), "unitScale": .number(1), "forward": .string("-x"), "up": .string("+z"),
+            "rotationDeg": .array([.number(0), .number(0), .number(0)]),
+            "translation": .array([.number(0), .number(0), .number(0)]), "scale": .number(1),
+        ]
+        for (key, value) in defaults where geometry[key] == nil { geometry[key] = value }
+        root["geometry"] = .object(geometry)
+        return try JSONEncoder().encode(JSONValue.object(root))
+    }
+
+    /// The captured cube reports: "open" in the file's text gives the open cube, "broken" a load failure. Placed
+    /// bounds are the 10-unit cube times the case's unitScale and scale.
+    static func check(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        if text.contains("broken") { throw FakeCoreError(message: "format error: no triangles could be read") }
+        var placed: [String: PlacedBounds] = [:]
+        for item in cases {
+            guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: item.json) else { continue }
+            var factor = 1.0
+            if case .object(let geometry)? = root["geometry"] {
+                if case .number(let unit)? = geometry["unitScale"] { factor *= unit }
+                if case .number(let scale)? = geometry["scale"] { factor *= scale }
+            }
+            placed[item.id] = factor > 0 ? PlacedBounds(bounds: [0, 10 * factor, 0, 10 * factor, 0, 10 * factor])
+                                         : PlacedBounds(failure: "invalid case: scale")
+        }
+        return GeometryCoreOutput(info: Data(Fixtures.cubeInfo.utf8),
+                                  validation: Data((text.contains("open") ? Fixtures.openCubeValidation
+                                                                          : Fixtures.cubeValidation).utf8),
+                                  placed: placed)
+    }
+}

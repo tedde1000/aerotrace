@@ -48,6 +48,26 @@ enum SelfTest {
             return "ok, \(result.warnings) warning(s)"
         }
 
+        await check("geometry.coreCheck") {
+            // A closed cube and the same cube with one triangle missing, through the real core (app-geometry.md, (a)).
+            let cube = directory.appendingPathComponent("selftest-cube.stl")
+            let open = directory.appendingPathComponent("selftest-cube-open.stl")
+            try Data(CubeSTL.text(edge: 10).utf8).write(to: cube)
+            try Data(CubeSTL.text(edge: 10, dropLast: true).utf8).write(to: open)
+            let defaultCase = CaseJSON(id: "default", json: try core.defaultCaseJSON())
+            let output = try core.checkGeometry(file: cube, cases: [defaultCase])
+            let closed = try GeometryCheck.parse(info: output.info, validation: output.validation)
+            try require(closed.meshable && closed.watertight && closed.orientation == "outward" && closed.triangles == 12,
+                        "closed cube: \(closed)")
+            let size = try (output.placed["default"]?.size).unwrap("no placed bounds: \(output.placed)")
+            try require(size == [10, 10, 10], "placed size \(size)")
+            let leaky = try core.checkGeometry(file: open, cases: [])
+            let report = try GeometryCheck.parse(info: leaky.info, validation: leaky.validation)
+            try require(!report.meshable && report.issues.contains { $0.code == "open_edges" && $0.severity == "error" },
+                        "open cube: \(report)")
+            return "cube meshable, 12 triangles, placed 10 m; open cube not meshable (open_edges)"
+        }
+
         let model = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
                              projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),
                              appVersion: "self-test")
@@ -117,6 +137,24 @@ enum SelfTest {
             print(String(decoding: data, as: UTF8.self))
         }
         return ok ? 0 : 1
+    }
+}
+
+/// An ASCII STL cube from the origin, outward triangles; `dropLast` leaves one triangle out (3 open edges).
+enum CubeSTL {
+    static func text(edge: Double, dropLast: Bool = false) -> String {
+        let l = edge
+        let v: [[Double]] = [[0, 0, 0], [l, 0, 0], [l, l, 0], [0, l, 0], [0, 0, l], [l, 0, l], [l, l, l], [0, l, l]]
+        let quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+        var triangles = quads.flatMap { q in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] }
+        if dropLast { triangles.removeLast() }
+        var text = "solid cube\n"
+        for t in triangles {
+            text += " facet normal 0 0 0\n  outer loop\n"
+            for i in t { text += "   vertex \(v[i][0]) \(v[i][1]) \(v[i][2])\n" }
+            text += "  endloop\n endfacet\n"
+        }
+        return text + "endsolid cube\n"
     }
 }
 
