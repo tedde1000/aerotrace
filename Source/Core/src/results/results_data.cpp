@@ -231,6 +231,17 @@ ResultsData open_results(const std::string& runDir) {
         check_point_arrays(*data.surface, results_files::kSurface);
     }
     data.fields = build_fields(data.volume.Get(), data.surface.Get(), data.snapshot, data.flow, data.issues);
+    if (data.surface) {
+        data.topology = surface_topology(*data.surface);
+        if (!data.topology.closed) {
+            data.issues.push_back({Severity::Warning, "surfaceNotClosed", "",
+                                   std::string("The wall in ") + results_files::kSurface +
+                                       " is not closed or not consistently wound: " +
+                                       std::to_string(data.topology.offendingEdges) +
+                                       " edges are not used exactly once in each direction. It has no defined "
+                                       "outside: its normals are shown as wound and its forces cannot be integrated."});
+        }
+    }
     data.openSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return data;
 }
