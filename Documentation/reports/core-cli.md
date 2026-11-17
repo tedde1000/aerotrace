@@ -48,8 +48,10 @@ acceptable. The ten CL values: 0.2744–0.2990, mean 0.287, σ 0.008; three are 
 are below the lowest of V-2's seven meshes (0.280). Checks that separate the CLI from the mesh: the CLI's
 `config.cfg` equals session 10's byte for byte; its `domain.geo` and `mesh-inputs.json` differ from session 10's only
 in Gmsh's thread count (`General.NumThreads` 8 from the launcher, CPUs − 2, against 4); SU2 gives CL 0.278012 twice on
-one mesh, the value `run` reported. So the spread comes from the meshes. Whether 8 threads lower the mean (0.287
-here, 0.294 in V-2) is not established; `AEROTRACE_JOBS=4 Scripts/cli-e2e.sh` would test it.
+one mesh, the value `run` reported. So the spread comes from the meshes. Tested at the user's request (five attempts with `AEROTRACE_JOBS=4`, so `General.NumThreads = 4`): ten CL
+values 0.2812–0.2991, mean 0.2926, σ 0.0050, one more than 5 % low (0.2812); with 8 threads: mean 0.2871, σ 0.0080,
+three low. The difference (+0.0055, t ≈ 1.8 with ten values each) points to the thread count but does not prove it;
+with 4 threads the mean is close to V-2's 0.294.
 Decision for the user: `NEXT_SESSION.md` section 4, item 16. The other checks: labels (draft, inviscid, converged,
 indicative, drag not reliable), the reference area copied into the case (4.0 m², not the case's 1.0), and the stop.
 

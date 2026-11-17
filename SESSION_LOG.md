@@ -420,3 +420,8 @@ Chronological record of development sessions. Newest entry last.
 
 ### Remaining work
 - M3 (the application shell); items 11–14 and 16 of `NEXT_SESSION.md` section 4 wait for the user.
+
+## Session 11, addendum 12:43 CET — Gmsh threads (the user asked to test 4 threads first)
+- Five `Scripts/cli-e2e.sh` attempts with `AEROTRACE_JOBS=4`: 16, 16, 16, 16 and 15 of 16 checks. Ten CL values
+  0.2812–0.2991, mean 0.2926, σ 0.0050, one more than 5 % low; the 8-thread attempts: mean 0.2871, σ 0.0080, three
+  low. Difference +0.0055, t ≈ 1.84: suggestive, not proven. No code changed; `NEXT_SESSION.md` item 16 updated.
