@@ -141,8 +141,8 @@ done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7)
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- The app is not started. The CLI's end-to-end CL criterion (±5 %) is as wide as Gmsh's mesh-to-mesh scatter and
-  failed in three of ten CL checks over five attempts (`NEXT_SESSION.md` section 4, item 16). `results` reads no viscous SU2 output yet: its viscous conversions are
+- The app is not started. The CLI's end-to-end CL criterion (±5 %) is about as wide as Gmsh's mesh-to-mesh
+  scatter: with the launcher's 4 Gmsh threads (D-019) it failed once in ten CL checks. `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
   accepted for now, D-017).

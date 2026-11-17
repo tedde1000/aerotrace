@@ -425,3 +425,5 @@ Chronological record of development sessions. Newest entry last.
 - Five `Scripts/cli-e2e.sh` attempts with `AEROTRACE_JOBS=4`: 16, 16, 16, 16 and 15 of 16 checks. Ten CL values
   0.2812–0.2991, mean 0.2926, σ 0.0050, one more than 5 % low; the 8-thread attempts: mean 0.2871, σ 0.0080, three
   low. Difference +0.0055, t ≈ 1.84: suggestive, not proven. No code changed; `NEXT_SESSION.md` item 16 updated.
+- The user chose 4 threads: `Scripts/aerotrace.sh` defaults to `"threads": 4` (D-019). First run after the change:
+  15 of 16 checks, CL 0.2919 and 0.2766 (7 % low): with 4 threads 2 of 12 CL values are more than 5 % low.

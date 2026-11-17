@@ -42,8 +42,8 @@ if [ -z "${AEROTRACE_TOOLS:-}" ]; then
   if [ -d "$HOME/T7/aerotrace" ] && [ "$(cd "$HOME/T7/aerotrace" && pwd -P)" = "$ROOT" ]; then
     TOOLROOT="$HOME/T7/aerotrace"
   fi
-  CPUS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
-  THREADS="${AEROTRACE_JOBS:-$(( CPUS > 3 ? CPUS - 2 : 2 ))}"
+  # Gmsh's mesh depends on its thread count; 4 is session 10's validated setting (V-2, D-019).
+  THREADS="${AEROTRACE_JOBS:-4}"
   export AEROTRACE_TOOLS="{\"gmsh\":[\"/usr/bin/python3\",\"-I\",\"$TOOLROOT/MeshingTools/gmsh-run.py\"],\"su2\":\"$STAGE/su2/SU2_CFD\",\"threads\":$THREADS}"
 fi
 

@@ -51,7 +51,8 @@ in Gmsh's thread count (`General.NumThreads` 8 from the launcher, CPUs − 2, ag
 one mesh, the value `run` reported. So the spread comes from the meshes. Tested at the user's request (five attempts with `AEROTRACE_JOBS=4`, so `General.NumThreads = 4`): ten CL
 values 0.2812–0.2991, mean 0.2926, σ 0.0050, one more than 5 % low (0.2812); with 8 threads: mean 0.2871, σ 0.0080,
 three low. The difference (+0.0055, t ≈ 1.8 with ten values each) points to the thread count but does not prove it;
-with 4 threads the mean is close to V-2's 0.294.
+with 4 threads the mean is close to V-2's 0.294. The user then made 4 threads the launcher's default (D-019);
+the 5 % criterion stays.
 Decision for the user: `NEXT_SESSION.md` section 4, item 16. The other checks: labels (draft, inviscid, converged,
 indicative, drag not reliable), the reference area copied into the case (4.0 m², not the case's 1.0), and the stop.
 

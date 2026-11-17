@@ -153,12 +153,9 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    Small fix in `src/geometry/`.
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
-16. **The CLI's end-to-end CL criterion (decision needed).** The specification asks for CL within 5 % of 0.2975,
-   but re-meshing alone moves draft CL (item 12, V-2). `Scripts/cli-e2e.sh`, ten attempts (20 CL values): with the
-   launcher's 8 Gmsh threads mean 0.287, σ 0.008, 3 of 10 more than 5 % low; with `AEROTRACE_JOBS=4` (session 10's
-   setting) mean 0.293, σ 0.005, 1 of 10 low (t ≈ 1.8: suggestive, not proven). The CLI's SU2 input equals session
-   10's and SU2 repeats its CL on one mesh (`core-cli.md`). Options: make 4 Gmsh threads the launcher's default;
-   widen the criterion (0.274–0.308 seen); or settle item 12 first. Nothing changed yet.
+16. The CLI's end-to-end CL criterion: decided (D-019). The launcher meshes with 4 Gmsh threads (ten CL values:
+   mean 0.293, one of ten more than 5 % low, against 0.287 and three of ten with 8 threads); the 5 % criterion stays,
+   so `Scripts/cli-e2e.sh` can still fail now and then (item 12).
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -193,7 +190,7 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **Next: M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
    project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
-   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Item 16 of section 4 waits for the user.
+   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Item 16 is decided (D-019: 4 Gmsh threads).
    Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either.
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on

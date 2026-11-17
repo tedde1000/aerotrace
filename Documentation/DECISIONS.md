@@ -278,3 +278,16 @@ instead of the dylib.
 
 **Consequence.** CLI runs need their geometry copied to the internal disk first, and results copied back. This is
 another documented exception to D-007, temporary like D-012; it ends when a signing identity exists.
+
+## D-019 — The launcher meshes with 4 Gmsh threads
+*2026-11-17 · Accepted (the user's decision, session 11; item 16 of `NEXT_SESSION.md`)*
+
+**Finding.** Gmsh's mesh depends on its thread count (`-nt`, `General.NumThreads`). On the tracer wing
+(`Scripts/cli-e2e.sh`, ten CL values each): 8 threads (the launcher's former CPUs − 2) gave mean CL 0.287, σ 0.008,
+three of ten more than 5 % below 0.2975; 4 threads (session 10's setting, V-2) gave 0.293, σ 0.005, one of ten
+(t ≈ 1.8: suggestive, not proven).
+
+**Decision.** `Scripts/aerotrace.sh` sets `"threads": 4` unless `AEROTRACE_JOBS` says otherwise. The CLI's end-to-end
+criterion stays "CL within 5 % of 0.2975", so it can still fail now and then (V-2; item 12 of `NEXT_SESSION.md`).
+First run after the change (`General.NumThreads = 4`): 15 of 16 checks, CL 0.2919 and 0.2766 (the second 7 % low):
+with 4 threads 2 of 12 CL values are now more than 5 % low.
