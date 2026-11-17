@@ -68,6 +68,11 @@ enum SelfTest {
             return "cube meshable, 12 triangles, placed 10 m; open cube not meshable (open_edges)"
         }
 
+        await check("viewport.metalProbe") {
+            // Slice 2, step (a): Metal without a window, shader source compiled at run time, read back as PNG.
+            try MetalProbe.run(directory: directory)
+        }
+
         let model = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
                              projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),
                              appVersion: "self-test")

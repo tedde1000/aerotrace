@@ -72,6 +72,11 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/aerotrace-selftest.XXXXXX")"
 status=0
 "$STAGE/AeroTrace.app/Contents/MacOS/AeroTrace" --self-test "$WORK" --report-storage "$AEROTRACE_ROOT" \
   > "$LOG/self-test.json" 2> "$LOG/self-test.stderr" || status=$?
+# The 3D view's offscreen renders (app-viewport.md, section 8), kept for looking at.
+rm -f "$LOG"/viewport-*.png
+for png in "$WORK"/viewport-*.png; do
+  if [ -e "$png" ]; then /bin/cp "$png" "$LOG/"; fi
+done
 /usr/bin/python3 -I - "$LOG/self-test.json" <<'EOF' || status=1
 import json, sys
 doc = json.load(open(sys.argv[1]))
