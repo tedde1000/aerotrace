@@ -5,8 +5,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 ## Stage
 
 **M0 Foundations: done. M1 Tracer bullet: done (first real simulation ran). M2 AeroCore: in progress
-(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; the CLI
-remains). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
+(10 modules: common, physics, model, render, geometry, domain, meshing, volmesh, solver, results; the CLI has
+stage A, its stage B (engines) remains). The whole chain (geometry → Gmsh → SU2 → forces) has run through the C API
 (session 10).**
 No application (Swift) code exists yet.
 
@@ -124,13 +124,16 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   (deviation 11, accepted by the user for now: D-017). On about a million tetrahedra: open 0.38 s, slice and isosurface 5-6 ms,
   40 streamlines 0.11 s, 100 probes 0.10 s (warm cache). 50 doctest cases run (43,691 assertions) plus one
   opt-in timing case.
+- CLI `aerotrace`, stage A (session 11, third part; `Documentation/reports/core-cli.md`): every command that starts
+  no engine, JSON on stdout, exit codes 0-4, `test_cli` (static core, 6 cases). Runs only through
+  `Scripts/aerotrace.sh`, which stages it on the internal disk (D-018); inputs must be on the internal disk.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 28 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stages A and B are done
-(session 11); next: the CLI, then the Swift app (`NEXT_SESSION.md` section 7).
+None running. Weekly allowance at 28 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` and CLI stage A are done
+(session 11); next: CLI stage B, then the Swift app (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks
 
@@ -172,7 +175,7 @@ None running. Weekly allowance at 28 %, Fable 9 % (resets 2026-11-23 20:00 CET).
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 10 test suites pass (2026-11-17 08:34). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-17 09:04; `cli` added). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
