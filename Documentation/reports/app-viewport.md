@@ -27,7 +27,8 @@ and translation (they can follow now that the view exists; not in this slice).
 
 ## 3. Data path
 
-1. When the selected model changes (and after its check), `AppModel` loads its **view meshes** off the main actor:
+1. When the selected model's **file** changes (path, size, date; not a case edit), `AppModel` loads its **view
+   meshes** off the main actor (advisor: a units or axes edit changes only the matrix, then the camera refits):
    one `aero_geometry_load`, the surface render mesh (copied into Swift arrays; the handle kept for picking) and the
    defect edges (copied, released). Only for a model whose check succeeded.
 2. **Placement:** the first case (manifest order) using the model; a picker lists every case using it. The matrix is
@@ -43,7 +44,9 @@ and translation (they can follow now that the view exists; not in this slice).
   inward faces). Wireframe: the triangles' unique edges as lines over the surface (toggle, off by default). Defect
   edges: lines on top, open red, non-manifold orange, inconsistent magenta (toggle, on by default; the legend lists only
   kinds present).
-- Wind-axes triad in a corner: X (downstream) red, Y (starboard) green, Z (up) blue, labelled.
+- Wind-axes triad in a corner: X (downstream) red, Y (starboard) green, Z (up) blue; the labels are a SwiftUI legend
+  beside the view (text in Metal is its own project; advisor). The wireframe's edges are built lazily, off the main
+  actor.
 - Light and dark appearance: background from the system's window colour.
 
 ## 5. Camera and controls (package `ViewCamera`, simd, tested hostless)
@@ -54,7 +57,8 @@ and translation (they can follow now that the view exists; not in this slice).
 - **Fit** (button and on load): the placed bounds' bounding sphere fills the view. Placed bounds for the camera are the
   8 transformed corners of the core's bounds (display only; sizes shown as numbers stay the core's).
 - Standard views: Front (camera upstream on −X, looking downstream), Side (camera on +Y, starboard), Top (camera above
-  on +Z), Isometric. Keyboard: F fit, 1-4 the views (when the view has focus).
+  on +Z), Isometric. Buttons only (no plain-key shortcuts; advisor). Handedness is pinned by tests: in Front view
+  wind +Y lands left of the centre and +Z above it; depth maps to Metal's 0…1.
 - Click (without drag): ray from the camera through the pixel, transformed into file coordinates with the inverse
   matrix, cast with `aero_render_mesh_raycast`; the hit is shown as "Point: x, y, z m (wind axes)" with a marker. No
   hit: "No surface under the pointer". (The coordinates are the core's hit placed by the core's matrix.)
@@ -82,16 +86,24 @@ the view.
   directions; orbit pitch clamp; zoom bounds; a pixel ray through the view centre hits the target; unique edges of a
   cube (18 from 12 triangles); matrix inverse round trip; AppModel loads view meshes for the selected model with a fake
   core, picks the placement case, and drops a stale load after another selection.
-- Self-test `viewport.offscreenRender`: the real core's render mesh of the 10-unit cube, placed by the default case,
-  rendered by `ViewportRenderer` into a 320×240 offscreen texture with the fit camera and the Isometric view; requires
-  covered pixels between 5 % and 80 % of the image and none on the outer border row; writes `viewport-cube.png` into DIR
-  (the session looks at it, since nobody can look at a window headless). Plus a core ray cast through the cube's centre
-  hitting the near face at the expected distance.
+- Self-test `viewport.metalProbe` (step a): a Metal device without a window, `makeLibrary(source:)`, one triangle with
+  a fixed matrix rendered into a texture with 4× MSAA and resolve, read back and written as PNG.
+- Self-test `viewport.offscreenRender`: an **asymmetric** body (a 4 × 2 × 1 box off the origin, in millimetres, with a
+  forward/up remap) from the real core, placed by the core's matrix, rendered through the **same** pipelines, formats
+  and MSAA as the window, 320 × 240, fit camera, Front view. Requires covered pixels between 5 % and 80 %, none on the
+  border; one known corner projected by the package camera must be covered and its mirror across the centre must not
+  (catches mirrored handedness, a transposed matrix or swapped axes). A second render of the open cube with wireframe
+  and defect edges on (the line pipelines run headless too). A core ray cast through the same placement hits the near
+  face at the expected distance. PNGs go to DIR and `build-app.sh` copies `viewport-*.png` to `Logs/build-app/` before
+  removing DIR; the session looks at them.
+- Not checkable headless: drag, scroll, pinch, click versus drag, the view's focus and redraws.
 
 ## 9. Build order
 
-(a) bridge + data types + camera with tests; (b) renderer + offscreen self-test (PNG looked at); (c) the view in the
-Geometry section with controls and picking. Commit after each; usage checked between steps.
+(a) the Metal probe in the staged binary (advisor: the slice rests on it; if it fails, run it once outside the command
+sandbox before blaming the app); (b) bridge, data types and camera with tests; (c) renderer and the offscreen
+self-test with the asymmetric body (PNGs looked at); (d) the view in the Geometry section with controls and picking.
+Commit after each; usage checked between steps.
 
 ## 10. Report
 
