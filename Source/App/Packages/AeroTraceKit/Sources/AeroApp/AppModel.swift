@@ -9,6 +9,26 @@ import Observation
 /// What to do with changes that could not be written, before the project closes or the app quits.
 public enum UnsavedChanges: Sendable { case saveAgain, discard, cancel }
 
+/// What a model's check was made from: the file's size and date and the JSON of the cases using it.
+struct CheckKey: Equatable {
+    var relativePath: String
+    var bytes: Int64?
+    var modified: Date?
+    var cases: [CaseJSON]
+
+    init(file: ModelFile, cases: [CaseJSON]) {
+        relativePath = file.relativePath
+        bytes = file.bytes
+        modified = file.modified
+        self.cases = cases
+    }
+}
+
+struct CachedCheck {
+    var key: CheckKey
+    var item: ModelItem
+}
+
 @MainActor
 @Observable
 public final class AppModel {
@@ -28,7 +48,20 @@ public final class AppModel {
     public private(set) var project: Project?
     public private(set) var openIssues: [ProjectIssue] = []
     public private(set) var cases: [CaseSummary] = []
-    public private(set) var geometryFiles: [FileItem] = []
+    /// The models in `geometry/` with the core's check (app-geometry.md, section 4).
+    public private(set) var models: [ModelItem] = []
+    /// Everything else in `geometry/`: listed, not checked.
+    public private(set) var otherGeometryFiles: [FileItem] = []
+    /// The model shown in the Geometry section (its project-relative path).
+    public var selectedModel: String?
+    /// "Importing wing.stl…" while a copy runs.
+    public private(set) var geometryActivity: String?
+    /// What the last import did ("Imported wing.stl. Case 1 now uses it.").
+    public private(set) var geometryNotice: String?
+    /// The formats the core reads (`aero_capabilities_json`), or why they could not be had.
+    public private(set) var geometryFormats: [GeometryFormat] = []
+    public private(set) var geometryFormatsFailure: String?
+    @ObservationIgnored private var checkCache: [String: CachedCheck] = [:]
     public private(set) var runs: [RunItem] = []
     public private(set) var workspaceStatus: StorageStatus
     public private(set) var projectStatus: StorageStatus?
@@ -63,6 +96,7 @@ public final class AppModel {
         refreshStorage(checkAccess: true)
         refreshRecents()
         log.log(.info, "app", "AeroTrace \(appVersion), core \(core.version()); workspace: \(workspaceStatus.summary)")
+        await ensureGeometryFormats()
         if settings.bool(SettingKey.reopenLast) == true, let last = recentStore.lastOpen,
            FileManager.default.fileExists(atPath: last.path) {
             await openProject(last)
@@ -229,7 +263,11 @@ public final class AppModel {
         project = nil
         openIssues = []
         cases = []
-        geometryFiles = []
+        models = []
+        otherGeometryFiles = []
+        selectedModel = nil
+        geometryNotice = nil
+        checkCache = [:]
         runs = []
         projectStatus = nil
         saveFailure = nil
@@ -332,6 +370,7 @@ public final class AppModel {
         let core = self.core
         var summaries: [CaseSummary] = []
         var allRuns: [RunItem] = []
+        var caseJSONs: [String: Data] = [:]
         for entry in project.manifest.cases {
             let file = project.caseFile(entry.id)
             let exists = FileManager.default.fileExists(atPath: file.path)
@@ -341,13 +380,22 @@ public final class AppModel {
                 do { data = try Data(contentsOf: file) } catch { readError = error.localizedDescription }
             }
             var validation: CaseValidation?
+            var geometry: CaseGeometry?
+            var geometryFailure: String?
             if let data {
+                caseJSONs[entry.id] = data
                 do {
                     let result = try await Task.detached { try core.validateCaseJSON(data) }.value
                     validation = CaseValidation.parse(result)
                 } catch {
                     validation = CaseValidation(ok: false, errors: 0, warnings: 0, issues: [],
-                                                failure: error.localizedDescription)
+                                                failure: Self.describe(error))
+                }
+                do {
+                    let normalized = try await Task.detached { try core.normalizeCaseJSON(data) }.value
+                    geometry = try CaseGeometry.parse(normalizedCase: normalized)
+                } catch {
+                    geometryFailure = Self.describe(error)
                 }
             }
             let caseDirectory = project.caseDirectory(entry.id)
@@ -356,18 +404,171 @@ public final class AppModel {
                 .filter { !$0.hasPrefix(".") }.sorted()
             allRuns += runNames.map { RunItem(caseName: entry.name, caseID: entry.id, runID: $0) }
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
-                                         meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames))
+                                         meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
+                                         geometry: geometry, geometryFailure: geometryFailure))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
         cases = summaries
         runs = allRuns
-        let items = (try? FileManager.default.contentsOfDirectory(
-            at: project.geometryDirectory, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])) ?? []
-        geometryFiles = items.filter { !$0.lastPathComponent.hasPrefix(".") }
-            .map { FileItem(name: $0.lastPathComponent,
-                            bytes: (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 }.map(Int64.init)) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        await ensureGeometryFormats()
+        guard generation == refreshGeneration, self.project?.url == project.url else { return }
+        let listing = GeometryImporter.list(geometryDirectory: project.geometryDirectory,
+                                            extensions: Set(geometryFormats.map(\.fileExtension)))
+        otherGeometryFiles = listing.others.map { FileItem(name: $0.name, bytes: $0.bytes) }
+        await checkModels(listing.models, summaries: summaries, caseJSONs: caseJSONs, generation: generation,
+                          projectURL: project.url)
+    }
+
+    /// Checks the models whose file or using cases changed since their last check, one after another off the main
+    /// actor; the others keep their check (app-geometry.md, section 4, rules 2 and 5).
+    private func checkModels(_ files: [ModelFile], summaries: [CaseSummary], caseJSONs: [String: Data], generation: Int,
+                             projectURL: URL) async {
+        func using(_ file: ModelFile) -> [CaseJSON] {
+            summaries.compactMap { summary in
+                guard summary.geometry?.file == file.relativePath, let json = caseJSONs[summary.id] else { return nil }
+                return CaseJSON(id: summary.id, json: json)
+            }
+        }
+        var items = files.map { file -> ModelItem in
+            if let cached = checkCache[file.relativePath], cached.key == CheckKey(file: file, cases: using(file)) {
+                return cached.item
+            }
+            return ModelItem(file: file, state: .checking, placed: [:])
+        }
+        models = items
+        if selectedModel.map({ id in !items.contains { $0.id == id } }) ?? true { selectedModel = items.first?.id }
+        let core = self.core
+        for index in items.indices where items[index].state == .checking {
+            let file = items[index].file
+            let cases = using(file)
+            let item = await Task.detached { () -> ModelItem in
+                do {
+                    let output = try core.checkGeometry(file: file.url, cases: cases)
+                    let check = try GeometryCheck.parse(info: output.info, validation: output.validation)
+                    return ModelItem(file: file, state: .checked(check), placed: output.placed)
+                } catch let error as CoreReportError {
+                    return ModelItem(file: file, state: .failed(Self.describe(error)), placed: [:])
+                } catch {
+                    return ModelItem(file: file, state: .failed("The core could not read this file: " + Self.describe(error)),
+                                     placed: [:])
+                }
+            }.value
+            guard generation == refreshGeneration, project?.url == projectURL else { return }
+            checkCache[file.relativePath] = CachedCheck(key: CheckKey(file: file, cases: cases), item: item)
+            items[index] = item
+            models = items
+            if case .failed(let why) = item.state { log.log(.warning, "geometry", "\(file.relativePath): \(why)") }
+        }
+    }
+
+    // MARK: geometry
+
+    /// Reads the core's geometry formats once; a failure is kept and shown in the Geometry section.
+    @discardableResult
+    public func ensureGeometryFormats() async -> Bool {
+        if !geometryFormats.isEmpty { return true }
+        let core = self.core
+        do {
+            let data = try await Task.detached { try core.capabilitiesJSON() }.value
+            geometryFormats = try GeometryFormat.parse(capabilities: data)
+            geometryFormatsFailure = nil
+            return true
+        } catch {
+            geometryFormatsFailure = Self.describe(error)
+            log.log(.error, "geometry", "formats: \(geometryFormatsFailure ?? "")")
+            return false
+        }
+    }
+
+    public var geometryFormatsAvailable: Bool { !geometryFormats.isEmpty }
+
+    /// "STL, Wavefront OBJ, PLY, glTF and glTF binary".
+    public var geometryFormatNames: String {
+        let names = geometryFormats.map(\.name)
+        guard names.count > 1 else { return names.first ?? "no" }
+        return names.dropLast().joined(separator: ", ") + " and " + names.last!
+    }
+
+    /// Copies a model into the open project, checks it, and lets every case without geometry use it (section 3).
+    @discardableResult
+    public func importGeometry(from source: URL) async -> Bool {
+        let title = "The geometry was not imported"
+        guard let project else {
+            alert = AppAlert(title: title, message: "Open or create a project first.")
+            return false
+        }
+        guard await ensureGeometryFormats() else {
+            alert = AppAlert(title: title, message: geometryFormatsFailure ?? "The core's formats could not be read.")
+            return false
+        }
+        let importer = GeometryImporter(extensions: Set(geometryFormats.map(\.fileExtension)),
+                                        formatNames: geometryFormatNames)
+        let geometryDirectory = project.geometryDirectory
+        do {
+            let plan = try importer.plan(source: source, geometryDirectory: geometryDirectory)
+            let low = lowSpaceBytes(project: project.manifest)
+            let status = monitor.check(path: project.url.path, lowSpaceBytes: low, checkAccess: false)
+            if case .refused(let why) = monitor.preflight(status, requiredBytes: plan.bytes + 1_000_000, lowSpaceBytes: low) {
+                alert = AppAlert(title: title, message: "\(project.url.path): \(why)")
+                return false
+            }
+            geometryActivity = "Importing \(source.lastPathComponent)…"
+            defer { geometryActivity = nil }
+            let relative = try await Task.detached { try importer.perform(plan, geometryDirectory: geometryDirectory) }.value
+            log.log(.info, "geometry", "imported \(source.path) as \(relative)")
+            guard self.project?.url == project.url else { return false }
+            selectedModel = relative
+            var assigned: [String] = []
+            for summary in cases where summary.geometry?.file == "" {
+                if await applyCaseGeometry(summary.id, CaseGeometryChange(file: relative)) {
+                    assigned.append(summary.entry.name)
+                }
+            }
+            geometryNotice = "Imported \(plan.destinationName)."
+                + (assigned.isEmpty ? "" : " \(assigned.joined(separator: ", ")) now use\(assigned.count == 1 ? "s" : "") it.")
+            await refreshProjectContent()
+            return true
+        } catch {
+            show(title, error)
+            return false
+        }
+    }
+
+    /// Changes a case's geometry section, judged by the core first (section 5, rule 7).
+    public func changeCaseGeometry(_ caseID: String, _ change: CaseGeometryChange) async {
+        await applyCaseGeometry(caseID, change)
+        await refreshProjectContent()
+    }
+
+    @discardableResult
+    private func applyCaseGeometry(_ caseID: String, _ change: CaseGeometryChange) async -> Bool {
+        guard let project, let entry = project.manifest.cases.first(where: { $0.id == caseID }) else { return false }
+        let title = "\(entry.name) was not changed"
+        let core = self.core
+        do {
+            let edited = try change.apply(to: try Data(contentsOf: project.caseFile(caseID)))
+            let validation = CaseValidation.parse(try await Task.detached { try core.validateCaseJSON(edited) }.value)
+            if let failure = validation.failure { throw CaseEditError(detail: failure) }
+            if !validation.geometryErrors.isEmpty {
+                throw CaseEditError(detail: validation.geometryErrors.joined(separator: " "))
+            }
+            guard self.project?.url == project.url else { return false }
+            var written = false
+            mutateProject(title) { store, project in
+                try store.writeCase(caseID, json: edited, in: &project)
+                written = true
+            }
+            if written { log.log(.info, "cases", "\(entry.name) (\(caseID)): geometry changed: \(change)") }
+            return written
+        } catch {
+            show(title, error)
+            return false
+        }
+    }
+
+    nonisolated static func describe(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 
     // MARK: recents and errors

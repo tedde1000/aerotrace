@@ -90,24 +90,6 @@ struct ProjectsView: View {
     }
 }
 
-struct GeometryView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Form {
-            Section("Files in geometry/") {
-                if model.geometryFiles.isEmpty {
-                    Text("No geometry in this project.").foregroundStyle(.secondary)
-                }
-                ForEach(model.geometryFiles) { file in
-                    LabeledContent(file.name, value: file.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "size unknown")
-                }
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
 struct RunsView: View {
     @Environment(AppModel.self) private var model
     let title: String
@@ -169,6 +151,8 @@ struct CaseSection: View {
                 .onAppear { name = summary.entry.name }
                 .onChange(of: summary.entry.name) { _, value in name = value }
             validation
+            LabeledContent("Geometry", value: summary.geometry.map { $0.file.isEmpty ? "No geometry" : $0.file }
+                           ?? summary.geometryFailure ?? "Unknown")
             if summary.meshes.isEmpty {
                 LabeledContent("Kept meshes", value: "None")
             }

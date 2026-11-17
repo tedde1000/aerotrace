@@ -16,6 +16,22 @@ final class CallCounter: @unchecked Sendable {
 }
 
 extension FakeCore {
+    /// Like the core: parallel forward and up axes are an error at `case.geometry.up`; otherwise `otherwise`.
+    static func validated(_ caseJSON: Data, otherwise: String) throws -> Data {
+        guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: caseJSON) else {
+            throw FakeCoreError(message: "invalid JSON: not an object")
+        }
+        var forward = "-x", up = "+z"  // the core's defaults
+        if case .object(let geometry)? = root["geometry"] {
+            if case .string(let value)? = geometry["forward"] { forward = value }
+            if case .string(let value)? = geometry["up"] { up = value }
+        }
+        if forward.last == up.last {
+            return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"axis_conflict","path":"case.geometry.up","message":"Forward and up must be two different, perpendicular model axes."}]}"#.utf8)
+        }
+        return Data(otherwise.utf8)
+    }
+
     /// The case with the core's geometry defaults for missing keys, like `aero_case_normalize_json`.
     static func normalized(_ caseJSON: Data) throws -> Data {
         guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: caseJSON) else {

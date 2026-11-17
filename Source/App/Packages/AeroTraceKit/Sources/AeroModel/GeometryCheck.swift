@@ -103,8 +103,8 @@ public struct GeometryCheck: Equatable, Sendable {
     public var degenerateTriangles: Int
     public var duplicateTriangles: Int
     public var enclosedVolume: Double
-    /// False while the core reports `selfIntersections: null` (it always does: they are not detected).
-    public var selfIntersectionsChecked: Bool
+    /// The core's count, or nil while it reports `selfIntersections: null` (it always does: they are not detected).
+    public var selfIntersections: Int?
     public var issues: [GeometryIssue]
 
     public static func parse(info: Data, validation: Data) throws -> GeometryCheck {
@@ -120,10 +120,10 @@ public struct GeometryCheck: Equatable, Sendable {
             return GeometryIssue(severity: try r.string("severity"), code: try r.string("code"), path: try r.string("path"),
                                  message: try r.string("message"))
         }
-        let selfIntersections: Bool
+        let selfIntersections: Int?
         switch v.value("selfIntersections") {
-        case .null?: selfIntersections = false
-        case .number?: selfIntersections = true
+        case .null?: selfIntersections = nil
+        case .number?: selfIntersections = try v.count("selfIntersections")
         default:
             throw CoreReportError(report: "geometry validation", detail: "\"selfIntersections\" is missing")
         }
@@ -136,7 +136,7 @@ public struct GeometryCheck: Equatable, Sendable {
             orientation: try v.string("orientation"), openEdges: try v.count("openEdges"),
             nonManifoldEdges: try v.count("nonManifoldEdges"), inconsistentEdges: try v.count("inconsistentEdges"),
             degenerateTriangles: try v.count("degenerateTriangles"), duplicateTriangles: try v.count("duplicateTriangles"),
-            enclosedVolume: try v.number("enclosedVolume"), selfIntersectionsChecked: selfIntersections, issues: issues)
+            enclosedVolume: try v.number("enclosedVolume"), selfIntersections: selfIntersections, issues: issues)
     }
 }
 

@@ -10,7 +10,7 @@ struct FakeCore: CoreAccess {
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
     func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilities.utf8) }
     func defaultCaseJSON() throws -> Data { Data(#"{"schema":1,"flow":{"speed":30}}"#.utf8) }
-    func validateCaseJSON(_ caseJSON: Data) throws -> Data { Data(validation.utf8) }
+    func validateCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.validated(caseJSON, otherwise: validation) }
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.normalized(caseJSON) }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)
@@ -66,7 +66,7 @@ private func makeModel(_ backend: MemoryBackend = MemoryBackend(), core: FakeCor
     #expect(model.cases[0].validation?.issues == ["warning flow.speed: slow"])
     #expect(model.recents.map(\.url.path) == [project.url.path])
     #expect(model.projectStatus?.isUsable == true)
-    #expect(model.runs.isEmpty && model.geometryFiles.isEmpty)
+    #expect(model.runs.isEmpty && model.models.isEmpty && model.otherGeometryFiles.isEmpty)
     model.selection = .simulation
     model.closeProject()
     #expect(model.project == nil)

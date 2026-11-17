@@ -65,6 +65,22 @@ enum Actions {
         open(url, model)
     }
 
+    /// File ▸ Import Geometry…: one file of a format the core reads (app-geometry.md, section 3).
+    static func importGeometry(_ model: AppModel) {
+        guard model.project != nil, model.geometryFormatsAvailable else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Import Geometry"
+        panel.prompt = "Import"
+        panel.message = "AeroTrace reads \(model.geometryFormatNames) files. The file is copied into the project."
+        panel.allowedContentTypes = model.geometryFormats.compactMap { UTType(filenameExtension: $0.fileExtension) }
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.selection = .geometry
+        Task { await model.importGeometry(from: url) }
+    }
+
     static func chooseWorkspace(_ model: AppModel) {
         let panel = NSOpenPanel()
         panel.title = "Choose Workspace Folder"

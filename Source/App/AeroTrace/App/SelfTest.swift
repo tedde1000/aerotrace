@@ -91,6 +91,29 @@ enum SelfTest {
             try require(reopened.0 == project && reopened.1.isEmpty, "reopened project differs")
             return reopened.0.manifest.cases.map(\.name).joined(separator: ", ")
         }
+        await check("geometry.importAndPlace") {
+            // Import through the model with the real core: copied, checked, used by the cases (app-geometry.md, 10).
+            let source = directory.appendingPathComponent("import-source", isDirectory: true)
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            let cube = source.appendingPathComponent("cube.stl")
+            try Data(CubeSTL.text(edge: 10).utf8).write(to: cube)
+            try require(await model.importGeometry(from: cube), model.alert?.message ?? "not imported")
+            let project = try model.project.unwrap("no project open")
+            try require(FileManager.default.contentsEqual(atPath: cube.path,
+                                                          andPath: project.url.appendingPathComponent("geometry/cube.stl").path),
+                        "the copy differs")
+            let item = try model.models.first { $0.id == "geometry/cube.stl" }.unwrap("not listed: \(model.models)")
+            guard case .checked(let check) = item.state, check.meshable, check.triangles == 12 else {
+                throw Failed(description: "check: \(item.state)")
+            }
+            let caseID = try model.cases.first.unwrap("no case").id
+            try require(model.cases.allSatisfy { $0.geometry?.file == "geometry/cube.stl" }, "cases: \(model.cases)")
+            await model.changeCaseGeometry(caseID, CaseGeometryChange(unitScale: LengthUnit.millimetres.metresPerUnit))
+            let placed = try (model.models.first { $0.id == "geometry/cube.stl" }?.placed[caseID]?.size).unwrap("no size")
+            try require(placed.allSatisfy { abs($0 - 0.01) < 1e-12 }, "placed size \(placed)")
+            try require(model.alert == nil, model.alert?.message ?? "")
+            return "copied, meshable (12 triangles), used by \(model.cases.count) case(s), 10 mm cube placed 0.01 m"
+        }
         await check("settings.projectOverride") {
             model.setProjectOverride(SettingKey.lowSpaceWarningGB, to: .integer(20))
             let manifest = try model.project.unwrap("no project open").manifest

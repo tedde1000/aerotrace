@@ -44,6 +44,8 @@ public struct CaseValidation: Equatable, Sendable {
     /// "severity path: message", as the core reports them.
     public var issues: [String]
     public var failure: String?
+    /// The messages of errors at paths starting with `case.geometry` (app-geometry.md, section 5, rule 7).
+    public var geometryErrors: [String] = []
 
     public static func parse(_ data: Data) -> CaseValidation {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -51,15 +53,36 @@ public struct CaseValidation: Equatable, Sendable {
             return CaseValidation(ok: false, errors: 0, warnings: 0, issues: [],
                                   failure: "The core's validation could not be read.")
         }
-        let issues = (object["issues"] as? [[String: Any]] ?? []).map { issue in
+        let items = object["issues"] as? [[String: Any]] ?? []
+        let issues = items.map { issue in
             let severity = issue["severity"] as? String ?? "?"
             let path = issue["path"] as? String ?? ""
             let message = issue["message"] as? String ?? ""
             return "\(severity) \(path): \(message)"
         }
+        let geometryErrors = items.filter {
+            ($0["severity"] as? String) == "error" && (($0["path"] as? String) ?? "").hasPrefix("case.geometry")
+        }.map { ($0["message"] as? String) ?? "" }
         return CaseValidation(ok: ok, errors: (object["errors"] as? NSNumber)?.intValue ?? 0,
-                              warnings: (object["warnings"] as? NSNumber)?.intValue ?? 0, issues: issues, failure: nil)
+                              warnings: (object["warnings"] as? NSNumber)?.intValue ?? 0, issues: issues, failure: nil,
+                              geometryErrors: geometryErrors)
     }
+}
+
+/// The core's check of one model (app-geometry.md, section 4).
+public enum ModelCheckState: Equatable, Sendable {
+    case checking
+    case checked(GeometryCheck)
+    /// The core could not load the file, or its report could not be read.
+    case failed(String)
+}
+
+public struct ModelItem: Identifiable, Equatable, Sendable {
+    public var file: ModelFile
+    public var state: ModelCheckState
+    /// Placed bounds by case ID, for the cases that use this model.
+    public var placed: [String: PlacedBounds]
+    public var id: String { file.relativePath }
 }
 
 public struct CaseSummary: Identifiable, Equatable, Sendable {
@@ -71,6 +94,9 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var meshes: [KeptMesh]
     /// Run folders found under `runs/` (M5 writes them).
     public var runs: [String]
+    /// The case's geometry section as the core reads it, or why it could not be had.
+    public var geometry: CaseGeometry? = nil
+    public var geometryFailure: String? = nil
     public var id: String { entry.id }
 }
 

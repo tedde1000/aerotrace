@@ -83,6 +83,10 @@ struct AppCommands: Commands {
             }
             .disabled(model.recents.isEmpty)
             Divider()
+            Button("Import Geometry…") { Actions.importGeometry(model) }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(model.project == nil || !model.geometryFormatsAvailable || model.geometryActivity != nil)
+            Divider()
             Button("Close Project") { Actions.closeProject(model) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
                 .disabled(model.project == nil)

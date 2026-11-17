@@ -10,7 +10,7 @@ import Testing
     #expect(check.surfaceArea == 600 && check.enclosedVolume == 1000)
     #expect(check.weldTolerance == 1.7320508075688775e-08 && check.weldMerged == 0)
     #expect(check.watertight && check.meshable && check.orientation == "outward")
-    #expect(!check.selfIntersectionsChecked)
+    #expect(check.selfIntersections == nil)
     #expect(check.issues.map(\.code) == ["self_intersections_not_checked"])
 }
 
