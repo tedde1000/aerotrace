@@ -67,7 +67,7 @@ No Swift code exists. The CLI does not exist yet.
 
 Session 11, second part: `results` stage B (`core-results.md`, deviations 11-15): the core's vorticity and
 Q-criterion, slice, isosurface, probe and streamlines, all in the C glue and checked through the dylib; opt-in
-timings (1M tetrahedra: open 0.38 s, 40 streamlines 0.11 s). 51 cases (50 run, 43,690 assertions); 10/10 suites.
+timings (1M tetrahedra: open 0.38 s, 40 streamlines 0.11 s). 50 cases run (43,691 assertions); 10/10 suites.
 Commits `c84104b`, `e31b743`, `1c5d71f`, `c3aaaa8` and the docs commit. No review agent this time.
 Session 11: `results` stage A (`Documentation/reports/core-results.md`): open (VTK messages caught on reader, executive
 and XML parser), SI fields with the F3 check and the total-pressure warning, wall orientation per component with SU2's

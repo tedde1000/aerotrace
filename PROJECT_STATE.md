@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:45 CET (session 11, second part; docs commit)._
 
 ## Stage
 
@@ -122,14 +122,14 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   default, line, grid and point seeds; `integrationTime`, `seedIndex`), all wired into the C glue and checked
   through the dylib. A line ends at its last point inside the volume, up to half a cell short of the boundary
   (deviation 11, a decision for the user). On about a million tetrahedra: open 0.38 s, slice and isosurface 5-6 ms,
-  40 streamlines 0.11 s, 100 probes 0.10 s. 51 doctest cases (50 run, 43,690 assertions; the timing case is
-  opt-in).
+  40 streamlines 0.11 s, 100 probes 0.10 s (warm cache). 50 doctest cases run (43,691 assertions) plus one
+  opt-in timing case.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 27 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stages A and B are done
+None running. Weekly allowance at 28 %, Fable 9 % (resets 2026-11-23 20:00 CET). `results` stages A and B are done
 (session 11); next: the CLI, then the Swift app (`NEXT_SESSION.md` section 7).
 
 ## Outstanding problems / risks

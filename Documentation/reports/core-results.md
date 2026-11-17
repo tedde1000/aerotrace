@@ -12,7 +12,7 @@ deviation 11 (where a streamline ends) is a decision for the user.
 
 ```
 Scripts/build-core.sh --target test_results   ->  100% tests passed out of 1
-doctest (direct run):  test cases: 51 | 50 passed | 1 skipped (timings, opt-in) | assertions: 43690 passed;  stderr: 0 lines
+doctest (direct run):  test cases: 50 | 50 passed | 0 failed | 1 skipped (timings, opt-in);  assertions: 43691 | 43691 passed;  stderr: 0 lines
 Scripts/build-core.sh                         ->  100% tests passed out of 10 (only the known duplicate-library linker warning)
 ```
 
@@ -33,7 +33,7 @@ Through the installed `libAeroCore.dylib` (`ctypes`, `/usr/bin/python3`):
 | 3 `aero_results_info_json` (`results_info.*`) | tested |
 | 4 Orientation and `aero_results_surface` (`surface_topology.*`, `results_info.*`) | tested |
 | 5 slice (`volume_extracts.*`) | tested |
-| 6 streamlines (`streamlines.*`) | tested, except the 20-million-vertex limit (deviation 11) |
+| 6 streamlines (`streamlines.*`) | tested (where a line ends: deviation 11); the 20-million-vertex refusal untested |
 | 7 isosurface (`volume_extracts.*`) | tested |
 | 8 probe (`volume_extracts.*`) | tested |
 | 9 `aero_results_integrate_forces_json` (`force_integration.*`) | tested |
@@ -156,7 +156,8 @@ Stage B:
 - Stage B, written but untested: the 20-million-vertex refusal (needs a result that large), the terminal-speed stop,
   the "VTK did not carry the field" and "returned no IntegrationTime or SeedIds" internal errors, and
   `check_filter`'s `AERO_ERR_INTERNAL` for slice, isosurface and streamlines (no input found that makes those
-  filters report an error).
+  filters report an error), a seed inside the volume that yields no line (an empty mesh with `AERO_OK`), and a
+  `flow.vtu` without `Velocity` (the `AERO_ERR_NOT_FOUND` branch of streamlines).
 
 ## Review
 
@@ -182,8 +183,9 @@ end-point question, which changed the test from a widened tolerance to the exact
   so a nodal friction integral (SU2's and this one) undercounts shear at sharp corners on coarse walls.
 - VTK 9.7's XML reader reports parse errors on its internal parser object (caught only through
   `SetParserErrorObserver`) and pipeline failures on the executive.
-- VTK's `vtkStreamTracer` puts `SeedIds` (and `ReasonForTermination`) in cell data, makes a line only from two
-  points or more, and lists all forward lines before the backward ones for "both".
+- VTK's `vtkStreamTracer` puts `SeedIds` (and `ReasonForTermination`) in cell data and makes a line only from two
+  points or more (observed); for "both" it traces every seed forward, then every seed backward (read in
+  `vtkStreamTracer.cxx`, not asserted by a test).
 - Timings (Release build, this Mac, one run of `test_timings.cpp`; wall clock):
 
   | Run | open | slice | isosurface | 40 seeds | 100 probes |
@@ -191,8 +193,9 @@ end-point question, which changed the test from a widened tolerance to the exact
   | su2-tiny, 1242 nodes, 4267 cells | 0.014 s | 0.003 s (700 tri) | 0.002 s (1801 tri) | 0.009 s (1676 vertices) | 0.003 s |
   | generated unit cube, 175616 nodes, 998250 tets | 0.38 s | 0.006 s (24200 tri) | 0.005 s (24200 tri) | 0.11 s (2540 vertices) | 0.10 s |
 
-  The open includes reading, the field table with vorticity and Q, and both locators. Generating and writing the
-  1M-tet file took 0.04 s; it was removed afterwards.
+  The open includes reading, the field table with vorticity and Q, and both locators. The 1M-tet file had just
+  been written to the internal disk (0.04 s to generate and write; removed afterwards), so its open is a
+  warm-cache read, not a cold read from the T7.
 
 ## Files
 

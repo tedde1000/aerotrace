@@ -219,6 +219,11 @@ TEST_CASE("[B] streamlines: seeds outside the flow volume") {
     });
     CHECK(error.first == AERO_ERR_INVALID_ARGUMENT);
     CHECK_MESSAGE(contains(error.second, "None of the 2 seeds lies inside the flow volume"), error.second);
+    // Every seed inside the body (the specification's case).
+    const auto inBody = error_of([&] {
+        streamlines_render_mesh(data, R"({"seed": {"type": "points", "points": [[0.5, 0, 0], [0.3013, 0.0127, 0]]}})");
+    });
+    CHECK(inBody.first == AERO_ERR_INVALID_ARGUMENT);
     // One seed inside is enough; the other gives no line.
     const RenderMesh mesh =
         streamlines_render_mesh(data, R"({"seed": {"type": "points", "points": [[0.5, 0, 0], [0.5, 0, 1]]}})");

@@ -313,13 +313,13 @@ Chronological record of development sessions. Newest entry last.
 ### Remaining work
 - `results` stage B; items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
 
-## Session 11, second part — 2026-11-17, about 08:05–08:45 CET (same conversation, compacted once; Opus 5.5, max effort; no workflow, as the user asked; advisor Fable)
+## Session 11, second part — 2026-11-17, after 08:00 to 08:45 CET (first stage B commit 08:19) (same conversation, compacted once; Opus 5.5, max effort; no workflow, as the user asked; advisor Fable)
 
 ### Work completed
 - `results` stage B in five checkpoints, each built, tested and committed: item 2 [B] the core's vorticity and
   Q-criterion (`c84104b`), items 5, 7, 8 slice, isosurface, probe (`e31b743`), item 6 streamlines (`1c5d71f`), item 12
-  opt-in timings (`c3aaaa8`), then the report and handover. `test_results`: 51 cases (50 run, 43,690 assertions, 0
-  stderr lines; the timing case is opt-in); full build 10/10 suites. Every new call checked through the installed
+  opt-in timings (`c3aaaa8`), then the report and handover. `test_results`: 50 cases run, 43,691 assertions, 0
+  stderr lines, 1 opt-in timing case skipped; full build 10/10 suites. Every new call checked through the installed
   dylib with `ctypes` on su2-tiny.
 - `parse_json` (common) maps nlohmann's number overflow (`1e999`) to `AERO_ERR_INVALID_JSON`; it escaped before.
 
@@ -331,12 +331,14 @@ Chronological record of development sessions. Newest entry last.
 - `SeedIds` is cell data indexing the source points, so seed order is the caller's; "both" gives two lines a seed.
 - doctest's `Approx(v).epsilon(e)` adds a scale of 1 to the magnitude: a "1 %" check passed at 2.6 % off. Use
   explicit bounds for relative tolerances on small values.
-- Timings on about a million tetrahedra: open 0.38 s, slice 6 ms, isosurface 5 ms, 40 streamlines 0.11 s,
-  100 probes 0.10 s.
+- Timings on about a million tetrahedra (file just written, warm cache): open 0.38 s, slice 6 ms, isosurface 5 ms,
+  40 streamlines 0.11 s, 100 probes 0.10 s.
 
 ### Cost
-- Stage B from 37 % to about 60 % of the 5-hour window (code and tests about 15 %, docs the rest); weekly 25 % to
-  27 %, Fable 9 % unchanged. No review agent.
+- 5-hour window: 37 % at the start, 43 % after items 2, 5, 7 and 8, 52 % after item 6, 58 % after timings, docs
+  and the advisor's checks. Weekly 25 % to 28 %, Fable 9 % unchanged. No review agent.
+- After the compaction the streamline code was first written from the summary; the advisor's closing check had the
+  `RESULTS` text re-read: it matched, except one missing case (every seed inside the body), now added.
 
 ### Remaining work
 - The CLI, then the Swift app. Deviation 11 and items 11-14 of `NEXT_SESSION.md` section 4 wait for the user.
