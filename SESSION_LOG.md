@@ -499,3 +499,5 @@ Chronological record of development sessions. Newest entry last.
   `Temporary/m4-selftest/` (no DeepGuard block). `graphify update .` killed (exit 137); hook rebuild: no topology change.
 - Usage at 23:55: 5-hour window 25 %, weekly 60 %; the conversation's context was at 79 %, which set the pace.
 - Checkpoint: D-024, `app-geometry.md` section 12, PROJECT_STATE, NEXT_SESSION.
+- (d) `b307421`: glTF external buffers (folder import), self-test 11/11. One read-only review agent (Sonnet, 8
+  findings): 7 fixed with 2 new tests (76 package tests, self-test 11/11); integers above 2^53 through `Double` noted.

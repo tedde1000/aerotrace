@@ -189,15 +189,24 @@ replaces it with a plain removal); imports from the home folder.
 | (a) bridge `checkGeometry` (one load: info, validation, placed bounds per case), `capabilitiesJSON`, `normalizeCaseJSON`; `GeometryCheck` and `GeometryFormat` parsed strictly | done (`73b8c6b`) | 4 parsing tests on real core output captured with the CLI; self-test `geometry.coreCheck` (closed cube meshable, 12 triangles, placed 10 m; open cube not meshable, `open_edges`) |
 | (b) File ▸ Import Geometry… (⇧⌘I), single-file copy under a free name, listing, the core's check in the Geometry section, cases without geometry use the import | done (`64d4891`), **never looked at** | 6 importer tests, 6 AppModel tests (fake core); self-test `geometry.importAndPlace` with the real core |
 | (c) per case: model, units (exact definitions, "Custom" otherwise), scale, perpendicular forward/up, the core's placed size; edits judged by `aero_case_validate_json` first | done (`64d4891`), **never looked at** | 5 case-edit tests (one on the core's real default case, parsed values compared); AppModel tests; self-test (mm → 0.01 m) |
-| (d) glTF external buffers | not done | a `.gltf` with external buffers is copied alone; the core's check then reports that it could not read it (GLB and embedded glTF are single files and work) |
+| (d) glTF external buffers: a `.gltf` with separate buffers is imported into `geometry/<stem>/` with them | done (`b307421`) | 3 importer tests (subfolder and percent-encoded buffer, `data:` URI, refusals); self-test `geometry.importGltf` (tetrahedron with an external `.bin`, 4 triangles, meshable) |
 
-Package tests: 71 (35 services, 20 model, 16 app). App build without warnings. Self-test 10/10 on the staged copy in
-the temp folder, and 10/10 with DIR inside the workspace (`Temporary/m4-selftest/`), no DeepGuard block logged
+Package tests: 76 (38 services, 20 model, 18 app). App build without warnings. Self-test 11/11 on the staged copy in
+the temp folder; before step (d), 10/10 also with DIR inside the workspace (`Temporary/m4-selftest/`), no DeepGuard block logged
 (advisor's point 3).
 
 **Deviations from sections 3-10.** Removing a model is not in this slice (advisor; section 1). `CoreError` now names
 the status (`format error: …`) instead of a bare code. The view: an `HSplitView` with the model list left and one form
 right (check, issues, cases); the Simulation section shows each case's model.
+
+**Review (one read-only Sonnet agent, 8 findings), fixed and tested:** no "Meshable: No" row for a file the core
+could not read (not the core's verdict); the units row no longer claims a glTF states no unit; the scale field shows 15
+significant digits and writes only a real change (display rounding could have rewritten 0.0254 as 0.025); case edits
+run one after another (two quick edits could lose one) and only for the project they were meant for; `case.json` and
+the manifest are written in two steps, so a failed manifest write says so and offers Save Again; a case edit keeps the
+model's report visible while only the placed bounds are redone. Not fixed: numbers pass through `Double` when a case
+is rewritten (integers above 2^53 would change; the core's case has none); a model is reloaded for every change of a
+case using it.
 
 **Not checked.** How the Geometry section looks and behaves (nobody looked at a window); the open panel's filter for
 `gltf`/`glb` types; imports from the home folder or from the T7 outside the workspace (expected: refused with the

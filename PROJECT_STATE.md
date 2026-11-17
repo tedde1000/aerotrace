@@ -13,7 +13,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 workspace (D-023).
 **M4 Geometry in the app: slice 1 built and tested headless (session 13, `Documentation/reports/app-geometry.md`, D-024):**
 File ▸ Import Geometry…, the core's check in the Geometry section, each case's model, units, scale and axes, the
-core's placed size. Not looked at on the Mac. glTF external buffers (step d) and the Metal view (slice 2) are next.
+core's placed size, glTF with external buffers. Reviewed (8 findings, 7 fixed). Not looked at on the Mac. The Metal
+view (slice 2) is next.
 
 ## Environment (audited 2026-11-10)
 
@@ -147,7 +148,8 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 - M4 slice 1 (session 13; `Documentation/reports/app-geometry.md`, D-024): the bridge's `checkGeometry` (one core load:
   info, validation, placed bounds per case), `GeometryImporter` (copy under a free name, hidden copy then one rename,
   listing, DeepGuard hint), `CaseGeometry` (the case's geometry keys edited only after the core's validation), the
-  Geometry section and File ▸ Import Geometry… (⇧⌘I). 71 package tests; self-test 10/10, also inside the workspace.
+  Geometry section and File ▸ Import Geometry… (⇧⌘I); glTF buffers copied with the model. 76 package tests;
+  self-test 11/11 (10/10 inside the workspace before step d).
 - `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
@@ -155,7 +157,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 ## Active tasks
 
 None running. Weekly allowance at 60 % (resets 2026-11-23 20:00 CET). M4 slice 1 built and tested headless
-(session 13); step (d), glTF external buffers, not done. Waits for the user to look at the app (`NEXT_SESSION.md`
+(session 13), steps (a)-(d) and the review fixes. Waits for the user to look at the app (`NEXT_SESSION.md`
 section 4, item 17).
 
 ## Outstanding problems / risks

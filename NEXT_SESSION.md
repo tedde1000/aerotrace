@@ -77,8 +77,8 @@ Session 13 (the user's task "start M4"; no workflow, as asked): `Scripts/doctor.
 Built and committed: (a) the bridge's `checkGeometry` (`73b8c6b`); (b)+(c) File ▸ Import Geometry… (⇧⌘I), copy into
 `geometry/` under a free name, the core's check in the Geometry section, each case's model, units, scale, forward/up
 and the core's placed size (`64d4891`). 71 package tests; self-test 10/10, also inside the workspace on the T7.
-**Not done: (d) glTF external buffers** (a `.gltf` with a separate `.bin` is copied alone and the check then says the
-core could not read it). Report: `app-geometry.md` section 12.
+(d) glTF external buffers (`b307421`); one read-only review, 7 of 8 findings fixed (76 package tests, self-test 11/11).
+Report: `app-geometry.md` section 12.
 
 Session 12 (scheduled run "aerotrace-m3-start", then the user live; 5-hour window 0 % → about 40 %, weekly 47 % → 52 %):
 M3. A throwaway Xcode probe decided the layout (D-021): logic in the Swift package `AeroTraceKit`, tested hostless from
@@ -243,9 +243,7 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **M4 next (session 14):** (d) glTF external buffers as specified in `app-geometry.md` section 3, rule 3 (import
-   into `geometry/<stem>/` with each buffer at its relative path; refuse `..`, absolute and scheme URIs and missing
-   buffers; tests; extend the self-test with a glTF tetrahedron and an external `.bin`). Then slice 2: the Metal view
+2. **M4 next (session 14):** slice 2, the Metal view
    (`aero_geometry_render_mesh`, `aero_geometry_defect_edges`, camera, picking; ARCHITECTURE section 7). Write slice 2's
    specification first and have the advisor review it.
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
