@@ -20,7 +20,8 @@ namespace aerotrace {
 
 using json = nlohmann::ordered_json; // keeps the core's key order
 
-enum ExitCode : int { kExitOk = 0, kExitFailed = 1, kExitUsage = 2, kExitUnusable = 3, kExitNotConverged = 4 };
+enum ExitCode : int { kExitOk = 0, kExitFailed = 1, kExitUsage = 2, kExitUnusable = 3, kExitNotConverged = 4,
+               kExitStopped = 130 };
 
 /// Ends a command: the complete text for stderr (lines without the final newline) and the
 /// exit code.
@@ -113,5 +114,34 @@ struct Context {
     std::ostream& err;
     const Environment& env;
 };
+
+// ------------------------------------------------------------- engines (process.cpp)
+
+/// A job spec of aerocore.h (aero_meshing_prepare, aero_solver_prepare), ready to start.
+struct Job {
+    std::string executable;
+    std::vector<std::string> arguments;
+    std::string workingDirectory;
+    std::vector<std::pair<std::string, std::string>> environment; // added to the CLI's own
+    std::string log;                                              // absolute
+};
+
+/// How a job ended.
+struct JobResult {
+    int exitCode = -1;    // the engine's exit code; -1 when a signal ended it
+    int signal = 0;       // the signal that ended it, or 0
+    bool stopped = false; // SIGINT or SIGTERM reached the CLI while the job ran
+    double seconds = 0.0; // wall-clock
+};
+
+/// The job spec's fields; a spec without them is an internal error (exit 1).
+Job job_from_json(const json& spec);
+
+/// Runs a job (CLI specification item 7): the engine in its own process group, stdout and
+/// stderr into the log, onTick (may be empty) about every 200 ms while it runs and once after
+/// it ends unless stopped. SIGINT or SIGTERM to the CLI sends SIGTERM to the group (SIGKILL
+/// after a second signal or 10 s). An engine that cannot start is CliError exit 3, with the
+/// reason also appended to the log.
+JobResult run_job(const Job& job, const std::function<void()>& onTick);
 
 } // namespace aerotrace
