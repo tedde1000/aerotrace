@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 12:55 CET (session 11, fifth part: CLI stage B done)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 13:40 CET (session 11, sixth part: Gmsh repeatability, D-020)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -50,7 +50,7 @@ Rules that follow:
 ## 1. What AEROTRACE currently contains
 
 - Workspace + git repository on the T7 (`develop`), recovery documents, architecture,
-  decisions (D-001…D-018), roadmap, validation record (V-0, V-1, V-2).
+  decisions (D-001…D-020), roadmap, validation record (V-0, V-1, V-2).
 - Toolchain on the T7: CMake (venv), VTK 9.7.2 static headless (`Libraries/vtk`), Gmsh 4.15.2
   SDK (`MeshingTools/gmsh`), **SU2 8.6.0 arm64 serial** (`Solvers/su2/bin/SU2_CFD`).
 - AeroCore (`Source/Core`): `aerocore.h` (full C API contract), modules `common`, `physics`,
@@ -68,6 +68,12 @@ No Swift code exists. The CLI is complete (stages A and B): every command, inclu
 
 ## 2. Most recently done
 
+Session 11, sixth part (60 % to about 70 % of the 5-hour window): the user asked to solve item 12. Gmsh 4.15.2 was
+tested setting by setting (V-2, "Troubleshooting"; tools in `Validation/tools/gmsh-repeat/`): no option makes a mesh
+repeatable (Frontal-Delaunay, Delaunay, HXT, classic 3-D Delaunay, 1 or 4 threads, `Mesh.Reproducible`,
+`Mesh.Optimize = 0`); MeshAdapt surfaces repeat only sometimes; surface and volume both move CL by percent; SU2 on
+one mesh always repeats. The user chose D-020: meshes are kept and reused; `Scripts/cli-e2e.sh` checks a second
+`solve run` on one mesh for identical coefficients and a fresh mesh's CL within 10 % (17/17).
 Session 11, fifth part (after the 5-hour window reset; same conversation): CLI stage B item 8 (`6402cb7`):
 `cli/pipelines.cpp` with `mesh run`, `solve run` and `run`; `Scripts/cli-e2e.sh` runs them through the launcher on
 the tracer wing plus a SIGINT stop. Five attempts: 16/16, 15/16, 16/16, 14/16, 16/16 (the failures: CL more than 5 % low,
@@ -146,16 +152,14 @@ cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests p
    0.30 with nothing flagging it. `mesh-inputs.json` next to the mesh already holds the derived values. Options:
    (a) `aero_solver_prepare` compares them in "auto" mode and fails or notes a mismatch; (b) hosts switch to
    "manual" when copying and the core refuses "auto"; (c) document it at `aero_solver_prepare` and leave it.
-12. **Gmsh is not repeatable (decision needed).** Every run of the same script gives a different mesh, also with
-   `-nt 1`; draft CL over seven meshes 0.280–0.308 (±5 %, V-2). Accept and widen the indicative label, or
-   investigate Gmsh's determinism (surface remeshing, optimisation, pointer-ordered containers).
+12. Gmsh is not repeatable: decided (D-020). No option tried fixes it (V-2, troubleshooting); meshes are kept and
+   reused, the end-to-end check allows 10 % for a fresh mesh and checks that SU2 repeats on one mesh.
 13. A VTK executive error reaches stderr (junk `.stl`): the geometry loader's observer catches only the reader.
    Small fix in `src/geometry/`.
 14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
-16. The CLI's end-to-end CL criterion: decided (D-019). The launcher meshes with 4 Gmsh threads (ten CL values:
-   mean 0.293, one of ten more than 5 % low, against 0.287 and three of ten with 8 threads); the 5 % criterion stays,
-   so `Scripts/cli-e2e.sh` can still fail now and then (item 12).
+16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
+   may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -184,13 +188,14 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 
 ## 7. Exact next task
 
-1. Items 11–14 of section 4 are still open (the user has not answered them). Apply answers first if they arrive
+1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **Next: M3, the application shell** (`Documentation/ROADMAP.md` M3: Xcode project, app lifecycle and navigation,
    project create/open/save, settings, storage monitor), specified first like the core modules. The CLI (M2's last
-   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Item 16 is decided (D-019: 4 Gmsh threads).
+   item) is done; `Scripts/cli-e2e.sh` checks the whole chain through it. Items 12 and 16 are decided (D-019, D-020). The app keeps meshes in the project and meshes again only when the
+   geometry or the mesh or domain settings change (D-020).
    Note the signing question (D-012, D-018): an unsigned app probably cannot read the T7 either.
 3. Parked from the stage A review (`core-results.md`, "Review"): warn when a closed wall component has near-zero
    enclosed volume; wall points in no cell get a zero normal silently. Not yet checked: the probe and the tracer on
@@ -210,7 +215,8 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); the core does not check (item 11).
-- Gmsh 4.15.2 does not repeat a mesh between runs, also single-threaded; SU2 8.6.0 serial repeats a run exactly.
+- Gmsh 4.15.2 does not repeat a mesh between runs, also single-threaded, and no option fixes it (V-2 troubleshooting);
+  SU2 8.6.0 serial repeats a run exactly. Keep meshes (D-020).
 - SU2's `.vtu` values are non-dimensional (`INC_NONDIM= INITIAL_VALUES`): `Pressure` = Cp/2 (gauge over
   rho_inf V_inf^2), `Velocity` = V/V_inf, `Density` = 1 (V-3). One third of each triangle's area vector per corner,
   times the nodal Cp, reproduces SU2's force totals exactly.

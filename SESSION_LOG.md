@@ -427,3 +427,13 @@ Chronological record of development sessions. Newest entry last.
   low. Difference +0.0055, t ≈ 1.84: suggestive, not proven. No code changed; `NEXT_SESSION.md` item 16 updated.
 - The user chose 4 threads: `Scripts/aerotrace.sh` defaults to `"threads": 4` (D-019). First run after the change:
   15 of 16 checks, CL 0.2919 and 0.2766 (7 % low): with 4 threads 2 of 12 CL values are more than 5 % low.
+
+## Session 11, sixth part, 13:05–13:40 CET — Gmsh repeatability (item 12; the user: "solve this issue")
+- Gmsh 4.15.2 tested one setting at a time on the draft script (V-2, "Troubleshooting"): the recipe's Frontal-Delaunay,
+  Delaunay, `Mesh.Reproducible = 1`, MeshAdapt, HXT, classic 3-D Delaunay, `Mesh.Optimize = 0`, 1 or 4 threads. Nothing
+  repeats reliably; MeshAdapt plus classic Delaunay on 1 thread repeated twice at draft and not at balanced. ASLR off
+  (`posix_spawn` 0x100) does not make heap addresses repeat. The same wall plus the same thread count gave the same
+  volume and identical CL twice; surface and volume both move CL by percent. Balanced preset: CL 0.2987–0.3147
+  (3 runs). Tools: `Validation/tools/gmsh-repeat/`; raw outputs `Validation/runs/gmsh-repeatability/` (git-ignored).
+- The user chose: keep and reuse meshes, 10 % end-to-end check (D-020). `Scripts/cli-e2e.sh` now solves twice on one
+  mesh (identical coefficients required): 17/17.

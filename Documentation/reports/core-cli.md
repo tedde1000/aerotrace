@@ -1,18 +1,19 @@
 # The `aerotrace` command-line tool — report
 
 _Session 11 (2026-11-17): third part (specification, stage A), fourth part (stage B item 7) and fifth part (stage B
-item 8). Specification: `CLI` + `PRE` in `Scripts/workflows/core-modules.workflow.js`, reviewed by the advisor before
+item 8), sixth part (D-020). Specification: `CLI` + `PRE` in `Scripts/workflows/core-modules.workflow.js`, reviewed by the advisor before
 coding. Code written by the lead session; no workflow for the code._
 
 ## Status
 
 Stages A and B are done: every item of the specification is implemented and tested, except item 9's section in
-`Documentation/DEVELOPMENT.md` (that file does not exist; the usage notes are below). The [B] criterion "CL within 5 %
-of 0.2975" is tighter than Gmsh's mesh-to-mesh scatter and failed in three of ten CL checks over five attempts (see "End to end").
+`Documentation/DEVELOPMENT.md` (that file does not exist; the usage notes are below). The [B] criterion was "CL within 5 %
+of 0.2975"; Gmsh's mesh-to-mesh scatter is wider, so it is now 10 % for a fresh mesh, plus an exact check that
+`solve run` repeats on one mesh (D-020, see "End to end").
 
 ```
 Scripts/build-core.sh   ->  100% tests passed out of 11 (test_cli: 13 cases, 246 assertions)
-Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 16/16, 15/16, 16/16, 14/16, 16/16 checks in five attempts
+Scripts/cli-e2e.sh      ->  through the launcher on the tracer wing: 17/17 since D-020 (16 checks before, five attempts below)
 ```
 
 | Item | State |
@@ -52,7 +53,9 @@ one mesh, the value `run` reported. So the spread comes from the meshes. Tested 
 values 0.2812–0.2991, mean 0.2926, σ 0.0050, one more than 5 % low (0.2812); with 8 threads: mean 0.2871, σ 0.0080,
 three low. The difference (+0.0055, t ≈ 1.8 with ten values each) points to the thread count but does not prove it;
 with 4 threads the mean is close to V-2's 0.294. The user then made 4 threads the launcher's default (D-019);
-the 5 % criterion stays.
+the 5 % criterion stayed. After the V-2 troubleshooting (no Gmsh setting repeats a mesh) the user replaced it (D-020):
+a fresh mesh's CL within 10 %, and a second `solve run` on the `mesh run` mesh must give identical coefficients.
+First run with 17 checks: 17/17 (CL 0.285664 twice on one mesh, `run` 0.294571).
 Decision for the user: `NEXT_SESSION.md` section 4, item 16. The other checks: labels (draft, inviscid, converged,
 indicative, drag not reliable), the reference area copied into the case (4.0 m², not the case's 1.0), and the stop.
 

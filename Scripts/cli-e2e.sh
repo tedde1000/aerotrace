@@ -7,7 +7,8 @@
 #
 # The case is session 10's (Documentation/reports/core-integration.md): the defaults with alpha 5°.
 # Prints every run's coefficients and one line per check; exits 0 only when every check passes.
-# Gmsh gives a different mesh on every run (V-2), so CL varies from run to run.
+# Gmsh gives a different mesh on every run (V-2), so a fresh mesh's CL may be off by up to 10 % (D-020);
+# SU2 on one mesh must repeat exactly (solve and solve2 share the mesh run's mesh).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -38,6 +39,7 @@ step() {
 
 step mesh mesh run "$W/wing.stl" --case "$W/case.json" --dir "$W/mesh"
 step solve solve run --case "$W/case.json" --mesh "$W/mesh/mesh.su2" --dir "$W/solve" --geometry "$W/wing.stl"
+step solve2 solve run --case "$W/case.json" --mesh "$W/mesh/mesh.su2" --dir "$W/solve2" --geometry "$W/wing.stl"
 step run run "$W/wing.stl" --case "$W/case.json" --dir "$W/run"
 
 echo "== stop: solve run with an unreachable residual target, SIGINT after the first iteration line"
@@ -81,7 +83,8 @@ def dig(value, *keys):
 def cl(forces):
     return dig(forces, "coefficients", "cl", "total")
 
-mesh, solve, run, stop = load("mesh"), load("solve"), load("run"), load("stop")
+mesh, solve, solve2, run, stop = load("mesh"), load("solve"), load("solve2"), load("run"), load("stop")
+TOL = 0.10  # D-020: a fresh mesh's CL scatters (V-2)
 results = []
 
 def check(ok, text):
@@ -107,13 +110,16 @@ check(code("mesh") == 0, f"mesh run: exit {code('mesh')} (expected 0)")
 check(dig(mesh, "report", "verdict") in ("acceptable", "good"),
       f"mesh run: verdict {dig(mesh, 'report', 'verdict')} (acceptable or good)")
 check(code("solve") in (0, 4), f"solve run: exit {code('solve')} (0 or 4)")
-check(near(cl(dig(solve, "forces")), REF, 0.05 * REF), f"solve run: CL {cl(dig(solve, 'forces'))} within 5 % of {REF}")
+check(near(cl(dig(solve, "forces")), REF, TOL * REF), f"solve run: CL {cl(dig(solve, 'forces'))} within 10 % of {REF}")
+coef = lambda doc: dig(doc, "forces", "coefficients")
+check(code("solve2") in (0, 4) and coef(solve) is not None and coef(solve2) == coef(solve),
+      f"solve run again on the same mesh: identical coefficients (CL {cl(dig(solve2, 'forces'))})")
 check(code("run") in (0, 4), f"run: exit {code('run')} (0 or 4)")
 check(run is not None and "stoppedAt" not in run, f"run: no stoppedAt ({dig(run, 'stoppedAt')})")
 check(dig(run, "mesh", "report", "verdict") in ("acceptable", "good"),
       f"run: mesh verdict {dig(run, 'mesh', 'report', 'verdict')} (acceptable or good)")
 c_run, c_cross = cl(dig(run, "solver", "forces")), cl(dig(run, "crossCheck"))
-check(near(c_run, REF, 0.05 * REF), f"run: CL {c_run} within 5 % of {REF}")
+check(near(c_run, REF, TOL * REF), f"run: CL {c_run} within 10 % of {REF}")
 check(c_cross is not None and near(c_cross, c_run, 1e-5),
       f"run: cross-check CL {c_cross} equals SU2's {c_run} within 1e-5"
       + (f" (difference {c_cross - c_run:.3g})" if c_cross is not None and c_run is not None else ""))

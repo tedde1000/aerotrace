@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 08:44 CET (session 11, second part; D-017)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-17 13:40 CET (session 11, sixth part; D-020)._
 
 ## Stage
 
@@ -141,8 +141,8 @@ done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7)
 
 - Signing identity (above): blocks running engines against T7 files and probably the app itself.
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- The app is not started. The CLI's end-to-end CL criterion (±5 %) is about as wide as Gmsh's mesh-to-mesh
-  scatter: with the launcher's 4 Gmsh threads (D-019) it failed once in ten CL checks. `results` reads no viscous SU2 output yet: its viscous conversions are
+- The app is not started. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
+  the CLI's end-to-end check allows a fresh mesh's CL 10 % (D-020; 29 draft values 0.2744–0.3080). `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
   accepted for now, D-017).
@@ -163,7 +163,7 @@ done (session 11); next: M3, the application shell (`NEXT_SESSION.md` section 7)
   wrapper's keep-going switch; keeping the exported triangles meshed poorly in the one manual run.
 - Integration findings (`Documentation/reports/core-integration.md`): in "auto" reference mode the host must copy
   `aero_domain_json`'s reference into the case and the core does not check (a skipped copy gave CL 4x too high,
-  unflagged); Gmsh meshes differ on every run of the same script, so draft CL varies about ±5 % (V-2); a VTK
+  unflagged); Gmsh meshes differ on every run of the same script and no option fixes it, so draft CL varies about ±6 % (V-2, D-020); a VTK
   executive error reaches stderr; the Gmsh job captures into Gmsh's own `-log` file.
 - Graphify graph is dominated by vendored headers. The exit-137 kills of sessions 5-8 did not recur on
   2026-11-16 (hook rebuild completed). `graphify claude install` gets `EPERM` on `CLAUDE.md` (D-012).

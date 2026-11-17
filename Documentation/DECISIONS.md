@@ -291,3 +291,27 @@ three of ten more than 5 % below 0.2975; 4 threads (session 10's setting, V-2) g
 criterion stays "CL within 5 % of 0.2975", so it can still fail now and then (V-2; item 12 of `NEXT_SESSION.md`).
 First run after the change (`General.NumThreads = 4`): 15 of 16 checks, CL 0.2919 and 0.2766 (the second 7 % low):
 with 4 threads 2 of 12 CL values are now more than 5 % low.
+
+## D-020 — Meshes are kept and reused; the end-to-end CL check allows 10 %
+*2026-11-17 · Accepted (the user's decision, session 11; item 12 of `NEXT_SESSION.md`). Replaces D-019's 5 % criterion;
+D-019's 4 threads stay.*
+
+**Finding (V-2, troubleshooting).** No Gmsh 4.15.2 setting tried makes a mesh repeatable: the 2-D Frontal-Delaunay
+and Delaunay, the 3-D HXT and classic Delaunay, 1 or 4 threads, `Mesh.Reproducible = 1`, `Mesh.Optimize = 0`. MeshAdapt
+surfaces repeat only sometimes. Both the surface and the volume mesh move the draft CL by percent. SU2 on an identical
+mesh gives identical results every time. The recipe's 29 draft CL values so far: 0.2744–0.3080 (−7.8 % to +3.5 % of
+0.2975), mean 0.290.
+
+**Decision.**
+1. A mesh is a kept result. Hosts reuse it while the mesher's inputs are unchanged (`domain.geo` and `surface.stl`
+   byte for byte, the same Gmsh) and mesh again only when the geometry or the mesh or domain settings change, so
+   rerunning a case gives identical numbers. The application (M3 onward) stores meshes in the project. The CLI's
+   `run` always meshes; `mesh run` once, then `solve run` on that mesh, reruns on a kept mesh.
+2. `Scripts/cli-e2e.sh` checks repeatability where it exists: `solve run` twice on one mesh must give identical
+   coefficients. It checks a fresh mesh's CL within 10 % of 0.2975 (0.268–0.327), not 5 %.
+3. Draft lift stays labelled indicative; its spread from meshing alone is about ±6 % (V-2), more than the ±5 % noted
+   before.
+
+**Consequence.** A changed angle of attack moves the body in the wind-axes domain and so needs a new mesh: every point
+of a polar gets its own meshing spread. Meshing in body axes and turning the flow instead would let one mesh serve a
+polar; not decided.
