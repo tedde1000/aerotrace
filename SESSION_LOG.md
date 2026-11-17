@@ -501,3 +501,21 @@ Chronological record of development sessions. Newest entry last.
 - Checkpoint: D-024, `app-geometry.md` section 12, PROJECT_STATE, NEXT_SESSION.
 - (d) `b307421`: glTF external buffers (folder import), self-test 11/11. One read-only review agent (Sonnet, 8
   findings): 7 fixed with 2 new tests (76 package tests, self-test 11/11); integers above 2^53 through `Double` noted.
+
+## Session 14, 2026-11-18 00:20– CET — M4 slice 2: the Metal 3D view (the user's task; no workflow)
+
+The user: continue with the Metal 3D view, check whether graphify can be enabled, then give a prompt-by-prompt plan of
+all remaining work. Resumed after a compaction.
+
+- graphify: its uv Python is refused every T7 file (EPERM, also outside Claude's sandbox) while Apple's python3 reads
+  them: DeepGuard's pattern. Needs the user's DeepGuard rule; sessions grep meanwhile (`NEXT_SESSION.md` 4.2).
+- Specification `Documentation/reports/app-viewport.md`; the advisor: probe Metal first, check with an asymmetric body
+  and a non-identity placement, one draw path for window and self-test, load meshes per file, lazy wireframe.
+- (a) `8b67111`: Metal probe in the self-test (Apple M4, no window, shader source compiled at run time, MSAA read back).
+- (b)+(c) `136a61a`: package view data and camera (13 new tests: handedness, depth 0…1, fit, rays, edges, placement,
+  stale load, picking); bridge render meshes, matrix and `CoreSurface` ray casts; `ViewportRenderer`; `ViewportCheck`
+  with an L body in millimetres (front view pattern, box equal to the core's placed bounds, ray cast) and the open cube.
+- (d) `8723295`: the view in the Geometry section with controls, legend and picked point.
+- 89 package tests, self-test 13/13, no warnings. Interactive input not checked (no one at the Mac).
+- `Documentation/PROMPT_PLAN.md`: the remaining work as prompts, placed against the 5-hour and weekly windows.
+- Usage: 5-hour window 42 % to about 62 %; weekly 63 % to 66 %.

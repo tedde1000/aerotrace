@@ -107,4 +107,36 @@ Commit after each; usage checked between steps.
 
 ## 10. Report
 
-(filled in as the work lands)
+Session 14, 2026-11-18 (the user's task: "continue with the metal 3D view"; written directly, no workflow, no review
+agent). Usage: 5-hour window 42 % to about 62 %, weekly 63 % to 66 %.
+
+**(a) Probe** (`8b67111`): `viewport.metalProbe` in the staged binary: Apple M4, `MTLCreateSystemDefaultDevice` without
+a window, `makeLibrary(source:)`, 4× MSAA resolved and read back through a shared buffer, PNG. Passed inside Claude's
+command sandbox on the first run.
+**(b)+(c)** (`136a61a`): package `AeroApp/ViewGeometry.swift` (Placement, ViewCamera, MeshEdges, RenderMeshData,
+ViewMeshes, ViewMeshState, ViewPlacement, PickResult), `CoreAccess.viewMeshes(file:)` and `.placementMatrix(caseJSON:)`,
+the AppModel view state (loads once per file; placement case; picking). Bridge: `CoreSurface` owns the surface's render
+mesh (a copy in the core, so the geometry handle is released at once). `ViewportRenderer` (shaders from source, one
+draw path, depth bias for the wireframe, defect edges on top, marker, triad), `ViewportCheck`. 89 package tests (13
+new); self-test 13/13.
+**(d)** (`8723295`): `ViewportPanel` above the form in the Geometry section: placement picker (or "File coordinates"),
+Fit, Front/Side/Top/Isometric, Wireframe and Defect edges, the MTKView (drawn on demand), legend, picked point.
+
+What the self-test proves (`Logs/build-app/viewport-front.png`, `viewport-open-cube.png`; both looked at):
+- An L-shaped prism (outline 4 × 3 mm, 2 mm deep, off the origin, millimetres, forward +y, up +z) is meshable and
+  outward per the core; the display's box from the core's matrix equals the core's placed bounds (within 1e-9 m).
+- Front view: column, foot and inner corner covered, the notch empty, at points projected by the package camera: no
+  mirror, flip or turn between the camera's projection and the Metal image. Starboard (+Y) is on the left.
+- The core's ray cast through the column point's pixel, taken into file coordinates, hits that point (4e-18 m).
+- The open cube draws with wireframe, red open edges and the marker at the centre ray's hit (line and point pipelines
+  run headless).
+
+Not checked (headless): drag, shift- or right-drag, scroll, pinch, click versus drag, the redraw on an appearance
+change, the panel's layout. They are the user's first look (`NEXT_SESSION.md` section 4, item 17).
+
+Deviations: (1) the head light sits a little above and right of the camera: an exact head light shades the three
+faces of an isometric view alike; (2) triad labels and the defect legend are SwiftUI text under the view (advisor);
+(3) one renderer for the app, shaders compiled once; (4) the view frames on load and on a placement change, keeping
+its direction; the standard views refit; (5) a model no case uses shows in file coordinates and its point in file
+units. Limits: the arrays exist twice (Swift copy and GPU buffer); lines are 1 pixel wide; `graphify update .` ends
+with exit 137 (DeepGuard, `NEXT_SESSION.md` section 4, item 2).

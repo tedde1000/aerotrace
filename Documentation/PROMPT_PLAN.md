@@ -1,0 +1,152 @@
+# AEROTRACE — Prompt plan for the remaining work
+
+_Written 2026-11-18 02:00 CET (session 14), at the user's request: every remaining step as one prompt, placed against
+Claude Pro's 5-hour and weekly windows. Update it when a step is done or the plan changes; the session that does a
+step ticks it here._
+
+## 1. How to use it
+
+- **One step = one prompt = one fresh session.** A session starts at about 175k tokens of context before any work;
+  one slice fills most of the rest (sessions 13 and 14 ended at 75-80 % context). Start a new session for every step:
+  the repository's documents carry the context, so nothing needs explaining again.
+- **Paste the step's prompt, then the standing rules (section 2).** If you want Fable as the advisor, send
+  `/advisor fable` as a message of its own first.
+- **When to send:** at most two Claude steps per 5-hour window (one step costs 20-35 % of a window), and only when
+  the window shows at least 40 % left. The weekly window resets **Sunday 2026-11-23 20:00 CET**; it stood at 66 % after
+  session 14 and a step costs 3-5 % of it, so about five more steps fit this week with a margin.
+- **Your steps (marked YOU)** need no Claude prompt, or only a short message with what you found or decided. Steps that
+  need something from you say so under "Needs".
+
+Measured costs (5-hour window): M4 slice 1 31 %; M4 slice 2 about 20 %; results stage A 20 % plus 10 % for a review;
+a two-agent review workflow about 40 % (too dear for routine work).
+
+## 2. Standing rules (paste after every prompt)
+
+> Rules: do CLAUDE.md's start steps first. DECISIONS.md is binding. F-Secure DeepGuard blocks programs it does not
+> know; the app has a DeepGuard rule for its staged copy and the T7 workspace only, so start it only with
+> Scripts/run-app.sh. Never change DeepGuard yourself. Show only what the core returns; no menu items or buttons for
+> features that do not work yet. T7 first; never touch my other data on the T7 (3d models/, photo libraries; sample
+> models may be read and copied before use). Never edit Source/Core/tests/data/results/wing-draft/. Do not act on open
+> items of NEXT_SESSION.md section 4 unless this prompt decides them. Specification first in Documentation/reports/,
+> advisor review, then code; logic in AeroTraceKit with tests; write the code yourself; no Workflow; at most one
+> read-only review agent at the end if usage allows. Run graphify update . after code changes. Checkpoint
+> continuously (PROJECT_STATE.md, SESSION_LOG.md, NEXT_SESSION.md, this plan) and commit on develop, every commit
+> ending with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>". Do not push. Check usage at the start and
+> between steps; stop and hand over below about 15 % of the 5-hour window left. Finish with a short report I can read
+> on my phone, including what to look at in the app.
+
+## 3. The steps
+
+| Step | Who | What | Cost (5-h / weekly) | When |
+|---|---|---|---|---|
+| P1 | YOU | Look at the app; answer the open decisions | none | before P2 |
+| P2 | Claude | M4 close-out: your findings, rotation and translation, decided small fixes | 20-30 % / 3-4 % | Wed 18 Nov |
+| P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed-Thu |
+| P4 | YOU | DeepGuard rules for the engines, only if P3 says they are needed | none | after P3 |
+| P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu |
+| P6 | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview | 30-40 % / 4-5 % | Thu-Fri |
+| P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri-Sat |
+| — | — | **Weekly window near 85-90 %: stop until Sun 23 Nov 20:00 CET** | | |
+| P8 | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel | 30-40 % / 4-5 % | Sun-Mon |
+| P9 | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend | 30-35 % / 4 % | Mon 24 |
+| P10 | Claude | M6 slice 2: slices, streamlines, point probe | 25-35 % / 4 % | Tue 25 |
+| P11 | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results | 25-30 % / 4 % | Tue-Wed |
+| P12 | YOU | The whole workflow on the wing: import, domain, mesh, run, results | none | after P11 |
+| P13 | Claude | M7 validation 1: NACA 0012 2-D RANS-SA against NASA TMR | 30-40 % + compute | Wed-Thu |
+| P14 | Claude | M7 validation 2: flat plate vs Blasius, wing mesh and far-field studies, VALIDATION.md | 30-40 % + compute | Thu-Fri |
+| P15 | Claude + YOU | M8 packaging: engines and core in the .app, licences, DMG, signing path | 25-35 % / 4 % | Fri 28 |
+| P16 | Claude | Housekeeping, whenever a window has 25 % to spare | 15-25 % / 3 % | any time |
+
+The dates are a proposal; the order matters more. P5-P8 depend on P3's engine answer; P9-P11 need a run from P8;
+P13-P14 need P8 (they use the app or the CLI with the same engines). P16 can go anywhere.
+
+## 4. Your steps
+
+**P1 — look at the app (about 20 minutes at the Mac).** Run `Scripts/run-app.sh`. Follow `NEXT_SESSION.md` section
+4, item 17: Home, Projects, New Project, Settings (M3); File ▸ Import Geometry… with
+`Validation/runs/gmsh-dev/wing.stl` and `wing_leaky.stl` (M4 slice 1); the 3D view: orbit, pan, zoom, Fit, the four
+views, Wireframe, Defect edges, click to read a point (M4 slice 2). Note what is wrong or unclear.
+Also decide, if you can (each is explained in `NEXT_SESSION.md` section 4):
+- item 11, reference values in "auto" mode: (a) the core compares and fails on a mismatch, (b) hosts switch to manual
+  and the core refuses auto, or (c) document and leave it. P5 needs this answer.
+- item 13 (a VTK message on stderr for junk files) and item 14 (Gmsh's log name): fix or leave. Both are small.
+- optional: a DeepGuard rule for graphify's Python
+  (`~/.local/share/uv/tools/graphifyy/bin/python3`) on the workspace, like the app's; then sessions can use the graph.
+
+**P4 — DeepGuard rules for the engines**, only if P3's probe shows that the app cannot start Gmsh or SU2 the way the
+CLI's launcher does (staged on the internal disk, D-018). P3's report will name the exact programs and folders.
+
+**P12 — the whole workflow once**, after P11: import the wing, set its case, look at the domain, mesh with Draft, run,
+open the results. Note what is slow, wrong or missing; that list starts M7 and the polish.
+
+**P15's question for you:** a signed and notarised DMG needs the paid Apple Developer Program; without it the app
+stays for this Mac (and keeps needing its DeepGuard rule). Decide before P15.
+
+## 5. The prompts
+
+**P2**
+> AEROTRACE, PROMPT_PLAN step P2: M4 close-out. My findings from looking at the app: <list, or "none">. Decisions:
+> item 11 <a / b / c / later>; item 13 <fix / leave>; item 14 <fix / leave>. Fix the findings, add editing of the
+> case's rotation and translation in the Geometry section (core keys rotationDeg and translation, validated by the
+> core; the view refits), apply the decided items, and mark M4 done in ROADMAP.md if nothing is left.
+
+**P3**
+> AEROTRACE, PROMPT_PLAN step P3: M5 specification and engine probe. Write Documentation/reports/app-simulation.md for
+> M5 (domain editor with live preview, mesh presets, estimate and run, flow/fluid/solver panels, run, monitor and
+> cancel; as slices P5-P8 of PROMPT_PLAN.md) and have the advisor review it. First probe from the staged app whether it
+> can start Gmsh and SU2 the way Scripts/aerotrace.sh does and bring the results into a project on the T7. If it
+> cannot, stop and tell me exactly which DeepGuard rules would be needed.
+
+**P5**
+> AEROTRACE, PROMPT_PLAN step P5: M5 slice 1, the domain editor with live preview (app-simulation.md). Item 11 is
+> decided as <answer from P1>.
+
+**P6**
+> AEROTRACE, PROMPT_PLAN step P6: M5 slice 2, meshing from the app (presets, estimate, Gmsh run with cancel, report,
+> quality, kept meshes per D-022, mesh preview), per app-simulation.md.
+
+**P7**
+> AEROTRACE, PROMPT_PLAN step P7: M5 slice 3, the flow, fluid and solver panels (basic and advanced), per
+> app-simulation.md.
+
+**P8**
+> AEROTRACE, PROMPT_PLAN step P8: M5 slice 4, run, monitor and cancel a simulation from the app (residual and
+> coefficient plots, log, unconverged runs labelled), per app-simulation.md. End with a real run of the wing.
+
+**P9**
+> AEROTRACE, PROMPT_PLAN step P9: M6 specification (Documentation/reports/app-results.md, advisor review) and slice 1:
+> open a run's results and colour the surface by any field, with colour maps, legend and range.
+
+**P10**
+> AEROTRACE, PROMPT_PLAN step P10: M6 slice 2, slices, streamlines and the point probe in the 3D view, per
+> app-results.md.
+
+**P11**
+> AEROTRACE, PROMPT_PLAN step P11: M6 slice 3, forces and coefficients with the pressure/viscous split, convergence
+> plots, and reopening saved results without rerunning, per app-results.md.
+
+**P13**
+> AEROTRACE, PROMPT_PLAN step P13: M7 validation 1, NACA 0012 2-D RANS-SA against the NASA Turbulence Modeling
+> Resource (CL, CD, Cp) with honest error figures in VALIDATION.md. Run long solver jobs in the background.
+
+**P14**
+> AEROTRACE, PROMPT_PLAN step P14: M7 validation 2, laminar flat plate against Blasius, mesh-independence and
+> far-field-distance studies for the 3-D wing; complete VALIDATION.md.
+
+**P15**
+> AEROTRACE, PROMPT_PLAN step P15: M8 packaging. Engines and core embedded in the .app, relocatable, licence texts
+> shipped, a DMG; document the signing and notarisation path. Apple Developer Program: <yes / no>.
+
+**P16**
+> AEROTRACE, PROMPT_PLAN step P16: housekeeping from NEXT_SESSION.md section 4: items 3 (build-su2.sh), 4
+> (Scripts/gmsh-run.py), 6 (duplicate-library linker warning); list what items 7-9 need from me.
+
+## 6. Risks that can change the plan
+
+- **Engines under DeepGuard (P3).** The CLI only works by staging the engines and its work folder on the internal
+  disk (D-018). If the app cannot do the same, M5 waits for P4.
+- **Compute time (P13-P14).** SU2 runs serially; RANS on the 2-D airfoil and the mesh studies may take tens of
+  minutes each. Those sessions start the runs early, in the background, and may need a second session.
+- **Internal disk (about 12 GB free).** Staged engines and runs live in the temp folder; results are moved to the
+  project on the T7 at once.
+- **Usage.** If a step runs over, the session hands over at 15 % left and the next prompt is "continue P<n>".

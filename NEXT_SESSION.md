@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 00:00 CET (session 13: M4 slice 1, geometry import, check and
-placement in the app, D-024; built and tested headless, not looked at)._
+_Rewritten at every checkpoint. Last update: 2026-11-18 02:00 CET (session 14: M4 slice 2, the Metal 3D view;
+built and tested headless, not looked at; the prompt plan `Documentation/PROMPT_PLAN.md`)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,8 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- M4 slice 2 (session 14, directly, the advisor on the specification, no review agent): about **20 %** of a 5-hour
+  window (42 % to about 62 %), weekly 63 % to 66 %, in a conversation resumed after one compaction.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
 - CLI (session 11): stage A about 61 % to 78 % of a 5-hour window; stage B item 7 82 % to 88 % (after a
   compaction); weekly 28 % to 32 %.
@@ -71,6 +73,12 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 14 (the user: "continue with the metal 3D view", then a prompt-by-prompt plan; no workflow): graphify
+diagnosed (section 4, item 2). Specification `Documentation/reports/app-viewport.md`, reviewed by the advisor (probe
+first, an asymmetric check body, one draw path). Built: (a) the Metal probe (`8b67111`); (b)+(c) view data, camera,
+renderer and the offscreen self-test (`136a61a`); (d) the 3D view in the Geometry section (`8723295`). 89 package tests;
+self-test 13/13; PNGs in `Logs/build-app/`. Report: `app-viewport.md` section 10. Plan: `Documentation/PROMPT_PLAN.md`.
 
 Session 13 (the user's task "start M4"; no workflow, as asked): `Scripts/doctor.sh` written (item 5). Specification
 `Documentation/reports/app-geometry.md`, reviewed by the advisor (no Remove in this slice; build order (a)-(d); D-024).
@@ -144,7 +152,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 76 package tests, app build, staged self-test 11/11 (about 1 minute)
+Scripts/build-app.sh      # 89 package tests, app build, staged self-test 13/13, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -200,7 +208,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app on the Mac (needs the user).** M4 (session 13): open a project, File ▸ Import Geometry… (⇧⌘I),
+17. **The app on the Mac (needs the user).** M4 slice 2 (session 14), the 3D view above the check in the Geometry
+   section: select a model; drag to orbit, shift-drag or right-drag to pan, scroll or pinch to zoom; Fit and
+   Front/Side/Top/Isometric; Wireframe; Defect edges (`wing_leaky.stl`: red open edges); click the model to read
+   "Point: x, y, z m (wind axes)"; change File units and watch the view refit; with two cases on one model, the
+   "Placed by" picker. What it should look like: `Logs/build-app/viewport-front.png`, `viewport-open-cube.png`.
+   M4 slice 1 (session 13): open a project, File ▸ Import Geometry… (⇧⌘I),
    import `Validation/runs/gmsh-dev/wing.stl` (the core: meshable, 13,116 triangles, 1 × 4 × 0.12 file units) and
    `wing_leaky.stl` (not meshable, 5 open edges), set the
    case's units, scale and axes in the Geometry section and read the placed size; try a file from the T7 outside the
@@ -245,21 +258,19 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 
 ## 7. Exact next task
 
-**Owed to the user (asked 2026-11-18):** after the 3D view (slice 2, `Documentation/reports/app-viewport.md`), a
-prompt-by-prompt plan of all remaining work (one step = one prompt/session, placed against the 5-hour and weekly
-windows, user-only actions as their own steps), written to `Documentation/PROMPT_PLAN.md` and given in the report.
+**All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
+names; the plan says what each step covers and what it needs from the user first.
 
 1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **M4 next (session 14):** slice 2, the Metal view
-   (`aero_geometry_render_mesh`, `aero_geometry_defect_edges`, camera, picking; ARCHITECTURE section 7). Write slice 2's
-   specification first and have the advisor review it.
+2. **M4 slice 2 done (session 14, `app-viewport.md`).** Next: `PROMPT_PLAN.md` step P2 (M4 close-out), after the
+   user's look at the app (P1).
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
-   `Scripts/build-app.sh` (76 package tests, app build, staged self-test 11/11). Open the app only with
+   `Scripts/build-app.sh` (89 package tests, app build, staged self-test 13/13). Open the app only with
    `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
    they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
    grows (`aero_geometry_*`, render meshes); write its specification first, like M3's.

@@ -44,9 +44,9 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ✅ Storage monitor (drive presence, free space, access), logging
 - ⬜ Looked at on the Mac (needs the user); the T7 workspace is usable since the user's DeepGuard rule (D-023)
 
-### M4 — Viewport and geometry ⬜
-- ⬜ Metal renderer, camera, wireframe, picking
-- ⬜ Import, inspect, validation panel, scale / orientation / transform
+### M4 — Viewport and geometry 🚧 (built and tested headless 2026-11-18; waits for the user to look at it)
+- ✅ Metal renderer, camera, wireframe, picking (slice 2, `reports/app-viewport.md`)
+- ✅ Import, inspect, validation panel, scale / orientation (slice 1, `reports/app-geometry.md`); ⬜ editing rotation and translation
 
 ### M5 — Simulation workflow ⬜
 - ⬜ Domain editor with live preview

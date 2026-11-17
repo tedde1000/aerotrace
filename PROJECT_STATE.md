@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 00:00 CET (session 13, M4 slice 1)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 02:00 CET (session 14, M4 slice 2)._
 
 ## Stage
 
@@ -13,8 +13,11 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-11-
 workspace (D-023).
 **M4 Geometry in the app: slice 1 built and tested headless (session 13, `Documentation/reports/app-geometry.md`, D-024):**
 File ▸ Import Geometry…, the core's check in the Geometry section, each case's model, units, scale and axes, the
-core's placed size, glTF with external buffers. Reviewed (8 findings, 7 fixed). Not looked at on the Mac. The Metal
-view (slice 2) is next.
+core's placed size, glTF with external buffers. Reviewed (8 findings, 7 fixed). Not looked at on the Mac.
+**M4 slice 2, the Metal 3D view: built and tested headless (session 14, `Documentation/reports/app-viewport.md`):** the
+core's render mesh placed by a case's matrix, orbit, pan, zoom, Fit and four standard views, wireframe, the core's
+defect edges, picking through the core's ray cast; an offscreen self-test with PNGs. Not looked at on the Mac.
+**Remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`.**
 
 ## Environment (audited 2026-11-10)
 
@@ -150,15 +153,17 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   listing, DeepGuard hint), `CaseGeometry` (the case's geometry keys edited only after the core's validation), the
   Geometry section and File ▸ Import Geometry… (⇧⌘I); glTF buffers copied with the model. 76 package tests;
   self-test 11/11 (10/10 inside the workspace before step d).
+- M4 slice 2 (session 14): `Source/App/AeroTrace/Viewport/` (MetalSupport, ViewportRenderer, ViewportView,
+  ViewportCheck) and `AeroApp/ViewGeometry.swift`; 89 package tests; self-test 13/13 (Metal probe, offscreen render).
 - `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 62 % (resets 2026-11-23 20:00 CET). M4 slice 1 built and tested headless
-(session 13), steps (a)-(d) and the review fixes. Waits for the user to look at the app (`NEXT_SESSION.md`
-section 4, item 17).
+None running. Weekly allowance at 66 % (resets 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
+(sessions 13 and 14). Waits for the user to look at the app (`NEXT_SESSION.md` section 4, item 17); then
+`Documentation/PROMPT_PLAN.md`.
 
 ## Outstanding problems / risks
 
@@ -207,6 +212,9 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-11-18 02:00, session 14): `Scripts/build-app.sh`: 89 package tests pass, no warnings, staged self-test
+  13/13: `viewport.metalProbe` (Apple M4, no window) and `viewport.offscreenRender` (L body from the front, box equal to
+  the core's placed bounds, core ray cast on the projected point; open cube with wireframe, defect edges, marker).
 - App (2026-11-17 23:50, session 13): `Scripts/build-app.sh`: 76 package tests pass, no warnings, staged self-test
   11/11 (`geometry.coreCheck`, `geometry.importAndPlace` with the real core); the same binary's self-test 11/11 with
   DIR inside `Temporary/m4-selftest/` on the T7, no DeepGuard block. Core 11/11 suites and `Scripts/cli-e2e.sh` 17/17
