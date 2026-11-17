@@ -31,34 +31,19 @@ using Clock = std::chrono::steady_clock;
 constexpr int kPollMilliseconds = 200;
 constexpr std::chrono::seconds kKillAfter{10};
 
-// Counts SIGINT and SIGTERM while a job runs.
+// The signals that stop a job: Ctrl-C, kill, the terminal going away (SIGHUP) and Ctrl-\ (SIGQUIT).
+constexpr int kStopSignals[] = {SIGINT, SIGTERM, SIGHUP, SIGQUIT};
+constexpr std::size_t kStopSignalCount = sizeof(kStopSignals) / sizeof(kStopSignals[0]);
+
+// Counts stop signals while a StopSignals guard exists.
 volatile std::sig_atomic_t g_stopSignals = 0;
 
 void on_stop_signal(int) { g_stopSignals = g_stopSignals + 1; }
 
-// Installs the stop handler for the lifetime of a job and restores the previous handlers.
-class StopSignals {
-public:
-    StopSignals() {
-        g_stopSignals = 0;
-        struct sigaction action {};
-        action.sa_handler = on_stop_signal;
-        sigemptyset(&action.sa_mask);
-        action.sa_flags = 0; // no SA_RESTART: a signal ends the wait early
-        sigaction(SIGINT, &action, &previousInt_);
-        sigaction(SIGTERM, &action, &previousTerm_);
-    }
-    ~StopSignals() {
-        sigaction(SIGINT, &previousInt_, nullptr);
-        sigaction(SIGTERM, &previousTerm_, nullptr);
-    }
-    StopSignals(const StopSignals&) = delete;
-    StopSignals& operator=(const StopSignals&) = delete;
-
-private:
-    struct sigaction previousInt_ {};
-    struct sigaction previousTerm_ {};
-};
+// The guards alive and the handlers the outermost one replaced (the CLI is single-threaded).
+int g_guards = 0;
+struct sigaction g_previous[kStopSignalCount];
+struct sigaction g_previousChild;
 
 // What the child sends through the close-on-exec pipe when it cannot start the engine. An
 // engine's own exit code 127 is therefore never mistaken for a failed start.
@@ -93,7 +78,7 @@ struct ChildFailure {
 
 // The executable as execve needs it: a name without a slash is looked up in PATH.
 std::string resolve_executable(const std::string& name) {
-    if (name.find('/') != std::string::npos) return name;
+    if (name.find('/') != std::string::npos) return absolute_path(name); // the child changes directory first
     const char* path = std::getenv("PATH");
     const std::string directories = path != nullptr ? path : "/usr/bin:/bin";
     std::size_t begin = 0;
@@ -101,7 +86,7 @@ std::string resolve_executable(const std::string& name) {
         const std::size_t end = std::min(directories.find(':', begin), directories.size());
         const std::string directory = directories.substr(begin, end - begin);
         const std::string candidate = join_path(directory.empty() ? "." : directory, name);
-        if (access(candidate.c_str(), X_OK) == 0) return candidate;
+        if (access(candidate.c_str(), X_OK) == 0) return absolute_path(candidate);
         begin = end + 1;
     }
     return name;
@@ -148,6 +133,29 @@ void reap(pid_t pid) {
 }
 
 } // namespace
+
+StopSignals::StopSignals() {
+    if (g_guards++ > 0) return; // an outer guard holds the handlers and the count
+    g_stopSignals = 0;
+    struct sigaction action {};
+    action.sa_handler = on_stop_signal;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0; // no SA_RESTART: a signal ends a wait early
+    for (std::size_t i = 0; i < kStopSignalCount; ++i) sigaction(kStopSignals[i], &action, &g_previous[i]);
+    // An inherited SIG_IGN for SIGCHLD would let the kernel reap the engine and make waitpid fail.
+    struct sigaction child {};
+    child.sa_handler = SIG_DFL;
+    sigemptyset(&child.sa_mask);
+    sigaction(SIGCHLD, &child, &g_previousChild);
+}
+
+StopSignals::~StopSignals() {
+    if (--g_guards > 0) return;
+    for (std::size_t i = 0; i < kStopSignalCount; ++i) sigaction(kStopSignals[i], &g_previous[i], nullptr);
+    sigaction(SIGCHLD, &g_previousChild, nullptr);
+}
+
+bool stop_requested() { return g_stopSignals > 0; }
 
 Job job_from_json(const json& spec) {
     const auto text = [&spec](const char* key) {
@@ -209,11 +217,22 @@ JobResult run_job(const Job& job, const std::function<void()>& onTick) {
 
     setpgid(pid, pid); // as in the child, so the group exists before any kill(-pid)
     close(fds[1]);
+    // Wait for the exec (end of file) or the child's report. A stop meanwhile kills the child, so a
+    // start that hangs (a stalled file system, say) cannot make the CLI deaf to Ctrl-C.
     ChildFailure failure{};
     ssize_t got = 0;
-    do {
-        got = read(fds[0], &failure, sizeof failure);
-    } while (got < 0 && errno == EINTR);
+    for (;;) {
+        if (g_stopSignals > 0) kill(-pid, SIGKILL);
+        struct pollfd ready {};
+        ready.fd = fds[0];
+        ready.events = POLLIN;
+        const int count = ::poll(&ready, 1, kPollMilliseconds);
+        if (count == 0 || (count < 0 && errno == EINTR)) continue;
+        do {
+            got = read(fds[0], &failure, sizeof failure);
+        } while (got < 0 && errno == EINTR);
+        break;
+    }
     close(fds[0]);
     if (got == static_cast<ssize_t>(sizeof failure)) {
         reap(pid);

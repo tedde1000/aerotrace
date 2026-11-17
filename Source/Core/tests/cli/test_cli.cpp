@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -382,4 +383,25 @@ TEST_CASE("[B] cli: an engine that fails gives exit 3 and the document") {
     CHECK(refused.value()["stoppedAt"] == "geometry");
     CHECK(refused.value()["mesh"].is_null());
     CHECK(!fs::exists(dir + "/work2/mesh"));
+}
+
+TEST_CASE("[B] cli: run stopped during the mesh step prints what it has and exits 130") {
+    const std::string dir = results_test::fresh_dir("cli-run-stopped");
+    const std::string box = box_stl(dir + "/box.stl", 2.0, 3.0, 1.0);
+    const std::string casePath = write_file(dir + "/case.json", default_case_text());
+    // The "mesher" sends SIGINT to its parent, the CLI, and then waits to be stopped.
+    const aerotrace::Environment env{
+        R"({"gmsh":["/bin/sh","-c","kill -INT $PPID; sleep 20"],"su2":"/usr/bin/false","threads":1})"};
+    const auto start = std::chrono::steady_clock::now();
+    const Outcome run = cli({"run", box, "--case", casePath, "--dir", dir + "/work"}, env);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    CHECK_MESSAGE(run.code == 130, run.err);
+    const json value = run.value();
+    CHECK(value["stoppedAt"] == "mesh");
+    CHECK(value["mesh"]["stopped"] == true);
+    CHECK(value["mesh"]["report"].is_null());
+    CHECK(value["geometry"]["meshable"] == true);
+    CHECK(value["solver"].is_null());
+    CHECK_MESSAGE(contains(run.err, "aerotrace: stopped"), run.err);
+    CHECK(seconds < 10.0);
 }

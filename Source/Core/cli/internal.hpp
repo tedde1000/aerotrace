@@ -137,6 +137,20 @@ struct JobResult {
 /// The job spec's fields; a spec without them is an internal error (exit 1).
 Job job_from_json(const json& spec);
 
+/// While one exists, SIGINT, SIGTERM, SIGHUP and SIGQUIT are counted instead of ending the CLI, and
+/// SIGCHLD has its default action. Guards nest: the outermost installs the handlers, resets the count
+/// and restores what was there before. run_job holds one; `run` holds one for its whole run.
+class StopSignals {
+public:
+    StopSignals();
+    ~StopSignals();
+    StopSignals(const StopSignals&) = delete;
+    StopSignals& operator=(const StopSignals&) = delete;
+};
+
+/// Whether a stop signal arrived while the outermost StopSignals guard existed.
+bool stop_requested();
+
 /// Runs a job (CLI specification item 7): the engine in its own process group, stdout and
 /// stderr into the log, onTick (may be empty) about every 200 ms while it runs and once after
 /// it ends unless stopped. SIGINT or SIGTERM to the CLI sends SIGTERM to the group (SIGKILL

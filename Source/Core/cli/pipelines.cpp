@@ -326,7 +326,9 @@ int cmd_run(const Args& args, Context& context) {
     const std::string work = absolute_path(args.value("dir"));
     check_output(work);
 
-    // From here on every failure prints what there is, with "stoppedAt" (specification item 8).
+    // From here on every failure or stop prints what there is, with "stoppedAt" (specification
+    // item 8). A stop during a core call between engines takes effect before the next step.
+    StopSignals stopSignals;
     json value = json::object();
     for (const char* key : {"case", "geometry", "domain", "mesh", "solver", "crossCheck", "labels"}) {
         value[key] = nullptr;
@@ -349,6 +351,7 @@ int cmd_run(const Args& args, Context& context) {
         }
 
         stage = "domain";
+        if (stop_requested()) return stop(kExitStopped);
         value["domain"] = core_json("aero_domain_json", [&](char** out) {
             return aero_domain_json(geometry.get(), text.c_str(), out);
         });
@@ -359,12 +362,14 @@ int cmd_run(const Args& args, Context& context) {
         value["labels"] = labels(normalized, nullptr);
 
         stage = "mesh";
+        if (stop_requested()) return stop(kExitStopped);
         const std::string meshDir = join_path(work, "mesh");
         const Step mesh = mesh_step(geometry.get(), caseText, meshDir, tools, context);
         value["mesh"] = mesh.value;
         if (mesh.code != kExitOk) return stop(mesh.code);
 
         stage = "solver";
+        if (stop_requested()) return stop(kExitStopped);
         const std::string meshName = mesh.value.at("job").at("outputs").at("mesh").get<std::string>();
         const std::string meshPath = !meshName.empty() && meshName.front() == '/' ? meshName : join_path(meshDir, meshName);
         const std::string runDir = join_path(work, "run");
@@ -374,6 +379,7 @@ int cmd_run(const Args& args, Context& context) {
         if (solver.code != kExitOk && solver.code != kExitNotConverged) return stop(solver.code);
 
         stage = "crossCheck";
+        if (stop_requested()) return stop(kExitStopped);
         const ResultsHandle results = open_results(runDir);
         value["crossCheck"] = core_json("aero_results_integrate_forces_json", [&](char** out) {
             return aero_results_integrate_forces_json(results.get(), caseText.c_str(), out);

@@ -53,14 +53,15 @@ std::string start_error(const Job& job) {
 
 TEST_CASE("[B] run_job: exit code, log with stdout and stderr, working directory, environment") {
     const std::string dir = results_test::fresh_dir("cli-job-basic");
-    const Job job = shell_job(dir, "echo to-stdout; echo to-stderr 1>&2; pwd; echo \"$AERO_JOB_TEST\"; exit 3");
+    const Job job =
+        shell_job(dir, "echo to-stdout; echo to-stderr 1>&2; pwd; echo \"$AERO_JOB_TEST\"; sleep 0.5; exit 3");
     CHECK(job.log == aerotrace::join_path(dir, "job.log"));
     int ticks = 0;
     const JobResult result = aerotrace::run_job(job, [&] { ++ticks; });
     CHECK(result.exitCode == 3);
     CHECK(result.signal == 0);
     CHECK_FALSE(result.stopped);
-    CHECK(ticks >= 1);
+    CHECK(ticks >= 2); // polled while the engine ran, not only the tick after it ended
     const std::string log = slurp(job.log);
     CHECK(contains(log, "to-stdout"));
     CHECK(contains(log, "to-stderr"));
@@ -116,4 +117,33 @@ TEST_CASE("[B] run_job: SIGINT to the CLI stops the engine's whole process group
         if (!gone) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
     CHECK(gone);
+}
+
+TEST_CASE("[B] run_job: a relative executable is found from the CLI's directory, not the job's") {
+    const std::string dir = results_test::fresh_dir("cli-job-relative");
+    fs::create_directories(dir + "/bin");
+    fs::create_directories(dir + "/work");
+    {
+        std::ofstream script(dir + "/bin/engine");
+        script << "#!/bin/sh\necho engine-ran\n";
+    }
+    fs::permissions(dir + "/bin/engine", fs::perms::owner_all);
+    Job job = shell_job(dir + "/work", "unused");
+    job.executable = "bin/engine"; // relative to the CLI's directory; the child runs in work/
+    job.arguments.clear();
+
+    std::error_code ignored;
+    const fs::path previous = fs::current_path(ignored);
+    fs::current_path(dir);
+    std::string error;
+    JobResult result;
+    try {
+        result = aerotrace::run_job(job, nullptr);
+    } catch (const aerotrace::CliError& failure) {
+        error = failure.what();
+    }
+    if (!previous.empty()) fs::current_path(previous, ignored); // the T7 may refuse it (D-012): harmless
+    CHECK_MESSAGE(error.empty(), error);
+    CHECK(result.exitCode == 0);
+    CHECK(contains(slurp(job.log), "engine-ran"));
 }
