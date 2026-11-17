@@ -47,7 +47,33 @@ Every `mesh.su2` differs (md5). SU2 is repeatable: the run 2 mesh gives CL 0.297
 **CL 0.280–0.308, mean 0.294, σ 0.010: about ±5 % from meshing alone**, on top of the discretisation error
 V-1 measured (tracer bullet 0.3052 at 195k cells; V-1 0.308–0.318). CD keeps the wrong sign on every mesh.
 Consequence: rerunning an unchanged case gives a different draft lift; the indicative label has to cover
-±5 %. Cause in Gmsh not investigated. Evidence: `Validation/runs/solver-check/` (git-ignored).
+±5 %. Evidence: `Validation/runs/solver-check/` (git-ignored).
+
+**Troubleshooting (session 11, 2026-11-17).** The draft script from `mesh run`, one Gmsh setting changed at a time,
+each run in a fresh folder (`Validation/tools/gmsh-repeat/`; raw outputs in `Validation/runs/gmsh-repeatability/`).
+A wall is compared by its triangles' coordinates, so renumbering does not count as a difference.
+
+| Setting (Gmsh 4.15.2) | Same mesh twice? |
+|---|---|
+| 2-D only, the recipe's Frontal-Delaunay, 1 thread | no (8,180 vs 8,151 nodes) |
+| same with `Mesh.Reproducible = 1` | no |
+| 2-D Delaunay (`Mesh.Algorithm = 5`), 1 thread | no |
+| 2-D MeshAdapt (`Mesh.Algorithm = 1`), 1 thread | sometimes: 7 walls from 3-D runs gave 4 variants (one 4 times); 2-D alone matched twice, then a third run differed |
+| MeshAdapt, 4 threads, also with `Mesh.MaxNumThreads1D/2D = 1` | no |
+| 3-D HXT (recipe), 1 or 4 threads, `Mesh.Optimize = 0`, `Mesh.Reproducible = 1` | no, but see the pairs below |
+| 3-D classic Delaunay (`Mesh.Algorithm3D = 1`) with MeshAdapt, 1 thread | twice at draft (117,684 cells, CL 0.3082); not at balanced (471,869 vs 471,935 cells) |
+| Gmsh started with ASLR disabled (`posix_spawn` flag 0x100) | not tried on Gmsh: heap addresses still differ between runs on macOS 27 |
+
+- Where the wall came out the same, the volume came out the same too, given the same thread count. Two pairs:
+  MeshAdapt with 1 thread gave 92,425 cells and CL 0.306854 twice; with 4 threads, 92,851 cells and CL 0.318739
+  twice. The files differ (numbering) but SU2 gives identical results on them. The same wall meshed with 1 thread
+  against 4 gives a different volume and CL (0.3069 against 0.3187). So both the surface and the volume mesh move CL.
+- A fixed surface mesher does not shrink the spread: MeshAdapt surfaces gave CL 0.298–0.329 (6 runs, 4 threads)
+  and 0.278–0.338 (5 runs, 1 thread).
+- The recipe, all 29 draft values so far (this table, 7; `Scripts/cli-e2e.sh`, 22 with 8 or 4 threads):
+  CL 0.2744–0.3080, mean 0.290. The balanced preset (372k cells, 3 runs): 0.2987, 0.3115, 0.3147, mean 0.308.
+- No Gmsh option tried makes the mesh repeatable. The cause inside Gmsh is not established (address-ordered
+  containers would fit the evidence; not proven). SU2 on an identical mesh always gives identical results.
 
 ## V-1 — Rectangular NACA 0012 wing, inviscid, mesh refinement 🚧 (2026-11-11)
 
