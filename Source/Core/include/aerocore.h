@@ -321,10 +321,11 @@ AERO_API aero_status aero_solver_status_json(const char* case_json, const char* 
 
 /* Forces and coefficients with pressure and friction contributions and the
  * reference values used:
- * {"coefficients":{"cl":{"total","pressure","friction"},"cd":{...},"csf":{...},
- *  "cmx":{...},"cmy":{...},"cmz":{...}},"forces":{"lift","drag","side"},
- *  "liftToDrag","reference":{"area","length","momentOrigin","dynamicPressure"},
- *  "source":"solver"}. */
+ * {"coefficients":{"cl":{"total","pressure","friction","momentum"},"cd":{...},
+ *  "csf":{...},"cmx":{...},"cmy":{...},"cmz":{...},"cfx":{...},"cfy":{...},"cfz":{...}},
+ *  "forces":{"lift","drag","side"},"liftToDrag",
+ *  "reference":{"area","length","momentOrigin","dynamicPressure"},
+ *  "source":"solver|history","notes":[...]}. */
 AERO_API aero_status aero_solver_forces_json(const char* case_json, const char* run_dir,
                                              char** out_json);
 
@@ -338,7 +339,7 @@ AERO_API void        aero_results_release(aero_results* results);
 
 /* {"points","cells","bounds":{"min","max"},
  *  "fields":[{"id","label","unit","kind":"scalar|vectorComponent|magnitude",
- *             "group":"pressure|velocity|vorticity|turbulence|surface|mesh",
+ *             "group":"pressure|velocity|vorticity|turbulence|surface|mesh|solver",
  *             "range":[min,max],"onVolume":bool,"onSurface":bool,
  *             "source":"solver|derived","definition":"..."}]}.
  * "source" and "definition" say whether a field was written by the solver or
@@ -374,7 +375,9 @@ AERO_API aero_status aero_results_probe_json(aero_results* results, const double
                                              char** out_json);
 
 /* Independent integration of surface pressure (and wall shear, when present) over
- * the body: same layout as aero_solver_forces_json with "source":"integration".
+ * the body: same layout as aero_solver_forces_json with "source":"integration",
+ * plus "surface":{"triangles","area","enclosedVolume","components",
+ * "componentsReversed","orientationReversed"}.
  * Used to cross-check the solver's coefficients. */
 AERO_API aero_status aero_results_integrate_forces_json(aero_results* results,
                                                         const char* case_json, char** out_json);

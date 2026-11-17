@@ -5,6 +5,26 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
+## V-3 — Consistency of the inviscid solution fields (Bernoulli check) ⚠️ (2026-11-17)
+
+SU2's `.vtu` values are non-dimensional (`INC_NONDIM= INITIAL_VALUES`, `CIncEulerSolver.cpp` 431-457):
+`Pressure` = (p − p∞)/(ρ∞V∞²) = Cp/2 exactly, `Velocity` = V/V∞ (1.0000 far upstream), `Density` = 1.
+In steady, loss-free incompressible flow the total pressure is uniform, so Cp + |V/V∞|² = 1 at every node.
+
+| Run | Cells | Cp + \|V/V∞\|², all volume nodes | Wall nodes |
+|---|---|---|---|
+| su2-tiny | 4,267 | not computed | Cp up to 1.32 (above the stagnation value 1); \|V/V∞\| ≤ 0.93 |
+| wing, draft (session 10) | 91,386 | −1.83 to 1.31 | Cp down to −2.09 but \|V/V∞\| ≤ 0.996 |
+| tracer bullet | 195,436 | −1.67 to 1.46 (5–95 %: 0.39 to 1.00) | 5–95 % of Cp + \|V/V∞\|²: 0.12 to 0.86; \|V/V∞\| ≤ 1.09 |
+
+Where Cp = −2.08, Bernoulli needs \|V/V∞\| ≈ 1.75; the solver's wall-node speeds never exceed the free stream.
+The pressures are self-consistent with the forces (integrating the nodal Cp reproduces SU2's CL, CD and CMy to
+six digits on both runs), so the coefficients are what SU2 computed; the near-wall **velocities** are not consistent
+with them. Consequence: on these inviscid draft runs, surface speed maps and streamlines close to the wall must not
+be presented as reliable. Cause not investigated (candidates: SU2's weakly imposed Euler-wall condition in the
+vertex-based incompressible solver, coarse meshes, the limiter). Next check: an SU2 tutorial case with a known
+solution on a finer mesh. The `results` module exposes `totalPressureCoefficient` so users can see it.
+
 ## V-2 — Repeatability of the draft chain (tracer wing, inviscid) ⚠️ (2026-11-17)
 
 The same case seven times: `aero_case_default_json` with α = 5°, 30 m/s, draft preset, default domain;

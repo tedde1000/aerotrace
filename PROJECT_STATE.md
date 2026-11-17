@@ -67,7 +67,8 @@ meshes give an indicative lift and **no usable drag**; the UI must label this.
 Solver cost: ~1.1 µs per cell per iteration; memory ≈ 160 MB + 1.5 MB per thousand cells.
 
 Observed SU2 facts: `.vtu` point arrays are `Density`, `Pressure`, `Pressure_Coefficient`,
-`Velocity` (3-component); no vorticity/Q for inviscid runs; `history.csv` header fields are
+`Velocity` (3-component), all **non-dimensional** (`Pressure` = Cp/2 gauge, `Velocity` = V/V∞, `Density` = 1;
+V-3); near-wall velocities of the inviscid runs break Bernoulli (V-3); no vorticity/Q for inviscid runs; `history.csv` header fields are
 quoted and space-padded with a duplicated `"Time(sec)"`; `forces_breakdown.dat` gives
 total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `SIGINT` is not.
 

@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "id": "",
+  "name": "Untitled case",
+  "geometry": {
+    "file": "",
+    "unitScale": 1.0,
+    "forward": "-x",
+    "up": "+z",
+    "rotationDeg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "translation": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": 1.0
+  },
+  "reference": {
+    "mode": "auto",
+    "areaKind": "planform",
+    "length": 1.0,
+    "area": 4.0,
+    "momentOrigin": [
+      0.25,
+      0.0,
+      0.0
+    ]
+  },
+  "fluid": {
+    "mode": "standardAtmosphere",
+    "altitude": 0.0,
+    "temperatureOffset": 0.0,
+    "temperature": 288.15,
+    "pressure": 101325.0,
+    "density": 1.225,
+    "dynamicViscosity": 1.7894e-05
+  },
+  "flow": {
+    "speed": 30.0,
+    "alphaDeg": 5.0,
+    "betaDeg": 0.0
+  },
+  "domain": {
+    "kind": "freeAir",
+    "upstream": 5.0,
+    "downstream": 10.0,
+    "lateral": 5.0,
+    "vertical": 5.0
+  },
+  "mesh": {
+    "preset": "draft",
+    "surfaceSize": 0.04,
+    "minSize": 0.01,
+    "farSize": 3.0,
+    "growthRate": 1.3,
+    "curvatureElements": 12,
+    "wake": {
+      "enabled": true,
+      "length": 2.0,
+      "size": 0.2
+    },
+    "boundaryLayer": {
+      "enabled": false,
+      "firstHeight": 0.0001,
+      "layers": 10,
+      "growth": 1.2
+    },
+    "optimize": true,
+    "threads": 0,
+    "remeshSurface": true
+  },
+  "solver": {
+    "engine": "su2",
+    "physics": "inviscid",
+    "time": "steady",
+    "iterations": 1000,
+    "convergence": {
+      "residualReduction": 4.0,
+      "coefficientTolerance": 1e-05,
+      "coefficientWindow": 100
+    },
+    "numerics": {
+      "cfl": 10.0,
+      "cflAdaptive": true,
+      "secondOrder": true,
+      "limiter": "venkatakrishnan",
+      "linearIterations": 10
+    },
+    "outputEvery": 250
+  }
+}
