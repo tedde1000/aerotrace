@@ -326,6 +326,7 @@ polar; not decided.
 
 > Cause corrected by D-023: F-Secure DeepGuard, not the missing signing identity (a free Apple Development signature
 > did not help). The measures stay. Besides the T7, the app cannot change or remove files in the home folder either.
+> Since 2026-11-17 19:27 the user's DeepGuard rule lets the staged app use the T7 workspace (D-023, confirmed).
 
 **Finding.** With no signing identity: `xcodebuild` builds with DerivedData on the T7; hostless test bundles (Swift
 Testing or XCTest, run by Apple's `xctest` or `swiftpm-testing-helper`) run from the T7 and may read and write it;
@@ -393,9 +394,18 @@ confirming test needs the user.*
   file path of type Prefix, the workspace `/Volumes/Samsung T7 SSD/aerotrace/` (or the user's projects folder);
   Read, Write and Create. It covers neither Gmsh, Ninja, the core tests, the CLI nor SU2: they are separate programs.
 
-**Confirming test (pending).** With the rule in place, the staged ad-hoc app's `--self-test` in a home-folder
-subfolder and its `--report-storage` on the workspace both pass; then once more after a rebuild, since every build is
-a new binary and a rule tied to its hash would not survive. Only that result may end D-012's measures for the app.
+**Confirming test.** With the rule in place, the staged ad-hoc app's `--self-test` in a folder the rule covers and its
+`--report-storage` on the workspace both pass; then once more after a rebuild, since every build is a new binary and
+a rule tied to its hash would not survive. Only that result may end D-012's measures for the app.
+
+**Confirmed 2026-11-17 19:27-19:33.** The user added the rule. Their local rule file
+(`/Users/Shared/F-Secure XFENCE/local.xfence.rc`) allows the prefix `/Volumes/Samsung T7 SSD/aerotrace/` to the process
+prefix `…/T/aerotrace-app/AeroTrace.app/`, operations `rwc`, no hash. The staged Debug app's self-test in
+`Temporary/rule-check/` passed 8/8 with the workspace "Ready"; a Release build staged at the same path (a different
+binary) passed the same; the Debug build staged again passed `build-app.sh`'s self-test with the workspace "Ready".
+DeepGuard logged no block. So the app may now use the T7 workspace and projects in it. It still runs staged: the rule
+names the staged path, and the build on the T7 is not covered. The home folder is not covered either. Gmsh, Ninja, the
+core tests, the CLI and SU2 keep D-012's measures: they are separate programs without a rule.
 
 **Older documents** that give the old cause stay as dated records: `Documentation/research/gmsh.md`,
 `Documentation/research/tracer-bullet.md`, `Documentation/reports/core-cli.md`,

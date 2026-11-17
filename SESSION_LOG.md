@@ -474,3 +474,8 @@ Chronological record of development sessions. Newest entry last.
 - Follow-up (19:00): the CLI's EPERM hint and the core test comments name DeepGuard (D-023); D-023 and PROJECT_STATE
   now claim only what the log shows (a Security Cloud verdict was logged for the probe app alone; why CMake passes was
   not looked up). `Scripts/build-core.sh`: 11/11 suites pass, the known linker warning only.
+- 19:27-19:30: the user added a DeepGuard rule for the staged app (process prefix `…/aerotrace-app/AeroTrace.app/`,
+  path prefix the T7 workspace, `rwc`, no hash). Confirming test: self-test 8/8 inside `Temporary/rule-check/`,
+  workspace "Ready", no block; the same with a Release binary staged at the same path; Debug restaged and passing.
+  D-023 records it. The app's stored workspace is still `/Users/theodor` (the user's earlier choice). Usage at 19:30:
+  5-hour window 70 %, weekly 56 %.

@@ -42,7 +42,8 @@ the home folder; creating a file is allowed. Apple's programs, CMake (why was no
 Python (DeepGuard: `known_clean`) pass. The temp folder (`getconf DARWIN_USER_TEMP_DIR`) is not watched. The system log shows each block
 (`log show --last 1h --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`). Signing with the
 user's free Apple Development certificate (in the keychain since 2026-11-17, team Z3735KU4X3) did not help. Until
-2026-11-17 this was blamed on macOS (D-012).
+2026-11-17 this was blamed on macOS (D-012). Since 2026-11-17 19:27 a DeepGuard rule the user added lets the staged
+app (and only it) use the T7 workspace (D-023, confirmed with a rebuild).
 
 Interim measures in force:
 - Gmsh runs inside `/usr/bin/python3` via `Scripts/gmsh-run.py`.
@@ -50,8 +51,9 @@ Interim measures in force:
 - SU2 was built in, and runs in, a scratch directory on the internal disk; results are copied
   to the T7 with Apple's `cp`. A 195k-cell run needs ~10 MB of scratch.
 - The CLI and the app run from copies in the temp folder (D-018, D-021).
-- Possible fix: rules in "F-Secure DeepGuard Configuration" (D-023 gives the narrowest one for the app). **The user's
-  decision and action; untested.** Sessions never change DeepGuard themselves.
+- The fix is a rule per program in "F-Secure DeepGuard Configuration" (D-023). The app has one (the user's,
+  2026-11-17, confirmed); the engines, the CLI and the core tests do not. **The user's decision and action.** Sessions
+  never change DeepGuard themselves.
 
 ## First real simulation (tracer bullet, 2026-11-11)
 
@@ -144,15 +146,15 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 ## Active tasks
 
 None running. Weekly allowance at 56 % (resets 2026-11-23 20:00 CET). M3 built and tested headless (session 12).
-Waits for the user: whether to add a DeepGuard rule for AeroTrace (D-023), and to look at the app (`NEXT_SESSION.md`
-section 4, items 1 and 17).
+The user added a DeepGuard rule for the app (D-023, confirmed). Waits for the user to look at the app
+(`NEXT_SESSION.md` section 4, item 17).
 
 ## Outstanding problems / risks
 
-- DeepGuard (above): blocks engines and the app on T7 files; a signing identity does not help (D-023).
+- DeepGuard (above): blocks the engines, the CLI and the core tests on T7 files; the app has a rule (D-023).
 - Drag accuracy: needs finer meshes, leading-edge refinement and, for viscous drag, prism layers.
-- The app (M3) cannot open the T7 workspace or projects there, nor change files in the home folder, until DeepGuard
-  allows it (D-021, D-023); its windows have not been looked at. Opening the build on the T7 fails at launch ("Library missing"); use `Scripts/run-app.sh`. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
+- The app (M3) may use the T7 workspace since the user's DeepGuard rule (D-023); it still cannot change files in the
+  home folder; its windows have not been looked at. Opening the build on the T7 fails at launch ("Library missing"); use `Scripts/run-app.sh`. Gmsh cannot be made to repeat a mesh (V-2 troubleshooting): meshes are kept and reused, and
   the CLI's end-to-end check allows a fresh mesh's CL 10 % (D-020; 29 draft values 0.2744–0.3080). `results` reads no viscous SU2 output yet: its viscous conversions are
   tested on generated grids only; its probe and tracer are tested on tetrahedra only (boundary-layer meshes have
   prisms). Streamlines stop up to half a cell short of the boundary (`core-results.md`, deviation 11;
@@ -194,6 +196,8 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- DeepGuard rule (2026-11-17 19:30): the staged app's self-test inside the T7 workspace 8/8, workspace "Ready",
+  also with a different (Release) binary at the same path; no DeepGuard block (D-023).
 - App (2026-11-17 18:56): `Scripts/build-app.sh`: 48 package tests pass, app builds without warnings, staged
   `--self-test` 8/8; the T7 root is reported not accessible, naming F-Secure DeepGuard (D-023).
 

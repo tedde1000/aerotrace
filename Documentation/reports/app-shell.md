@@ -239,9 +239,9 @@ temporary directories; T7 access from tests works (P3) but tests do not depend o
 
 ## 12. What needs the user at the Mac
 
-1. A DeepGuard rule for AeroTrace (D-023; a signing identity does not help): until then the app cannot open the T7
-   workspace or projects there, nor change files in the home folder; the storage monitor says so. With the rule:
-   D-023's confirming test, then check that the app opens `Projects/` on the T7.
+1. A DeepGuard rule for AeroTrace (D-023; a signing identity does not help): **added by the user 2026-11-17 and
+   confirmed** (self-test 8/8 inside the T7 workspace, also after a rebuild). Still to check by looking: that the app
+   opens `Projects/` on the T7. The home folder stays refused (the rule does not cover it).
 2. Looking at the app: launch it (`Scripts/run-app.sh`), click through Home, Projects, a new project, Settings.
    Nothing in the build or tests needs this.
 3. (Answered: no macOS consent prompt is involved; DeepGuard refuses, D-023.)
@@ -288,3 +288,7 @@ the case in the Trash, listed as missing until "Save Again".
 
 **Usage.** 5-hour window 0 % → 37 % for probe, specification, advisor review and all code (17:10–17:58);
 weekly 47 % → 52 %. One read-only review agent at the end.
+
+**DeepGuard (later in session 12).** The access refusals were F-Secure DeepGuard's, not macOS's (D-023); a free Apple
+Development signature did not change them. With the user's DeepGuard rule for the staged app, the self-test passes
+inside the T7 workspace and the workspace reads "Ready", also with a different binary at the same path.

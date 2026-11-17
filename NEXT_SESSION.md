@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-17 18:56 CET (session 12: M3, the application shell; the file-access
-blocker is F-Secure DeepGuard, D-023)._
+_Rewritten at every checkpoint. Last update: 2026-11-17 19:30 CET (session 12: M3, the application shell; the file-access
+blocker is F-Secure DeepGuard, D-023; the app has a DeepGuard rule)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -79,7 +79,8 @@ not open; not diagnosed (the only crash report was the session's own test of the
 used (the task said to write the code directly); one read-only review agent at the end.
 Later, with the user: the file-access restriction behind D-012, D-018 and D-021 is **F-Secure DeepGuard**, not macOS
 (D-023, from the system log and F-Secure's rule files). The user's free Apple Development certificate (now in the
-keychain, team Z3735KU4X3) did not change it. The app now names DeepGuard when it refuses a folder.
+keychain, team Z3735KU4X3) did not change it. The app now names DeepGuard when it refuses a folder. The user then
+added a DeepGuard rule for the staged app: its self-test passes inside the T7 workspace, also after a rebuild.
 
 Session 11, sixth part (60 % to 88 % of the 5-hour window, weekly 42 % to 45 %; about 45 Gmsh and 20 SU2 runs and
 one advisor call): the user asked to solve item 12. Gmsh 4.15.2 was
@@ -140,11 +141,11 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 ## 4. Broken, blocked or waiting for the user
 
 1. **F-Secure DeepGuard blocks our programs' file access** (D-023; blamed on macOS in D-012): reading and writing on
-   the T7, changing or removing files in the home folder. Workarounds are in place for Gmsh, core tests, SU2, the CLI
-   and the app. A signing identity does not help (tried 2026-11-17 with the user's free Apple Development
-   certificate). The possible fix is a rule in "F-Secure DeepGuard Configuration" (D-023 gives the narrowest one).
-   **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.** After a rule is added,
-   run D-023's confirming test.
+   the T7, changing or removing files in the home folder. A signing identity does not help (tried 2026-11-17 with the
+   user's free Apple Development certificate). The fix is a rule per program in "F-Secure DeepGuard Configuration".
+   **The app has one** (the user's, 2026-11-17; confirmed, also after a rebuild): the staged app may use the T7
+   workspace. Gmsh, core tests, SU2 and the CLI have none and keep their workarounds; more rules are the user's
+   decision. **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
 2. Graphify works (`graphify query`; the commit hook rebuilds the graph). It does not index
    `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install` gets `EPERM` on `CLAUDE.md`.
 3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
@@ -178,11 +179,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app and the T7 (needs the user at the Mac).** DeepGuard blocks the app on the T7 and from changing files in
-   the home folder (item 1, D-023); without a rule only its temp folder works (the user was given
-   `<temp>/aerotrace-workspace`; macOS may clear temp folders, so nothing of value belongs there). Home says so. To
-   check: run `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings. With a DeepGuard rule: D-023's
-   confirming test, then re-test the app on the T7.
+17. **The app on the Mac (needs the user).** Since the user's DeepGuard rule (item 1) the staged app may use the T7
+   workspace; it still cannot change files in the home folder. The app's stored workspace was `/Users/theodor` (the
+   user's earlier choice): choose the T7 folder again on Home ("Choose Workspace Folder…"). To check: run
+   `Scripts/run-app.sh`, look at Home, Projects, New Project, Settings, and create a project in `Projects/` on the T7.
    The user's failed open (session 12, about 17:40-17:50): a dialog said it could not open the app, with an error
    code, and an OK button. No crash report, nothing about it in the launcher logs (runningboardd, launchservicesd,
    Finder, Dock). Until 17:52 Finder and Spotlight knew only the T7 build, which cannot start; since then only the
@@ -225,8 +225,8 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
-   `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023. If the user has added
-   a DeepGuard rule, run D-023's confirming test first. Check with
+   `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
+   rule; confirmed). Check with
    `Scripts/build-app.sh` (48 package tests, app build, staged self-test 8/8). Open the app only with
    `Scripts/run-app.sh` (the build on the T7 cannot start). Apply the findings of the session-12 review agent if
    they are listed in `app-shell.md` and not yet fixed. Then **M4** (viewport and geometry import): the core bridge
