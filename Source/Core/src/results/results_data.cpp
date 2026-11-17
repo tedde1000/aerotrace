@@ -230,6 +230,7 @@ ResultsData open_results(const std::string& runDir) {
         check_cells(*data.surface, results_files::kSurface, true);
         check_point_arrays(*data.surface, results_files::kSurface);
     }
+    data.fields = build_fields(data.volume.Get(), data.surface.Get(), data.snapshot, data.flow, data.issues);
     data.openSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return data;
 }

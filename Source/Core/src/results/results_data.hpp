@@ -7,6 +7,7 @@
 #include <vtkUnstructuredGrid.h>
 
 #include "model/case.hpp"
+#include "results/fields.hpp"
 
 /// Opening a run's solution files (SU2's flow.vtu and surface_flow.vtu) and the state
 /// the rest of the results module reads from. VTK types stay inside src/results/.
@@ -29,6 +30,7 @@ struct ResultsData {
     FlowState flow; ///< flow_state(snapshot): the free stream SU2's values are relative to
     vtkSmartPointer<vtkUnstructuredGrid> volume;  ///< null when flow.vtu is absent
     vtkSmartPointer<vtkUnstructuredGrid> surface; ///< null when surface_flow.vtu is absent
+    std::vector<FieldInfo> fields;                ///< computed once, at open
     std::vector<Issue> issues;
     double openSeconds = 0.0;
 };
