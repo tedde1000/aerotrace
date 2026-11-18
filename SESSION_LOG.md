@@ -561,7 +561,7 @@ mesh-key amendment made conditional on a P6 check, the unprobed run folder witho
 End: 5-hour window 27 %, weekly 72 %, context 60 %. cli-e2e not run this session (no core change). graphify update:
 exit 137 (item 2).
 
-## Session 17, 2026-11-18 07:45–09:15 CET — PROMPT_PLAN step P5: M5 slice 1, the domain editor (the user's prompt; no workflow)
+## Session 17, 2026-11-18 07:45–08:10 CET — PROMPT_PLAN step P5: M5 slice 1, the domain editor (the user's prompt; no workflow)
 
 Start: 5-hour window 31 %, weekly 72 %, context 35 %. Start steps: doctor clean, core 11/11. graphify query: EPERM (item 2);
 grep used. Advisor available.

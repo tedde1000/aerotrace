@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 09:15 CET (session 17, P5: M5 slice 1, domain editor; D-025 in the core)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 08:10 CET (session 17, P5: M5 slice 1, domain editor; D-025 in the core)._
 
 ## Stage
 
@@ -178,7 +178,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at about 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
+None running. Weekly allowance at 75 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
 (`Documentation/PROMPT_PLAN.md`).
 
@@ -224,12 +224,12 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 08:00, session 17, with D-025). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- App (2026-11-18 09:05, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14
+- App (2026-11-18 08:02, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14
   (`simulation.domainPreview`: box 160 × 110 × 110 m around the 10 m cube, 12 of 12 edges drawn). Core 11/11 suites;
   `Scripts/cli-e2e.sh` 19/19 (a first run 18/19: a fresh mesh's CL 0.2676, D-020). Engine probe not rerun.
 - App (2026-11-18 07:25, session 16): `Scripts/build-app.sh`: 91 package tests pass, self-test 13/13. Engine probe

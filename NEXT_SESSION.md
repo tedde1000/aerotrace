@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 09:15 CET (session 17: PROMPT_PLAN step P5, M5 slice 1, the
+_Rewritten at every checkpoint. Last update: 2026-11-18 08:10 CET (session 17: PROMPT_PLAN step P5, M5 slice 1, the
 domain editor with live preview; D-025 in the core)._
 
 ## 0. Read this first: usage is the schedule
@@ -22,8 +22,8 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
-- P5, M5 slice 1 (session 17, directly, the advisor twice, no review agent): **31 % to about 56 %** of the 5-hour
-  window, weekly 72 % to about 76 %; context 35 % at the start (before any work) to about 80 %: the context, again, set the size.
+- P5, M5 slice 1 (session 17, directly, the advisor twice, no review agent): **31 % to about 55 %** of the 5-hour
+  window, weekly 72 % to 75 %; context 35 % at the start (before any work) to about 77 %: the context, again, set the size.
 - P3, M5 specification and engine probe (session 16, scheduled run, the advisor three times, no review agent): **3 %
   to 27 %** of the 5-hour window, weekly 69 % to 72 %; context reached about 60 %, so D-025's optional code was skipped.
 - P2, M4 close-out (session 15, directly, the advisor on the specification, no review agent): **66 % to about 80 %** of
