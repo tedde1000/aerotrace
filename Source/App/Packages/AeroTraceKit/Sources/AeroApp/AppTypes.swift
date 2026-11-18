@@ -46,6 +46,24 @@ public struct CaseValidation: Equatable, Sendable {
     public var failure: String?
     /// The messages of errors at paths starting with `case.geometry` (app-geometry.md, section 5, rule 7).
     public var geometryErrors: [String] = []
+    /// Every issue with its path, for the groups of the Simulation section (app-domain.md, section 4).
+    public var pathIssues: [PathIssue] = []
+
+    public struct PathIssue: Equatable, Sendable {
+        public var severity: String
+        public var path: String
+        public var message: String
+    }
+
+    /// The messages of errors at paths starting with `prefix`.
+    public func errors(at prefix: String) -> [String] {
+        pathIssues.filter { $0.severity == "error" && $0.path.hasPrefix(prefix) }.map(\.message)
+    }
+
+    /// Warnings and notes at paths starting with `prefix`.
+    public func notices(at prefix: String) -> [PathIssue] {
+        pathIssues.filter { $0.severity != "error" && $0.path.hasPrefix(prefix) }
+    }
 
     public static func parse(_ data: Data) -> CaseValidation {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -63,9 +81,13 @@ public struct CaseValidation: Equatable, Sendable {
         let geometryErrors = items.filter {
             ($0["severity"] as? String) == "error" && (($0["path"] as? String) ?? "").hasPrefix("case.geometry")
         }.map { ($0["message"] as? String) ?? "" }
+        let pathIssues = items.map { issue in
+            PathIssue(severity: issue["severity"] as? String ?? "?", path: issue["path"] as? String ?? "",
+                      message: issue["message"] as? String ?? "")
+        }
         return CaseValidation(ok: ok, errors: (object["errors"] as? NSNumber)?.intValue ?? 0,
                               warnings: (object["warnings"] as? NSNumber)?.intValue ?? 0, issues: issues, failure: nil,
-                              geometryErrors: geometryErrors)
+                              geometryErrors: geometryErrors, pathIssues: pathIssues)
     }
 }
 
@@ -82,6 +104,8 @@ public struct ModelItem: Identifiable, Equatable, Sendable {
     public var state: ModelCheckState
     /// Placed bounds by case ID, for the cases that use this model.
     public var placed: [String: PlacedBounds]
+    /// The core's domain by case ID, for the cases that use this model (app-domain.md, section 4).
+    public var domains: [String: CaseDomainState] = [:]
     public var id: String { file.relativePath }
 }
 
@@ -100,7 +124,45 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     /// The core's placement matrix for the case (column-major), or why there is none.
     public var placement: [Double]? = nil
     public var placementFailure: String? = nil
+    /// The case's domain and reference sections as the core reads them (app-domain.md, section 3).
+    public var domain: CaseDomain? = nil
+    public var reference: CaseReference? = nil
     public var id: String { entry.id }
+}
+
+/// The core's domain for one case: the parsed report and the box's edges, or why there is none.
+public struct CaseDomainState: Equatable, Sendable {
+    public var report: DomainReport?
+    public var box: RenderMeshData?
+    public var failure: String?
+
+    public init(report: DomainReport? = nil, box: RenderMeshData? = nil, failure: String? = nil) {
+        self.report = report
+        self.box = box
+        self.failure = failure
+    }
+
+    /// Parses the core's output; an unreadable report is a failure.
+    public init(_ output: DomainOutput) {
+        if let failure = output.failure {
+            self.init(failure: failure)
+            return
+        }
+        guard let data = output.report else {
+            self.init(failure: "The core gave no domain report.")
+            return
+        }
+        do {
+            self.init(report: try DomainReport.parse(data), box: output.box)
+        } catch {
+            self.init(failure: (error as? LocalizedError)?.errorDescription ?? "\(error)")
+        }
+    }
+}
+
+/// The groups of the Simulation section whose edits can be refused.
+public enum CaseEditGroup: String, Sendable {
+    case domain, reference
 }
 
 public struct FileItem: Identifiable, Equatable, Sendable {

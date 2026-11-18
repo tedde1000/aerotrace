@@ -55,7 +55,9 @@ struct CoreBridge: CoreAccess {
         let info = try takeString { aero_geometry_info_json(handle, $0) }
         let validation = try takeString { aero_geometry_validate_json(handle, $0) }
         var placed: [String: PlacedBounds] = [:]
+        var domains: [String: DomainOutput] = [:]
         for item in cases {
+            domains[item.id] = domain(handle, item.json)
             do {
                 var bounds = [Double](repeating: 0, count: 6)
                 let result = try caseText(item.json).withCString { input in
@@ -67,7 +69,22 @@ struct CoreBridge: CoreAccess {
                 placed[item.id] = PlacedBounds(failure: (error as? LocalizedError)?.errorDescription ?? "\(error)")
             }
         }
-        return GeometryCoreOutput(info: info, validation: validation, placed: placed)
+        return GeometryCoreOutput(info: info, validation: validation, placed: placed, domains: domains)
+    }
+
+    /// `aero_domain_json` and `aero_domain_render_mesh` for one case on a loaded geometry, or the core's error.
+    private func domain(_ handle: OpaquePointer, _ caseJSON: Data) -> DomainOutput {
+        do {
+            let text = try caseText(caseJSON)
+            let report = try text.withCString { input in try takeString { aero_domain_json(handle, input, $0) } }
+            var mesh: OpaquePointer? = nil
+            let status = text.withCString { aero_domain_render_mesh(handle, $0, &mesh) }
+            guard status == AERO_OK, let mesh else { throw lastError(status) }
+            defer { aero_render_mesh_release(mesh) }
+            return DomainOutput(report: report, box: try Self.copy(mesh, expecting: AERO_PRIMITIVE_LINES))
+        } catch {
+            return DomainOutput(failure: (error as? LocalizedError)?.errorDescription ?? "\(error)")
+        }
     }
 
     /// One load, released at once: the surface's render mesh and the defect edges are copied for the view; the

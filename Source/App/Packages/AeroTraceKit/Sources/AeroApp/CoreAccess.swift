@@ -16,8 +16,8 @@ public protocol CoreAccess: Sendable {
     /// `aero_case_normalize_json` of a case, unparsed: the case as the core reads it, every key present.
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data
     /// Loads a model once and reports it: `aero_geometry_info_json`, `aero_geometry_validate_json` and, for each
-    /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8). Throws when the
-    /// core cannot load the file.
+    /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8), `aero_domain_json`
+    /// and `aero_domain_render_mesh` (`app-domain.md`, section 4). Throws when the core cannot load the file.
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput
     /// Loads a model for the 3D view: `aero_geometry_render_mesh` and `aero_geometry_defect_edges` copied out, the
     /// surface kept by the core for ray casts (`Documentation/reports/app-viewport.md`, section 3).
@@ -58,9 +58,24 @@ public struct GeometryCoreOutput: Sendable, Equatable {
     public var validation: Data
     /// By case ID.
     public var placed: [String: PlacedBounds]
-    public init(info: Data, validation: Data, placed: [String: PlacedBounds]) {
+    /// By case ID: the domain the core builds around the placed model.
+    public var domains: [String: DomainOutput]
+    public init(info: Data, validation: Data, placed: [String: PlacedBounds], domains: [String: DomainOutput] = [:]) {
         self.info = info
         self.validation = validation
         self.placed = placed
+        self.domains = domains
+    }
+}
+
+/// `aero_domain_json` (unparsed) and the box's edges from `aero_domain_render_mesh` for one case, or the core's error.
+public struct DomainOutput: Sendable, Equatable {
+    public var report: Data?
+    public var box: RenderMeshData?
+    public var failure: String?
+    public init(report: Data? = nil, box: RenderMeshData? = nil, failure: String? = nil) {
+        self.report = report
+        self.box = box
+        self.failure = failure
     }
 }

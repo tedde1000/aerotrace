@@ -27,6 +27,13 @@ extension FakeCore {
             if case .string(let value)? = geometry["forward"] { forward = value }
             if case .string(let value)? = geometry["up"] { up = value }
         }
+        if case .object(let domain)? = root["domain"] {
+            for key in ["upstream", "downstream", "lateral", "vertical"] {
+                if case .number(let n)? = domain[key], !(n > 0) {
+                    return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"domain_distance","path":"case.domain.\#(key)","message":"The \#(key) domain distance must be greater than zero."}]}"#.utf8)
+                }
+            }
+        }
         if forward.last == up.last {
             return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"axis_conflict","path":"case.geometry.up","message":"Forward and up must be two different, perpendicular model axes."}]}"#.utf8)
         }
@@ -47,6 +54,18 @@ extension FakeCore {
         ]
         for (key, value) in defaults where geometry[key] == nil { geometry[key] = value }
         root["geometry"] = .object(geometry)
+        // Domain and reference: the core's defaults for missing keys, only when the case has the section (tests opt in).
+        let sections: [String: [String: JSONValue]] = [
+            "domain": ["kind": .string("freeAir"), "upstream": .number(5), "downstream": .number(10),
+                       "lateral": .number(5), "vertical": .number(5)],
+            "reference": ["mode": .string("auto"), "areaKind": .string("planform"), "length": .number(1),
+                          "area": .number(1), "momentOrigin": .array([.number(0), .number(0), .number(0)])],
+        ]
+        for (name, values) in sections {
+            guard case .object(var section)? = root[name] else { continue }
+            for (key, value) in values where section[key] == nil { section[key] = value }
+            root[name] = .object(section)
+        }
         return try JSONEncoder().encode(JSONValue.object(root))
     }
 
@@ -56,6 +75,7 @@ extension FakeCore {
         let text = try String(contentsOf: file, encoding: .utf8)
         if text.contains("broken") { throw FakeCoreError(message: "format error: no triangles could be read") }
         var placed: [String: PlacedBounds] = [:]
+        var domains: [String: DomainOutput] = [:]
         for item in cases {
             guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: item.json) else { continue }
             var factor = 1.0
@@ -65,11 +85,37 @@ extension FakeCore {
             }
             placed[item.id] = factor > 0 ? PlacedBounds(bounds: [0, 10 * factor, 0, 10 * factor, 0, 10 * factor])
                                          : PlacedBounds(failure: "invalid case: scale")
+            domains[item.id] = factor > 0 ? domain(factor: factor, root: root) : DomainOutput(failure: "invalid case: scale")
         }
         return GeometryCoreOutput(info: Data(Fixtures.cubeInfo.utf8),
                                   validation: Data((text.contains("open") ? Fixtures.openCubeValidation
                                                                           : Fixtures.cubeValidation).utf8),
-                                  placed: placed)
+                                  placed: placed, domains: domains)
+    }
+
+    /// The real core's cube domain (`Fixtures.cubeDomain`) times `factor`; in manual mode the case's own reference
+    /// values, as the core reports them; the box as its 12 edges.
+    static func domain(factor f: Double, root: [String: JSONValue]) -> DomainOutput {
+        var length = 10 * f, area = 100 * f * f, origin = [2.5 * f, 5 * f, 5 * f]
+        if case .object(let r)? = root["reference"], r["mode"] == .string("manual") {
+            if case .number(let n)? = r["length"] { length = n }
+            if case .number(let n)? = r["area"] { area = n }
+            if case .array(let o)? = r["momentOrigin"] { origin = o.compactMap { if case .number(let n) = $0 { n } else { nil } } }
+        }
+        let lo = [-50 * f, -50 * f, -50 * f], hi = [110 * f, 60 * f, 60 * f]
+        let report: [String: Any] = [
+            "body": ["min": [0, 0, 0], "max": [10 * f, 10 * f, 10 * f], "size": [10 * f, 10 * f, 10 * f], "largestExtent": 10 * f],
+            "box": ["min": lo, "max": hi, "size": [160 * f, 110 * f, 110 * f]],
+            "reference": ["length": length, "area": area, "areaKind": "planform", "momentOrigin": origin],
+            "frontalArea": 100 * f * f, "planformArea": 100 * f * f, "blockage": 100.0 / 12100,
+        ]
+        var positions: [Float] = []
+        for i in 0..<8 {
+            positions += [Float(i & 1 == 0 ? lo[0] : hi[0]), Float(i & 2 == 0 ? lo[1] : hi[1]), Float(i & 4 == 0 ? lo[2] : hi[2])]
+        }
+        let edges: [UInt32] = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7]
+        let box = RenderMeshData(positions: positions, normals: [], indices: edges, bounds: [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]])
+        return DomainOutput(report: try? JSONSerialization.data(withJSONObject: report), box: box)
     }
 }
 

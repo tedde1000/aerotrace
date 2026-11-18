@@ -78,6 +78,10 @@ public final class AppModel {
     public private(set) var viewCaseID: String?
     /// The last pick and the placement it was made with.
     private var lastPick: (result: PickResult, placement: ViewPlacement)?
+    /// The case the Simulation section edits (app-domain.md, section 4); nil or unknown: the first case.
+    public private(set) var simulationCaseID: String?
+    /// Why the last edit of a group was refused, by case ID and group; cleared by the next accepted edit.
+    public private(set) var caseEditFailures: [String: String] = [:]
     public private(set) var runs: [RunItem] = []
     public private(set) var workspaceStatus: StorageStatus
     public private(set) var projectStatus: StorageStatus?
@@ -382,8 +386,15 @@ public final class AppModel {
 
     // MARK: project content
 
-    /// Re-reads cases (core validation, kept meshes, runs), geometry files and runs from disk.
+    /// Re-reads cases (core validation, kept meshes, runs), geometry files and runs from disk; then writes the core's
+    /// derived reference values into cases in auto mode that do not hold them (D-025) and reads once more. A second
+    /// write, if any were needed, waits for the next refresh, so this never loops (app-domain.md, section 4).
     public func refreshProjectContent() async {
+        await readProjectContent()
+        if await writeAutoReferenceValues() { await readProjectContent() }
+    }
+
+    func readProjectContent() async {
         guard let project else { return }
         refreshGeneration += 1
         let generation = refreshGeneration
@@ -404,6 +415,8 @@ public final class AppModel {
             var geometryFailure: String?
             var placement: [Double]?
             var placementFailure: String?
+            var domain: CaseDomain?
+            var reference: CaseReference?
             if let data {
                 caseJSONs[entry.id] = data
                 do {
@@ -416,6 +429,8 @@ public final class AppModel {
                 do {
                     let normalized = try await Task.detached { try core.normalizeCaseJSON(data) }.value
                     geometry = try CaseGeometry.parse(normalizedCase: normalized)
+                    domain = try? CaseDomain.parse(normalizedCase: normalized)
+                    reference = try? CaseReference.parse(normalizedCase: normalized)
                 } catch {
                     geometryFailure = Self.describe(error)
                 }
@@ -433,7 +448,7 @@ public final class AppModel {
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
                                          geometry: geometry, geometryFailure: geometryFailure, placement: placement,
-                                         placementFailure: placementFailure))
+                                         placementFailure: placementFailure, domain: domain, reference: reference))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
@@ -482,7 +497,8 @@ public final class AppModel {
                 do {
                     let output = try core.checkGeometry(file: file.url, cases: cases)
                     let check = try GeometryCheck.parse(info: output.info, validation: output.validation)
-                    return ModelItem(file: file, state: .checked(check), placed: output.placed)
+                    return ModelItem(file: file, state: .checked(check), placed: output.placed,
+                                     domains: output.domains.mapValues(CaseDomainState.init))
                 } catch let error as CoreReportError {
                     return ModelItem(file: file, state: .failed(Self.describe(error)), placed: [:])
                 } catch {
@@ -557,7 +573,10 @@ public final class AppModel {
             selectedModel = relative
             var assigned: [String] = []
             for summary in cases where summary.geometry?.file == "" {
-                if await applyCaseGeometry(summary.id, CaseGeometryChange(file: relative), in: project.url) {
+                let change = CaseGeometryChange(file: relative)
+                if await applyCaseChange(summary.id, in: project.url,
+                                         CaseEdit(what: "geometry changed: \(change)", pathPrefix: "case.geometry",
+                                                  group: nil, apply: change.apply)) {
                     assigned.append(summary.entry.name)
                 }
             }
@@ -574,44 +593,133 @@ public final class AppModel {
     /// Changes a case's geometry section, judged by the core first (section 5, rule 7).
     public func changeCaseGeometry(_ caseID: String, _ change: CaseGeometryChange) async {
         guard let url = project?.url else { return }
-        await applyCaseGeometry(caseID, change, in: url)
+        await applyCaseChange(caseID, in: url, CaseEdit(what: "geometry changed: \(change)", pathPrefix: "case.geometry",
+                                                        group: nil, apply: change.apply))
         await refreshProjectContent()
+    }
+
+    /// Changes a case's domain distances, judged by the core first (app-domain.md, section 4).
+    public func changeCaseDomain(_ caseID: String, _ change: CaseDomainChange) async {
+        guard let url = project?.url else { return }
+        await applyCaseChange(caseID, in: url, CaseEdit(what: "domain changed: \(change)", pathPrefix: "case.domain",
+                                                        group: .domain, apply: change.apply))
+        await refreshProjectContent()
+    }
+
+    /// Changes a case's reference values or their mode, judged by the core first (app-domain.md, section 4).
+    public func changeCaseReference(_ caseID: String, _ change: CaseReferenceChange) async {
+        guard let url = project?.url else { return }
+        await applyCaseChange(caseID, in: url, CaseEdit(what: "reference changed: \(change)", pathPrefix: "case.reference",
+                                                        group: .reference, apply: change.apply))
+        await refreshProjectContent()
+    }
+
+    /// Why the last edit of `group` in a case was refused, if it was.
+    public func caseEditFailure(_ caseID: String, _ group: CaseEditGroup) -> String? {
+        caseEditFailures[caseID + "/" + group.rawValue]
+    }
+
+    /// One edit of a stored case. `group` nil: a refusal is an alert (Geometry section); otherwise it is kept for the
+    /// group. `expected`: the edit applies only to these exact bytes (the auto write-back; skipped when stale).
+    struct CaseEdit {
+        var what: String
+        var pathPrefix: String
+        var group: CaseEditGroup?
+        var expected: Data? = nil
+        var apply: (Data) throws -> Data
     }
 
     /// Case edits run one after another, so an edit never starts from a file another edit is replacing; an edit meant
     /// for a project that is no longer open does nothing (review, session 13).
     @discardableResult
-    private func applyCaseGeometry(_ caseID: String, _ change: CaseGeometryChange, in projectURL: URL) async -> Bool {
+    private func applyCaseChange(_ caseID: String, in projectURL: URL, _ edit: CaseEdit) async -> Bool {
         let previous = caseEdits
-        let edit = Task { @MainActor () -> Bool in
+        let task = Task { @MainActor () -> Bool in
             await previous?.value
-            return await self.applyCaseGeometryNow(caseID, change, in: projectURL)
+            return await self.applyCaseChangeNow(caseID, in: projectURL, edit)
         }
-        caseEdits = Task { _ = await edit.value }
-        return await edit.value
+        caseEdits = Task { _ = await task.value }
+        return await task.value
     }
 
-    private func applyCaseGeometryNow(_ caseID: String, _ change: CaseGeometryChange, in projectURL: URL) async -> Bool {
+    private func applyCaseChangeNow(_ caseID: String, in projectURL: URL, _ edit: CaseEdit) async -> Bool {
         guard let project, project.url == projectURL,
               let entry = project.manifest.cases.first(where: { $0.id == caseID }) else { return false }
         let core = self.core
+        let key = edit.group.map { caseID + "/" + $0.rawValue }
         do {
-            let edited = try change.apply(to: try Data(contentsOf: project.caseFile(caseID)))
+            let stored = try Data(contentsOf: project.caseFile(caseID))
+            if let expected = edit.expected, stored != expected { return false }  // changed meanwhile: stale
+            let edited = try edit.apply(stored)
             let validation = CaseValidation.parse(try await Task.detached { try core.validateCaseJSON(edited) }.value)
             if let failure = validation.failure { throw CaseEditError(detail: failure) }
-            if !validation.geometryErrors.isEmpty {
-                throw CaseEditError(detail: validation.geometryErrors.joined(separator: " "))
-            }
+            let errors = validation.errors(at: edit.pathPrefix)
+            if !errors.isEmpty { throw CaseEditError(detail: errors.joined(separator: " ")) }
             guard self.project?.url == projectURL else { return false }
             try projectStore.writeCaseFile(caseID, json: edited, in: project)
         } catch {
-            show("\(entry.name) was not changed", error)
+            if let key {
+                let why = Self.describe(error)
+                if caseEditFailures[key] != why { log.log(.warning, "cases", "\(entry.name) (\(caseID)): \(edit.what): \(why)") }
+                caseEditFailures[key] = why
+            } else {
+                show("\(entry.name) was not changed", error)
+            }
             return false
         }
-        log.log(.info, "cases", "\(entry.name) (\(caseID)): geometry changed: \(change)")
+        if let key { caseEditFailures[key] = nil }
+        log.log(.info, "cases", "\(entry.name) (\(caseID)): \(edit.what)")
         // case.json is written; a failed manifest write offers Save Again (app-shell.md section 4, rule 4).
         mutateProject("The project was not saved") { store, project in try store.touchCase(caseID, in: &project) }
         return true
+    }
+
+    /// Writes the core's derived reference values into every case in auto mode whose model's domain the core reported
+    /// and which does not hold them yet (D-025). Each write applies only to the case bytes the domain was computed
+    /// from; a refusal is kept for the Reference group and logged, never an alert. Returns whether anything was written.
+    func writeAutoReferenceValues() async -> Bool {
+        guard let projectURL = project?.url else { return false }
+        var wrote = false
+        for summary in cases {
+            guard let reference = summary.reference, reference.referenceMode == .auto,
+                  let file = summary.geometry?.file, !file.isEmpty,
+                  let item = models.first(where: { $0.id == file }),
+                  let report = item.domains[summary.id]?.report,
+                  let change = CaseReferenceChange.autoValues(report: report, current: reference),
+                  let used = checkCache[file]?.key.cases.first(where: { $0.id == summary.id })?.json else { continue }
+            let edit = CaseEdit(what: "reference values from the core written (auto): \(change)",
+                                pathPrefix: "case.reference", group: .reference, expected: used, apply: change.apply)
+            if await applyCaseChange(summary.id, in: projectURL, edit) { wrote = true }
+        }
+        return wrote
+    }
+
+    // MARK: Simulation section
+
+    /// The case the Simulation section shows: the chosen one while it exists, else the first.
+    public var simulationCase: CaseSummary? {
+        cases.first { $0.id == simulationCaseID } ?? cases.first
+    }
+
+    /// Shows a case in the Simulation section and points the 3D view at it: its model, placed by it.
+    public func showSimulationCase(_ id: String?) {
+        simulationCaseID = id
+        guard let summary = simulationCase else { return }
+        if let file = summary.geometry?.file, models.contains(where: { $0.id == file }) { selectedModel = file }
+        viewCaseID = summary.id
+    }
+
+    /// The core's domain for a case, from its model's check; nil while there is no model or no check yet.
+    public func domainState(_ caseID: String) -> CaseDomainState? {
+        guard let summary = cases.first(where: { $0.id == caseID }), let file = summary.geometry?.file, !file.isEmpty,
+              let item = models.first(where: { $0.id == file }) else { return nil }
+        return item.domains[caseID]
+    }
+
+    /// The domain box's edges for the 3D view when the view shows the case's model placed by the case.
+    public func domainPreview(_ caseID: String) -> RenderMeshData? {
+        guard case .byCase(let id, _, _) = viewPlacement, id == caseID else { return nil }
+        return domainState(caseID)?.box
     }
 
     // MARK: 3D view
