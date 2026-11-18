@@ -129,33 +129,44 @@ public struct CaseGeometryChange: Equatable, Sendable {
 
     /// The stored case with this change applied, written with AeroTrace's JSON conventions.
     public func apply(to storedCase: Data) throws -> Data {
+        try CaseJSONEdit.edit(storedCase, section: "geometry") { geometry in
+            if let file { geometry["file"] = .string(file) }
+            if let unitScale { geometry["unitScale"] = .number(unitScale) }
+            if let scale { geometry["scale"] = .number(scale) }
+            if let forward { geometry["forward"] = .string(forward.rawValue) }
+            if let up { geometry["up"] = .string(up.rawValue) }
+            try CaseJSONEdit.merge(rotationDeg, into: &geometry, key: "rotationDeg")
+            try CaseJSONEdit.merge(translation, into: &geometry, key: "translation")
+        }
+    }
+}
+
+/// Key-by-key edits of one section of a stored case (D-024): every other key and value is kept, unknown keys too.
+public enum CaseJSONEdit {
+    /// The stored case with `body` applied to its object at `section` (created when missing).
+    public static func edit(_ storedCase: Data, section: String,
+                            _ body: (inout [String: JSONValue]) throws -> Void) throws -> Data {
         let value: JSONValue
         do { value = try JSONDecoder().decode(JSONValue.self, from: storedCase) } catch {
             throw CaseEditError(detail: "case.json is not valid JSON.")
         }
         guard case .object(var root) = value else { throw CaseEditError(detail: "case.json is not a JSON object.") }
-        var geometry: [String: JSONValue] = [:]
-        switch root["geometry"] {
+        var object: [String: JSONValue] = [:]
+        switch root[section] {
         case nil: break
-        case .object(let stored)?: geometry = stored
-        default: throw CaseEditError(detail: "\"geometry\" in case.json is not an object.")
+        case .object(let stored)?: object = stored
+        default: throw CaseEditError(detail: "\"\(section)\" in case.json is not an object.")
         }
-        if let file { geometry["file"] = .string(file) }
-        if let unitScale { geometry["unitScale"] = .number(unitScale) }
-        if let scale { geometry["scale"] = .number(scale) }
-        if let forward { geometry["forward"] = .string(forward.rawValue) }
-        if let up { geometry["up"] = .string(up.rawValue) }
-        try Self.merge(rotationDeg, into: &geometry, key: "rotationDeg")
-        try Self.merge(translation, into: &geometry, key: "translation")
-        root["geometry"] = .object(geometry)
+        try body(&object)
+        root[section] = .object(object)
         return try AeroJSON.encoder().encode(JSONValue.object(root))
     }
 
     /// Sets the given components of a stored three-number array; a missing array starts as [0, 0, 0].
-    private static func merge(_ components: [Int: Double], into geometry: inout [String: JSONValue], key: String) throws {
+    public static func merge(_ components: [Int: Double], into object: inout [String: JSONValue], key: String) throws {
         guard !components.isEmpty else { return }
         var values: [Double] = [0, 0, 0]
-        switch geometry[key] {
+        switch object[key] {
         case nil: break
         case .array(let stored)? where stored.count == 3:
             for (i, item) in stored.enumerated() {
@@ -171,6 +182,6 @@ public struct CaseGeometryChange: Equatable, Sendable {
             guard value.isFinite else { throw CaseEditError(detail: "\(key) must be finite numbers.") }
             values[index] = value
         }
-        geometry[key] = .array(values.map { .number($0) })
+        object[key] = .array(values.map { .number($0) })
     }
 }
