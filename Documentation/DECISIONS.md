@@ -429,3 +429,24 @@ model keeps a project portable and its runs reproducible (D-008); listing the fo
 
 **Consequences.** A model used by several cases is checked once per change of any of them (one core load). Rotation
 and translation keep their stored values until the view (slice 2) can show their effect.
+
+**Amended 2026-11-18 (P2, session 15; `m4-closeout.md`):** the app now also edits `rotationDeg` and `translation`,
+per component, merged into the stored arrays; the core validates them like every other key.
+
+## D-025 — In "auto" reference mode the core checks the case's reference values against the mesh
+*2026-11-18 · Accepted by the user (P2, NEXT_SESSION.md section 4, item 11, option (a)). Design in
+`Documentation/reports/m4-closeout.md` section 3, advisor-reviewed. **Code not yet written: it is part of P5.***
+
+**Decision.** `aero_solver_prepare`, when `case.reference.mode` is `"auto"`, reads `mesh-inputs.json` next to the mesh
+and refuses with `AERO_ERR_INVALID_CASE`, before writing anything, when (1) the file is missing (a mesh made outside
+AeroTrace: use manual reference values), (2) the mesh was made in manual mode, or (3) the case's `reference.length`,
+`reference.area` or `reference.momentOrigin` differ from the recorded ones: length and moment origin from
+`domain.reference`, the area from `domain.planformArea` or `domain.frontalArea` by the current case's `areaKind`;
+equal within `1e-9 · max(|a|, |b|, L)`. A malformed file is `AERO_ERR_FORMAT`. Manual mode is not checked.
+
+**Why.** A host that forgot to copy `aero_domain_json`'s reference into the case got CL 1.2189 instead of 0.30 with
+nothing flagging it (session 10). "No fabricated physics" (CLAUDE.md) needs the core to catch that, not every host.
+
+**Consequences.** `aerocore.h` at `aero_domain_json` and `aero_solver_prepare` loses "the core does not check". The CLI
+and `smoke_solver.py` already copy the values and mesh with `aero_meshing_prepare`, so they keep working. The app's
+mesh store (D-022) must keep `mesh-inputs.json` next to each kept `mesh.su2` (P6).
