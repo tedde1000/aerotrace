@@ -189,3 +189,78 @@ final class CoreSurface: SurfaceRaycaster, @unchecked Sendable {
         return hit != 0 ? distance : nil
     }
 }
+
+// MARK: - Domain, meshing and solver (M5; first used by the engine probe, `Documentation/reports/app-simulation.md`)
+
+extension CoreBridge {
+    /// Loads a geometry for the duration of `body` and releases it on every path.
+    func withGeometry<T>(_ file: URL, _ body: (OpaquePointer) throws -> T) throws -> T {
+        var handle: OpaquePointer? = nil
+        let status = file.path.withCString { aero_geometry_load($0, nil, &handle) }
+        defer { if let handle { aero_geometry_release(handle) } }
+        guard status == AERO_OK, let handle else { throw lastError(status) }
+        return try body(handle)
+    }
+
+    /// `aero_domain_json`: the box and the reference values in effect.
+    func domainJSON(geometry: OpaquePointer, caseJSON: Data) throws -> Data {
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in try takeString { aero_domain_json(geometry, input, $0) } }
+    }
+
+    /// `aero_meshing_prepare`: writes the mesher's inputs into `workDirectory` and returns the job spec.
+    func meshingPrepare(geometry: OpaquePointer, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in
+            try workDirectory.path.withCString { dir in
+                try toolsJSON.withCString { tools in
+                    try takeString { aero_meshing_prepare(geometry, input, dir, tools, $0) }
+                }
+            }
+        }
+    }
+
+    /// `aero_meshing_report_json` on a finished mesh's folder.
+    func meshingReport(workDirectory: URL) throws -> Data {
+        try workDirectory.path.withCString { dir in try takeString { aero_meshing_report_json(dir, $0) } }
+    }
+
+    /// `aero_solver_prepare`: writes the solver's configuration into `runDirectory` and returns the job spec.
+    func solverPrepare(caseJSON: Data, meshPath: URL, runDirectory: URL, toolsJSON: String) throws -> Data {
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in
+            try meshPath.path.withCString { mesh in
+                try runDirectory.path.withCString { dir in
+                    try toolsJSON.withCString { tools in
+                        try takeString { aero_solver_prepare(input, mesh, dir, tools, $0) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `aero_solver_status_json`: the core's verdict on a run.
+    func solverStatus(caseJSON: Data, runDirectory: URL) throws -> Data {
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in
+            try runDirectory.path.withCString { dir in try takeString { aero_solver_status_json(input, dir, $0) } }
+        }
+    }
+
+    /// `aero_solver_forces_json`: forces and coefficients of a run.
+    func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data {
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in
+            try runDirectory.path.withCString { dir in try takeString { aero_solver_forces_json(input, dir, $0) } }
+        }
+    }
+
+    /// `aero_results_open` and `aero_results_info_json` on a run's folder; the handle is released at once.
+    func resultsInfo(runDirectory: URL) throws -> Data {
+        var handle: OpaquePointer? = nil
+        let status = runDirectory.path.withCString { aero_results_open($0, &handle) }
+        defer { if let handle { aero_results_release(handle) } }
+        guard status == AERO_OK, let handle else { throw lastError(status) }
+        return try takeString { aero_results_info_json(handle, $0) }
+    }
+}

@@ -14,6 +14,14 @@ enum Entry {
             }
             dispatchMain()
         }
+        if let index = arguments.firstIndex(of: "--probe-engines") {
+            // PROMPT_PLAN step P3: headless engine probe (EngineProbe.swift, app-simulation.md section 2).
+            let rest = Array(arguments[(index + 1)...])
+            Task { @MainActor in
+                exit(await EngineProbe.run(arguments: rest))
+            }
+            dispatchMain()
+        }
         AeroTraceApp.main()
     }
 }
