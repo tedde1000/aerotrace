@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 02:25 CET (session 15, P2: M4 close-out)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 01:25 CET (session 15, P2: M4 close-out)._
 
 ## Stage
 

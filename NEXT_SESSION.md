@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 02:25 CET (session 15: PROMPT_PLAN step P2, M4 close-out;
+_Rewritten at every checkpoint. Last update: 2026-11-18 01:25 CET (session 15: PROMPT_PLAN step P2, M4 close-out;
 rotation/translation editing, items 13 and 14 fixed, item 11 decided as D-025 with the code moved to P5)._
 
 ## 0. Read this first: usage is the schedule

@@ -40,7 +40,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | Step | Who | What | Cost (5-h / weekly) | When |
 |---|---|---|---|---|
 | P1 | YOU | Look at the app; answer the open decisions | none | before P2 |
-| P2 ✅ | Claude | M4 close-out: rotation and translation, items 13 and 14; item 11 decided (D-025, code in P5). Done 2026-11-18 (session 15, about 14 % / 3 %) | 20-30 % / 3-4 % | Wed 18 Nov |
+| P2 ✅ | Claude | M4 close-out: rotation and translation, items 13 and 14; item 11 decided (D-025, code in P5). Done 2026-11-18 (session 15, about 14 % / 2 %) | 20-30 % / 3-4 % | Wed 18 Nov |
 | P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed 18-Thu 19 |
 | P4 | YOU | DeepGuard rules for the engines, only if P3 says they are needed | none | after P3 |
 | P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu 19 |
