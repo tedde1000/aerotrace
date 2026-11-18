@@ -247,7 +247,7 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 17. **The app on the Mac (needs the user).** **M5 slice 1 (session 17):** Simulation section (⌘ shortcut as listed in
    the sidebar): with the wing imported, the 3D view shows the wing inside a teal box; change Downstream to 20 and press
-   Return: the box grows behind the wing and the view refits; type 0: refused, red message under Domain, file unchanged;
+   Return: the box grows behind the wing and the view refits; type 0: refused, red message under Domain, file unchanged (does the field show the old value again?);
    Reference values in Auto show the core's length, area, moment origin and "Written to the case"; switch Area to
    Frontal: the values change and are written; Manual: the three become editable. With two cases, the Case picker.
    Expected picture: `Logs/build-app/viewport-domain.png`. M4 slice 2 (session 14), the 3D view above the check in the Geometry
