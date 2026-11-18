@@ -10,6 +10,7 @@
 #include <vtkCellArray.h>
 #include <vtkCellArrayIterator.h>
 #include <vtkCommand.h>
+#include <vtkExecutive.h>
 #include <vtkCompositeDataIterator.h>
 #include <vtkGLTFDocumentLoader.h>
 #include <vtkGLTFReader.h>
@@ -56,27 +57,41 @@ class VtkMessages : public vtkCommand {
 public:
     static VtkMessages* New() { return new VtkMessages; }
 
-    void Execute(vtkObject*, unsigned long event, void* callData) override {
+    void Execute(vtkObject* caller, unsigned long event, void* callData) override {
         if (callData == nullptr) return;
         std::string text = static_cast<const char*>(callData);
         const std::size_t start = text.find("): ");
         if (start != std::string::npos) text.erase(0, start + 3);
+        // An executive repeats the algorithm's failure with a dump of the request: keep its first line only.
+        const bool executive = vtkExecutive::SafeDownCast(caller) != nullptr;
+        if (executive) text = text.substr(0, text.find('\n'));
         text = std::string(trim(text));
         if (text.empty()) return;
-        if (event == vtkCommand::ErrorEvent) {
-            if (!errors.empty()) errors += " ";
-            errors += text;
-        } else if (std::find(warnings.begin(), warnings.end(), text) == warnings.end()) {
-            warnings.push_back(text);
+        std::vector<std::string>& list = event != vtkCommand::ErrorEvent ? warnings
+                                         : executive                     ? executiveErrors
+                                                                         : errors;
+        if (std::find(list.begin(), list.end(), text) == list.end()) list.push_back(text);
+    }
+
+    /// The algorithm and its executive: an executive's message would otherwise reach stderr (item 13).
+    void watch(vtkAlgorithm* algorithm) {
+        for (vtkObject* object : {static_cast<vtkObject*>(algorithm), static_cast<vtkObject*>(algorithm->GetExecutive())}) {
+            object->AddObserver(vtkCommand::ErrorEvent, this);
+            object->AddObserver(vtkCommand::WarningEvent, this);
         }
     }
 
-    void watch(vtkObject* object) {
-        object->AddObserver(vtkCommand::ErrorEvent, this);
-        object->AddObserver(vtkCommand::WarningEvent, this);
+    /// The algorithms' own errors. When only an executive reported (its line names objects by memory address), a
+    /// plain sentence instead.
+    std::string error_text() const {
+        if (errors.empty()) return executiveErrors.empty() ? "" : "the reader failed without giving a reason.";
+        std::string joined;
+        for (const std::string& item : errors) joined += (joined.empty() ? "" : " ") + item;
+        return joined;
     }
 
-    std::string errors;
+    std::vector<std::string> errors;
+    std::vector<std::string> executiveErrors;
     std::vector<std::string> warnings;
 };
 
@@ -172,9 +187,8 @@ RawSurface read_raw(const std::string& path, const std::string& format) {
             }
         }
     }
-    if (!errors->errors.empty()) {
-        fail(AERO_ERR_FORMAT, "The file '" + path + "' could not be read as " + format_label(format) +
-                                  ": " + errors->errors);
+    if (const std::string text = errors->error_text(); !text.empty()) {
+        fail(AERO_ERR_FORMAT, "The file '" + path + "' could not be read as " + format_label(format) + ": " + text);
     }
     raw.warnings = errors->warnings;
     if (skippedImages > 0) {

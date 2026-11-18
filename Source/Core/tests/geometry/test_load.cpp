@@ -1,7 +1,12 @@
 // Loading every supported format, welding, and the load errors.
 
 #include <cmath>
+#include <cstdio>
+#include <iostream>
 #include <string>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <vtkNew.h>
 #include <vtkPolyData.h>
@@ -232,4 +237,53 @@ TEST_CASE("reader warnings become info notes and never block meshing") {
     }
     CHECK(notes == 11);  // ten listed, one summary
     CHECK(last.find("3 further warnings") != std::string::npos);
+}
+
+namespace {
+/// Redirects file descriptor 2 to a file while it lives; text() is what reached stderr.
+class StderrCapture {
+public:
+    explicit StderrCapture(std::string path) : path_(std::move(path)) {
+        std::fflush(stderr);
+        std::cerr.flush();
+        saved_ = dup(2);
+        const int fd = open(path_.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        dup2(fd, 2);
+        close(fd);
+    }
+    ~StderrCapture() { restore(); }
+    std::string text() {
+        restore();
+        return read_file(path_);
+    }
+
+private:
+    void restore() {
+        if (saved_ < 0) return;
+        std::fflush(stderr);
+        std::cerr.flush();
+        dup2(saved_, 2);
+        close(saved_);
+        saved_ = -1;
+    }
+    std::string path_;
+    int saved_ = -1;
+};
+} // namespace
+
+// glTF and GLB are left out: their JSON parse error goes through vtkLogger (loguru) straight to stderr, which no
+// observer catches (m4-closeout.md, section 7; NEXT_SESSION.md section 4, item 13).
+TEST_CASE("a junk STL, OBJ or PLY file fails with a format error and nothing on stderr (item 13)") {
+    for (const std::string name : {"junk.stl", "junk.obj", "junk.ply"}) {
+        CAPTURE(name);
+        const std::string path = tmp_path(name);
+        write_file(path, "this is not a model file\nat all\n");
+        StderrCapture capture(tmp_path(name + ".stderr"));
+        std::string message;
+        const int code = error_code([&] { load_trimesh(path); }, &message);
+        const std::string leaked = capture.text();
+        CHECK(code == AERO_ERR_FORMAT);
+        CHECK_MESSAGE(leaked.empty(), leaked);
+        CHECK_MESSAGE(message.find("returned failure for request") == std::string::npos, message);
+    }
 }

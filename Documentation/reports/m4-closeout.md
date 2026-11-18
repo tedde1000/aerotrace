@@ -97,3 +97,19 @@ same Info lines also reach stdout. `aero_meshing_prepare` removes and guards all
 
 M4 is marked done only when nothing is left. The user's look at the app (item 17: the on-screen draw path has never
 run, plus the Side-view question) is still open, so M4 stays "built, waits for the user's look" after this step.
+
+## 7. Report (session 15)
+
+**Step 1, rotation and translation (`8339456`).** As specified. 91 package tests (2 new model tests, the view-model
+test extended with a translation edit that changes the placement); the core's model test pins the rotation order
+(X, then Y, then Z). Self-test 13/13. The fields have not been used on screen (item 17).
+
+**Step 2, item 13.** The loader now watches each algorithm's executive. STL, OBJ and PLY junk files fail with
+`AERO_ERR_FORMAT` and nothing on stderr (test over fd 2). Two findings:
+- The STL reader reports no error of its own for a junk file; only the executive did, with memory addresses in its
+  line. The message is now "the reader failed without giving a reason." in that case.
+- **glTF and GLB still write to stderr**: their JSON parse error goes through `vtkLogger` (loguru's stderr sink), not
+  through `vtkErrorMacro`, so no observer sees it. The reader's own error is caught, so the load still fails cleanly
+  with `AERO_ERR_FORMAT`. The fix is process-wide (`vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_OFF)` once,
+  for example at the first load); not done, since it changes VTK logging for the whole host process (left open as
+  the rest of item 13).
