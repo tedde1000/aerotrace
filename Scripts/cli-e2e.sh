@@ -107,6 +107,16 @@ print(f"   run cross-check: CL {cl(dig(run, 'crossCheck'))} from the core's inte
 
 print("== checks")
 check(code("mesh") == 0, f"mesh run: exit {code('mesh')} (expected 0)")
+def text(path):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read()
+    except Exception:
+        return ""
+# Item 14: the host's capture and Gmsh's own -log are separate files, and the capture still carries the progress.
+check("Done meshing 3D" in text(f"{w}/mesh/gmsh-output.log"),
+      "mesh run: gmsh-output.log (the capture) has Gmsh's 'Done meshing 3D' line")
+check("Done meshing 3D" in text(f"{w}/mesh/gmsh.log"), "mesh run: gmsh.log (Gmsh's -log) has 'Done meshing 3D'")
 check(dig(mesh, "report", "verdict") in ("acceptable", "good"),
       f"mesh run: verdict {dig(mesh, 'report', 'verdict')} (acceptable or good)")
 check(code("solve") in (0, 4), f"solve run: exit {code('solve')} (0 or 4)")

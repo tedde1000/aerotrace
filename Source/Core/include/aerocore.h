@@ -245,7 +245,9 @@ AERO_API aero_status aero_meshing_estimate_json(const aero_geometry* geometry,
 
 /* Writes surface.stl, domain.geo and mesh-inputs.json ({"case","surface","domain",
  * "plan","previousOutputsRemoved"}) into work_dir (created if needed) and returns
- * the job spec that produces mesh.su2 there. The mesh.su2 and gmsh.log of an
+ * the job spec that produces mesh.su2 there. The job's "log" (the host's capture of
+ * stdout and stderr) is gmsh-output.log; Gmsh writes its own gmsh.log, which
+ * aero_meshing_report_json reads. The mesh.su2, gmsh.log and gmsh-output.log of an
  * earlier run are removed first; if work_dir has such files but no
  * mesh-inputs.json, it fails with AERO_ERR_IO before changing anything. Fails
  * with AERO_ERR_INVALID_CASE (first validation error) and, before writing

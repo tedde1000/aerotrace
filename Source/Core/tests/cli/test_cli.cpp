@@ -344,7 +344,7 @@ TEST_CASE("[B] cli: an engine that fails gives exit 3 and the document") {
     CHECK(meshValue["report"].is_null());
     CHECK(meshValue["events"]["errors"].empty());
     CHECK_MESSAGE(contains(mesh.err, "gmsh exited with code 1"), mesh.err);
-    CHECK(fs::exists(dir + "/mesh/gmsh.log"));
+    CHECK(fs::exists(dir + "/mesh/gmsh-output.log"));  // the capture; Gmsh never ran, so no gmsh.log (item 14)
 
     json manual = json::parse(default_case_text());
     manual["reference"]["mode"] = "manual";

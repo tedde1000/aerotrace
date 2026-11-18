@@ -47,7 +47,7 @@ TEST_CASE("job spec runs the script in the work directory") {
           json::parse(R"(["-I","/opt/aerotrace/gmsh-run.py","domain.geo","-nt","8","-log","gmsh.log","-"])"));
     CHECK(job["workingDirectory"] == "/abs/work dir");
     CHECK(job["environment"] == json::object());
-    CHECK(job["log"] == "gmsh.log");
+    CHECK(job["log"] == "gmsh-output.log");  // not Gmsh's own -log file (item 14)
     CHECK(job["outputs"] == json::parse(R"({"mesh":"mesh.su2"})"));
 
     // A single executable path; the case's thread count wins.
@@ -79,8 +79,10 @@ TEST_CASE("work directory: created, earlier outputs removed, foreign files kept"
     write_file(join_path(earlier, "mesh-inputs.json"), "{}");
     write_file(join_path(earlier, "mesh.su2"), "NDIME= 3\n");
     write_file(join_path(earlier, "gmsh.log"), "Info    : Meshing 1D...\n");
+    write_file(join_path(earlier, "gmsh-output.log"), "Info    : Meshing 1D...\n");
     write_file(join_path(earlier, "notes.txt"), "kept");
-    CHECK(prepare_mesh_directory(earlier) == json::parse(R"(["mesh.su2","gmsh.log"])"));
+    CHECK(prepare_mesh_directory(earlier) == json::parse(R"(["mesh.su2","gmsh.log","gmsh-output.log"])"));
+    CHECK_FALSE(file_exists(join_path(earlier, "gmsh-output.log")));
     CHECK_FALSE(file_exists(join_path(earlier, "mesh.su2")));
     CHECK_FALSE(file_exists(join_path(earlier, "gmsh.log")));
     CHECK(file_exists(join_path(earlier, "mesh-inputs.json")));

@@ -8,7 +8,8 @@ namespace mesh_files {
 inline constexpr const char* kSurface = "surface.stl";
 inline constexpr const char* kScript = "domain.geo";
 inline constexpr const char* kInputs = "mesh-inputs.json";
-inline constexpr const char* kLog = "gmsh.log";
+inline constexpr const char* kLog = "gmsh.log";        // Gmsh's own -log file, read by the mesh report
+inline constexpr const char* kOutput = "gmsh-output.log";  // the host's capture of stdout and stderr (item 14)
 inline constexpr const char* kMesh = "mesh.su2";
 } // namespace mesh_files
 

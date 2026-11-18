@@ -113,3 +113,9 @@ test extended with a translation edit that changes the placement); the core's mo
   with `AERO_ERR_FORMAT`. The fix is process-wide (`vtkLogger::SetStderrVerbosity(vtkLogger::VERBOSITY_OFF)` once,
   for example at the first load); not done, since it changes VTK logging for the whole host process (left open as
   the rest of item 13).
+
+**Step 3, item 14.** The mesh job's `log` is `gmsh-output.log`; Gmsh's `-log` stays `gmsh.log`;
+`aero_meshing_prepare` removes and guards all three outputs. Core 11/11 suites (the CLI test now expects the capture
+under its new name). Gate passed: `Scripts/cli-e2e.sh` gained two checks and ran 19/19 on a real Gmsh and SU2 run;
+both `gmsh-output.log` and `gmsh.log` hold "Done meshing 3D", so the capture still carries Gmsh's progress (CL 0.2854
+and 0.2869, within 10 % of 0.2975, D-020).

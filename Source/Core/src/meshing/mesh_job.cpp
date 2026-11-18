@@ -25,13 +25,13 @@ bool entry_exists(const fs::path& path) {
 json mesh_job_spec(const std::string& workDirectory, const MeshPlan& plan, const Tools& tools) {
     return make_job_spec("gmsh", tools.gmsh,
                          {mesh_files::kScript, "-nt", std::to_string(plan.threads), "-log", mesh_files::kLog, "-"},
-                         workDirectory, {}, mesh_files::kLog, {{"mesh", mesh_files::kMesh}});
+                         workDirectory, {}, mesh_files::kOutput, {{"mesh", mesh_files::kMesh}});
 }
 
 json prepare_mesh_directory(const std::string& workDirectory) {
     ensure_directory(workDirectory);
     std::vector<std::string> present;
-    for (const char* name : {mesh_files::kMesh, mesh_files::kLog}) {
+    for (const char* name : {mesh_files::kMesh, mesh_files::kLog, mesh_files::kOutput}) {
         if (entry_exists(fs::u8path(join_path(workDirectory, name)))) present.emplace_back(name);
     }
     if (!present.empty() && !file_exists(join_path(workDirectory, mesh_files::kInputs))) {
