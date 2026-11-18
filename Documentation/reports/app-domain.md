@@ -89,6 +89,31 @@ green.
   view follows the case being edited.
 - On-screen drawing still unchecked by a person (item 17).
 
-## 8. Review (advisor)
+## 8. Review (advisor, before code)
 
-_Pending._
+Approved with four amendments, all applied: (1) every caller of `aero_solver_prepare` checked first (the CLI test
+`solve prepare copies the reference values in auto mode` used su2-tiny without a record: it now writes a real one;
+cli-e2e, `smoke_solver.py` and the engine probe copy the values and mesh with `aero_meshing_prepare`); precedence
+invalid case, missing mesh, D-025, run directory. (2) The write-back applies only to the exact case bytes the domain
+was computed from (stale: skipped, tested), refusals are kept for the Reference group and logged once, never an alert;
+it ends because `autoValues` is nil once the case holds the values (tested); opening a project whose auto case lacks the
+values now writes them (and touches the manifest); each edit loads the model twice (the write changes the check key).
+(3) The box is kept by each view controller and passed per draw, not stored on the shared renderer. (4) The self-test
+draws the box offscreen and checks pixels. Non-blocking: auto mode without a domain says why; documents updated.
+
+## 9. Report (session 17)
+
+- (a) `222f9b2` core D-025: `check_auto_reference` in `src/solver/run.cpp`, 7 test cases, CLI test fixed, `aerocore.h`.
+  `build-core.sh` 11/11. `cli-e2e.sh` 18/19 then 19/19: the miss was `run`'s fresh Gmsh mesh, CL 0.2676 (10.06 % under
+  0.2975; D-020's known spread, a new low; the draft list was 0.2744-0.3080), not D-025 (all three solves prepared).
+- (b) `5ab0f64` AeroModel: `CaseDomain`, `CaseReference`, `DomainReport`, the two changes, `CaseJSONEdit`; real cube
+  domain fixture from the core (`aerotrace domain`).
+- (c) `6935e02` AeroApp: domain per case in `checkGeometry`, one edit path with groups, auto write-back, Simulation
+  case. 100 package tests.
+- (d) `c935c0c` UI, renderer, self-test `simulation.domainPreview` (box 160 × 110 × 110 m around the 10 m cube,
+  blockage 0.83 %, 12 of 12 edges drawn; `Logs/build-app/viewport-domain.png`). Self-test 14/14.
+- Not done or not checked: the engine probe was not rerun (the session's permission check refused starting the staged
+  app outside `Scripts/run-app.sh`; the probe copies the values and should pass, unverified). The on-screen window
+  (editing, refit, the box in the live view) has not been looked at by a person. Domain kinds are not read from
+  `capabilities.domainKinds` (one kind; the core refuses others): the kind is a label. One package-test run failed in
+  two older tests at `newProject` (then an index-out-of-range crash); the rerun passed; not chased.

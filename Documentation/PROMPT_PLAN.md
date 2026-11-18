@@ -43,7 +43,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | P2 ✅ | Claude | M4 close-out: rotation and translation, items 13 and 14; item 11 decided (D-025, code in P5). Done 2026-11-18 (session 15, about 14 % / 2 %) | 20-30 % / 3-4 % | Wed 18 Nov |
 | P3 ✅ | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?). Done 2026-11-18 (session 16, about 25 % / 4 %): **yes**, `app-simulation.md`, D-026 | 25-35 % / 4 % | Wed 18-Thu 19 |
 | P4 — | YOU | **Not needed** (P3: the app runs both engines without new rules) | none | — |
-| P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu 19 |
+| P5 ✅ | Claude | M5 slice 1: domain editor with live preview in the 3D view. Done 2026-11-18 (session 17, about 25 % / 3 %; D-025's core code included; `app-domain.md`) | 25-35 % / 4 % | Thu 19 |
 | P6 | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview | 30-40 % / 4-5 % | Thu 19-Fri 20 |
 | P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri 20-Sat 21 |
 | — | — | **Weekly window near 85-90 %: stop until Mon 23 Nov 20:00 CET** | | |

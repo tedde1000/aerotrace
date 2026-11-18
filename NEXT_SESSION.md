@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 07:35 CET (session 16: PROMPT_PLAN step P3, M5 specification
-and engine probe; the app can run Gmsh and SU2, P4 not needed, D-026)._
+_Rewritten at every checkpoint. Last update: 2026-11-18 09:15 CET (session 17: PROMPT_PLAN step P5, M5 slice 1, the
+domain editor with live preview; D-025 in the core)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,8 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P5, M5 slice 1 (session 17, directly, the advisor twice, no review agent): **31 % to about 56 %** of the 5-hour
+  window, weekly 72 % to about 76 %; context 35 % at the start (before any work) to about 80 %: the context, again, set the size.
 - P3, M5 specification and engine probe (session 16, scheduled run, the advisor three times, no review agent): **3 %
   to 27 %** of the 5-hour window, weekly 69 % to 72 %; context reached about 60 %, so D-025's optional code was skipped.
 - P2, M4 close-out (session 15, directly, the advisor on the specification, no review agent): **66 % to about 80 %** of
@@ -78,6 +80,12 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 17 (the user's prompt P5): D-025 in the core (`222f9b2`; 11/11, cli-e2e 19/19 after one 18/19 from a fresh
+mesh's CL, D-020). M5 slice 1 (`Documentation/reports/app-domain.md`, advisor-reviewed): model types (`5ab0f64`), app
+model with auto write-back of reference values (`6935e02`), the Simulation section with Domain and Reference values
+groups and the core's domain box in the 3D view (`c935c0c`). 100 package tests, self-test 14/14
+(`Logs/build-app/viewport-domain.png`). Engine probe not rerun (permission refused outside `run-app.sh`).
 
 Session 16 (scheduled run "aerotrace-p3-m5-spec-engine-probe" at 04:20; nobody at the Mac; the run paused about three
 hours after its first tool calls and was continued at 07:15): PROMPT_PLAN step P3. Start steps clean (doctor, core
@@ -237,7 +245,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 14. Fixed (session 15): the job's capture is `gmsh-output.log`, Gmsh's `-log` stays `gmsh.log`; cli-e2e checks both.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app on the Mac (needs the user).** M4 slice 2 (session 14), the 3D view above the check in the Geometry
+17. **The app on the Mac (needs the user).** **M5 slice 1 (session 17):** Simulation section (⌘ shortcut as listed in
+   the sidebar): with the wing imported, the 3D view shows the wing inside a teal box; change Downstream to 20 and press
+   Return: the box grows behind the wing and the view refits; type 0: refused, red message under Domain, file unchanged;
+   Reference values in Auto show the core's length, area, moment origin and "Written to the case"; switch Area to
+   Frontal: the values change and are written; Manual: the three become editable. With two cases, the Case picker.
+   Expected picture: `Logs/build-app/viewport-domain.png`. M4 slice 2 (session 14), the 3D view above the check in the Geometry
    section, and since session 15 the Rotation and Translation rows (type 90 in Rotation Z: the view should refit and
    Placed size swap X and Y). Its on-screen draw path (ViewportController, the MTKView) has never run: first, does the model appear
    without touching anything, and after resizing the window? Then select a model; drag to orbit, shift-drag or right-drag to pan, scroll or pinch to zoom; Fit and
@@ -302,8 +315,10 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).** Next: P1 (the user's look, item 17), then P5,
-   which starts with D-025's code (`m4-closeout.md` section 3) and builds on the 3D view's on-screen path that P1 checks.
+2. **P5 done (session 17, `app-domain.md`).** Next: P1 (the user's look, item 17), then **P6** (meshing from the app,
+   `app-simulation.md` section 5): keep `mesh-inputs.json` beside each kept `mesh.su2` (D-025 reads it); first rerun
+   `--probe-engines` (not rerun in session 17) if the user allows starting the staged app that way.
+   P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.
    P2 done (session 15, `m4-closeout.md`).
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
@@ -337,6 +352,9 @@ names; the plan says what each step covers and what it needs from the user first
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); since session 17 the core refuses a mismatch against `mesh-inputs.json` (D-025).
 - The mesh job's capture log is `gmsh-output.log`; Gmsh's own log is `gmsh.log` (item 14).
+- The app writes the core's derived reference values into auto-mode cases on every refresh that finds them missing
+  (`AppModel.writeAutoReferenceValues`, only onto the bytes the domain came from); opening an old project may write.
+- Offscreen pixel checks of thin lines: MSAA lightens the colour; test the hue, not the exact bytes (session 17).
 - DeepGuard judges each child process by its own executable (P3): the app's rule does not cover SU2; Apple's Python
   may read and write on the T7; a log the app opens and hands to a child is written. `aero_solver_prepare` links
   `mesh.su2` to `mesh_path` (relative `MESH_FILENAME`): for SU2 in the temp folder replace the link by a copy, but keep

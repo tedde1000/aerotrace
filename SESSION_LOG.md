@@ -560,3 +560,21 @@ kept in `Temporary/engine-probe/` (git-ignored). Advisor's final notes: D-026 ma
 mesh-key amendment made conditional on a P6 check, the unprobed run folder without `mesh.su2` listed as a risk.
 End: 5-hour window 27 %, weekly 72 %, context 60 %. cli-e2e not run this session (no core change). graphify update:
 exit 137 (item 2).
+
+## Session 17, 2026-11-18 07:45–09:15 CET — PROMPT_PLAN step P5: M5 slice 1, the domain editor (the user's prompt; no workflow)
+
+Start: 5-hour window 31 %, weekly 72 %, context 35 %. Start steps: doctor clean, core 11/11. graphify query: EPERM (item 2);
+grep used. Advisor available.
+- Specification `Documentation/reports/app-domain.md` (`0b9c027`); advisor: approved with four amendments (check every
+  caller of solver prepare; the write-back only onto the bytes the domain came from, no alerts, terminates by tolerance;
+  the box per view controller, not on the shared renderer; draw the box in the self-test). All applied.
+- (a) `222f9b2` D-025 in the core: `check_auto_reference` (7 test cases); the CLI's solve-prepare test now gives its
+  mesh a real `mesh-inputs.json`. 11/11. cli-e2e 18/19 (fresh mesh CL 0.2676, 10.06 % low, D-020; a new low), rerun 19/19.
+- (b) `5ab0f64` AeroModel domain and reference types, `CaseJSONEdit`; real cube domain fixture from `aerotrace domain`.
+- (c) `6935e02` AeroApp: domain per case in `checkGeometry`, grouped edits, auto write-back, Simulation case; 100 tests.
+- (d) `c935c0c` Simulation section UI, domain box in the renderer, self-test `simulation.domainPreview` (first run 8 of
+  12 edges: anti-aliasing lightens the colour, test changed to "green and blue well above red"; then 12 of 12).
+  One package-test run failed in two older tests at `newProject`; the rerun passed; not chased. Self-test 14/14.
+- The engine probe rerun was refused by the session's permission check (the staged app started outside
+  `Scripts/run-app.sh`); not rerun. `graphify update .`: exit 137 (item 2).
+End: see `NEXT_SESSION.md` section 0.

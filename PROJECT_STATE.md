@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 07:35 CET (session 16, P3: M5 specification and engine probe)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 09:15 CET (session 17, P5: M5 slice 1, domain editor; D-025 in the core)._
 
 ## Stage
 
@@ -26,6 +26,10 @@ defect edges, picking through the core's ray cast; an offscreen self-test with P
 The engine probe (`AeroTrace --probe-engines`, headless, staged app) answered **yes**: the app runs Gmsh (Apple's Python)
 and a temp-folder copy of SU2 as the launcher does and brings mesh and run into a project on the T7; no new DeepGuard
 rule is needed (P4 not needed). Gmsh may even work in the project; SU2 may not (DeepGuard refuses its read on the T7).
+**M5 slice 1 (P5, session 17, `Documentation/reports/app-domain.md`): built and tested headless.** D-025 in the core
+(`aero_solver_prepare` refuses auto reference values that differ from `mesh-inputs.json`); the Simulation section edits
+one case's domain distances and reference values (auto values written into the case by the app), with the core's
+domain box in the 3D view. Not looked at on the Mac.
 **Remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`.**
 
 ## Environment (audited 2026-11-10)
@@ -164,15 +168,19 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   self-test 11/11 (10/10 inside the workspace before step d).
 - M4 slice 2 (session 14): `Source/App/AeroTrace/Viewport/` (MetalSupport, ViewportRenderer, ViewportView,
   ViewportCheck) and `AeroApp/ViewGeometry.swift`; 89 package tests; self-test 13/13 (Metal probe, offscreen render).
+- M5 slice 1 (session 17; `Documentation/reports/app-domain.md`): core D-025 (`solver/run.cpp`, 7 test cases);
+  AeroModel `CaseDomain`, `CaseReference`, `DomainReport`, `CaseDomainChange`, `CaseReferenceChange`, `CaseJSONEdit`;
+  AeroApp domain per case in `checkGeometry`, grouped case edits, auto write-back, `simulationCase`; `SimulationView`
+  with Domain and Reference values groups; the domain box in the renderer. 100 package tests; self-test 14/14.
 - `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. Weekly allowance at 72 % after session 16 (resets Monday 2026-11-23 20:00 CET). M4 built and tested
-headless; M5 specified (P3). Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); then P5
-(`Documentation/PROMPT_PLAN.md`), which starts with D-025's core code.
+None running. Weekly allowance at about 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
+built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
+(`Documentation/PROMPT_PLAN.md`).
 
 ## Outstanding problems / risks
 
@@ -216,11 +224,14 @@ headless; M5 specified (P3). Waits for the user to look at the app (P1, `NEXT_SE
 
 ## Build status
 
-`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-17 19:00; CLI hint names DeepGuard). One linker
+`Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 08:00, session 17, with D-025). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
+- App (2026-11-18 09:05, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14
+  (`simulation.domainPreview`: box 160 × 110 × 110 m around the 10 m cube, 12 of 12 edges drawn). Core 11/11 suites;
+  `Scripts/cli-e2e.sh` 19/19 (a first run 18/19: a fresh mesh's CL 0.2676, D-020). Engine probe not rerun.
 - App (2026-11-18 07:25, session 16): `Scripts/build-app.sh`: 91 package tests pass, self-test 13/13. Engine probe
   (`--probe-engines`, under `env -i`): Gmsh in the temp folder and in the project, SU2 in the temp folder (converged, 37
   iterations, CL 0.2887), the kept-mesh chain C; results read back in the project. Core 11/11 suites (start).
