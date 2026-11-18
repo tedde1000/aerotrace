@@ -224,7 +224,7 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    distances are multiples of the largest extent (tracer wing box 7x the recipe's volume); the in-script
    `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`; `remeshSurface = false` meshed poorly.
 10. Geometry: no open questions (D-016).
-11. **Reference values in "auto" mode: decided (a), D-025; code not written yet (P5's first task).** Was: Hosts must copy `aero_domain_json`'s `reference` into
+11. **Reference values in "auto" mode: decided (a), D-025; implemented in the core (session 17, P5 step a).** Was: Hosts must copy `aero_domain_json`'s `reference` into
    the case before `aero_solver_prepare`; the core does not check, and a skipped copy gave CL 1.2189 instead of
    0.30 with nothing flagging it. `mesh-inputs.json` next to the mesh already holds the derived values. Options:
    (a) `aero_solver_prepare` compares them in "auto" mode and fails or notes a mismatch; (b) hosts switch to
@@ -335,7 +335,7 @@ names; the plan says what each step covers and what it needs from the user first
   with LaunchServices (the T7 copy cannot start); pass DerivedData by its real path, not through `~/T7`.
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
-  `aero_solver_prepare` (`aerocore.h`); the core does not check yet: D-025 (decided) makes it refuse a mismatch (P5).
+  `aero_solver_prepare` (`aerocore.h`); since session 17 the core refuses a mismatch against `mesh-inputs.json` (D-025).
 - The mesh job's capture log is `gmsh-output.log`; Gmsh's own log is `gmsh.log` (item 14).
 - DeepGuard judges each child process by its own executable (P3): the app's rule does not cover SU2; Apple's Python
   may read and write on the T7; a log the app opens and hands to a child is written. `aero_solver_prepare` links

@@ -215,7 +215,8 @@ AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, con
  * "reference" holds the values in effect: when case.reference.mode is "auto" the
  * ones the core derives (x extent, planform or frontal area, moment origin at a
  * quarter of the x extent), which hosts copy into the case before preparing the
- * solver; when "manual" the case's own. Mesh sizes are relative to its length.
+ * solver (aero_solver_prepare refuses a case that does not hold them, D-025); when
+ * "manual" the case's own. Mesh sizes are relative to its length.
  * blockage = frontalArea / (box y size * box z size). */
 AERO_API aero_status aero_domain_json(const aero_geometry* geometry, const char* case_json,
                                       char** out_json);
@@ -302,7 +303,13 @@ AERO_API aero_status aero_volume_mesh_slice(const aero_volume_mesh* mesh, const 
 /* ------------------------------------------------------------------ solver */
 
 /* Writes the solver configuration and a snapshot of the case into run_dir
- * (created if needed) and returns the job spec. mesh_path is the SU2 mesh. */
+ * (created if needed) and returns the job spec. mesh_path is the SU2 mesh.
+ * When case.reference.mode is "auto", the case's reference length, area and moment
+ * origin must equal what aero_meshing_prepare recorded in mesh-inputs.json beside the
+ * mesh (aero_domain_json's "reference"; the area by the case's current areaKind),
+ * within 1e-9 x max(|a|, |b|, length): otherwise, and for a mesh without that file or
+ * made in manual mode, AERO_ERR_INVALID_CASE; a malformed file is AERO_ERR_FORMAT.
+ * Nothing is written then. "manual" values are not checked (D-025). */
 AERO_API aero_status aero_solver_prepare(const char* case_json, const char* mesh_path,
                                          const char* run_dir, const char* tools_json,
                                          char** out_job_json);

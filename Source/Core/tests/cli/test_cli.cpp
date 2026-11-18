@@ -227,7 +227,17 @@ TEST_CASE("[A] cli: solve prepare copies the reference values in auto mode") {
     const std::string box = box_stl(dir + "/box.stl", 2.0, 3.0, 1.0);
     const std::string text = default_case_text();
     const std::string casePath = write_file(dir + "/case.json", text);
-    const std::string mesh = results_test::data_path("su2-tiny/tiny.su2");
+    const aerotrace::GeometryHandle geometry = load(box);
+    const json domain = core([&](char** out) { return aero_domain_json(geometry.get(), text.c_str(), out); });
+    // A mesh "made by AeroTrace" in auto mode for the box: mesh-inputs.json beside it records the derived values,
+    // which aero_solver_prepare checks (D-025).
+    fs::create_directories(dir + "/mesh");
+    fs::copy_file(results_test::data_path("su2-tiny/tiny.su2"), dir + "/mesh/mesh.su2");
+    json record = json::object();
+    record["case"] = json::parse(text);
+    record["domain"] = domain;
+    write_file(dir + "/mesh/mesh-inputs.json", record.dump());
+    const std::string mesh = dir + "/mesh/mesh.su2";
     const aerotrace::Environment env{kTools};
 
     const Outcome refused = cli({"solve", "prepare", "--case", casePath, "--mesh", mesh, "--dir", dir + "/run1"}, env);
@@ -240,8 +250,6 @@ TEST_CASE("[A] cli: solve prepare copies the reference values in auto mode") {
     REQUIRE_MESSAGE(prepared.code == 0, prepared.err);
     CHECK(prepared.value()["tool"] == "su2");
     CHECK_MESSAGE(contains(prepared.err, "reference values copied from the geometry"), prepared.err);
-    const aerotrace::GeometryHandle geometry = load(box);
-    const json domain = core([&](char** out) { return aero_domain_json(geometry.get(), text.c_str(), out); });
     const double area = domain["reference"]["area"].get<double>();
     CHECK(area == doctest::Approx(6.0)); // planform 2 x 3: differs from the default case's 1
     CHECK(config_value(dir + "/run2/config.cfg", "REF_AREA") == doctest::Approx(area));

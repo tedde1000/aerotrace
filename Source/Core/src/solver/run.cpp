@@ -1,5 +1,7 @@
 #include "solver/run.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <exception>
 #include <filesystem>
 #include <system_error>
@@ -7,6 +9,7 @@
 #include "common/error.hpp"
 #include "common/files.hpp"
 #include "common/json_util.hpp"
+#include "common/text.hpp"
 #include "solver/su2_config.hpp"
 
 namespace aero {
@@ -103,6 +106,89 @@ const char* place_mesh(const std::string& meshPath, const std::string& runDir, j
     return "copy";
 }
 
+// ---- D-025: reference values in "auto" mode are checked against the mesh's record
+
+/// A number at `key` of `object`, or AERO_ERR_FORMAT naming the file and the key.
+double record_number(const json& object, const char* key, const std::string& file, const std::string& path) {
+    const auto it = object.is_object() ? object.find(key) : object.end();
+    if (it == object.end() || !it->is_number()) {
+        fail(AERO_ERR_FORMAT, file + " has no number at " + path + "." + key + ".");
+    }
+    return it->get<double>();
+}
+
+const json& record_object(const json& object, const char* key, const std::string& file, const std::string& path) {
+    const auto it = object.is_object() ? object.find(key) : object.end();
+    if (it == object.end() || !it->is_object()) fail(AERO_ERR_FORMAT, file + " has no object at " + path + "." + key + ".");
+    return *it;
+}
+
+bool same_value(double a, double b, double length) {
+    return std::fabs(a - b) <= 1e-9 * std::max({std::fabs(a), std::fabs(b), std::fabs(length)});
+}
+
+std::string vec_text(const Vec3& v) {
+    return "(" + format_number(v.x) + ", " + format_number(v.y) + ", " + format_number(v.z) + ")";
+}
+
+/// In "auto" mode the case must hold the values the core derived for the mesh, as aero_meshing_prepare recorded
+/// them in mesh-inputs.json beside the mesh (D-025, m4-closeout.md section 3). Throws before anything is written.
+void check_auto_reference(const Case& value, const std::string& meshPath) {
+    if (value.reference.mode != ReferenceMode::Auto) return;
+    std::string directory = fs::u8path(meshPath).parent_path().u8string();
+    if (directory.empty()) directory = ".";
+    const std::string file = join_path(directory, "mesh-inputs.json");
+    if (!file_exists(file)) {
+        fail(AERO_ERR_INVALID_CASE,
+             "The case's reference values are in \"auto\" mode, but the mesh " + meshPath +
+                 " has no mesh-inputs.json beside it, so it was not made by AeroTrace and there is nothing to check "
+                 "the reference values against. Use manual reference values for this mesh.");
+    }
+    json record;
+    try {
+        record = parse_json(read_file(file).c_str(), "mesh-inputs.json");
+    } catch (const Error& e) {
+        fail(AERO_ERR_FORMAT, file + " cannot be read: " + e.what());
+    }
+    const json& madeCase = record_object(record, "case", file, "");
+    const json& madeReference = record_object(madeCase, "reference", file, "case");
+    const auto mode = madeReference.find("mode");
+    if (mode == madeReference.end() || !mode->is_string()) {
+        fail(AERO_ERR_FORMAT, file + " has no text at case.reference.mode.");
+    }
+    if (mode->get<std::string>() != "auto") {
+        fail(AERO_ERR_INVALID_CASE,
+             "The case's reference values are in \"auto\" mode, but the mesh " + meshPath +
+                 " was made with manual reference values (" + file +
+                 "). Make the mesh again in auto mode, or switch the case to manual reference values.");
+    }
+    const json& domain = record_object(record, "domain", file, "");
+    const json& derived = record_object(domain, "reference", file, "domain");
+    const double length = record_number(derived, "length", file, "domain.reference");
+    const auto origin = derived.find("momentOrigin");
+    if (origin == derived.end() || !origin->is_array() || origin->size() != 3 ||
+        !std::all_of(origin->begin(), origin->end(), [](const json& n) { return n.is_number(); })) {
+        fail(AERO_ERR_FORMAT, file + " has no three numbers at domain.reference.momentOrigin.");
+    }
+    const Vec3 expectedOrigin{(*origin)[0].get<double>(), (*origin)[1].get<double>(), (*origin)[2].get<double>()};
+    const bool frontal = value.reference.areaKind == "frontal";
+    const double area = record_number(domain, frontal ? "frontalArea" : "planformArea", file, "domain");
+
+    const ReferenceValues& ref = value.reference;
+    if (same_value(ref.length, length, length) && same_value(ref.area, area, length) &&
+        same_value(ref.momentOrigin.x, expectedOrigin.x, length) &&
+        same_value(ref.momentOrigin.y, expectedOrigin.y, length) &&
+        same_value(ref.momentOrigin.z, expectedOrigin.z, length)) {
+        return;
+    }
+    fail(AERO_ERR_INVALID_CASE,
+         "The case's reference values (length " + format_number(ref.length) + " m, area " + format_number(ref.area) +
+             " m^2, moment origin " + vec_text(ref.momentOrigin) + " m) differ from the ones the core derived for the "
+             "mesh in \"auto\" mode (length " + format_number(length) + " m, " + (frontal ? "frontal" : "planform") +
+             " area " + format_number(area) + " m^2, moment origin " + vec_text(expectedOrigin) + " m; " + file +
+             "). Copy aero_domain_json's \"reference\" into the case, or switch to manual reference values.");
+}
+
 } // namespace
 
 void require_run_directory(const std::string& runDir) {
@@ -117,6 +203,7 @@ void prepare_run(const Case& value, const std::string& meshPath, const std::stri
         fail(AERO_ERR_IO,
              "The mesh file " + meshPath + " does not exist; generate the mesh before preparing the solver.");
     }
+    check_auto_reference(value, meshPath);  // D-025
     const std::string mesh = absolute_path(meshPath);
     ensure_directory(runDir);
     check_mesh_target(mesh, runDir);

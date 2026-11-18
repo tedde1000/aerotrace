@@ -435,7 +435,8 @@ per component, merged into the stored arrays; the core validates them like every
 
 ## D-025 — In "auto" reference mode the core checks the case's reference values against the mesh
 *2026-11-18 · Accepted by the user (P2, NEXT_SESSION.md section 4, item 11, option (a)). Design in
-`Documentation/reports/m4-closeout.md` section 3, advisor-reviewed. **Code not yet written: it is part of P5.***
+`Documentation/reports/m4-closeout.md` section 3, advisor-reviewed. Implemented 2026-11-18 (session 17, P5 step a: `src/solver/run.cpp`,
+`tests/solver/test_run.cpp`, `aerocore.h`).*
 
 **Decision.** `aero_solver_prepare`, when `case.reference.mode` is `"auto"`, reads `mesh-inputs.json` next to the mesh
 and refuses with `AERO_ERR_INVALID_CASE`, before writing anything, when (1) the file is missing (a mesh made outside

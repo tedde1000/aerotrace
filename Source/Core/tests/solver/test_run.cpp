@@ -164,3 +164,123 @@ TEST_CASE("prepare_run refuses a missing mesh or an invalid case without writing
         CHECK(e.code() == AERO_ERR_INVALID_ARGUMENT);
     }
 }
+
+// ---- D-025: in "auto" mode the case's reference values must be those recorded beside the mesh
+
+namespace {
+
+/// An auto-mode case holding the values of auto_record(): length 2, planform 6, frontal 1.5, origin (0.5, 0, 0.1).
+Case auto_case() {
+    Case value = tracer_case();
+    value.reference.mode = ReferenceMode::Auto;
+    value.reference.areaKind = "planform";
+    value.reference.length = 2.0;
+    value.reference.area = 6.0;
+    value.reference.momentOrigin = {0.5, 0.0, 0.1};
+    return value;
+}
+
+/// mesh-inputs.json as aero_meshing_prepare writes it (the parts the check reads), for a mesh made from `made`.
+json auto_record(const Case& made) {
+    json reference = json::object();
+    reference["length"] = 2.0;
+    reference["area"] = made.reference.areaKind == "frontal" ? 1.5 : 6.0;
+    reference["areaKind"] = made.reference.areaKind;
+    reference["momentOrigin"] = json::array({0.5, 0.0, 0.1});
+    json domain = json::object();
+    domain["reference"] = reference;
+    domain["planformArea"] = 6.0;
+    domain["frontalArea"] = 1.5;
+    json record = json::object();
+    record["case"] = case_to_json(made);
+    record["domain"] = domain;
+    return record;
+}
+
+/// A mesh with mesh-inputs.json beside it (none when `record` is null).
+std::string recorded_mesh(const std::string& root, const json& record) {
+    const std::string mesh = make_mesh(join_path(root, "kept mesh/mesh.su2"), "NDIME= 3\n");
+    if (!record.is_null()) write_file(join_path(root, "kept mesh/mesh-inputs.json"), record.dump(2));
+    return mesh;
+}
+
+void expect_refused(const Case& value, const std::string& mesh, const std::string& runDir, aero_status code,
+                    const std::string& fragment) {
+    try {
+        prepare_run(value, mesh, runDir);
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == code);
+        CHECK_MESSAGE(std::string(e.what()).find(fragment) != std::string::npos, e.what());
+    }
+    CHECK_FALSE(directory_exists(runDir));
+}
+
+} // namespace
+
+TEST_CASE("D-025: auto reference values equal to the mesh's record are accepted") {
+    const std::string root = fresh_dir("solver-auto-ok");
+    const std::string mesh = recorded_mesh(root, auto_record(auto_case()));
+    Case value = auto_case();
+    value.reference.area = 6.0 * (1 + 1e-12);  // a JSON round trip's worth of difference
+    value.reference.momentOrigin.y = 1e-12;    // compared on the body's scale, not relative to 0
+    prepare_run(value, mesh, join_path(root, "run"));
+    CHECK(file_exists(join_path(root, "run/config.cfg")));
+}
+
+TEST_CASE("D-025: auto reference values that differ from the mesh's record are refused, nothing written") {
+    const std::string root = fresh_dir("solver-auto-differ");
+    const std::string mesh = recorded_mesh(root, auto_record(auto_case()));
+    const std::string runDir = join_path(root, "run");
+
+    Case area = auto_case();
+    area.reference.area = 1.0;  // the session-10 mistake: the default area left in the case
+    expect_refused(area, mesh, runDir, AERO_ERR_INVALID_CASE, "planform area 6 m^2");
+
+    Case origin = auto_case();
+    origin.reference.momentOrigin.x = 0.25;
+    expect_refused(origin, mesh, runDir, AERO_ERR_INVALID_CASE, "moment origin (0.25, 0, 0.1) m");
+
+    Case length = auto_case();
+    length.reference.length = 2.001;
+    expect_refused(length, mesh, runDir, AERO_ERR_INVALID_CASE, "switch to manual reference values");
+}
+
+TEST_CASE("D-025: the area is compared by the current area kind") {
+    const std::string root = fresh_dir("solver-auto-area-kind");
+    const std::string mesh = recorded_mesh(root, auto_record(auto_case()));  // meshed with planform
+    Case frontal = auto_case();
+    frontal.reference.areaKind = "frontal";
+    expect_refused(frontal, mesh, join_path(root, "run1"), AERO_ERR_INVALID_CASE, "frontal area 1.5 m^2");
+    frontal.reference.area = 1.5;
+    prepare_run(frontal, mesh, join_path(root, "run2"));
+    CHECK(file_exists(join_path(root, "run2/config.cfg")));
+}
+
+TEST_CASE("D-025: a mesh without a record, a manual-mode mesh or a malformed record is refused in auto mode") {
+    const std::string runDir = join_path(fresh_dir("solver-auto-runs"), "run");
+
+    const std::string bare = recorded_mesh(fresh_dir("solver-auto-bare"), json());
+    expect_refused(auto_case(), bare, runDir, AERO_ERR_INVALID_CASE, "Use manual reference values for this mesh");
+
+    Case madeManual = auto_case();
+    madeManual.reference.mode = ReferenceMode::Manual;
+    const std::string manualMesh = recorded_mesh(fresh_dir("solver-auto-made-manual"), auto_record(madeManual));
+    expect_refused(auto_case(), manualMesh, runDir, AERO_ERR_INVALID_CASE, "was made with manual reference values");
+
+    const std::string brokenRoot = fresh_dir("solver-auto-broken");
+    const std::string broken = recorded_mesh(brokenRoot, json());
+    write_file(join_path(brokenRoot, "kept mesh/mesh-inputs.json"), "{ not json");
+    expect_refused(auto_case(), broken, runDir, AERO_ERR_FORMAT, "mesh-inputs.json cannot be read");
+
+    json noArea = auto_record(auto_case());
+    noArea["domain"].erase("planformArea");
+    const std::string incomplete = recorded_mesh(fresh_dir("solver-auto-incomplete"), noArea);
+    expect_refused(auto_case(), incomplete, runDir, AERO_ERR_FORMAT, "domain.planformArea");
+
+    // Manual mode reads nothing: the bare mesh is fine.
+    Case manual = auto_case();
+    manual.reference.mode = ReferenceMode::Manual;
+    prepare_run(manual, bare, runDir);
+    CHECK(file_exists(join_path(runDir, "config.cfg")));
+}

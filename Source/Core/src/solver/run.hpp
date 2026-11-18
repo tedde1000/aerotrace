@@ -23,6 +23,11 @@ void require_run_directory(const std::string& runDir);
 /// deleted: preparing then fails with AERO_ERR_IO before anything is changed.
 /// Nothing is written if the case is invalid (AERO_ERR_INVALID_CASE) or the mesh file
 /// does not exist (AERO_ERR_IO).
+/// In "auto" reference mode the case's length, area and moment origin must equal those
+/// recorded in mesh-inputs.json beside the mesh (domain.reference; the area by the case's
+/// current areaKind), within 1e-9 x max(|a|, |b|, length); a mesh without that file or made
+/// in manual mode is refused too (AERO_ERR_INVALID_CASE), a malformed file is
+/// AERO_ERR_FORMAT; nothing is written then either (D-025).
 void prepare_run(const Case& value, const std::string& meshPath, const std::string& runDir);
 
 } // namespace aero
