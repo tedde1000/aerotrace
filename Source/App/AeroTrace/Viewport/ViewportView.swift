@@ -20,6 +20,9 @@ final class ViewportController: NSObject, MTKViewDelegate {
     private var needsFit = false
     private var marker: SIMD3<Double>?
     private var options = ViewportRenderer.Options()
+    /// The domain box of the Simulation section, kept by this controller (the renderer is shared by both sections).
+    private var domainBox: RenderMeshData?
+    private var boxBuffers: ViewportRenderer.LineBuffers?
 
     var renderer: ViewportRenderer? { try? ViewportRenderer.shared.get() }
 
@@ -38,7 +41,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
     }
 
     /// New meshes or a new placement frame the model again, keeping the direction (advisor, slice 2).
-    func update(meshes: ViewMeshes, placement: Placement, marker: SIMD3<Double>?, wireframe: Bool, defects: Bool) {
+    func update(meshes: ViewMeshes, placement: Placement, marker: SIMD3<Double>?, wireframe: Bool, defects: Bool,
+                domainBox: RenderMeshData? = nil) {
         guard let renderer else { return }
         if renderer.meshes !== meshes {
             renderer.setMeshes(meshes)
@@ -48,7 +52,19 @@ final class ViewportController: NSObject, MTKViewDelegate {
             self.placement = placement
             needsFit = true
         }
-        if needsFit || box == nil { box = placement.placedBox(fileBounds: meshes.surface.bounds) }
+        if domainBox != self.domainBox {
+            self.domainBox = domainBox
+            boxBuffers = domainBox.flatMap { renderer.lineBuffers($0) }
+            needsFit = true
+        }
+        if needsFit || box == nil {
+            // With a domain box the view frames the box (it encloses the body); otherwise the placed model.
+            if let b = domainBox?.bounds, b.count == 6, boxBuffers != nil {
+                box = PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5]))
+            } else {
+                box = placement.placedBox(fileBounds: meshes.surface.bounds)
+            }
+        }
         self.marker = marker
         options.defects = defects
         options.wireframe = wireframe
@@ -129,7 +145,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
               let commands = renderer.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
-                      options: options, marker: marker)
+                      options: options, marker: marker, box: boxBuffers)
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()
@@ -193,19 +209,25 @@ private struct ViewportRepresentable: NSViewRepresentable {
     let marker: SIMD3<Double>?
     let wireframe: Bool
     let defects: Bool
+    let domainBox: RenderMeshData?
     let onPick: (SIMD3<Double>, SIMD3<Double>) -> Void
 
     func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
 
     func updateNSView(_ view: ViewportMTKView, context: Context) {
         controller.onPick = onPick
-        controller.update(meshes: meshes, placement: placement, marker: marker, wireframe: wireframe, defects: defects)
+        controller.update(meshes: meshes, placement: placement, marker: marker, wireframe: wireframe, defects: defects,
+                          domainBox: domainBox)
     }
 }
 
 /// The 3D view of the selected model with its controls, legend and picked point (section 6).
 struct ViewportPanel: View {
     @Environment(AppModel.self) private var model
+    /// The Simulation section's domain box (wind axes), drawn with the model.
+    var domainBox: RenderMeshData? = nil
+    /// The Geometry section picks the placing case here; the Simulation section shows its own case.
+    var showsPlacementPicker = true
     @State private var controller = ViewportController()
     @State private var wireframe = false
     @State private var defects = true
@@ -254,7 +276,7 @@ struct ViewportPanel: View {
             case .success:
                 if let placement = model.viewPlacement.placement {
                     ViewportRepresentable(controller: controller, meshes: meshes, placement: placement, marker: marker,
-                                          wireframe: wireframe, defects: defects) { origin, direction in
+                                          wireframe: wireframe, defects: defects, domainBox: domainBox) { origin, direction in
                         Task { await model.pick(origin: origin, direction: direction) }
                     }
                 } else if case .unavailable(let name, let reason) = model.viewPlacement {
@@ -297,7 +319,7 @@ struct ViewportPanel: View {
         case .unavailable(let name, _):
             Text("Placed by \(name): no placement").foregroundStyle(.red)
         case .byCase(let id, let name, _):
-            if model.viewCases.count > 1 {
+            if model.viewCases.count > 1, showsPlacementPicker {
                 Picker("Placed by", selection: Binding(get: { id }, set: { model.setViewCase($0) })) {
                     ForEach(model.viewCases) { summary in Text(summary.entry.name).tag(summary.id) }
                 }
@@ -315,6 +337,7 @@ struct ViewportPanel: View {
             key(wind ? "X downstream" : "X (file)", ViewportPanel.color(ViewportRenderer.axisColors[0]))
             key(wind ? "Y starboard" : "Y (file)", ViewportPanel.color(ViewportRenderer.axisColors[1]))
             key(wind ? "Z up" : "Z (file)", ViewportPanel.color(ViewportRenderer.axisColors[2]))
+            if domainBox != nil { key("Domain box", ViewportPanel.color(ViewportRenderer.domainColor)) }
             if defects, let meshes = loaded {
                 ForEach(meshes.kindsPresent) { kind in
                     key(kind.title, ViewportPanel.color(ViewportRenderer.defectColor(Float(kind.rawValue))))

@@ -109,35 +109,6 @@ struct RunsView: View {
     }
 }
 
-struct SimulationView: View {
-    @Environment(AppModel.self) private var model
-    @State private var removing: CaseSummary?
-
-    var body: some View {
-        Form {
-            ForEach(model.cases) { summary in
-                CaseSection(summary: summary, onRemove: { removing = summary })
-            }
-        }
-        .formStyle(.grouped)
-        .toolbar {
-            Button("Add Case", systemImage: "plus") {
-                Task { await model.addCase(named: model.suggestedCaseName()) }
-            }
-            .disabled(model.project == nil)
-        }
-        .confirmationDialog("Move \"\(removing?.entry.name ?? "")\" to the Trash?",
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-            Button("Move to Trash", role: .destructive) {
-                if let id = removing?.id { Task { await model.removeCase(id) } }
-                removing = nil
-            }
-        } message: {
-            Text("Its case.json, kept meshes and runs go to the Trash with it.")
-        }
-    }
-}
-
 struct CaseSection: View {
     @Environment(AppModel.self) private var model
     let summary: CaseSummary

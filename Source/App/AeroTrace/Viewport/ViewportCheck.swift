@@ -112,6 +112,70 @@ enum ViewportCheck {
     }
 }
 
+extension ViewportCheck {
+    /// The domain box of the 10 m cube from the real core (app-domain.md, section 5): 12 segments equal to
+    /// `aero_domain_json`'s box and enclosing the placed body, then drawn through the window's draw path; pixels at
+    /// the projected midpoints of the box's edges must carry the box's colour. Writes viewport-domain.png into DIR.
+    static func domain(core: CoreBridge, directory: URL) throws -> String {
+        func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
+            if !condition { throw Failed(description: message()) }
+        }
+        let file = directory.appendingPathComponent("selftest-domain-cube.stl")
+        try Data(CubeSTL.text(edge: 10).utf8).write(to: file)
+        let caseJSON = try core.defaultCaseJSON()
+        let output = try core.checkGeometry(file: file, cases: [CaseJSON(id: "c", json: caseJSON)])
+        guard let domain = output.domains["c"], domain.failure == nil, let data = domain.report, let mesh = domain.box else {
+            throw Failed(description: "no domain: \(String(describing: output.domains["c"]?.failure))")
+        }
+        let report = try DomainReport.parse(data)
+        try require(mesh.indices.count == 24 && mesh.vertexCount == 8, "box mesh: \(mesh.indices.count) indices")
+        let core6 = [report.boxMin[0], report.boxMax[0], report.boxMin[1], report.boxMax[1], report.boxMin[2], report.boxMax[2]]
+        try require(zip(mesh.bounds, core6).allSatisfy { abs($0 - $1) < 1e-6 }, "mesh bounds \(mesh.bounds), report \(core6)")
+        guard let body = output.placed["c"]?.bounds else { throw Failed(description: "no placed bounds") }
+        try require(core6[0] < body[0] && core6[1] > body[1] && core6[2] < body[2] && core6[3] > body[3]
+                    && core6[4] < body[4] && core6[5] > body[5], "box \(core6) does not enclose \(body)")
+
+        let renderer = try ViewportRenderer.makeDefault()
+        let meshes = try core.viewMeshes(file: file)
+        renderer.setMeshes(meshes)
+        guard let buffers = renderer.lineBuffers(mesh) else { throw Failed(description: "no box buffers") }
+        let (w, h) = (320, 240)
+        let box = PlacedBox(min: SIMD3(core6[0], core6[2], core6[4]), max: SIMD3(core6[1], core6[3], core6[5]))
+        let camera = ViewCamera(box: box, view: .isometric, aspect: Double(w) / Double(h))
+        let image = try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                             options: ViewportRenderer.Options(), marker: nil, box: buffers)
+        try image.writePNG(to: directory.appendingPathComponent("viewport-domain.png"))
+        var hits = 0
+        for e in stride(from: 0, to: mesh.indices.count, by: 2) {
+            let a = Int(mesh.indices[e]) * 3, b = Int(mesh.indices[e + 1]) * 3
+            let mid = SIMD3((Double(mesh.positions[a]) + Double(mesh.positions[b])) / 2,
+                            (Double(mesh.positions[a + 1]) + Double(mesh.positions[b + 1])) / 2,
+                            (Double(mesh.positions[a + 2]) + Double(mesh.positions[b + 2])) / 2)
+            guard let p = camera.project(mid, width: Double(w), height: Double(h)) else { continue }
+            let x = Int(p.x), y = Int(p.y)
+            var found = false
+            for dy in -2...2 { for dx in -2...2 {
+                let (px, py) = (x + dx, y + dy)
+                guard px >= 0, py >= 0, px < w, py < h else { continue }
+                let c = image.pixel(px, py)
+                // Teal, blended with the background by the anti-aliasing: green and blue well above red. The grey
+                // background and the blue-grey body are near-neutral.
+                if c.y - c.x > 50 && c.z - c.x > 50 { found = true }
+            } }
+            if found { hits += 1 }
+        }
+        // Edges hidden behind the cube or the triad may miss; most must show.
+        try require(hits >= 9, "only \(hits) of 12 box edges show the box colour")
+        return "box \(Fmt3.v(report.boxSize)) m around the 10 m cube, blockage \(Fmt3.n(report.blockage * 100)) %; "
+            + "\(hits) of 12 edge midpoints drawn in the box colour (viewport-domain.png)"
+    }
+}
+
+private enum Fmt3 {
+    static func n(_ v: Double) -> String { v.formatted(.number.precision(.significantDigits(1...4))) }
+    static func v(_ a: [Double]) -> String { a.map(n).joined(separator: " × ") }
+}
+
 /// An L-shaped prism off the origin: the outline (x, z) = (10,30) (14,30) (14,33) (13,33) (13,31) (10,31),
 /// counterclockwise, extruded over y 20…22; outward triangles, closed.
 enum LBodySTL {

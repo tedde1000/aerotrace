@@ -20,6 +20,15 @@ final class ViewportRenderer {
     static let surfaceColor = SIMD4<Float>(0.70, 0.74, 0.80, 1)
     static let wireColor = SIMD4<Float>(0.12, 0.12, 0.15, 1)
     static let markerColor = SIMD4<Float>(1.0, 0.80, 0.0, 1)
+    /// The domain box's edges (app-domain.md, section 5).
+    static let domainColor = SIMD4<Float>(0.0, 0.62, 0.66, 1)
+
+    /// Line segments in wind axes on the GPU (the domain box): drawn without the placement matrix.
+    struct LineBuffers {
+        let positions: MTLBuffer
+        let indices: MTLBuffer
+        let count: Int
+    }
     /// X, Y, Z in the triad and its legend.
     static let axisColors: [SIMD4<Float>] = [SIMD4(0.85, 0.15, 0.15, 1), SIMD4(0.1, 0.6, 0.15, 1), SIMD4(0.15, 0.35, 0.9, 1)]
     static let triadSize = 64.0
@@ -178,6 +187,13 @@ final class ViewportRenderer {
 
     var wireframeReady: Bool { wire != nil }
 
+    /// GPU buffers for line segments (2 indices each); nil for an empty mesh.
+    func lineBuffers(_ mesh: RenderMeshData) -> LineBuffers? {
+        guard !mesh.indices.isEmpty, mesh.indices.count % 2 == 0, let p = buffer(mesh.positions),
+              let i = buffer(mesh.indices) else { return nil }
+        return LineBuffers(positions: p, indices: i, count: mesh.indices.count)
+    }
+
     /// The wireframe's unique edges, built once per model off the main actor (advisor, slice 2).
     func prepareWireframe() async {
         guard wire == nil, let meshes else { return }
@@ -198,7 +214,7 @@ final class ViewportRenderer {
 
     /// Encodes one frame into a pass of `pixelSize` (the encoder's viewport covers the whole target).
     func draw(_ encoder: MTLRenderCommandEncoder, pixelSize: SIMD2<Double>, camera: ViewCamera, placement: Placement,
-              options: Options, marker: SIMD3<Double>?) {
+              options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil) {
         let aspect = pixelSize.x / Swift.max(pixelSize.y, 1)
         let viewProjection = camera.viewProjection(aspect: aspect)
         let mvp = Self.float(viewProjection * placement.matrix)
@@ -230,6 +246,14 @@ final class ViewportRenderer {
             encoder.setDepthStencilState(onTop)
             lines(encoder, positions: d.positions, colors: d.colors, perVertex: true, mvp: mvp, color: .zero)
             encoder.drawIndexedPrimitives(type: .line, indexCount: d.count, indexType: .uint32, indexBuffer: d.indices,
+                                          indexBufferOffset: 0)
+        }
+        if let box {
+            // Wind axes already: the view-projection only, depth-tested against the body.
+            encoder.setDepthStencilState(depthReadOnly)
+            lines(encoder, positions: box.positions, colors: box.positions, perVertex: false,
+                  mvp: Self.float(viewProjection), color: Self.domainColor)
+            encoder.drawIndexedPrimitives(type: .line, indexCount: box.count, indexType: .uint32, indexBuffer: box.indices,
                                           indexBufferOffset: 0)
         }
         if let marker {
@@ -266,11 +290,11 @@ final class ViewportRenderer {
 
     /// One frame without a window, through the same draw path (section 8).
     func renderImage(width: Int, height: Int, camera: ViewCamera, placement: Placement, options: Options,
-                     marker: SIMD3<Double>?) throws -> OffscreenImage {
+                     marker: SIMD3<Double>?, box: LineBuffers? = nil) throws -> OffscreenImage {
         try OffscreenTarget(device: device, width: width, height: height)
             .render(queue: queue, clear: clearColor(options)) { encoder in
                 draw(encoder, pixelSize: SIMD2(Double(width), Double(height)), camera: camera, placement: placement,
-                     options: options, marker: marker)
+                     options: options, marker: marker, box: box)
             }
     }
 

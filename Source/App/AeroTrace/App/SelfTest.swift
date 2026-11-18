@@ -76,6 +76,10 @@ enum SelfTest {
             // Steps (b) and (c): the core's meshes and matrix through the window's draw path, PNGs into DIR.
             try await ViewportCheck.run(core: core, directory: directory)
         }
+        await check("simulation.domainPreview") {
+            // P5: the core's domain box for the 10 m cube, checked and drawn (app-domain.md, section 5).
+            try ViewportCheck.domain(core: core, directory: directory)
+        }
 
         let model = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
                              projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),
