@@ -450,3 +450,24 @@ nothing flagging it (session 10). "No fabricated physics" (CLAUDE.md) needs the 
 **Consequences.** `aerocore.h` at `aero_domain_json` and `aero_solver_prepare` loses "the core does not check". The CLI
 and `smoke_solver.py` already copy the values and mesh with `aero_meshing_prepare`, so they keep working. The app's
 mesh store (D-022) must keep `mesh-inputs.json` next to each kept `mesh.su2` (P6).
+
+## D-026 — The app runs Gmsh in the project and SU2 in the temp folder
+*2026-11-18 · Accepted for M5 (session 16, PROMPT_PLAN step P3; `Documentation/reports/app-simulation.md` sections 2-3,
+advisor-reviewed). Extends D-018 and D-021 to the app's engine jobs.*
+
+**Finding (engine probe, `AeroTrace --probe-engines`, staged app, 2026-11-18 07:19 and 07:25).** DeepGuard judges each
+child process by its own executable: the app's rule does not cover SU2. Apple's Python (Gmsh through `gmsh-run.py`)
+reads and writes in the T7 project; a staged SU2 in the temp folder runs there (converged, CL 0.2966 and 0.2887) but is
+refused reading `config.cfg` in the project (one "Got block", operation 1). A log the app opens on the T7 and hands to
+a child as stdout/stderr is written. `aero_solver_prepare` links `mesh.su2` to `mesh_path`; `config.cfg` names it
+relatively.
+
+**Decision.** Gmsh runs in the case's `meshes/.staging/` (D-022 as written). SU2 is staged at
+`$(DARWIN_USER_TEMP_DIR)aerotrace-app-engines/su2/SU2_CFD`, outside the staged app bundle, and runs in
+`aerotrace-app-engines/runs/<run-id>/`; the core prepares against the kept mesh in the project (so D-025 can check),
+the app replaces the `mesh.su2` link by a copy, and moves the finished, failed or cancelled run into
+`cases/<id>/runs/<run-id>/`. No new DeepGuard rule (P4 not needed). The mesh key gains the case's reference mode (P6;
+amends D-022's key).
+
+**Consequence.** Each run copies its mesh to the internal disk (8 MB for the draft wing); free space is checked by the
+mesh's size. The engines are found in the workspace until packaging (P15).

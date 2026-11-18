@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 01:25 CET (session 15: PROMPT_PLAN step P2, M4 close-out;
-rotation/translation editing, items 13 and 14 fixed, item 11 decided as D-025 with the code moved to P5)._
+_Rewritten at every checkpoint. Last update: 2026-11-18 07:35 CET (session 16: PROMPT_PLAN step P3, M5 specification
+and engine probe; the app can run Gmsh and SU2, P4 not needed, D-026)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,8 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P3, M5 specification and engine probe (session 16, scheduled run, the advisor twice, no review agent): **3 % to
+  25 %** of the 5-hour window, weekly 69 % to 72 %; context reached about 60 %, so D-025's optional code was skipped.
 - P2, M4 close-out (session 15, directly, the advisor on the specification, no review agent): **66 % to about 80 %** of
   the 5-hour window, weekly 66 % to 68 %. Started with only 34 % left, so item 11's code moved to P5 at the review's
   threshold.
@@ -76,6 +78,17 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 16 (scheduled run "aerotrace-p3-m5-spec-engine-probe" at 04:20; nobody at the Mac; the run paused about three
+hours after its first tool calls and was continued at 07:15): PROMPT_PLAN step P3. Start steps clean (doctor, core
+11/11, app 91 tests and 13/13). **Engine probe** `AeroTrace --probe-engines WORKSPACE PARENT` (`5f04300`, `cd0d81e`):
+headless from the staged app, with the app's own project model: **yes**, Gmsh (Apple's Python) and a temp-folder SU2
+run as the launcher does, mesh kept through `CaseMeshStore`, run copied into the project and read back (CL 0.2966,
+then 0.2887 under `env -i`); Gmsh also works in the project; SU2 in the project is refused (one DeepGuard block, read of
+`config.cfg`). **P4 not needed.** Specification `Documentation/reports/app-simulation.md` (P5-P8), advisor-reviewed: the
+core must prepare against the kept mesh (D-025 reads `mesh-inputs.json` beside `mesh_path`), so probe step C ran that
+chain; mesh key gains the reference mode; `job.json` for orphaned engines. D-026 recorded. D-025's code not done
+(context limit); still P5's first task.
 
 Session 15 (PROMPT_PLAN step P2; the prompt's placeholders were unfilled, so the session asked): the user's answers:
 findings none yet (the answer was session 14's closing report, read as "not looked at the app yet"; correct this if
@@ -179,11 +192,16 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    user's free Apple Development certificate). The fix is a rule per program in "F-Secure DeepGuard Configuration".
    **The app has one** (the user's, 2026-11-17; confirmed, also after a rebuild): the staged app may use the T7
    workspace. Gmsh, core tests, SU2 and the CLI have none and keep their workarounds; more rules are the user's
-   decision. **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
+   decision. **P3 (session 16): the app needs no rule for the engines** (D-026): Gmsh runs in Apple's Python, SU2 from a
+   temp-folder copy with its run folder there. Optional, not recommended: a rule for SU2 in place
+   (`app-simulation.md` section 2). **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
 2. **Graphify (2026-11-18, diagnosed):** graphify's own Python (`~/.local/share/uv/tools/graphifyy/bin/python3`,
    uv's build) is refused **every** file on the T7 (EPERM), also outside Claude's command sandbox, while Apple's
-   `/usr/bin/python3` reads the same files: DeepGuard's pattern for programs it does not know (no "Got block" line is
-   logged). The fix is a DeepGuard rule for that Python on the workspace, like the app's (D-023): **the user's decision
+   `/usr/bin/python3` reads the same files: DeepGuard's pattern for programs it does not know. **Correction
+   (session 16):** "Got block" lines **are** logged, for the hook's Python
+   `/Users/theodor/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/bin/python3.12` (parent: Claude Code),
+   operations 1 and 2 on `graphify-out/graph.json` and `graphify-out/cache/hook_sessions/*.tmp`. A rule for graphify
+   would name that Python (and probably `~/.local/share/uv/tools/graphifyy/bin/python3`). The fix is a DeepGuard rule for that Python on the workspace, like the app's (D-023): **the user's decision
    and action**. Until then sessions grep.
    Earlier: **Session 13: `graphify query` fails with EPERM reading `graphify-out/graph.json`** (Apple's `head` reads it; no
    DeepGuard block was logged), and `graphify update .` was killed (exit 137); the commit hook's rebuild still runs.
@@ -244,6 +262,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    app cannot remove files it created in the home folder or in a subfolder of it either (EPERM), only in its temp
    folder (`getconf DARWIN_USER_TEMP_DIR`). Cause: DeepGuard (D-023); signing does not lift it. DeepGuard logged no
    block from a Finder launch in 17:40-17:50, so the app's process probably never started then (inference).
+18. **M5 questions (session 16, `app-simulation.md` section 9; defaults apply until answered, none blocks P5):**
+   viscous physics in P7: offer laminar/RANS labelled "under-resolved near the wall" (default) or hide until boundary
+   layers and P13; shortcuts ⌘M / ⌘R (default none); P15: engines inside the app bundle (would probably ride on the
+   app's DeepGuard rule) or beside it.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
@@ -279,8 +301,10 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **P2 done (session 15, `m4-closeout.md`).** Next: P1 (the user's look, item 17), then P3. M4 is marked done in
-   `ROADMAP.md` only after the user's look finds nothing left. P5 starts with D-025's code.
+2. **P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).** Next: P1 (the user's look, item 17), then P5,
+   which starts with D-025's code (`m4-closeout.md` section 3) and builds on the 3D view's on-screen path that P1 checks.
+   M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.
+   P2 done (session 15, `m4-closeout.md`).
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
@@ -312,6 +336,12 @@ names; the plan says what each step covers and what it needs from the user first
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); the core does not check yet: D-025 (decided) makes it refuse a mismatch (P5).
 - The mesh job's capture log is `gmsh-output.log`; Gmsh's own log is `gmsh.log` (item 14).
+- DeepGuard judges each child process by its own executable (P3): the app's rule does not cover SU2; Apple's Python
+  may read and write on the T7; a log the app opens and hands to a child is written. `aero_solver_prepare` links
+  `mesh.su2` to `mesh_path` (relative `MESH_FILENAME`): for SU2 in the temp folder replace the link by a copy, but keep
+  `mesh_path` = the kept mesh (D-025). In zsh, `log` is a builtin: call `/usr/bin/log show`.
+- `AeroTrace --probe-engines WORKSPACE PARENT` (staged app) reruns the engine probe in about 15 s; evidence in
+  `Logs/engine-probe/`, probe projects in `Temporary/engine-probe/` (git-ignored, about 55 MB).
 - Gmsh 4.15.2 does not repeat a mesh between runs, also single-threaded, and no option fixes it (V-2 troubleshooting);
   SU2 8.6.0 serial repeats a run exactly. Keep meshes (D-020).
 - SU2's `.vtu` values are non-dimensional (`INC_NONDIM= INITIAL_VALUES`): `Pressure` = Cp/2 (gauge over

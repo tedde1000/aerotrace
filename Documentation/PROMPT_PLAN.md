@@ -41,8 +41,8 @@ a two-agent review workflow about 40 % (too dear for routine work).
 |---|---|---|---|---|
 | P1 | YOU | Look at the app; answer the open decisions | none | before P2 |
 | P2 ✅ | Claude | M4 close-out: rotation and translation, items 13 and 14; item 11 decided (D-025, code in P5). Done 2026-11-18 (session 15, about 14 % / 2 %) | 20-30 % / 3-4 % | Wed 18 Nov |
-| P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed 18-Thu 19 |
-| P4 | YOU | DeepGuard rules for the engines, only if P3 says they are needed | none | after P3 |
+| P3 ✅ | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?). Done 2026-11-18 (session 16, about 25 % / 4 %): **yes**, `app-simulation.md`, D-026 | 25-35 % / 4 % | Wed 18-Thu 19 |
+| P4 — | YOU | **Not needed** (P3: the app runs both engines without new rules) | none | — |
 | P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu 19 |
 | P6 | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview | 30-40 % / 4-5 % | Thu 19-Fri 20 |
 | P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri 20-Sat 21 |
@@ -77,7 +77,7 @@ Also decide, if you can (each is explained in `NEXT_SESSION.md` section 4):
 - optional: a DeepGuard rule for graphify's Python
   (`~/.local/share/uv/tools/graphifyy/bin/python3`) on the workspace, like the app's; then sessions can use the graph.
 
-**P4 — DeepGuard rules for the engines**, only if P3's probe shows that the app cannot start Gmsh or SU2 the way the
+**P4 — not needed (P3, 2026-11-18: the app runs both engines without new rules; D-026).** Was: DeepGuard rules for the engines, only if P3's probe shows that the app cannot start Gmsh or SU2 the way the
 CLI's launcher does (staged on the internal disk, D-018). P3's report will name the exact programs and folders.
 
 **P12 — the whole workflow once**, after P11: import the wing, set its case, look at the domain, mesh with Draft, run,
@@ -147,8 +147,8 @@ stays for this Mac (and keeps needing its DeepGuard rule). Decide before P15.
 
 ## 6. Risks that can change the plan
 
-- **Engines under DeepGuard (P3).** The CLI only works by staging the engines and its work folder on the internal
-  disk (D-018). If the app cannot do the same, M5 waits for P4.
+- **Engines under DeepGuard (P3, resolved).** The probe showed the app can stage SU2 and run Gmsh as the launcher
+  does (D-026); P4 is not needed. If an F-Secure update stops trusting Apple's Python, Gmsh falls back to the temp folder.
 - **Compute time (P13-P14).** SU2 runs serially; RANS on the 2-D airfoil and the mesh studies may take tens of
   minutes each. Those sessions start the runs early, in the background, and may need a second session.
 - **Internal disk (about 12 GB free).** Staged engines and runs live in the temp folder; results are moved to the

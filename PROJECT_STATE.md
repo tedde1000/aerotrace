@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 01:25 CET (session 15, P2: M4 close-out)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 07:35 CET (session 16, P3: M5 specification and engine probe)._
 
 ## Stage
 
@@ -22,6 +22,10 @@ done: the user has not looked at the app yet (item 17).
 **M4 slice 2, the Metal 3D view: built and tested headless (session 14, `Documentation/reports/app-viewport.md`):** the
 core's render mesh placed by a case's matrix, orbit, pan, zoom, Fit and four standard views, wireframe, the core's
 defect edges, picking through the core's ray cast; an offscreen self-test with PNGs. Not looked at on the Mac.
+**M5 Simulation in the app: specified (P3, session 16, `Documentation/reports/app-simulation.md`, advisor-reviewed, D-026).**
+The engine probe (`AeroTrace --probe-engines`, headless, staged app) answered **yes**: the app runs Gmsh (Apple's Python)
+and a temp-folder copy of SU2 as the launcher does and brings mesh and run into a project on the T7; no new DeepGuard
+rule is needed (P4 not needed). Gmsh may even work in the project; SU2 may not (DeepGuard refuses its read on the T7).
 **Remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`.**
 
 ## Environment (audited 2026-11-10)
@@ -166,9 +170,9 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 68 % after session 15 (was 65 % (resets Monday 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
-(sessions 13 and 14). Waits for the user to look at the app (`NEXT_SESSION.md` section 4, item 17); then
-`Documentation/PROMPT_PLAN.md`.
+None running. Weekly allowance at 72 % after session 16 (resets Monday 2026-11-23 20:00 CET). M4 built and tested
+headless; M5 specified (P3). Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); then P5
+(`Documentation/PROMPT_PLAN.md`), which starts with D-025's core code.
 
 ## Outstanding problems / risks
 
@@ -217,6 +221,9 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-11-18 07:25, session 16): `Scripts/build-app.sh`: 91 package tests pass, self-test 13/13. Engine probe
+  (`--probe-engines`, under `env -i`): Gmsh in the temp folder and in the project, SU2 in the temp folder (converged, 37
+  iterations, CL 0.2887), the kept-mesh chain C; results read back in the project. Core 11/11 suites (start).
 - App (2026-11-18 01:10, session 15): `Scripts/build-app.sh`: 91 package tests pass, self-test 13/13. Core: 11/11
   suites; `Scripts/cli-e2e.sh` 19/19 (two new checks on the Gmsh capture log).
 - App (2026-11-18 00:45, session 14): `Scripts/build-app.sh`: 89 package tests pass, no warnings, staged self-test

@@ -536,3 +536,24 @@ the user asked for an explanation, then chose (a); items 13 and 14: fix. Graphif
 End: 5-hour window about 80 %, weekly 68 %. Final tree: 91 package tests, self-test 13/13 (rebuilt after the core
 changes, so the staged app has the new core). `graphify update .` gave no confirmable result (item 2). M4 not marked
 done: the user's look (item 17) is still open.
+
+## Session 16, 2026-11-18 04:20–07:40 CET — PROMPT_PLAN step P3: M5 specification and engine probe (scheduled run)
+
+Scheduled run "aerotrace-p3-m5-spec-engine-probe"; nobody at the Mac. Model Opus 5.5; advisor available (twice).
+Start: 5-hour window 3 %, weekly 69 %. The run's first tool calls (04:21) were interrupted and it was continued at
+about 07:15 ("continue where you left off"): about three hours of pause. Start steps: doctor clean, core 11/11, app 91
+package tests and self-test 13/13. graphify query: EPERM (item 2); grep used.
+- `5f04300` engine probe `AeroTrace --probe-engines WORKSPACE PARENT` (headless, staged app) and the bridge's domain,
+  meshing and solver calls. Run 07:19: project made by the app's model, wing imported; A (launcher scheme): Gmsh in the
+  temp folder 91,664 cells acceptable, staged SU2 converged in 38 iterations, CL 0.2966; mesh kept through
+  `CaseMeshStore` with `mesh-inputs.json`, run copied into the project, CL read back equal. B: Gmsh in the project works;
+  SU2 in the project exits 1, one DeepGuard block (SU2_CFD, parent AeroTrace, operation 1, `config.cfg`).
+- `664705a` specification draft `Documentation/reports/app-simulation.md` (P5-P8).
+- Advisor: blocking: the draft's temp copy as `mesh_path` breaks D-025; probe the kept-mesh chain; mesh key needs the
+  reference mode; SU2 outside the app bundle; orphaned engines; free space by mesh size; P1 dependency; evidence.
+- `cd0d81e` probe step C (core prepares against the kept mesh, app replaces the link by a copy, SU2 in temp, moved
+  into the project): passed; second run under `env -i` 07:25: all steps pass, CL 0.2887. Spec revised (section 11).
+- Checkpoint: D-026; PROMPT_PLAN P3 ticked, P4 not needed; NEXT_SESSION item 2 corrected (graphify's Python blocks are
+  logged), item 18 (M5 questions).
+D-025's code skipped: context near 60 % after P3 (the run's condition). Temp probe folders removed; probe projects
+kept in `Temporary/engine-probe/` (git-ignored).
