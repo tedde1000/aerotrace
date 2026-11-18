@@ -36,6 +36,8 @@ struct SimulationView: View {
         }
         .onAppear { model.showSimulationCase(model.simulationCase?.id) }
         .onChange(of: model.models.map(\.id)) { _, _ in model.showSimulationCase(model.simulationCase?.id) }
+        // A removed case falls back to the first: point the view at that one (advisor, session 17).
+        .onChange(of: model.simulationCase?.id) { _, id in model.showSimulationCase(id) }
         .toolbar {
             Button("Add Case", systemImage: "plus") {
                 Task { await model.addCase(named: model.suggestedCaseName()) }
@@ -55,7 +57,8 @@ struct SimulationView: View {
 
     /// The case's model placed by the case, with the core's domain box; a text when the case has no model.
     @ViewBuilder private func preview(_ summary: CaseSummary) -> some View {
-        if let file = summary.geometry?.file, !file.isEmpty, model.models.contains(where: { $0.id == file }) {
+        if let file = summary.geometry?.file, !file.isEmpty, model.models.contains(where: { $0.id == file }),
+           model.selectedModel == file {
             ViewportPanel(domainBox: model.domainPreview(summary.id), showsPlacementPicker: false)
         } else {
             ZStack {
@@ -159,12 +162,17 @@ private struct ReferenceRows: View {
                 })) {
                     ForEach(ReferenceMode.allCases) { Text($0.label).tag(Optional($0)) }
                 }
-                Picker("Area", selection: Binding<ReferenceAreaKind?>(get: { ref.referenceAreaKind }, set: { kind in
-                    if let kind { change(CaseReferenceChange(areaKind: kind)) }
-                })) {
-                    ForEach(ReferenceAreaKind.allCases) { Text($0.label).tag(Optional($0)) }
+                if ref.referenceMode == .manual {
+                    manual(ref)
+                } else {
+                    // The area kind only chooses which area the core derives: shown in Auto only.
+                    Picker("Area", selection: Binding<ReferenceAreaKind?>(get: { ref.referenceAreaKind }, set: { kind in
+                        if let kind { change(CaseReferenceChange(areaKind: kind)) }
+                    })) {
+                        ForEach(ReferenceAreaKind.allCases) { Text($0.label).tag(Optional($0)) }
+                    }
+                    auto(ref)
                 }
-                if ref.referenceMode == .manual { manual(ref) } else { auto(ref) }
                 GroupMessages(summary: summary, failure: model.caseEditFailure(summary.id, .reference),
                               prefix: "case.reference")
                 if let r = model.domainState(summary.id)?.report {

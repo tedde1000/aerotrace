@@ -148,6 +148,7 @@ void check_auto_reference(const Case& value, const std::string& meshPath) {
     try {
         record = parse_json(read_file(file).c_str(), "mesh-inputs.json");
     } catch (const Error& e) {
+        if (e.code() != AERO_ERR_INVALID_JSON) throw;  // an unreadable file stays AERO_ERR_IO (review, session 17)
         fail(AERO_ERR_FORMAT, file + " cannot be read: " + e.what());
     }
     const json& madeCase = record_object(record, "case", file, "");

@@ -117,3 +117,15 @@ draws the box offscreen and checks pixels. Non-blocking: auto mode without a dom
   (editing, refit, the box in the live view) has not been looked at by a person. Domain kinds are not read from
   `capabilities.domainKinds` (one kind; the core refuses others): the kind is a label. One package-test run failed in
   two older tests at `newProject` (then an index-out-of-range crash); the rerun passed; not chased.
+
+### Review (one read-only Sonnet agent and the advisor, end of session 17)
+
+No high or medium finding. Fixed: an unreadable `mesh-inputs.json` stays `AERO_ERR_IO` (only a JSON parse error is
+`AERO_ERR_FORMAT`); the Simulation section re-points the view when its case falls back after a removal and shows the
+panel only while the view's model is the case's; the Area picker shows in Auto only (it only chooses the derived area);
+closing a project clears the Simulation case and the kept refusals. Parked (low): the area tolerance uses
+`max(|a|, |b|, L)` with L in metres (same on both sides, so no loop; loose for areas far below L²); while a model is
+re-checked after an edit the domain is briefly absent (box flicker, "Checking…", two refits); the Simulation case moves
+the Geometry section's model selection (accepted in section 7); a refusal stays shown until the next accepted edit of
+its group; the self-test draws the cube at identity placement (its box is in wind axes; same for the default case).
+Final: core 11/11, 100 package tests, self-test 14/14.

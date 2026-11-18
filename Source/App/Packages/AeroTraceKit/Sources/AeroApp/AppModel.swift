@@ -292,6 +292,8 @@ public final class AppModel {
         viewMeshesKey = nil
         viewCaseID = nil
         lastPick = nil
+        simulationCaseID = nil
+        caseEditFailures = [:]
         runs = []
         projectStatus = nil
         saveFailure = nil

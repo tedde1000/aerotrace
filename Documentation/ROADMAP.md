@@ -48,7 +48,7 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ✅ Metal renderer, camera, wireframe, picking (slice 2, `reports/app-viewport.md`)
 - ✅ Import, inspect, validation panel, scale / orientation (slice 1, `reports/app-geometry.md`); ✅ editing rotation and translation (P2, `reports/m4-closeout.md`)
 
-### M5 — Simulation workflow ⬜
+### M5 — Simulation workflow 🔶 (slice 1, the domain editor, built 2026-11-18; P6-P8 open)
 - ⬜ Domain editor with live preview
 - ⬜ Mesh presets (Draft, Balanced, High quality, Custom), mesh preview, quality report, cost estimate
 - ⬜ Fluid, flow and solver panels (basic / advanced)

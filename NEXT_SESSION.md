@@ -184,7 +184,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 91 package tests, app build, staged self-test 13/13, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 100 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -280,6 +280,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    layers and P13; shortcuts ⌘M / ⌘R (default none); P15: engines inside the app bundle (would probably ride on the
    app's DeepGuard rule) or beside it. **D-026** (Gmsh in the project, SU2 in the temp folder) was decided in this
    unattended run: the user may veto it.
+19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
+   `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
+   runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
+   internal disk (8.7 GB at the start) against `newProject`'s low-space threshold.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 
