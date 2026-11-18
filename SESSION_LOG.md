@@ -556,4 +556,7 @@ package tests and self-test 13/13. graphify query: EPERM (item 2); grep used.
 - Checkpoint: D-026; PROMPT_PLAN P3 ticked, P4 not needed; NEXT_SESSION item 2 corrected (graphify's Python blocks are
   logged), item 18 (M5 questions).
 D-025's code skipped: context near 60 % after P3 (the run's condition). Temp probe folders removed; probe projects
-kept in `Temporary/engine-probe/` (git-ignored).
+kept in `Temporary/engine-probe/` (git-ignored). Advisor's final notes: D-026 marked as not yet seen by the user, its
+mesh-key amendment made conditional on a P6 check, the unprobed run folder without `mesh.su2` listed as a risk.
+End: 5-hour window 27 %, weekly 72 %, context 60 %. cli-e2e not run this session (no core change). graphify update:
+exit 137 (item 2).

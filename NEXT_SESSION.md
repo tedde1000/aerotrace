@@ -22,8 +22,8 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
-- P3, M5 specification and engine probe (session 16, scheduled run, the advisor twice, no review agent): **3 % to
-  25 %** of the 5-hour window, weekly 69 % to 72 %; context reached about 60 %, so D-025's optional code was skipped.
+- P3, M5 specification and engine probe (session 16, scheduled run, the advisor three times, no review agent): **3 %
+  to 27 %** of the 5-hour window, weekly 69 % to 72 %; context reached about 60 %, so D-025's optional code was skipped.
 - P2, M4 close-out (session 15, directly, the advisor on the specification, no review agent): **66 % to about 80 %** of
   the 5-hour window, weekly 66 % to 68 %. Started with only 34 % left, so item 11's code moved to P5 at the review's
   threshold.
@@ -265,7 +265,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 18. **M5 questions (session 16, `app-simulation.md` section 9; defaults apply until answered, none blocks P5):**
    viscous physics in P7: offer laminar/RANS labelled "under-resolved near the wall" (default) or hide until boundary
    layers and P13; shortcuts ⌘M / ⌘R (default none); P15: engines inside the app bundle (would probably ride on the
-   app's DeepGuard rule) or beside it.
+   app's DeepGuard rule) or beside it. **D-026** (Gmsh in the project, SU2 in the temp folder) was decided in this
+   unattended run: the user may veto it.
 15. Where a streamline ends: no open question (D-017, accepted for now). Lines stop at the last point inside
    the volume, up to half a cell length short of the boundary (`core-results.md`, deviation 11; `aerocore.h`).
 

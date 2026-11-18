@@ -143,7 +143,9 @@ added (`5f04300`) plus `aero_meshing_estimate_json`, `aero_meshing_parse_output`
    Gmsh run; the panel says "Using the kept mesh from <date>") or run Gmsh with progress (stage and fraction from
    `aero_meshing_parse_output`), Cancel, then `aero_meshing_report_json`, saved as `mesh-report.json`, and commit.
    `mesh-inputs.json` must survive the commit (D-025; the probe confirmed rename keeps it).
-   **The mesh key must include the case's reference mode** (amends D-022 in P6, with a DECISIONS entry): the key is
+   **The mesh key should include the case's reference mode** (P6 confirms the premise first, then amends D-022 with a
+   DECISIONS entry; not checked yet: that `domain.geo` is byte-identical in manual and auto mode at equal length, and
+   that a re-commit fails as already kept): the key is
    `surface.stl` + `domain.geo` + mesher today, so a mesh made in manual mode whose length equals the auto length would
    be reused in auto mode and then refused by D-025 rule 2, with no way out ("Mesh again" would produce the same key,
    which `commit` refuses as already kept). With the mode in the key, switching modes gives a new mesh. Reference
@@ -222,6 +224,9 @@ polars, result colouring (M6), deleting meshes or runs. No menu items or buttons
 
 - The chain was probed headless from a shell, also with an empty environment, not from a Finder launch; LaunchServices
   adds nothing the probe depends on, but P8's real run from the window is the final check.
+- Not probed: reading forces and results from a run folder **without** `mesh.su2` (section 3 deletes the copy after
+  the move; A's copy still had its link, C's kept the real copy). P8 tests it; if the core needs the file, the run
+  folder keeps a relative link to the kept mesh instead.
 - DeepGuard's trust in Apple's Python is what makes Gmsh-in-place work; if an F-Secure update changes it, the fallback
   is Gmsh in the temp folder as the launcher does (probe A), at the cost of one copy into staging.
 - Gmsh does not repeat a mesh (D-020): the reuse path is the normal one; "Mesh again" is not offered while a kept

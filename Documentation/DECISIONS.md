@@ -452,8 +452,9 @@ and `smoke_solver.py` already copy the values and mesh with `aero_meshing_prepar
 mesh store (D-022) must keep `mesh-inputs.json` next to each kept `mesh.su2` (P6).
 
 ## D-026 — The app runs Gmsh in the project and SU2 in the temp folder
-*2026-11-18 · Accepted for M5 (session 16, PROMPT_PLAN step P3; `Documentation/reports/app-simulation.md` sections 2-3,
-advisor-reviewed). Extends D-018 and D-021 to the app's engine jobs.*
+*2026-11-18 · Accepted for M5 by the session (16, PROMPT_PLAN step P3, an unattended run; `Documentation/reports/app-simulation.md`
+sections 2-3, advisor-reviewed); **the user has not seen it yet** (`NEXT_SESSION.md` item 18). Extends D-018 and D-021 to
+the app's engine jobs.*
 
 **Finding (engine probe, `AeroTrace --probe-engines`, staged app, 2026-11-18 07:19 and 07:25).** DeepGuard judges each
 child process by its own executable: the app's rule does not cover SU2. Apple's Python (Gmsh through `gmsh-run.py`)
@@ -466,8 +467,9 @@ relatively.
 `$(DARWIN_USER_TEMP_DIR)aerotrace-app-engines/su2/SU2_CFD`, outside the staged app bundle, and runs in
 `aerotrace-app-engines/runs/<run-id>/`; the core prepares against the kept mesh in the project (so D-025 can check),
 the app replaces the `mesh.su2` link by a copy, and moves the finished, failed or cancelled run into
-`cases/<id>/runs/<run-id>/`. No new DeepGuard rule (P4 not needed). The mesh key gains the case's reference mode (P6;
-amends D-022's key).
+`cases/<id>/runs/<run-id>/`. No new DeepGuard rule (P4 not needed). Proposed for P6, not yet checked: the mesh key
+gains the case's reference mode; P6 first confirms that `domain.geo` is byte-identical in manual and auto mode at equal
+length and that a re-commit then fails as already kept, and only then amends D-022's key.
 
 **Consequence.** Each run copies its mesh to the internal disk (8 MB for the draft wing); free space is checked by the
 mesh's size. The engines are found in the workspace until packaging (P15).
