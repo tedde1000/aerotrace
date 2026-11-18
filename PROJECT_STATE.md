@@ -178,7 +178,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 75 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
+None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
 (`Documentation/PROMPT_PLAN.md`).
 
