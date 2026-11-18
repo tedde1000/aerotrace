@@ -111,14 +111,20 @@ public struct CaseGeometryChange: Equatable, Sendable {
     public var scale: Double?
     public var forward: ModelAxis?
     public var up: ModelAxis?
+    /// Components (0 = X, 1 = Y, 2 = Z) of `rotationDeg` and `translation` to set. They are merged into the stored
+    /// arrays, so two quick edits of different components never write an old value back (m4-closeout.md, section 2).
+    public var rotationDeg: [Int: Double]
+    public var translation: [Int: Double]
 
     public init(file: String? = nil, unitScale: Double? = nil, scale: Double? = nil, forward: ModelAxis? = nil,
-                up: ModelAxis? = nil) {
+                up: ModelAxis? = nil, rotationDeg: [Int: Double] = [:], translation: [Int: Double] = [:]) {
         self.file = file
         self.unitScale = unitScale
         self.scale = scale
         self.forward = forward
         self.up = up
+        self.rotationDeg = rotationDeg
+        self.translation = translation
     }
 
     /// The stored case with this change applied, written with AeroTrace's JSON conventions.
@@ -139,7 +145,32 @@ public struct CaseGeometryChange: Equatable, Sendable {
         if let scale { geometry["scale"] = .number(scale) }
         if let forward { geometry["forward"] = .string(forward.rawValue) }
         if let up { geometry["up"] = .string(up.rawValue) }
+        try Self.merge(rotationDeg, into: &geometry, key: "rotationDeg")
+        try Self.merge(translation, into: &geometry, key: "translation")
         root["geometry"] = .object(geometry)
         return try AeroJSON.encoder().encode(JSONValue.object(root))
+    }
+
+    /// Sets the given components of a stored three-number array; a missing array starts as [0, 0, 0].
+    private static func merge(_ components: [Int: Double], into geometry: inout [String: JSONValue], key: String) throws {
+        guard !components.isEmpty else { return }
+        var values: [Double] = [0, 0, 0]
+        switch geometry[key] {
+        case nil: break
+        case .array(let stored)? where stored.count == 3:
+            for (i, item) in stored.enumerated() {
+                guard case .number(let n) = item else {
+                    throw CaseEditError(detail: "\"\(key)\" in case.json is not three numbers.")
+                }
+                values[i] = n
+            }
+        default: throw CaseEditError(detail: "\"\(key)\" in case.json is not three numbers.")
+        }
+        for (index, value) in components {
+            guard (0..<3).contains(index) else { throw CaseEditError(detail: "\(key) has no component \(index).") }
+            guard value.isFinite else { throw CaseEditError(detail: "\(key) must be finite numbers.") }
+            values[index] = value
+        }
+        geometry[key] = .array(values.map { .number($0) })
     }
 }

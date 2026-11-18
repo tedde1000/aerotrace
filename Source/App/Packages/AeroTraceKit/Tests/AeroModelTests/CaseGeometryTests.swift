@@ -60,3 +60,45 @@ private func object(_ data: Data) throws -> [String: JSONValue] {
     #expect(ModelAxis.choices(perpendicularTo: nil).count == 6)
     #expect(ModelAxis.minusX.label == "-X" && !ModelAxis.plusY.isPerpendicular(to: .minusY))
 }
+
+@Test func rotationAndTranslationMergeOneComponentIntoTheStoredValues() throws {
+    var stored = try object(Data(Fixtures.defaultCase.utf8))
+    guard case .object(var geometry)? = stored["geometry"] else { Issue.record("no geometry"); return }
+    geometry["rotationDeg"] = .array([.number(1), .number(2), .number(3)])
+    geometry["futureKey"] = .bool(true)
+    stored["geometry"] = .object(geometry)
+    let input = try JSONEncoder().encode(JSONValue.object(stored))
+
+    // Two edits of different components, each from the same stored file: neither writes the other's old value back.
+    let first = try CaseGeometryChange(rotationDeg: [0: 90]).apply(to: input)
+    let second = try object(CaseGeometryChange(rotationDeg: [1: -45]).apply(to: first))
+    guard case .object(let g)? = second["geometry"] else { Issue.record("no geometry"); return }
+    #expect(g["rotationDeg"] == .array([.number(90), .number(-45), .number(3)]))
+    #expect(g["translation"] == .array([.number(0), .number(0), .number(0)]) && g["futureKey"] == .bool(true))
+
+    let moved = try object(CaseGeometryChange(translation: [2: 0.25]).apply(to: input))
+    guard case .object(let m)? = moved["geometry"] else { Issue.record("no geometry"); return }
+    #expect(m["translation"] == .array([.number(0), .number(0), .number(0.25)]))
+    #expect(m["rotationDeg"] == .array([.number(1), .number(2), .number(3)]))
+
+    // A missing array starts at zero.
+    geometry["translation"] = nil
+    stored["geometry"] = .object(geometry)
+    let noTranslation = try JSONEncoder().encode(JSONValue.object(stored))
+    let filled = try object(CaseGeometryChange(translation: [0: 1]).apply(to: noTranslation))
+    guard case .object(let f)? = filled["geometry"] else { Issue.record("no geometry"); return }
+    #expect(f["translation"] == .array([.number(1), .number(0), .number(0)]))
+}
+
+@Test func aBadRotationOrTranslationIsRefusedBeforeTheCoreSeesIt() throws {
+    let input = Data(Fixtures.defaultCase.utf8)
+    #expect(throws: CaseEditError.self) { try CaseGeometryChange(rotationDeg: [0: .infinity]).apply(to: input) }
+    #expect(throws: CaseEditError.self) { try CaseGeometryChange(translation: [1: .nan]).apply(to: input) }
+    #expect(throws: CaseEditError.self) { try CaseGeometryChange(translation: [3: 1]).apply(to: input) }
+    let twoNumbers = Fixtures.defaultCase.replacingOccurrences(of: #""translation":[0.0,0.0,0.0]"#,
+                                                               with: #""translation":[0.0,0.0]"#)
+    #expect(twoNumbers != Fixtures.defaultCase)
+    #expect(throws: CaseEditError.self) {
+        try CaseGeometryChange(translation: [0: 1]).apply(to: Data(twoNumbers.utf8))
+    }
+}

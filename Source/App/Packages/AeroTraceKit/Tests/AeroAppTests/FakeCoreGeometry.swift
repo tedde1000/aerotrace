@@ -108,7 +108,8 @@ extension FakeCore {
         return ViewMeshes(surface: surface, defects: defects, defectKinds: open ? [1, 1] : [], raycaster: PlaneRaycaster())
     }
 
-    /// unitScale × scale on the diagonal; "noplacement" in the case fails.
+    /// unitScale × scale on the diagonal, the translation in the last column (column-major); "noplacement" in the
+    /// case fails.
     static func placement(_ caseJSON: Data) throws -> [Double] {
         if String(decoding: caseJSON, as: UTF8.self).contains("noplacement") {
             throw FakeCoreError(message: "invalid case: placement")
@@ -117,10 +118,14 @@ extension FakeCore {
             throw FakeCoreError(message: "invalid JSON: not an object")
         }
         var s = 1.0
+        var t: [Double] = [0, 0, 0]
         if case .object(let geometry)? = root["geometry"] {
             if case .number(let unit)? = geometry["unitScale"] { s *= unit }
             if case .number(let scale)? = geometry["scale"] { s *= scale }
+            if case .array(let items)? = geometry["translation"], items.count == 3 {
+                for (i, item) in items.enumerated() { if case .number(let n) = item { t[i] = n } }
+            }
         }
-        return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]
+        return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, t[0], t[1], t[2], 1]
     }
 }

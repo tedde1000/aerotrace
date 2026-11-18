@@ -53,6 +53,11 @@ private func scale(_ s: Double) -> Placement {
     model.setViewCase(second)
     #expect(model.viewPlacement == .byCase(id: second, name: "Second", scale(0.001)))
     // A case that does not use the model is not used; without any, the view is in file coordinates.
+    // A translation edit is a new placement too (m4-closeout.md, section 2): the view refits on it.
+    await model.changeCaseGeometry(second, CaseGeometryChange(translation: [0: 2, 2: -1]))
+    var moved = simd_double4x4(diagonal: SIMD4(0.001, 0.001, 0.001, 1))
+    moved.columns.3 = SIMD4(2, 0, -1, 1)
+    #expect(model.viewPlacement == .byCase(id: second, name: "Second", Placement(matrix: moved)))
     await model.changeCaseGeometry(second, CaseGeometryChange(file: ""))
     #expect(model.viewPlacement == .byCase(id: first, name: "Case 1", scale(1)))
     await model.changeCaseGeometry(first, CaseGeometryChange(file: ""))

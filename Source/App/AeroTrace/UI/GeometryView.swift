@@ -197,11 +197,15 @@ private struct CaseGeometryRows: View {
                     CaseGeometryChange(forward: $0)
                 }
                 axisPicker("Up", current: g.upAxis, other: g.forwardAxis) { CaseGeometryChange(up: $0) }
-                LabeledContent("Placed size", value: placedSize(g))
-                if g.hasRotationOrTranslation {
-                    LabeledContent("Rotation, translation (not edited here)",
-                                   value: "\(Fmt.vector(g.rotationDeg)) °, \(Fmt.vector(g.translation)) m")
+                vectorRow("Rotation (° about X, Y, Z)", values: g.rotationDeg,
+                          help: "Turns the placed model about the wind axes' origin: X first, then Y, then Z, after units, scale and axes.") {
+                    CaseGeometryChange(rotationDeg: [$0: $1])
                 }
+                vectorRow("Translation (m: X, Y, Z)", values: g.translation,
+                          help: "Moves the model after the rotation, in metres along the wind axes (X downstream, Y starboard, Z up).") {
+                    CaseGeometryChange(translation: [$0: $1])
+                }
+                LabeledContent("Placed size", value: placedSize(g))
             }
         } else {
             LabeledContent(summary.entry.name, value: summary.geometryFailure ?? summary.readError ?? "case.json is missing")
@@ -211,6 +215,25 @@ private struct CaseGeometryRows: View {
 
     private func change(_ change: CaseGeometryChange) {
         Task { await model.changeCaseGeometry(summary.id, change) }
+    }
+
+    /// Three number fields; each sends only its own component, and only when it really changed (m4-closeout.md, section 2).
+    private func vectorRow(_ title: String, values: [Double], help: String,
+                           _ make: @escaping (Int, Double) -> CaseGeometryChange) -> some View {
+        LabeledContent(title) {
+            HStack {
+                ForEach(0..<3, id: \.self) { i in
+                    let current = values.count == 3 ? values[i] : 0
+                    TextField(["X", "Y", "Z"][i], value: Binding(get: { current }, set: { value in
+                        if abs(value - current) > 1e-12 * max(1, abs(current)) { change(make(i, value)) }
+                    }), format: .number.precision(.significantDigits(1...15)))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .frame(minWidth: 60)
+                }
+            }
+        }
+        .help(help)
     }
 
     private func axisPicker(_ title: String, current: ModelAxis?, other: ModelAxis?,

@@ -126,6 +126,14 @@ TEST_CASE("placement applies unit scale, rotation and translation in order") {
     CHECK(p.y == doctest::Approx(1.0));
     CHECK(p.z == doctest::Approx(0.0));
 
+    // X turns first, then Y (the app's help text states this order; m4-closeout.md, section 2).
+    GeometryPlacement order;
+    order.rotationDeg = {90.0, 90.0, 0.0};
+    const Vec3 q = placement_matrix(order).transform_point({0.0, 1.0, 0.0});  // X: to +Z; then Y: to +X
+    CHECK(q.x == doctest::Approx(1.0));
+    CHECK(q.y == doctest::Approx(0.0).epsilon(1e-12));
+    CHECK(q.z == doctest::Approx(0.0).epsilon(1e-12));
+
     GeometryPlacement bad;
     bad.forward = "+z";
     bad.up = "-z";

@@ -11,8 +11,9 @@ The user's answers (2026-11-18):
 - **Item 11: (a)**, the core checks reference values in "auto" mode and refuses a mismatch (D-025).
 - **Item 13: fix.** **Item 14: fix.**
 
-Work order, by value, so that a session cut short by the usage window leaves the most useful part done:
-(1) rotation and translation in the app, (2) item 11, (3) item 13, (4) item 14.
+Work order (advisor): (1) rotation and translation in the app, (2) item 13, (3) item 14, (4) item 11, a commit
+after each. Item 11 is the only change to the C API's contract, so it goes last: if the window is short, D-025 is
+written down with the design below and the code moves to P5 (no host but the CLI prepares a solver before P8).
 
 ## 2. Rotation and translation in the Geometry section
 
@@ -23,16 +24,16 @@ finally moved by `translation`, in metres, in wind axes. The core accepts any th
 (`JsonReader::vec3`); there are no range rules, and none are added.
 
 App (`AeroTraceKit`, `AeroModel`):
-1. `CaseGeometryChange` gains `rotationDeg: [Double]?` and `translation: [Double]?`. `apply(to:)` writes the full
-   three-number array for a key that is set and keeps every other key and value, as for the existing keys. A value
-   that does not have three finite numbers is refused in `apply` with `CaseEditError` ("… must be three finite
-   numbers"), before the core sees it; the core then validates the edited case as for every edit
-   (`validateCaseJSON`, `AppModel.applyCaseGeometryNow`), and a refused edit leaves `case.json` unchanged and shows
-   the core's message.
+1. `CaseGeometryChange` gains `rotationDeg` and `translation`, each a set of per-component values
+   (`[Int: Double]`, component 0-2). `apply(to:)` merges them into the **stored** array (advisor: merging in the view
+   from the summary snapshot would write an old X back when X and Y are edited before the refresh lands), keeping
+   every other key and value. A stored value that is missing becomes `[0, 0, 0]` first; one that is not three numbers
+   is refused. A non-finite value or a component outside 0-2 is refused with `CaseEditError` before the core sees
+   it; the core then validates the edited case as for every edit (`validateCaseJSON`,
+   `AppModel.applyCaseGeometryNow`), and a refused edit leaves `case.json` unchanged and shows the core's message.
 2. Geometry section, per case with a model, below Up: two rows, "Rotation (° about X, Y, Z)" and "Translation (m:
-   X, Y, Z)", each with three number fields. One field edits one component: the change carries the whole vector with
-   that component replaced. As for Scale, a field writes only on a real change (so display rounding never rewrites
-   the case). The help text states the order: rotation about the wind axes, X then Y then Z, after units, scale and
+   X, Y, Z)", each with three number fields. One field sends one component. As for Scale, a field writes only on a
+   real change (so display rounding never rewrites the case). The help text states the order: rotation about the wind axes, X then Y then Z, after units, scale and
    axes; then translation. The read-only row "Rotation, translation (not edited here)" goes.
 3. The 3D view needs nothing new: after an edit the project refresh asks the core for the placement matrix again
    (`placementMatrix(caseJSON:)`), and the view refits whenever the placed box changes (`ViewportController`,
@@ -40,28 +41,33 @@ App (`AeroTraceKit`, `AeroModel`):
 4. Tests (package, hostless with `FakeCore`): a rotation edit writes `[x, y, z]` and keeps unknown keys; a
    translation edit of one component keeps the other two; a non-finite or two-number vector is refused and the file
    stays as it was; the fake core's placement adds the translation column, so a translation edit changes
-   `viewPlacement`. The real core's placement with rotation and translation is already covered by the core's model
-   tests (`tests/model`), so the self-test is not extended.
+   `viewPlacement`. The core's model test pins a Z rotation and the translation only; one more case pins the order
+   (rotation `[90, 90, 0]` takes (0, 1, 0) to (1, 0, 0) only if X turns first), since the help text states it.
+   Refit confirmed in the code: `ViewportController.update` sets `needsFit` when the placement differs.
 
 ## 3. Item 11 (a): the core checks reference values in "auto" mode (D-025)
 
 `aero_solver_prepare(case_json, mesh_path, …)`, when `case.reference.mode` is `"auto"`:
 1. Reads `mesh-inputs.json` from the directory of `mesh_path` (the file `aero_meshing_prepare` writes next to the
-   mesh). Its `domain.reference` holds the values derived for this mesh (`aero_domain_json`'s `reference`).
-2. Compares the case's `reference.length`, `reference.area` and the three `reference.momentOrigin` components with
-   them: equal when `|a − b| ≤ 1e-9 · max(|a|, |b|, L)`, with `L` the derived reference length (so a moment origin
-   component of 0 compares on the body's scale). JSON round trips of doubles stay far inside this.
-3. Fails with `AERO_ERR_INVALID_CASE`, before anything is written, when they differ: the message names both sets
+   mesh): `case.reference.mode` as it was at meshing, and `domain` (`aero_domain_json`'s output for this mesh).
+2. The mesh must have been made in "auto" mode too (advisor: in manual mode `domain.reference` holds the case's own
+   values, not derived ones); otherwise it fails as in 3. Mesh sizes follow the reference length, so such a mesh
+   would have to be made again anyway.
+3. Expected values: `length` and `momentOrigin` from `domain.reference`; the area from `domain.planformArea` or
+   `domain.frontalArea` by the **current** case's `areaKind` (advisor: a kept mesh may be reused after the area kind
+   changed). Equal when `|a − b| ≤ 1e-9 · max(|a|, |b|, L)`, with `L` the expected reference length (so a moment
+   origin component of 0 compares on the body's scale). JSON round trips of doubles stay far inside this.
+4. Fails with `AERO_ERR_INVALID_CASE`, before anything is written, when they differ: the message names both sets
    of values and says to copy `aero_domain_json`'s reference into the case or to switch to manual reference values.
-4. Fails with `AERO_ERR_INVALID_CASE` when the mesh has no `mesh-inputs.json` (a mesh made outside AeroTrace):
+5. Fails with `AERO_ERR_INVALID_CASE` when the mesh has no `mesh-inputs.json` (a mesh made outside AeroTrace):
    in "auto" mode there is nothing to check the values against; the message says to use manual reference values for
    such a mesh. A `mesh-inputs.json` that cannot be parsed or has no `domain.reference` is `AERO_ERR_FORMAT`.
-5. In "manual" mode nothing is checked: the values are the user's own statement.
+6. In "manual" mode nothing is checked: the values are the user's own statement.
 
 Why against `mesh-inputs.json` and not recomputed: `aero_solver_prepare` has no geometry; the file records what the
 mesh was made from, so the check also catches a case whose geometry or placement changed after meshing.
 
-Consequences: `aerocore.h` (at `aero_domain_json` and `aero_solver_prepare`) and `NEXT_SESSION.md` section 8 change
+Consequences: D-025 in `DECISIONS.md`; `aerocore.h` (at `aero_domain_json` and `aero_solver_prepare`) and `NEXT_SESSION.md` section 8 change
 from "the core does not check". The CLI already copies the values (`cli/commands.cpp`, `copy_reference`) and meshes
 with `aero_meshing_prepare`, so `Scripts/cli-e2e.sh` must still pass unchanged. `Validation/tools/smoke_solver.py`
 copies them too. The app's mesh store (`CaseMeshStore`, D-022) keeps `mesh.su2` only today: P6 must keep
@@ -74,7 +80,7 @@ a different moment origin fails; no `mesh-inputs.json` fails; manual without `me
 `src/geometry/trimesh_load.cpp`: the loader's observer also watches each algorithm's executive (the reader and the
 triangle filter), as `results` does (`vtk_messages.hpp`, `watch_algorithm`). The executive's error repeats the
 reader's failure with a dump of the pipeline request, so it is kept only when the algorithm itself reported no
-error, and then only its first line. Errors are deduplicated. Test (`tests/geometry/test_load.cpp`): a junk `.stl`
+error, and then only its first line. Errors are deduplicated. Test (`tests/geometry/test_load.cpp`): a junk file of every format (stl, obj, ply, gltf, glb; advisor)
 fails with `AERO_ERR_FORMAT` and writes nothing to stderr (file descriptor 2 redirected to a file during the load).
 
 ## 5. Item 14: the host's capture of Gmsh's output gets its own file
@@ -85,7 +91,7 @@ CLI's runner) and Gmsh's `-log` target are both `gmsh.log`: two writers on one f
 log for progress keep working: the Gmsh API turns on terminal output (`General.Terminal = 1` on initialise), so the
 same Info lines also reach stdout. `aero_meshing_prepare` removes and guards all three outputs (`mesh.su2`,
 `gmsh.log`, `gmsh-output.log`; a directory with any of them but no `mesh-inputs.json` is refused as now).
-`aerocore.h`, `mesh_job.hpp`, `tests/meshing/test_job.cpp` follow. `Scripts/cli-e2e.sh` checks it end to end.
+`aerocore.h`, `mesh_job.hpp`, `tests/meshing/test_job.cpp` follow. Gate (advisor): the stdout claim is unverified, so one real mesh run must show `gmsh-output.log` non-empty with the "Done meshing 3D" line; `Scripts/cli-e2e.sh` alone would not notice an empty capture.
 
 ## 6. Roadmap
 
