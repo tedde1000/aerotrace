@@ -168,6 +168,40 @@ enum EngineProbe {
                     "resultsPoints": info["points"] ?? "?", "resultsCells": info["cells"] ?? "?"]
         }
 
+        // C: M5's planned chain (app-simulation.md section 3, after the advisor's review): the core prepares against
+        // the kept mesh in the project (D-025 reads mesh-inputs.json beside mesh_path), the run folder is in the
+        // temp folder, the app replaces the core's mesh.su2 link (to the T7, which SU2 may not read) by a copy, SU2
+        // runs five iterations there, and the app moves the run folder into the project.
+        await step("C.su2.keptMeshTempRun") {
+            var value = try json(caseJSON)
+            var solver = value["solver"] as? [String: Any] ?? [:]
+            solver["iterations"] = 5
+            value["solver"] = solver
+            let shortCase = try JSONSerialization.data(withJSONObject: value)
+            let dir = temp.appendingPathComponent("run-kept-mesh", isDirectory: true)
+            let keptMeshFile = keptMesh.appendingPathComponent("mesh.su2")
+            let spec = try core.solverPrepare(caseJSON: shortCase, meshPath: keptMeshFile, runDirectory: dir,
+                                              toolsJSON: tools(su2: stagedSU2))
+            let link = dir.appendingPathComponent("mesh.su2")
+            let target = try files.destinationOfSymbolicLink(atPath: link.path)
+            try files.removeItem(at: link)
+            try files.copyItem(at: keptMeshFile, to: link)
+            let outcome = try await JobRun.run(spec: spec, timeout: 300)
+            var detail = outcome.detail
+            detail["linkReplaced"] = target
+            guard outcome.exitCode == 0 else { throw Failed(description: "\(detail)") }
+            let status = try json(core.solverStatus(caseJSON: shortCase, runDirectory: dir))
+            let into = caseDirectory.appendingPathComponent("runs/probe-kept-mesh-\(stamp)", isDirectory: true)
+            try files.copyItem(at: dir, to: into)
+            try files.removeItem(at: dir)
+            let forces = try json(core.solverForces(caseJSON: shortCase, runDirectory: into))
+            detail["status"] = ["state": status["state"] ?? "?", "iterations": status["iterations"] ?? "?"]
+            detail["movedTo"] = into.path
+            detail["clInProject"] = coefficient(forces, "cl") ?? "?"
+            detail["environmentVariables"] = ProcessInfo.processInfo.environment.count
+            return detail
+        }
+
         // B: the engines' work folders in the project on the T7 (not how the launcher works). Not required: a
         // refusal here says which DeepGuard rule running in place would need.
         let inPlace = caseDirectory.appendingPathComponent("probe-in-place-\(stamp)", isDirectory: true)
