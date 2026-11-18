@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 00:55 CET (session 14: M4 slice 2, the Metal 3D view;
-built and tested headless, not looked at; the prompt plan `Documentation/PROMPT_PLAN.md`)._
+_Rewritten at every checkpoint. Last update: 2026-11-18 02:25 CET (session 15: PROMPT_PLAN step P2, M4 close-out;
+rotation/translation editing, items 13 and 14 fixed, item 11 decided as D-025 with the code moved to P5)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,9 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P2, M4 close-out (session 15, directly, the advisor on the specification, no review agent): **66 % to about 80 %** of
+  the 5-hour window, weekly 66 % to 68 %. Started with only 34 % left, so item 11's code moved to P5 at the review's
+  threshold.
 - M4 slice 2 (session 14, directly, the advisor on the specification, no review agent): about **20 %** of a 5-hour
   window (42 % to 62 %), weekly 63 % to 65 %, in a conversation resumed after one compaction.
 - Weekly allowance on 2026-11-17 01:50 CET: all models **19 %**, Fable 9 % (resets 2026-11-23 20:00 CET).
@@ -73,6 +76,14 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 15 (PROMPT_PLAN step P2; the prompt's placeholders were unfilled, so the session asked): the user's answers:
+findings none yet (the answer was session 14's closing report, read as "not looked at the app yet"; correct this if
+wrong), item 11 (a), items 13 and 14 fix. Specification `Documentation/reports/m4-closeout.md`, reviewed by the advisor
+(order rotation/translation → 13 → 14 → 11; per-component merge in `apply`; item 11 design: mode at meshing, area by
+the current area kind). Built: rotation and translation in the Geometry section (`8339456`); item 13 for STL/OBJ/PLY
+(`73a1ab0`); item 14, `gmsh-output.log` (`fd18459`); D-025 written (`30ded13`), its code is P5's first task. 91 package
+tests, self-test 13/13, core 11/11, cli-e2e 19/19. Report: `m4-closeout.md` section 7.
 
 Session 14 (the user: "continue with the metal 3D view", then a prompt-by-prompt plan; no workflow): graphify
 diagnosed (section 4, item 2). Specification `Documentation/reports/app-viewport.md`, reviewed by the advisor (probe
@@ -150,9 +161,9 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ## 3. What currently works
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 10
+cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 89 package tests, app build, staged self-test 13/13, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 91 package tests, app build, staged self-test 13/13, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -195,21 +206,22 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    distances are multiples of the largest extent (tracer wing box 7x the recipe's volume); the in-script
    `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`; `remeshSurface = false` meshed poorly.
 10. Geometry: no open questions (D-016).
-11. **Reference values in "auto" mode (decision needed).** Hosts must copy `aero_domain_json`'s `reference` into
+11. **Reference values in "auto" mode: decided (a), D-025; code not written yet (P5's first task).** Was: Hosts must copy `aero_domain_json`'s `reference` into
    the case before `aero_solver_prepare`; the core does not check, and a skipped copy gave CL 1.2189 instead of
    0.30 with nothing flagging it. `mesh-inputs.json` next to the mesh already holds the derived values. Options:
    (a) `aero_solver_prepare` compares them in "auto" mode and fails or notes a mismatch; (b) hosts switch to
    "manual" when copying and the core refuses "auto"; (c) document it at `aero_solver_prepare` and leave it.
 12. Gmsh is not repeatable: decided (D-020). No option tried fixes it (V-2, troubleshooting); meshes are kept and
    reused, the end-to-end check allows 10 % for a fresh mesh and checks that SU2 repeats on one mesh.
-13. A VTK executive error reaches stderr (junk `.stl`): the geometry loader's observer catches only the reader.
-   Small fix in `src/geometry/`.
-14. The Gmsh job's `log` (`gmsh.log`) is also Gmsh's `-log` target. Intact on success; on failure the wrapper's
-   stderr would overwrite the file's start (reasoned, not reproduced). Suggest a separate capture name.
+13. **Fixed for STL, OBJ and PLY (session 15):** the loader watches each algorithm's executive; a test checks fd 2 stays
+   empty. **Still open: glTF/GLB** write their JSON parse error through `vtkLogger` (loguru) to stderr; the fix is
+   process-wide (`vtkLogger::SetStderrVerbosity(VERBOSITY_OFF)` once), so it needs a decision (`m4-closeout.md` s. 7).
+14. Fixed (session 15): the job's capture is `gmsh-output.log`, Gmsh's `-log` stays `gmsh.log`; cli-e2e checks both.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
 17. **The app on the Mac (needs the user).** M4 slice 2 (session 14), the 3D view above the check in the Geometry
-   section. Its on-screen draw path (ViewportController, the MTKView) has never run: first, does the model appear
+   section, and since session 15 the Rotation and Translation rows (type 90 in Rotation Z: the view should refit and
+   Placed size swap X and Y). Its on-screen draw path (ViewportController, the MTKView) has never run: first, does the model appear
    without touching anything, and after resizing the window? Then select a model; drag to orbit, shift-drag or right-drag to pan, scroll or pinch to zoom; Fit and
    Front/Side/Top/Isometric; Wireframe; Defect edges (`wing_leaky.stl`: red open edges); click the model to read
    "Point: x, y, z m (wind axes)"; change File units and watch the view refit; with two cases on one model, the
@@ -267,8 +279,8 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **M4 slice 2 done (session 14, `app-viewport.md`).** Next: `PROMPT_PLAN.md` step P2 (M4 close-out), after the
-   user's look at the app (P1).
+2. **P2 done (session 15, `m4-closeout.md`).** Next: P1 (the user's look, item 17), then P3. M4 is marked done in
+   `ROADMAP.md` only after the user's look finds nothing left. P5 starts with D-025's code.
    **M3 (session 12): built and tested headless; waits for the user at the Mac.** Read
    `Documentation/reports/app-shell.md` (probe, specification, report) and D-021, D-022, D-023 (the app has a DeepGuard
    rule; confirmed). Check with
@@ -298,7 +310,8 @@ names; the plan says what each step covers and what it needs from the user first
   with LaunchServices (the T7 copy cannot start); pass DerivedData by its real path, not through `~/T7`.
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
-  `aero_solver_prepare` (`aerocore.h`); the core does not check (item 11).
+  `aero_solver_prepare` (`aerocore.h`); the core does not check yet: D-025 (decided) makes it refuse a mismatch (P5).
+- The mesh job's capture log is `gmsh-output.log`; Gmsh's own log is `gmsh.log` (item 14).
 - Gmsh 4.15.2 does not repeat a mesh between runs, also single-threaded, and no option fixes it (V-2 troubleshooting);
   SU2 8.6.0 serial repeats a run exactly. Keep meshes (D-020).
 - SU2's `.vtu` values are non-dimensional (`INC_NONDIM= INITIAL_VALUES`): `Pressure` = Cp/2 (gauge over

@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 00:55 CET (session 14, M4 slice 2)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-18 02:25 CET (session 15, P2: M4 close-out)._
 
 ## Stage
 
@@ -14,6 +14,11 @@ workspace (D-023).
 **M4 Geometry in the app: slice 1 built and tested headless (session 13, `Documentation/reports/app-geometry.md`, D-024):**
 File ▸ Import Geometry…, the core's check in the Geometry section, each case's model, units, scale and axes, the
 core's placed size, glTF with external buffers. Reviewed (8 findings, 7 fixed). Not looked at on the Mac.
+**M4 close-out (P2, session 15, `Documentation/reports/m4-closeout.md`):** the Geometry section edits each case's
+rotation and translation (per component, validated by the core; the view refits). Item 13 fixed for STL/OBJ/PLY (glTF/GLB
+still leak through vtkLogger); item 14 fixed (`gmsh-output.log`); item 11 decided as D-025, code in P5. M4 is not marked
+done: the user has not looked at the app yet (item 17).
+
 **M4 slice 2, the Metal 3D view: built and tested headless (session 14, `Documentation/reports/app-viewport.md`):** the
 core's render mesh placed by a case's matrix, orbit, pan, zoom, Fit and four standard views, wireframe, the core's
 defect edges, picking through the core's ray cast; an offscreen self-test with PNGs. Not looked at on the Mac.
@@ -161,7 +166,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. Weekly allowance at 65 % (resets Monday 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
+None running. Weekly allowance at 68 % after session 15 (was 65 % (resets Monday 2026-11-23 20:00 CET). M4 slices 1 and 2 built and tested headless
 (sessions 13 and 14). Waits for the user to look at the app (`NEXT_SESSION.md` section 4, item 17); then
 `Documentation/PROMPT_PLAN.md`.
 
@@ -212,6 +217,8 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-11-18 01:10, session 15): `Scripts/build-app.sh`: 91 package tests pass, self-test 13/13. Core: 11/11
+  suites; `Scripts/cli-e2e.sh` 19/19 (two new checks on the Gmsh capture log).
 - App (2026-11-18 00:45, session 14): `Scripts/build-app.sh`: 89 package tests pass, no warnings, staged self-test
   13/13: `viewport.metalProbe` (Apple M4, no window) and `viewport.offscreenRender` (L body from the front, box equal to
   the core's placed bounds, core ray cast on the projected point; open cube with wireframe, defect edges, marker).

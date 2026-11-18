@@ -40,7 +40,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | Step | Who | What | Cost (5-h / weekly) | When |
 |---|---|---|---|---|
 | P1 | YOU | Look at the app; answer the open decisions | none | before P2 |
-| P2 | Claude | M4 close-out: your findings, rotation and translation, decided small fixes | 20-30 % / 3-4 % | Wed 18 Nov |
+| P2 ✅ | Claude | M4 close-out: rotation and translation, items 13 and 14; item 11 decided (D-025, code in P5). Done 2026-11-18 (session 15, about 14 % / 3 %) | 20-30 % / 3-4 % | Wed 18 Nov |
 | P3 | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?) | 25-35 % / 4 % | Wed 18-Thu 19 |
 | P4 | YOU | DeepGuard rules for the engines, only if P3 says they are needed | none | after P3 |
 | P5 | Claude | M5 slice 1: domain editor with live preview in the 3D view | 25-35 % / 4 % | Thu 19 |
@@ -62,7 +62,8 @@ P13-P14 need P8 (they use the app or the CLI with the same engines). P16 can go 
 
 ## 4. Your steps
 
-**P1 — look at the app (about 20 minutes at the Mac).** Run `Scripts/run-app.sh`. Follow `NEXT_SESSION.md` section
+**P1 — look at the app (about 20 minutes at the Mac). Still open after P2 (session 15):** add the new Rotation and
+Translation rows of the Geometry section to the list. Run `Scripts/run-app.sh`. Follow `NEXT_SESSION.md` section
 4, item 17. First: does the model appear in the 3D view without touching anything, and after resizing the window?
 Then Home, Projects, New Project, Settings (M3); File ▸ Import Geometry… with
 `Validation/runs/gmsh-dev/wing.stl` and `wing_leaky.stl` (M4 slice 1); the 3D view: orbit, pan, zoom, Fit, the four
@@ -102,7 +103,7 @@ stays for this Mac (and keeps needing its DeepGuard rule). Decide before P15.
 
 **P5**
 > AEROTRACE, PROMPT_PLAN step P5: M5 slice 1, the domain editor with live preview (app-simulation.md). Item 11 is
-> decided as <answer from P1>.
+> decided as (a), D-025: implement it in the core first (design in m4-closeout.md section 3).
 
 **P6**
 > AEROTRACE, PROMPT_PLAN step P6: M5 slice 2, meshing from the app (presets, estimate, Gmsh run with cancel, report,

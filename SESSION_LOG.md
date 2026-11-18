@@ -519,3 +519,18 @@ all remaining work. Resumed after a compaction.
 - 89 package tests, self-test 13/13, no warnings. Interactive input not checked (no one at the Mac).
 - `Documentation/PROMPT_PLAN.md`: the remaining work as prompts, placed against the 5-hour and weekly windows.
 - Usage: 5-hour window 42 % to 62 %; weekly 63 % to 65 %.
+
+## Session 15, 2026-11-18 01:00–02:25 CET — PROMPT_PLAN step P2: M4 close-out (the user's prompt; no workflow)
+
+Start: 5-hour window 66 %, weekly 66 %. Start steps: doctor clean, core 11/11 suites. The prompt's placeholders were
+unfilled; asked. Answers: findings none (session 14's report pasted: read as "not looked at the app yet"); item 11:
+the user asked for an explanation, then chose (a); items 13 and 14: fix. Graphify still fails (EPERM, item 2); grep used.
+- Specification `Documentation/reports/m4-closeout.md` (`499d9d4`); advisor: reorder (11 last, it changes the contract),
+  merge components in `apply` not the view, confirm the refit, pin rotation order in a core test, item 11 design holes
+  (mesh made in manual mode; area by current area kind), gate item 14 on a real mesh run, test every junk format.
+- `8339456` rotation/translation editing: 91 package tests, self-test 13/13, core test pins X-then-Y order.
+- `73a1ab0` item 13: STL/OBJ/PLY quiet; the STL reader reports nothing itself (message now plain); glTF/GLB leak via
+  vtkLogger, left open (process-wide fix needs a decision).
+- `fd18459` item 14: `gmsh-output.log`; cli-e2e 19/19 with two new checks (both logs hold "Done meshing 3D").
+- `30ded13` D-025 (item 11a) with the reviewed design; code moved to P5 (window at 78 %, under the review's threshold).
+End: 5-hour window about 80 %, weekly 68 %. M4 not marked done: the user's look (item 17) is still open.
