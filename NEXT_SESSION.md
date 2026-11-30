@@ -25,6 +25,10 @@ Development runs on Claude Pro. Measured:
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
+  Then a review **workflow of two read-only Sonnet reviewers** (high effort, capped at about 25 tool calls and 6
+  findings each; about 350k subagent tokens, 3 minutes) plus its eight fixes: **52 % to 65 %** of the 5-hour window,
+  weekly 7 % to 9 %, context 73 % to 83 %. It found two real test gaps and six small defects: worth it for code that
+  runs processes.
   `OPUS_GUIDE.md`'s "above about 250k tokens: finish nothing new" predates these measurements (sessions start at about
   175-180k of a 500k window); the working limit for new work is about 65 % of the window.
 - P6 steps (a)-(c) (session 18, directly, the advisor once, no review agent): **11 % to 30 %** of the 5-hour window
@@ -96,7 +100,10 @@ for the real runner), four `CaseMesher` cases (cancel before the start, a live `
 exit, lines split at newline bytes), commit and docs before any review. Built **(d1)** `c8fb604`: `MeshingEvent`,
 `MeshingProgress`, `LogLines` (AeroModel); `MeshingCore`, `MeshingTools`, `CaseMesher` (AeroServices); 16 new tests,
 parse-output fixtures captured from the real core through ctypes. 134 package tests; `build-app.sh` 134 and self-test
-14/14 (21:42). Decisions: `app-meshing.md` section 9. Not done: (d2), the bridge and the app model.
+14/14 (21:42). Decisions: `app-meshing.md` section 9. Then the review workflow (two Sonnet reviewers): eight findings,
+all fixed in `669e525` (the log read during the run and `job.json` now tested, with a mutation check; cancel after
+`decide`; one action per case; accurate failure texts; `readVersion` timeout vs signal). 140 package tests,
+`build-app.sh` self-test 14/14. Not done: (d2), the bridge and the app model.
 
 Session 18 (the user's prompt P6; 2026-11-30 evening): start checks clean (doctor, core 11/11, cli-e2e 19/19, 100
 package tests, self-test 14/14). **Engine probe rerun** on the current build (the user's one exception): all steps ok,
@@ -210,7 +217,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 134 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 140 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -355,7 +362,8 @@ names; the plan says what each step covers and what it needs from the user first
 2. **P6 in progress (sessions 18-19; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
    the steps; its section 9 the progress and (d1)'s decisions).** Done: (a) specification, D-027, probe record
    (`672c724`); (b) mesh model (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`); (d1) meshing flow
-   (`c8fb604`: `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines). **Next, one commit each:**
+   (`c8fb604`, review fixes `669e525`: `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines).
+   **Next, one commit each:**
    (d2) **exact next task:** the bridge calls (`CoreAccess` refines `MeshingCore` and gains `meshWall(meshFile:)`;
    `CoreBridge`: `meshingPrepare(file:…)` through `withGeometry`, `meshingParseOutput`, `meshWall`; the estimate inside
    `checkGeometry` into `DomainOutput` and `CaseDomainState`), `FakeCore` meshing calls that return `/bin/sh` jobs for

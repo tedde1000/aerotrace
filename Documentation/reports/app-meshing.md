@@ -207,7 +207,7 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 | (a) specification, D-027, probe record | `7fdbc6e`, `672c724` | done (session 18) |
 | (b) mesh model and tests | `41a70ae` | done: 111 package tests, self-test 14/14 |
 | (c) engine runner, `job.json` | `6a5c335` | done: 118 package tests, self-test 14/14 |
-| (d1) `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines | `c8fb604` | done (session 19): 134 package tests |
+| (d1) `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines | `c8fb604`, review fixes after it | done (session 19): 140 package tests after the review |
 | (d2) bridge calls, estimate in `checkGeometry`, `meshWall`, app model state | — | next |
 | (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
 | (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
@@ -231,6 +231,22 @@ app model. Decisions in (d1), from the advisor's review of the plan:
   `locate` names what is missing (no workspace, wrapper, Python); the tools JSON has no `su2` key.
 - Fixtures: `aero_meshing_parse_output` captured from the real core through ctypes on the probe's
   `gmsh-output.log` (six progress events) and on four lines with a warning and an error.
+
+**Review of (d1)** (session 19; a workflow of two read-only Sonnet reviewers, lifecycle/concurrency and
+specification/honesty, about 350k subagent tokens in 3 minutes). Eight findings, all confirmed against the code and fixed:
+1. (medium) No test showed the log being read while Gmsh runs: `theLogIsReadWhileGmshRuns` (the script waits until the
+   test has seen the first line as progress). Mutation check: with the poll loop disabled exactly this test fails.
+2. (medium) `job.json`'s content was untested: the same test reads it during the run (PID, tool, project, case).
+3. (low, both reviewers) `readVersion` called every signal death a timeout and read stdout only after the exit: a
+   timeout is reported only when the timer fired ("was stopped by signal N" otherwise), stdout is drained while it runs.
+4. (low) A cancel during `decide` was lost when the decision was reuse: the cancel check now follows `decide`.
+5. (low) Two actions on one case were not excluded below the UI: a process-wide claim per case folder refuses the
+   second ("Another Mesh action of this case is still running.").
+6. (low) Failure texts named causes that had not occurred: emptying staging, the core's prepare and the job spec now
+   fail with their own messages; staging that cannot be removed after a reuse is a note, not a failure.
+7. (low) `kept(reused:)` was documented as "no Gmsh ran", wrong for the `alreadyKept` race: comment corrected,
+   the race tested (`aMeshKeptMeanwhileIsUsedNotReplaced`).
+8. (low) The fake core's arguments, a report failure and a cancel during reporting were untested: all three tested.
 
 Left for (d2): `CoreAccess` refines `MeshingCore` and gains `meshWall(meshFile:)`; `CoreBridge` gains
 `meshingPrepare(file:…)` (through `withGeometry`), `meshingParseOutput`, `meshWall` (`aero_volume_mesh_open`,

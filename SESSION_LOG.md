@@ -621,3 +621,10 @@ Start: 5-hour window 35 %, weekly 5 %, context 36 %. Start steps: doctor clean, 
   newline bytes; check the version's stream first.
 - (d1) `c8fb604`: 134 package tests (60 services, 38 model, 36 app), all passing on the first run; `build-app.sh` 134
   and self-test 14/14 (21:42). Context 69 % after (d1), so B moved to (d2) with the rest.
+- Docs checkpoint `34ab672` before any review. Window 52 % (at or below the advisor's 60 %): a workflow of two
+  read-only Sonnet reviewers on `c8fb604` (lifecycle/concurrency, specification/honesty; about 350k subagent tokens, 3
+  minutes). Eight findings, all confirmed and fixed in `669e525` (`app-meshing.md` section 9). The new poll test was
+  checked by mutation: with the poll loop disabled exactly `theLogIsReadWhileGmshRuns` fails. 140 package tests,
+  `build-app.sh` self-test 14/14.
+End: 5-hour window 65 %, weekly 9 %, context 83 % (measured about 21:50). Next: P6 step (d2), the bridge and the app
+model's meshing state (`NEXT_SESSION.md` section 7), in a fresh session.

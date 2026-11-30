@@ -32,7 +32,7 @@ passes with no DeepGuard block (cause unknown; D-026 unchanged). D-027: the mesh
 (the check D-026 named held). Built: (b) mesh model (`41a70ae`: `MeshKey` schema 2, kept mesh needs
 `mesh-inputs.json`, mesh presets/settings/changes, report and estimate parsers on real core output); (c) engine runner
 (`6a5c335`: job spec, `ProcessEngineRunner` with SIGTERM then SIGKILL after 5 s, `job.json` by PID plus kernel start
-time). (d1) (`c8fb604`, session 19): core events and log lines, `MeshingCore`, `MeshingTools` (wrapper, version, tools
+time). (d1) (`c8fb604`, review fixes `669e525`, session 19): core events and log lines, `MeshingCore`, `MeshingTools` (wrapper, version, tools
 JSON, mesher string), `CaseMesher` (prepare, reuse or run, cancel, `job.json`, live log, report, commit), tested
 with real `/bin/sh` jobs through `ProcessEngineRunner`. Not built yet: (d2) the bridge calls and the app model's
 meshing state, (e) the Mesh group UI, (f) self-test with a real Gmsh mesh.
@@ -238,7 +238,7 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 ## Build status
 
 2026-11-30 (session 19): start checks clean (core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14); after
-(d1) 134 package tests (60 services, 38 model, 36 app); `build-app.sh` result in `SESSION_LOG.md`.
+(d1) and its review fixes `build-app.sh`: 140 package tests (66 services, 38 model, 36 app), self-test 14/14.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
 
 `Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker
