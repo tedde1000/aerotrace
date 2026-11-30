@@ -24,4 +24,10 @@ enum Fixtures {
 
     /// `aerotrace mesh estimate` of the tracer wing, default case (draft).
     static let wingMeshEstimate = #"{"surfaceTriangles":12482,"cells":76706,"nodes":15040,"memoryMB":275.0584439568726,"meshSeconds":1.3423485128301806,"solveSecondsPerIteration":0.08437619223503993,"confidence":"rough"}"#
+    /// `aero_meshing_parse_output` (the real core through ctypes, session 19) on the probe's `gmsh-output.log` of the
+    /// wing (`Temporary/engine-probe/…20261130T203548…/meshes/mesh-f3001d3d262a5e5b/`, 134 lines).
+    static let wingGmshEvents = #"{"events":[{"kind":"progress","message":"Meshing 1D...","fraction":0.1},{"kind":"progress","message":"Done meshing 1D (Wall 0.00240475s, CPU 0.008382s)","fraction":0.3},{"kind":"progress","message":"Meshing 2D...","fraction":0.3},{"kind":"progress","message":"Done meshing 2D (Wall 0.133198s, CPU 0.473944s)","fraction":0.6},{"kind":"progress","message":"Meshing 3D...","fraction":0.6},{"kind":"progress","message":"Done meshing 3D (Wall 0.170512s, CPU 0.595449s)","fraction":0.9}]}"#
+    /// The same call on four lines written for the test: "Info    : Meshing 1D...", "Warning : 12 elements remain
+    /// invalid in surface 3", "Error   : Unable to recover the edge 2-7 on curve 4", "Info    : Done meshing 1D (…)".
+    static let warningAndErrorEvents = #"{"events":[{"kind":"progress","message":"Meshing 1D...","fraction":0.1},{"kind":"warning","message":"12 elements remain invalid in surface 3","fraction":null},{"kind":"error","message":"Unable to recover the edge 2-7 on curve 4","fraction":null},{"kind":"progress","message":"Done meshing 1D (Wall 0.01s, CPU 0.01s)","fraction":0.3}]}"#
 }
