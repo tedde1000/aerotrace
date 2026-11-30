@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-18 08:10 CET (session 17: PROMPT_PLAN step P5, M5 slice 1, the
-domain editor with live preview; D-025 in the core)._
+_Rewritten at every checkpoint. Last update: 2026-11-30 (session 18: PROMPT_PLAN step P6, M5 slice 2, meshing from
+the app, **in progress**: see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -80,6 +80,13 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 18 (the user's prompt P6; 2026-11-30 evening): start checks clean (doctor, core 11/11, cli-e2e 19/19, 100
+package tests, self-test 14/14). **Engine probe rerun** on the current build (the user's one exception): all steps ok,
+SU2 converged in 38 iterations, CL 0.2812 (−5.5 %); **new: SU2 with its run folder in the project passed and DeepGuard
+logged no block** (refused in session 16; cause unknown; D-026 unchanged). D-026's mesh-key check holds → **D-027**
+(the key gains the reference mode). Specification `Documentation/reports/app-meshing.md`, advisor-reviewed. Steps
+done: see section 7.
 
 Session 17 (the user's prompt P5): D-025 in the core (`222f9b2`; 11/11, cli-e2e 19/19 after one 18/19 from a fresh
 mesh's CL, D-020). M5 slice 1 (`Documentation/reports/app-domain.md`, advisor-reviewed): model types (`5ab0f64`), app
@@ -203,7 +210,9 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    decision. **P3 (session 16): the app needs no rule for the engines** (D-026): Gmsh runs in Apple's Python, SU2 from a
    temp-folder copy with its run folder there. Optional, not recommended: a rule for SU2 in place
    (`app-simulation.md` section 2). **Only the user may change DeepGuard; never edit its files, run its tools or drive its app.**
-2. **Graphify (2026-11-18, diagnosed):** graphify's own Python (`~/.local/share/uv/tools/graphifyy/bin/python3`,
+2. **Graphify: 2026-11-30 (session 18) `graphify query` read the graph without EPERM** (and the commit hook's rebuild
+   ran); whether the user added a DeepGuard rule is not known. Try `graphify update .` again. Earlier text:
+   **Graphify (2026-11-18, diagnosed):** graphify's own Python (`~/.local/share/uv/tools/graphifyy/bin/python3`,
    uv's build) is refused **every** file on the T7 (EPERM), also outside Claude's command sandbox, while Apple's
    `/usr/bin/python3` reads the same files: DeepGuard's pattern for programs it does not know. **Correction
    (session 16):** "Got block" lines **are** logged, for the hook's Python
@@ -279,7 +288,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    viscous physics in P7: offer laminar/RANS labelled "under-resolved near the wall" (default) or hide until boundary
    layers and P13; shortcuts ⌘M / ⌘R (default none); P15: engines inside the app bundle (would probably ride on the
    app's DeepGuard rule) or beside it. **D-026** (Gmsh in the project, SU2 in the temp folder) was decided in this
-   unattended run: the user may veto it.
+   unattended run: the user may veto it. **Session 18:** the probe's SU2 ran in the project without a DeepGuard block
+   (refused on 2026-11-18). Did the user add a rule for SU2 (or graphify's Python, item 2)? D-026 stays either way.
+   The user's P6 answers: no ⌘M, one engine job at a time. D-027 (mesh key + reference mode) was decided by the
+   session on the check D-026 named.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
@@ -319,9 +331,19 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **P5 done (session 17, `app-domain.md`).** Next: P1 (the user's look, item 17), then **P6** (meshing from the app,
-   `app-simulation.md` section 5): keep `mesh-inputs.json` beside each kept `mesh.su2` (D-025 reads it); first rerun
-   `--probe-engines` (not rerun in session 17) if the user allows starting the staged app that way.
+2. **P6 in progress (session 18; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
+   the steps).** Done: (a) specification, D-027, probe record. **Next, one commit each:**
+   (b) model and tests: `MeshKey` schema 2 (`referenceMode` from staged `mesh-inputs.json`, fourth ID line), the
+   store's invariant (complete = `mesh.su2` + `mesh-inputs.json`), `CaseMeshSettings`, `CaseMeshChange`, `MeshReport`,
+   estimate parse; (c) `EngineJob`, `EngineRunner`, `ProcessEngineRunner` (SIGTERM, SIGKILL after 5 s), `job.json` with
+   PID + kernel start time, `FakeEngineRunner`, tests against `/bin/sh`; (d) `MeshingCore` protocol, `CaseMesher`,
+   bridge calls (`meshingPrepare`, `meshingParseOutput`, `meshingReport`, `meshWall`; estimate inside
+   `checkGeometry`), the app model's meshing state; (e) the Mesh group UI (preset picker + Custom, Advanced without
+   `minSize`/`curvatureElements`, estimate, Mesh/Cancel, progress, log tail, report, kept list, wall preview), the
+   close/remove/quit question, orphan Stop; (f) self-test `mesh.realGmsh` (**acceptance check**: the draft wing meshed
+   for real through `CaseMesher` in a T7 project; `mesh-inputs.json` beside the kept `mesh.su2`; verdict not unusable;
+   a second Mesh reuses without Gmsh; manual mode gives a new mesh ID) and `mesh.settingsAndReport`, docs.
+   P5 done (session 17, `app-domain.md`).
    P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.
    P2 done (session 15, `m4-closeout.md`).

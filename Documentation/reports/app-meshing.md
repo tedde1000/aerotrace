@@ -46,11 +46,19 @@ D-026 asked two things before the reference mode joins D-022's key:
 2. **A re-commit fails as already kept.** `CaseMeshStore.commit` refuses a complete kept mesh with an equal key
    (`MeshStoreTests.meshOnceThenReuse`, `MeshStoreError.alreadyKept`). **Holds.**
 
+After the review, two variants that differ in length (the default stored length 1.0 equals the wing's derived
+length, so the first check could not tell): manual mode with length 2.0 changes `domain.geo` (sizes are relative to
+the length); auto mode with a stored length 2.0 leaves it unchanged (the core meshes with its derived length). A case
+without a `reference` section is recorded normalised (`mode: "auto"`).
+
 So a mesh made in manual mode would be reused in auto mode and then refused by D-025 rule 2, and "mesh again" could
 not make another. **D-027:** the key gains the reference mode. Design:
 - `MeshKey` schema 2 adds `referenceMode` ("auto" or "manual"), read by `stagedKey` from the staged
-  `mesh-inputs.json` (`case.reference.mode`): the core's own record of what the mesh was made for, so the store needs
-  no case. A staged folder without a readable mode is `MeshStoreError.missingInput("mesh-inputs.json")`.
+  `mesh-inputs.json` at `case.reference.mode`, the field D-025 rule 2 reads (`run.cpp`, `check_auto_reference`): the
+  core's own record of what the mesh was made for, so the store needs no case. A staged folder without a readable
+  mode is `MeshStoreError.missingInput("mesh-inputs.json")`.
+- **Decision 2 as an invariant:** a kept mesh is complete only with a non-empty `mesh-inputs.json` beside
+  `mesh.su2`; one without it is never reused (`isComplete`), and the commit is checked to leave it there.
 - The ID hashes a fourth line `reference <mode>` after the three of schema 1. Schema-1 keys (no mode) keep their IDs
   and stay listed; they never equal a schema-2 staged key, so a mesh kept before P6 is not reused (it stays on disk).
 - Reference *values* stay out of the key: manual values that leave the length unchanged leave the mesh unchanged.
@@ -96,11 +104,14 @@ every accepted edit, because each edit triggers the model check.
   environment = the app's plus the spec's; stdin `/dev/null`. **Cancel:** SIGTERM, SIGKILL after a grace period
   (5 s; shorter in tests). Gmsh runs inside one Python process and SU2 serial is one process, so the PID is
   signalled, not a process group. A start failure (`EPERM` included) is thrown with the system's text.
-- `job.json` written into the working folder before start (`tool`, `pid`, `executable`, `arguments`, `started`,
-  `project`, `caseID`) and removed when the process has ended, before the report and commit. A crash of the app
-  leaves it: on project open, a staging folder with `job.json` whose PID is alive and runs that executable is
-  reported in the Mesh group with a Stop button (SIGTERM, then SIGKILL); a dead one is just a leftover (the next
-  prepare empties staging). Temp-folder runs are P8.
+- `job.json` written into the working folder right after start (`tool`, `pid`, the kernel's start time of that PID,
+  `executable`, `arguments`, `started`, `project`, `caseID`) and removed when the process has ended, before the
+  report and commit. A crash of the app leaves it. A process is "still that engine" when the PID is alive **and** its
+  kernel start time equals the recorded one (`sysctl` `KERN_PROC_PID`): the executable path cannot be compared,
+  because `/usr/bin/python3` is a shim that runs another binary (review). On project open, a case whose staging holds
+  such a live orphan shows it in the Mesh group with a Stop button (SIGTERM, then SIGKILL) and **Mesh stays disabled**
+  until it has ended, so a second Gmsh never writes into a folder the first still uses; a dead one is a leftover (the
+  next prepare empties staging). Temp-folder runs are P8.
 - `FakeEngineRunner` for the model tests: scripted log text, exit code, and a cancellable wait.
 
 ### 4.4 Meshing flow (`CaseMesher` in AeroServices, hostless tests)
@@ -113,9 +124,11 @@ States: `idle → preparing → reusing(meshID) | meshing(fraction, stage, warni
 2. `store.prepareStaging()`; `aero_meshing_prepare(model, case, staging, tools)` with tools
    `{"gmsh": ["/usr/bin/python3", "-I", "<workspace>/MeshingTools/gmsh-run.py"], "threads": 4}`.
 3. `store.decide(mesher:)`: **reuse** → discard staging, "Using the kept mesh from <date>"; **mesh** → run.
-4. Run: `job.json`, start, every 0.5 s read the new text of `gmsh-output.log`, `aero_meshing_parse_output` on the
+4. Run: start, `job.json`, every 0.5 s read the new text of `gmsh-output.log`, `aero_meshing_parse_output` on the
    whole lines → fraction and stage from the last progress event, warnings and errors listed; log tail (last 200
-   lines) shown as text.
+   lines) shown as text. Checked: `gmsh-output.log` grows during a run (Balanced wing from the shell: 176, 2,962,
+   4,619, 7,561 bytes at 0.25 s steps, 1.75 s in all), while Gmsh's own `gmsh.log` arrives in 4 KB blocks; so the
+   capture is parsed, not `gmsh.log`. Until the first progress event the bar is indeterminate.
 5. End: exit 0 and no error event → `aero_meshing_report_json(staging)`, written as `mesh-report.json` into staging;
    verdict `unusable` → failed (not kept); else `store.commit(mesher:)`: `mesh.su2`, `mesh-inputs.json` (D-025),
    `mesh-key.json`, `mesh-report.json` and both logs move together by rename. Non-zero exit, a signal or an error
@@ -123,8 +136,11 @@ States: `idle → preparing → reusing(meshID) | meshing(fraction, stage, warni
    (the next prepare empties it); nothing is kept.
 6. **Mesher string** (part of the key, D-022): `Gmsh <version> (SDK through /usr/bin/python3 gmsh-run.py), 4 threads`,
    the version from `gmsh-run.py -version` (prints `4.15.2`) once per launch; the probe's ad-hoc string is not used.
-- Closing the project or quitting while Gmsh runs asks first ("Gmsh is meshing case X. Stop it and close?"), then
-  cancels and waits.
+- Closing the project, removing the meshing case or quitting while Gmsh runs asks first ("Gmsh is meshing case X.
+  Stop it and close?"), then cancels and waits.
+- `CaseMesher` lives in AeroServices and gets its own small protocol `MeshingCore` (prepare, parse output, report);
+  the app's `CoreAccess` (AeroApp) implements it. `tools` without `su2` is accepted by the core (`parse_tools`: a
+  missing key is no command).
 
 ### 4.5 Report, kept meshes and preview
 
@@ -152,22 +168,34 @@ States: `idle → preparing → reusing(meshID) | meshing(fraction, stage, warni
   `sleep` (SIGTERM), SIGKILL after the grace period for a shell that traps TERM, `job.json` written and removed.
 - `CaseMesher` with a fake core and fake runner: prepare → mesh → report → commit; reuse without a run; cancel keeps
   nothing; exit 1 and an error event keep staging's log; `unusable` not kept; a mode switch meshes anew.
-- Self-test (no Gmsh): `mesh.settingsAndReport` — a preset pick and a custom edit through the real core's
-  validation, and the real core's report and wall of a small kept mesh fixture.
+- **Self-test with real Gmsh** (review: otherwise nothing runs the app's path against Gmsh; the probe uses its own
+  `JobRun`): `mesh.realGmsh` meshes the draft wing in a T7 project through `CaseMesher`, the real bridge and
+  `ProcessEngineRunner` (about 1-2 s), and asserts `mesh-inputs.json` beside the kept `mesh.su2`, the core's verdict
+  (not unusable), reuse on a second Mesh (no Gmsh run), and a new mesh ID after switching the case to manual mode.
+  Skipped, with the reason printed, when the workspace or the wrapper is missing. It runs where every self-test
+  runs: `Scripts/build-app.sh`, headless, on the staged copy the user's DeepGuard rule names. Plus
+  `mesh.settingsAndReport`: a preset pick and a custom edit through the real core's validation.
 
 ## 6. Not in P6
 
 Quality slice, boundary layers, curvature refinement, deleting meshes, temp-folder run recovery (P8), ⌘M,
-`build-app.sh --engines` (it would start the staged app outside `run-app.sh`; the user's probe exception covered one
-run: left for the user to allow).
+`build-app.sh --engines` (the self-test's real mesh replaces it for meshing; SU2 stays with `--probe-engines`).
 
 ## 7. Build steps, one commit each
 
-(a) this specification, D-027, the probe record. (b) model and tests: `MeshKey` schema 2, `CaseMeshSettings`,
-`CaseMeshChange`, `MeshReport`, estimate. (c) engine runner and `job.json`. (d) `CaseMesher`, the bridge calls, the
-app model's meshing state. (e) the Mesh group UI, kept list, report, preview, close/quit question, orphan Stop.
-(f) self-test, docs. If context or usage runs short, the next step goes into `NEXT_SESSION.md`.
+(a) this specification, D-027, the probe record. (b) model and tests: `MeshKey` schema 2 and the store's
+invariant, `CaseMeshSettings`, `CaseMeshChange`, `MeshReport`, estimate. (c) engine runner and `job.json`.
+(d) `MeshingCore`, `CaseMesher`, the bridge calls, the app model's meshing state. (e) the Mesh group UI, kept list,
+report, preview, close/remove/quit question, orphan Stop. (f) self-test (`mesh.realGmsh`, `mesh.settingsAndReport`),
+docs. **This session (18): (a)-(c), (d) only if the context is under about 65 % after (c)**; the rest goes into
+`NEXT_SESSION.md` step by step.
 
-## 8. Review (advisor)
+## 8. Review (advisor, session 18)
 
-_Pending._
+The probe's answer and D-027 accepted. Applied: (1) a real Gmsh mesh in the self-test, through the app's own path;
+(2) orphans identified by PID plus kernel start time (the Python shim defeats an executable comparison), and a live
+orphan blocks Mesh; (3) the key's mode from `case.reference.mode` in `mesh-inputs.json`, the field D-025 reads, and a
+case without `reference` checked (recorded as auto); (4) decision 2 as the store's invariant, tested; (5) the key
+check repeated at length 2.0; (6) live progress checked on the capture log; (7) `MeshingCore` in AeroServices, tools
+without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project and `graphify query` worked today
+(both refused on 18 November). Scope: P6 does not fit this session; (a)-(c) here, UI next session; no review agent.

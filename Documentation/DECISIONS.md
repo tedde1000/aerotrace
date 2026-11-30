@@ -474,3 +474,23 @@ length and that a re-commit then fails as already kept, and only then amends D-0
 
 **Consequence.** Each run copies its mesh to the internal disk (8 MB for the draft wing); free space is checked by the
 mesh's size. The engines are found in the workspace until packaging (P15).
+
+## D-027 — The mesh key includes the case's reference mode (amends D-022)
+*2026-11-30 · Accepted for P6 by the session (18), on the check D-026 asked for; `Documentation/reports/app-meshing.md`
+section 3, advisor-reviewed. Implemented in P6 step (b).*
+
+**Check.** CLI `mesh prepare` on `Validation/runs/gmsh-dev/wing.stl`: auto mode and manual mode with the core's
+derived values (length 1.0, area 4.0, moment origin (0.25, 0, 0)) give byte-identical `surface.stl` and `domain.geo`;
+only `mesh-inputs.json` (which embeds the case) differs. Manual length 2.0 changes `domain.geo`; auto mode with a
+stored length 2.0 does not (the core meshes with its derived length). `CaseMeshStore.commit` refuses a complete kept
+mesh with an equal key (`alreadyKept`). So under D-022's key a mesh made in manual mode would be reused in auto mode,
+D-025 rule 2 would refuse it, and no new mesh could be kept.
+
+**Decision.** `mesh-key.json` schema 2 adds `referenceMode`, read from the staged `mesh-inputs.json` at
+`case.reference.mode` (the field D-025 rule 2 reads); the mesh ID hashes it as a fourth line. Reference values stay
+out of the key. Schema-1 keys keep their IDs and stay listed but never match a schema-2 key, so meshes kept before
+P6 are not reused. A kept mesh counts as complete only with `mesh-inputs.json` beside `mesh.su2` (D-025; the user's
+P6 decision 2).
+
+**Consequence.** Switching a case between auto and manual reference values meshes again once per mode; α, β and speed
+still share one mesh (D-022's correction).

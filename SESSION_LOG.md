@@ -578,3 +578,15 @@ grep used. Advisor available.
 - The engine probe rerun was refused by the session's permission check (the staged app started outside
   `Scripts/run-app.sh`); not rerun. `graphify update .`: exit 137 (item 2).
 End: see `NEXT_SESSION.md` section 0.
+
+## Session 18, 2026-11-30 20:25– CET — PROMPT_PLAN step P6: M5 slice 2, meshing from the app (the user's prompt; no workflow)
+
+Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, core 11/11, cli-e2e 19/19, build-app
+(100 package tests, self-test 14/14). `graphify query` worked (EPERM on 2026-11-18).
+- Engine probe rerun (the user's one exception, 20:35:48): all steps ok; A: converged in 38 iterations, CL 0.2812;
+  **B.su2 (SU2 in the project) passed, no DeepGuard block logged** (refused in session 16). Evidence `Logs/engine-probe/probe3.json`.
+- D-026's mesh-key check (CLI `mesh prepare`, auto vs manual at equal length: `domain.geo` identical; manual 2.0
+  differs; auto with stored 2.0 identical; re-commit refused as already kept) → D-027.
+- Specification `Documentation/reports/app-meshing.md` (`7fdbc6e` draft); advisor: eight amendments (real Gmsh in the
+  self-test, orphans by PID + start time, key mode from `mesh-inputs.json`, the store's invariant, the length-2.0
+  check, live progress from the capture log, `MeshingCore`, tell the user what changed) and the scope: (a)-(c) here.
