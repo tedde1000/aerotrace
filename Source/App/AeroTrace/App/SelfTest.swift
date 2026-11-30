@@ -163,6 +163,8 @@ enum SelfTest {
                 let staging = try store.prepareStaging()
                 try Data("solid s\nendsolid s\n".utf8).write(to: staging.appendingPathComponent("surface.stl"))
                 try Data(domain.utf8).write(to: staging.appendingPathComponent("domain.geo"))
+                try Data(#"{"case":{"reference":{"mode":"auto"}}}"#.utf8)
+                    .write(to: staging.appendingPathComponent(CaseMeshStore.inputsFile))
             }
             try stage("Merge \"surface.stl\";")
             guard case .mesh(let id, .noKeptMesh) = try store.decide(mesher: "self-test") else { throw Failed(description: "no mesh decision") }

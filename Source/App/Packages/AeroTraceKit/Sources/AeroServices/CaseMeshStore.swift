@@ -46,6 +46,8 @@ public struct CaseMeshStore: Sendable {
     public static let domainFile = "domain.geo"
     public static let meshFile = "mesh.su2"
     public static let reportFile = "mesh-report.json"
+    /// The core's record of the mesh's inputs (`aero_meshing_prepare`); D-025 reads it beside `mesh.su2`.
+    public static let inputsFile = "mesh-inputs.json"
     static let replacedPrefix = ".replaced-"
 
     public let caseDirectory: URL
@@ -76,15 +78,28 @@ public struct CaseMeshStore: Sendable {
         }
     }
 
-    /// The key of the staged inputs.
+    /// The key of the staged inputs, with the reference mode the core recorded in `mesh-inputs.json` (D-027).
     public func stagedKey(mesher: String) throws -> MeshKey {
         let surface = stagingDirectory.appendingPathComponent(Self.surfaceFile)
         let domain = stagingDirectory.appendingPathComponent(Self.domainFile)
         for file in [surface, domain] where !FileManager.default.fileExists(atPath: file.path) {
             throw MeshStoreError.missingInput(file.lastPathComponent)
         }
+        guard let mode = Self.referenceMode(inputs: stagingDirectory.appendingPathComponent(Self.inputsFile)) else {
+            throw MeshStoreError.missingInput(Self.inputsFile)
+        }
         return MeshKey(surfaceSHA256: try Self.sha256(of: surface), domainSHA256: try Self.sha256(of: domain),
-                       mesher: mesher, created: now())
+                       mesher: mesher, referenceMode: mode, created: now())
+    }
+
+    /// `case.reference.mode` of a `mesh-inputs.json`, the field D-025 rule 2 reads (`run.cpp`); nil when the file is
+    /// missing or does not hold it as text.
+    public static func referenceMode(inputs: URL) -> String? {
+        guard let data = try? Data(contentsOf: inputs),
+              case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .object(let made)? = root["case"], case .object(let reference)? = made["reference"],
+              case .string(let mode)? = reference["mode"], !mode.isEmpty else { return nil }
+        return mode
     }
 
     /// Reuse a kept mesh made from the same inputs, or mesh in the staging folder.
@@ -171,9 +186,12 @@ public struct CaseMeshStore: Sendable {
         return try? AeroJSON.decoder().decode(MeshKey.self, from: data)
     }
 
+    /// A kept mesh is complete with its key, a non-empty `mesh.su2` and a non-empty `mesh-inputs.json` beside it
+    /// (D-025 reads it at solver preparation; the user's P6 decision 2).
     private func isComplete(_ directory: URL, matching key: MeshKey) -> Bool {
         guard let kept = readKey(directory), kept.hasSameInputs(as: key) else { return false }
         return Self.fileSize(directory.appendingPathComponent(Self.meshFile)) > 0
+            && Self.fileSize(directory.appendingPathComponent(Self.inputsFile)) > 0
     }
 
     static func fileSize(_ url: URL) -> Int64 {

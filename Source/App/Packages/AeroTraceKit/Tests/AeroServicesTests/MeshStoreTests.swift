@@ -4,11 +4,13 @@ import Testing
 @testable import AeroServices
 
 /// Writes what `aero_meshing_prepare` would write into the staging folder.
-private func stage(_ store: CaseMeshStore, surface: String = "solid wing", domain: String = "Merge \"surface.stl\";") throws {
+private func stage(_ store: CaseMeshStore, surface: String = "solid wing", domain: String = "Merge \"surface.stl\";",
+                   mode: String = "auto") throws {
     let staging = try store.prepareStaging()
     try Data(surface.utf8).write(to: staging.appendingPathComponent("surface.stl"))
     try Data(domain.utf8).write(to: staging.appendingPathComponent("domain.geo"))
-    try Data("{}".utf8).write(to: staging.appendingPathComponent("mesh-inputs.json"))
+    try Data(#"{"case":{"reference":{"mode":"\#(mode)","length":1.0}},"plan":{}}"#.utf8)
+        .write(to: staging.appendingPathComponent("mesh-inputs.json"))
 }
 
 /// What Gmsh and the host would add after a successful run.
@@ -145,4 +147,54 @@ private let gmsh = "gmsh 4.15.2 [python3 gmsh-run.py]"
     process.waitUntilExit()
     let expected = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).prefix(64)
     #expect(try CaseMeshStore.sha256(of: big) == String(expected))
+}
+
+/// D-027: equal surface.stl and domain.geo made in manual mode, then needed in auto mode (D-025 rule 2 would refuse the
+/// manual mesh): a second mesh is made and kept; each mode then reuses its own.
+@Test func referenceModeMeshesAgain() throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    try stage(store, mode: "manual")
+    try finishMesh(store)
+    let manual = try store.commit(mesher: gmsh).id
+    try stage(store, mode: "auto")
+    guard case .mesh(let auto, .noKeptMesh) = try store.decide(mesher: gmsh) else {
+        Issue.record("the auto-mode inputs reused the manual-mode mesh")
+        return
+    }
+    #expect(auto != manual)
+    try finishMesh(store)
+    #expect(try store.commit(mesher: gmsh).id == auto)
+    #expect(Set(store.keptMeshes().map(\.id)) == [manual, auto])
+    #expect(store.keptMesh(auto)?.key.referenceMode == "auto")
+    try stage(store, mode: "manual")
+    #expect(try store.decide(mesher: gmsh) == .reuse(meshID: manual))
+}
+
+/// The user's P6 decision 2: the commit leaves mesh-inputs.json beside mesh.su2, and a kept mesh without it is never
+/// reused.
+@Test func keptMeshNeedsItsInputsRecord() throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    try stage(store)
+    try finishMesh(store)
+    let id = try store.commit(mesher: gmsh).id
+    let inputs = store.meshDirectory(id).appendingPathComponent(CaseMeshStore.inputsFile)
+    #expect(CaseMeshStore.referenceMode(inputs: inputs) == "auto")
+    #expect(FileManager.default.fileExists(atPath: store.meshDirectory(id).appendingPathComponent("mesh.su2").path))
+    try FileManager.default.removeItem(at: inputs)
+    #expect(store.keptMesh(id) == nil)
+    #expect(store.keptMeshes().isEmpty)
+    try stage(store)
+    #expect(try store.decide(mesher: gmsh) == .mesh(meshID: id, reason: .keptMeshIncomplete))
+}
+
+@Test func stagingWithoutAReferenceModeIsRefused() throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    try stage(store)
+    try Data("{}".utf8).write(to: store.stagingDirectory.appendingPathComponent(CaseMeshStore.inputsFile))
+    #expect(throws: MeshStoreError.missingInput(CaseMeshStore.inputsFile)) { try store.decide(mesher: gmsh) }
+    try FileManager.default.removeItem(at: store.stagingDirectory.appendingPathComponent(CaseMeshStore.inputsFile))
+    #expect(throws: MeshStoreError.missingInput(CaseMeshStore.inputsFile)) { try store.decide(mesher: gmsh) }
 }
