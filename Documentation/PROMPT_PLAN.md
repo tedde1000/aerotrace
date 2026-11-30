@@ -44,7 +44,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | P3 ✅ | Claude | M5 specification and the engine probe (can the app start Gmsh and SU2?). Done 2026-11-18 (session 16, about 25 % / 4 %): **yes**, `app-simulation.md`, D-026 | 25-35 % / 4 % | Wed 18-Thu 19 |
 | P4 — | YOU | **Not needed** (P3: the app runs both engines without new rules) | none | — |
 | P5 ✅ | Claude | M5 slice 1: domain editor with live preview in the 3D view. Done 2026-11-18 (session 17, about 25 % / 3 %; D-025's core code included; `app-domain.md`) | 25-35 % / 4 % | Thu 19 |
-| P6 ⏳ | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview. In progress: (a)-(c) done in session 18 (`app-meshing.md`, D-027, mesh model, engine runner; about 18 % / 2 %); next (d), NEXT_SESSION section 7 | 30-40 % / 4-5 % | Thu 19-Fri 20 |
+| P6 ⏳ | Claude | M5 slice 2: mesh presets, estimate, Gmsh run from the app, report, preview. In progress: (a)-(c) done in session 18 (`app-meshing.md`, D-027, mesh model, engine runner; 5-hour 11 % to 30 %, weekly 2 % to 4 %); next (d), NEXT_SESSION section 7 | 30-40 % / 4-5 % | Thu 19-Fri 20 |
 | P7 | Claude | M5 slice 3: flow, fluid and solver panels | 20-30 % / 3-4 % | Fri 20-Sat 21 |
 | — | — | **Weekly window near 85-90 %: stop until Mon 23 Nov 20:00 CET** | | |
 | P8 | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel | 30-40 % / 4-5 % | Mon 23 evening |
@@ -108,6 +108,13 @@ stays for this Mac (and keeps needing its DeepGuard rule). Decide before P15.
 **P6**
 > AEROTRACE, PROMPT_PLAN step P6: M5 slice 2, meshing from the app (presets, estimate, Gmsh run with cancel, report,
 > quality, kept meshes per D-022, mesh preview), per app-simulation.md.
+
+**P6, continued** (after session 18; steps (a)-(c) are done)
+> AEROTRACE, PROMPT_PLAN step P6 continued: steps (d)-(f) of Documentation/reports/app-meshing.md (section 7; the
+> exact next task is in NEXT_SESSION.md section 7). No engine probe rerun. The P6 decisions stand (mesh-inputs.json
+> beside every kept mesh.su2; D-027 done; no ⌘M; one engine job at a time; keep kit-test.log and the alert text if a
+> package test fails at newProject). Answer first, if not yet: may the self-test mesh the draft wing with real Gmsh
+> (NEXT_SESSION item 18)?
 
 **P7**
 > AEROTRACE, PROMPT_PLAN step P7: M5 slice 3, the flow, fluid and solver panels (basic and advanced), per

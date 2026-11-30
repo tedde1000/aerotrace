@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-30 21:00 CET (session 18, P6 in progress: M5 slice 2 steps (a)-(c); D-027)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-30 20:58 CET (session 18, P6 in progress: M5 slice 2 steps (a)-(c); D-027)._
 
 ## Stage
 
@@ -234,14 +234,14 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
-2026-11-30 21:00 (session 18): `build-core.sh` 11/11; `cli-e2e.sh` 19/19; `build-app.sh` 118 package tests, self-test 14/14.
+2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
 
 `Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
 
 ## Last successful test
 
-- App (2026-11-30 20:58, session 18): `Scripts/build-app.sh`: 118 package tests pass (48 services, 34 model, 36 app), self-test 14/14. Engine probe (staged app, 20:35): all steps ok.
+- App (2026-11-30 20:54, session 18): `Scripts/build-app.sh`: 118 package tests pass (48 services, 34 model, 36 app), self-test 14/14. Engine probe (staged app, 20:35): all steps ok.
 
 - App (2026-11-18 08:02, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14
   (`simulation.domainPreview`: box 160 × 110 × 110 m around the 10 m cube, 12 of 12 edges drawn). Core 11/11 suites;

@@ -211,6 +211,11 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 | (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
 | (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
 
+Checked after (c): `/usr/bin/python3` execs the real Python (one PID, Xcode's `Python.app`, no children) and SIGTERM
+to that PID stops Gmsh with nothing left, so the runner's cancel reaches Gmsh. Not yet run: the runner with Gmsh
+through `CaseMesher`, mesh edits through the real core's validation. The section 5 self-test with real Gmsh is a
+proposal waiting for the user (NEXT_SESSION item 18).
+
 Notes for (d): `FakeEngineRunner` is not written yet (planned with the flow tests); the AeroAppTests copy of
 `CoreFixtures.swift` lacks the three new fixtures (copy them when the app model needs them); `CaseSummary` gains the
 parsed `CaseMeshSettings`; `DomainOutput` gains the estimate.

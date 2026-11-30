@@ -579,7 +579,7 @@ grep used. Advisor available.
   `Scripts/run-app.sh`); not rerun. `graphify update .`: exit 137 (item 2).
 End: see `NEXT_SESSION.md` section 0.
 
-## Session 18, 2026-11-30 20:25– CET — PROMPT_PLAN step P6: M5 slice 2, meshing from the app (the user's prompt; no workflow)
+## Session 18, 2026-11-30 20:33–20:58 CET — PROMPT_PLAN step P6: M5 slice 2, meshing from the app (the user's prompt; no workflow)
 
 Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, core 11/11, cli-e2e 19/19, build-app
 (100 package tests, self-test 14/14). `graphify query` worked (EPERM on 2026-11-18).
@@ -600,4 +600,6 @@ Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, 
   `resolvingSymlinksInPath` drops `/private`). 118 package tests, self-test 14/14. `graphify update .` exit 0 (worked
   again).
 - Stopped after (c) at 69 % context, as the advisor's scope said (the threshold for (d) was 65 %). No review agent.
-End: 5-hour window about 31 %, weekly 4 %, context about 75 %.
+- After (c), the advisor's open point: `/usr/bin/python3` execs (same PID shows Xcode's Python, no children); SIGTERM
+  stops Gmsh with nothing left. Docs corrected (times, usage, the P6 continuation prompt, `app-simulation.md` 5).
+End: 5-hour window 30 %, weekly 4 %, context 71 % (measured 20:58).

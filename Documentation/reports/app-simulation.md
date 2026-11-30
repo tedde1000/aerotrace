@@ -131,6 +131,10 @@ added (`5f04300`) plus `aero_meshing_estimate_json`, `aero_meshing_parse_output`
 
 ## 5. P6 — slice 2: meshing from the app
 
+**Superseded for P6 by `app-meshing.md` (session 18)**: no minimum size or curvature fields (the core ignores
+them), orphans by PID + kernel start time (not the executable), a real Gmsh mesh in the self-test proposed (item 18),
+no `--engines`, D-027 done. The text below is the original plan.
+
 1. **Mesh group** in the Simulation section: preset picker from `capabilities.meshPresets` (Draft, Balanced, High
    quality, with the core's descriptions); "Custom" appears when a value differs from the preset's. Advanced
    (disclosure): surface size, minimum size, far-field size, growth rate, wake (on, length, size), optimise, surface
