@@ -1,0 +1,173 @@
+# M5 slice 2 — Meshing from the app (PROMPT_PLAN step P6)
+
+_Written 2026-11-30 (session 18) before any P6 code; reviewed by the advisor (section 8). Refines
+`app-simulation.md` sections 3 and 5; where the two differ, this document applies._
+
+## 1. Inputs and scope
+
+- The user's prompt P6 and its six decisions: rerun the engine probe first (section 2); every kept `mesh.su2` keeps
+  its `mesh-inputs.json` (D-025); D-026's mesh-key check first, D-022 amended only if it holds (section 3); no ⌘M,
+  one engine job at a time; keep `kit-test.log` and the alert text if a package test fails at `newProject` again;
+  steps committed one by one (section 7).
+- Binding: D-019 (4 Gmsh threads), D-020/D-022 (meshes kept, content-addressed, committed by rename, never replaced),
+  D-024 (key-by-key case edits, the core validates), D-025 (auto reference values checked against `mesh-inputs.json`),
+  D-026 (Gmsh in the case's `meshes/.staging/` on the T7, through Apple's Python).
+- Shown only what the core returns: option lists from `aero_capabilities_json`, numbers from core calls on the
+  engine's output. No menu items or buttons for anything that does not work yet.
+
+## 2. Engine probe, rerun with the current build (decision 1)
+
+`AeroTrace --probe-engines WORKSPACE WORKSPACE/Temporary/engine-probe` on the staged app, 2026-11-30 20:35:48 CET,
+after `build-core.sh` 11/11, `cli-e2e.sh` 19/19, `build-app.sh` (100 package tests, self-test 14/14). Evidence:
+`Logs/engine-probe/probe3.json`, `start3.txt`, `blocks3-aerotrace.log` (git-ignored).
+
+| Step | Result |
+|---|---|
+| A.gmsh (temp folder) | exit 0, 0.8 s, 91,336 cells, verdict acceptable |
+| A.su2 (temp folder) | exit 0, 4.4 s, converged in 38 iterations, **CL 0.2812** (0.2975 − 5.5 %, inside D-020's 10 %) |
+| A.intoProject | mesh committed with `mesh-inputs.json`; report and CL read back in the project (0.2812) |
+| C.su2 (kept mesh as `mesh_path`, D-025) | exit 0, 5 iterations (maxIterations), forces read in the project |
+| B.gmsh (project) | exit 0, 0.7 s, 91,730 cells, acceptable |
+| **B.su2 (project)** | **exit 0, "Exit Success"** — refused in session 16 |
+
+DeepGuard logged no "Got block" line from 20:35:40 to the end of the run (the log is readable: it shows blocks of
+the core's `test_solver` at 20:34:30). So SU2 may now read and write its run folder in the project. Cause unknown:
+a rule the user added, or a changed DeepGuard verdict for the staged SU2. **D-026 is not changed**: SU2 in the temp
+folder works either way and does not depend on this. Question for the user (NEXT_SESSION item 18).
+
+## 3. The mesh-key check (decision 3) → D-027
+
+D-026 asked two things before the reference mode joins D-022's key:
+1. **`domain.geo` byte-identical in manual and auto mode at equal length.** CLI `mesh prepare` on
+   `Validation/runs/gmsh-dev/wing.stl` with the default case in auto mode, the same case with the core's values copied
+   in, and the same case in manual mode with length 1.0, area 4.0, moment origin (0.25, 0, 0) (the core's derived
+   values): `surface.stl` and `domain.geo` identical in all three (md5 of `domain.geo` 9779e846…); only
+   `mesh-inputs.json` differs (it embeds the case, `case.reference.mode` included). **Holds.**
+2. **A re-commit fails as already kept.** `CaseMeshStore.commit` refuses a complete kept mesh with an equal key
+   (`MeshStoreTests.meshOnceThenReuse`, `MeshStoreError.alreadyKept`). **Holds.**
+
+So a mesh made in manual mode would be reused in auto mode and then refused by D-025 rule 2, and "mesh again" could
+not make another. **D-027:** the key gains the reference mode. Design:
+- `MeshKey` schema 2 adds `referenceMode` ("auto" or "manual"), read by `stagedKey` from the staged
+  `mesh-inputs.json` (`case.reference.mode`): the core's own record of what the mesh was made for, so the store needs
+  no case. A staged folder without a readable mode is `MeshStoreError.missingInput("mesh-inputs.json")`.
+- The ID hashes a fourth line `reference <mode>` after the three of schema 1. Schema-1 keys (no mode) keep their IDs
+  and stay listed; they never equal a schema-2 staged key, so a mesh kept before P6 is not reused (it stays on disk).
+- Reference *values* stay out of the key: manual values that leave the length unchanged leave the mesh unchanged.
+
+## 4. What P6 builds
+
+### 4.1 Mesh group (Simulation section, per case)
+
+The core's semantics (`case.cpp` `resolve_presets`): a preset other than `custom` **fixes** `surfaceSize`,
+`minSize`, `farSize`, `growthRate`, `curvatureElements` and `wake.size` (stored values are ignored); `wake.enabled`,
+`wake.length`, `optimize`, `remeshSurface`, `boundaryLayer` and `threads` stay the case's. Sizes are relative to the
+reference length; the wake length is in multiples of the body's X extent (`case.hpp`).
+
+- **Preset picker** from `capabilities.meshPresets` (label; description under the picker), plus "Custom" while the
+  case's preset is `custom`. Picking a preset writes `mesh.preset` and its six values from the capabilities, so the
+  file says what is in effect.
+- **Advanced** (disclosure): surface size, far-field size, growth rate, wake size (all "× reference length"), wake
+  on/off, wake length ("× body length"), optimise, surface re-meshing (only while `capabilities.surfaceRemeshing`).
+  Editing one of the four preset-fixed numbers writes `preset: "custom"` and all six fixed values in effect (from the
+  normalised case) with the edit, so nothing jumps. A field commits on Return or focus loss, as in P5.
+- **Not shown:** `minSize` and `curvatureElements` (the core's meshing plan lists both under unused settings: the
+  tested recipe ignores them, `mesh_plan.cpp`), boundary layer (`boundaryLayers: false`), threads (D-019: the tools
+  give 4).
+- Model: `CaseMeshSettings` (parsed from the normalised case), `CaseMeshChange` (`.preset(id, values)`,
+  `.numbers([field: value], inEffect:)`, `.wake(enabled:length:)`, `.flags(optimize:remeshSurface:)`), merged key by
+  key into the stored JSON (D-024), validated by the core with path prefix `case.mesh`; a refusal is kept for the new
+  `CaseEditGroup.mesh` and shown under the group, never an alert.
+
+### 4.2 Estimate
+
+`aero_meshing_estimate_json` per case inside `checkGeometry` (the model is loaded there once; the domain is already
+computed per case): `DomainOutput` gains the unparsed estimate or its failure. Shown: cells, nodes, memory (MB),
+meshing time, seconds per solver iteration, labelled "rough estimate" (the core's `confidence`). It refreshes with
+every accepted edit, because each edit triggers the model check.
+
+### 4.3 Engine runner (AeroServices, hostless tests)
+
+- `EngineJob`: the core's job spec decoded (`tool`, `executable`, `arguments`, `workingDirectory`, `environment`,
+  `log`, `outputs`); a relative log is inside the working folder.
+- `EngineRunner` protocol: `start(_ job: EngineJob) throws -> RunningEngine`; `RunningEngine`: `pid`, `cancel()`,
+  `wait() async -> EngineExit` (`exitCode`, `signalled`, `cancelled`, `seconds`).
+- `ProcessEngineRunner` (Foundation `Process`): the app creates the log and passes one handle as stdout and stderr;
+  environment = the app's plus the spec's; stdin `/dev/null`. **Cancel:** SIGTERM, SIGKILL after a grace period
+  (5 s; shorter in tests). Gmsh runs inside one Python process and SU2 serial is one process, so the PID is
+  signalled, not a process group. A start failure (`EPERM` included) is thrown with the system's text.
+- `job.json` written into the working folder before start (`tool`, `pid`, `executable`, `arguments`, `started`,
+  `project`, `caseID`) and removed when the process has ended, before the report and commit. A crash of the app
+  leaves it: on project open, a staging folder with `job.json` whose PID is alive and runs that executable is
+  reported in the Mesh group with a Stop button (SIGTERM, then SIGKILL); a dead one is just a leftover (the next
+  prepare empties staging). Temp-folder runs are P8.
+- `FakeEngineRunner` for the model tests: scripted log text, exit code, and a cancellable wait.
+
+### 4.4 Meshing flow (`CaseMesher` in AeroServices, hostless tests)
+
+States: `idle → preparing → reusing(meshID) | meshing(fraction, stage, warnings) → reporting → kept(meshID)`, or
+`failed(reason)` / `cancelled`. Steps:
+1. **Preconditions**, each a disabled Mesh button with the reason: no model or not meshable (the check's verdict),
+   the case invalid, no workspace or `MeshingTools/gmsh-run.py` / `/usr/bin/python3` missing ("Gmsh's wrapper not
+   found at …"), the mesher version unknown, another engine job running ("Gmsh is meshing case X").
+2. `store.prepareStaging()`; `aero_meshing_prepare(model, case, staging, tools)` with tools
+   `{"gmsh": ["/usr/bin/python3", "-I", "<workspace>/MeshingTools/gmsh-run.py"], "threads": 4}`.
+3. `store.decide(mesher:)`: **reuse** → discard staging, "Using the kept mesh from <date>"; **mesh** → run.
+4. Run: `job.json`, start, every 0.5 s read the new text of `gmsh-output.log`, `aero_meshing_parse_output` on the
+   whole lines → fraction and stage from the last progress event, warnings and errors listed; log tail (last 200
+   lines) shown as text.
+5. End: exit 0 and no error event → `aero_meshing_report_json(staging)`, written as `mesh-report.json` into staging;
+   verdict `unusable` → failed (not kept); else `store.commit(mesher:)`: `mesh.su2`, `mesh-inputs.json` (D-025),
+   `mesh-key.json`, `mesh-report.json` and both logs move together by rename. Non-zero exit, a signal or an error
+   event → failed with the core's/the log's message. Cancel → `cancelled`. In every failure staging stays for its log
+   (the next prepare empties it); nothing is kept.
+6. **Mesher string** (part of the key, D-022): `Gmsh <version> (SDK through /usr/bin/python3 gmsh-run.py), 4 threads`,
+   the version from `gmsh-run.py -version` (prints `4.15.2`) once per launch; the probe's ad-hoc string is not used.
+- Closing the project or quitting while Gmsh runs asks first ("Gmsh is meshing case X. Stop it and close?"), then
+  cancels and waits.
+
+### 4.5 Report, kept meshes and preview
+
+- `MeshReport` parsed from `mesh-report.json`: verdict, issues, nodes, cells, cell types, quality (measure, minimum,
+  mean, histogram, poor and inverted cells), wall volume check. Shown for the selected kept mesh.
+- **Kept meshes list** per case (newest first): date, cells, verdict, size; selecting one shows its report and
+  preview. After a Mesh action the produced or reused mesh is selected. No delete (D-022).
+- **Preview**: the 3D view shows the selected mesh's wall (`aero_volume_mesh_open` + `aero_volume_mesh_boundary`,
+  marker `wall`) as edges over the model, drawn like the domain box. The quality slice is not in P6.
+
+### 4.6 Bridge (`CoreAccess`, all callable off the main actor)
+
+`meshingPrepare(file:caseJSON:workDirectory:toolsJSON:) -> Data` (job spec), `meshingParseOutput(_:) -> Data`,
+`meshingReport(workDirectory:) -> Data`, `meshWall(meshFile:) -> RenderMeshData`; the estimate rides on
+`checkGeometry`. Fakes in the tests.
+
+## 5. Tests
+
+- Model: `MeshKey` schema 2 (mode in the ID, schema-1 IDs unchanged); `stagedKey` reads the mode; **the dead end is
+  gone**: auto-mode and manual-mode staging with identical `surface.stl`/`domain.geo` give two meshes, both kept;
+  `CaseMeshChange` merges keep unknown keys; editing a fixed number writes `custom` and the six values; picking a
+  preset writes its values; `MeshReport` and the estimate parse real core output (fixtures from `aerotrace mesh
+  report` / `mesh estimate` on the wing).
+- Runner against `/bin/sh -c`: exit codes, log capture of stdout and stderr, environment, start failure, cancel of
+  `sleep` (SIGTERM), SIGKILL after the grace period for a shell that traps TERM, `job.json` written and removed.
+- `CaseMesher` with a fake core and fake runner: prepare → mesh → report → commit; reuse without a run; cancel keeps
+  nothing; exit 1 and an error event keep staging's log; `unusable` not kept; a mode switch meshes anew.
+- Self-test (no Gmsh): `mesh.settingsAndReport` — a preset pick and a custom edit through the real core's
+  validation, and the real core's report and wall of a small kept mesh fixture.
+
+## 6. Not in P6
+
+Quality slice, boundary layers, curvature refinement, deleting meshes, temp-folder run recovery (P8), ⌘M,
+`build-app.sh --engines` (it would start the staged app outside `run-app.sh`; the user's probe exception covered one
+run: left for the user to allow).
+
+## 7. Build steps, one commit each
+
+(a) this specification, D-027, the probe record. (b) model and tests: `MeshKey` schema 2, `CaseMeshSettings`,
+`CaseMeshChange`, `MeshReport`, estimate. (c) engine runner and `job.json`. (d) `CaseMesher`, the bridge calls, the
+app model's meshing state. (e) the Mesh group UI, kept list, report, preview, close/quit question, orphan Stop.
+(f) self-test, docs. If context or usage runs short, the next step goes into `NEXT_SESSION.md`.
+
+## 8. Review (advisor)
+
+_Pending._
