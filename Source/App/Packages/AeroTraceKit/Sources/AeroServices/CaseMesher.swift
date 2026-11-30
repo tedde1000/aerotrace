@@ -6,7 +6,8 @@ public enum MeshingPhase: Equatable, Sendable {
     case preparing
     case meshing
     case reporting
-    /// The mesh the case now uses; `reused` when no Gmsh ran because a mesh with the same key was kept.
+    /// The mesh the case now uses; `reused` when this action kept no new mesh: one with the same key was kept before,
+    /// or another process kept one while this Gmsh ran (the first is used, D-022).
     case kept(KeptMesh, reused: Bool)
     case failed(String)
     case cancelled
@@ -102,36 +103,54 @@ public final class CaseMesher: @unchecked Sendable {
             return status
         }
         let staging = store.stagingDirectory
+        // One action per case in this process: a second would empty the staging folder the first prepares or runs in.
+        let claim = store.caseDirectory.resolvingSymlinksInPath().path
+        guard Self.busy.claim(claim) else { return end(.failed("Another Mesh action of this case is still running.")) }
+        defer { Self.busy.release(claim) }
         // Never a second Gmsh in a folder an earlier one still writes into (prepareStaging would delete it).
         if let record = EngineJobRecord.read(in: staging), record.isAlive {
             return end(.failed("Gmsh from an earlier session (PID \(record.pid)) still runs in this case's staging "
                                + "folder; stop it before meshing again."))
         }
         if isCancelled { return end(.cancelled) }
-        let job: EngineJob
         do {
             try store.prepareStaging()
-            job = try EngineJob.parse(core.meshingPrepare(file: request.modelFile, caseJSON: request.caseJSON,
-                                                          workDirectory: staging, toolsJSON: request.tools.toolsJSON))
         } catch {
-            return end(.failed("The mesher's inputs could not be prepared: \(Self.describe(error))"))
+            return end(.failed("The staging folder could not be emptied: \(Self.describe(error))"))
         }
+        let spec: Data
+        do {
+            spec = try core.meshingPrepare(file: request.modelFile, caseJSON: request.caseJSON, workDirectory: staging,
+                                           toolsJSON: request.tools.toolsJSON)
+        } catch {
+            return end(.failed("The core could not prepare the mesh: \(Self.describe(error))"))
+        }
+        let job: EngineJob
+        do { job = try EngineJob.parse(spec) } catch { return end(.failed(Self.describe(error))) }
         guard job.workingDirectory.resolvingSymlinksInPath().path == staging.resolvingSymlinksInPath().path else {
             return end(.failed("The core's mesh job runs in \(job.workingDirectory.path), not in the staging folder."))
         }
-        if isCancelled { return end(.cancelled) }
+        let decision: MeshDecision
         do {
-            switch try store.decide(mesher: request.tools.mesher) {
-            case .reuse(let id):
-                status.meshID = id
-                try store.discardStaging()
-                guard let kept = store.keptMesh(id) else { return end(.failed("The kept mesh \(id) could not be read.")) }
-                return end(.kept(kept, reused: true))
-            case .mesh(let id, _):
-                status.meshID = id
-            }
+            decision = try store.decide(mesher: request.tools.mesher)
         } catch {
             return end(.failed("The staged inputs could not be keyed: \(Self.describe(error))"))
+        }
+        // A cancel during prepare or decide: nothing starts and the case does not switch meshes (review, session 19).
+        if isCancelled { return end(.cancelled) }
+        switch decision {
+        case .reuse(let id):
+            status.meshID = id
+            guard let kept = store.keptMesh(id) else { return end(.failed("The kept mesh \(id) could not be read.")) }
+            do {
+                try store.discardStaging()
+            } catch {
+                status.notes.append("The staging folder could not be removed (the next Mesh empties it): "
+                                    + Self.describe(error))
+            }
+            return end(.kept(kept, reused: true))
+        case .mesh(let id, _):
+            status.meshID = id
         }
         // Started under the lock that `cancel` takes, so a cancel is never lost between the check and the start.
         let started: Result<RunningEngine, Error>? = lock.withLock {
@@ -220,7 +239,7 @@ public final class CaseMesher: @unchecked Sendable {
             // Kept meanwhile from the same inputs: that mesh is used and never replaced (D-022).
             try? store.discardStaging()
             if let kept = store.keptMesh(id) { return end(.kept(kept, reused: true)) }
-            return end(.failed(MeshStoreError.alreadyKept(id).localizedDescription))
+            return end(.failed("Another process kept a mesh with these inputs (\(id)) meanwhile, but it cannot be read."))
         } catch {
             return end(.failed("The mesh could not be kept: \(Self.describe(error))"))
         }
@@ -229,6 +248,17 @@ public final class CaseMesher: @unchecked Sendable {
     static func describe(_ error: Error) -> String {
         (error as? LocalizedError)?.errorDescription ?? "\(error)"
     }
+
+    /// The case folders a `CaseMesher` of this process works in (review, session 19).
+    private static let busy = BusyFolders()
+}
+
+final class BusyFolders: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: Set<String> = []
+
+    func claim(_ path: String) -> Bool { lock.withLock { paths.insert(path).inserted } }
+    func release(_ path: String) { lock.withLock { _ = paths.remove(path) } }
 }
 
 /// A file read as it grows: each read returns the bytes added since the last one.

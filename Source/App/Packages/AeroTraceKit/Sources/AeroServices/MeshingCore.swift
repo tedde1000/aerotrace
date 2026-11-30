@@ -83,11 +83,13 @@ public struct MeshingTools: Equatable, Sendable {
         nonisolated(unsafe) let process = Process()  // touched by the timeout only while it runs
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = Array(command.dropFirst())
-        let output = Pipe()
+        nonisolated(unsafe) let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        let ended = OneShot()
+        let ended = OneShot(), timedOut = OneShot()
+        let stdout = DataBox()
+        let drained = DispatchGroup()
         do {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 process.terminationHandler = { _ in if ended.fire() { continuation.resume() } }
@@ -97,16 +99,28 @@ public struct MeshingTools: Equatable, Sendable {
                     if ended.fire() { continuation.resume(throwing: error) }
                     return
                 }
+                // Drained while it runs, so a full pipe never blocks the wrapper (review, session 19).
+                drained.enter()
+                DispatchQueue.global().async {
+                    stdout.set(output.fileHandleForReading.readDataToEndOfFile())
+                    drained.leave()
+                }
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                    if process.isRunning { process.terminate() }
+                    if process.isRunning, timedOut.fire() { process.terminate() }
                 }
             }
         } catch {
             throw MeshingToolsError.versionUnknown("\(line) could not be started: \(error.localizedDescription)")
         }
-        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            drained.notify(queue: .global()) { done.resume() }
+        }
+        let text = String(decoding: stdout.value, as: UTF8.self)
         if process.terminationReason == .uncaughtSignal {
-            throw MeshingToolsError.versionUnknown("\(line) gave no answer within \(Int(timeout)) s")
+            if timedOut.fired {
+                throw MeshingToolsError.versionUnknown("\(line) gave no answer within \(String(format: "%g", timeout)) s")
+            }
+            throw MeshingToolsError.versionUnknown("\(line) was stopped by signal \(process.terminationStatus)")
         }
         guard process.terminationStatus == 0 else {
             throw MeshingToolsError.versionUnknown("\(line) ended with exit code \(process.terminationStatus)")
@@ -133,4 +147,15 @@ final class OneShot: @unchecked Sendable {
             return !done
         }
     }
+
+    var fired: Bool { lock.withLock { done } }
+}
+
+/// Bytes handed from one thread to another.
+final class DataBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func set(_ value: Data) { lock.withLock { data = value } }
+    var value: Data { lock.withLock { data } }
 }

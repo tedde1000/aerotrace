@@ -18,9 +18,11 @@ struct FakeMeshingCore: MeshingCore {
     var mode = "auto"
     var report = Script.goodReport
     var onPrepare: @Sendable () -> Void = {}
+    var record: PrepareRecord? = nil
 
     func meshingPrepare(file: URL, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
         onPrepare()
+        record?.set(file: file, caseJSON: caseJSON, toolsJSON: toolsJSON)
         try Data("solid wing\nendsolid wing\n".utf8).write(to: workDirectory.appendingPathComponent("surface.stl"))
         try Data("Merge \"surface.stl\";\n".utf8).write(to: workDirectory.appendingPathComponent("domain.geo"))
         try Data(#"{"case":{"reference":{"mode":"\#(mode)","length":1.0}},"plan":{}}"#.utf8)
@@ -273,4 +275,126 @@ private func lines(_ url: URL) -> Int {
         try await MeshingTools.readVersion(command: ["/bin/sh", "-c", "exec sleep 5"], timeout: 0.3)
     }
     #expect(Date().timeIntervalSince(start) < 3)
+}
+
+// MARK: - Review, session 19
+
+/// What the fake core's prepare was given.
+final class PrepareRecord: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: (file: URL, caseJSON: Data, toolsJSON: String)?
+    func set(file: URL, caseJSON: Data, toolsJSON: String) { lock.withLock { values = (file, caseJSON, toolsJSON) } }
+    var last: (file: URL, caseJSON: Data, toolsJSON: String)? { lock.withLock { values } }
+}
+
+final class JobRecordBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: EngineJobRecord?
+    func keepFirst(_ record: EngineJobRecord?) { lock.withLock { if value == nil { value = record } } }
+    var record: EngineJobRecord? { lock.withLock { value } }
+}
+
+@Test func theLogIsReadWhileGmshRuns() async throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    let go = tmp.url.appendingPathComponent("go")
+    // Gmsh's first line, then a wait (at most 5 s) until the test has seen it as progress, then the rest.
+    let script = "printf 'Info    : Meshing 1D...\\n'; i=0; while [ ! -e '\(go.path)' ] && [ $i -lt 100 ]; do sleep 0.05; "
+        + "i=$((i+1)); done\n" + Script.success
+    let prepared = PrepareRecord()
+    var core = FakeMeshingCore(script: script)
+    core.record = prepared
+    let during = StatusLog(), jobs = JobRecordBox()
+    let final = await mesher(core, store).run { status in
+        guard status.phase == .meshing else { return }
+        jobs.keepFirst(EngineJobRecord.read(in: store.stagingDirectory))
+        if status.progress.fraction == 0.1 {
+            during.add(status)
+            FileManager.default.createFile(atPath: go.path, contents: nil)
+        }
+    }
+    #expect(final.progress.fraction == 0.9)
+    // Without the poll, the first line would only be read after the exit, together with the rest.
+    let first = try #require(during.all.first)
+    #expect(first.exit == nil && first.progress.stage == "Meshing 1D..." && first.logTail == ["Info    : Meshing 1D..."])
+    let job = try #require(jobs.record)
+    #expect(job.pid == first.pid && job.tool == "gmsh" && job.project == "/p/x.aerotrace" && job.caseID == "case-1")
+    let call = try #require(prepared.last)
+    #expect(call.toolsJSON == tools.toolsJSON && call.caseJSON == Data("{}".utf8) && call.file.path == "/p/geometry/wing.stl")
+}
+
+@Test func aReportFailureOrALateCancelKeepsNothing() async throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    let noMesh = await mesher(FakeMeshingCore(script: "printf 'Info    : Meshing 3D...\\n'"), store).run()
+    #expect(noMesh.phase == .failed("The core could not report on the mesh: file error: there is no mesh.su2"))
+    #expect(exists(store.stagingDirectory, "gmsh-output.log") && store.keptMeshes().isEmpty)
+    // Cancelled after Gmsh ended well, while the core reports: nothing kept, staging stays.
+    let action = mesher(FakeMeshingCore(), store)
+    let late = await action.run { if $0.phase == .reporting { action.cancel() } }
+    #expect(late.phase == .cancelled && late.exit?.succeeded == true)
+    #expect(exists(store.stagingDirectory, "mesh-report.json") && store.keptMeshes().isEmpty)
+}
+
+@Test func aCancelDuringPrepareAlsoStopsAReuse() async throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    guard case .kept(let kept, false) = await mesher(FakeMeshingCore(), store).run().phase else {
+        Issue.record("not kept"); return
+    }
+    let box = MesherBox()
+    var core = FakeMeshingCore()
+    core.onPrepare = { box.mesher?.cancel() }
+    let action = mesher(core, store)
+    box.mesher = action
+    #expect(await action.run().phase == .cancelled)
+    #expect(store.keptMeshes().map(\.id) == [kept.id])
+}
+
+@Test func aSecondActionOnTheSameCaseIsRefused() async throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    let first = mesher(FakeMeshingCore(script: "exec sleep 30"), store)
+    let second = StatusLog()
+    let once = OneShot()
+    let final = await first.run { status in
+        guard status.phase == .meshing, once.fire() else { return }
+        Task {
+            second.add(await mesher(FakeMeshingCore(), store).run())
+            first.cancel()
+        }
+    }
+    #expect(final.phase == .cancelled)
+    #expect(second.all.first?.phase == .failed("Another Mesh action of this case is still running."))
+    #expect(exists(store.stagingDirectory, "gmsh-output.log"))  // the first's staging was not emptied
+}
+
+@Test func aMeshKeptMeanwhileIsUsedNotReplaced() async throws {
+    let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
+    let store = CaseMeshStore(caseDirectory: tmp.url)
+    // While the core reports, another process keeps a mesh from the same inputs (D-022: the first is used).
+    let final = await mesher(FakeMeshingCore(), store).run { status in
+        guard status.phase == .reporting, let key = try? store.stagedKey(mesher: tools.mesher) else { return }
+        let directory = store.meshDirectory(key.meshID)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for name in ["mesh.su2", "mesh-inputs.json"] {
+            try? FileManager.default.copyItem(at: store.stagingDirectory.appendingPathComponent(name),
+                                              to: directory.appendingPathComponent(name))
+        }
+        try? AeroJSON.encoder().encode(key).write(to: directory.appendingPathComponent(MeshKey.fileName))
+    }
+    guard case .kept(let kept, reused: true) = final.phase else { Issue.record("not reused: \(final.phase)"); return }
+    #expect(kept.id == final.meshID && final.exit?.succeeded == true)
+    #expect(!FileManager.default.fileExists(atPath: store.stagingDirectory.path) && store.keptMeshes().count == 1)
+}
+
+@Test func aCrashedWrapperIsNotATimeout() async {
+    do {
+        _ = try await MeshingTools.readVersion(command: ["/bin/sh", "-c", "kill -KILL $$"])
+        Issue.record("no error")
+    } catch MeshingToolsError.versionUnknown(let detail) {
+        #expect(detail.contains("stopped by signal 9") && !detail.contains("no answer"))
+    } catch {
+        Issue.record("\(error)")
+    }
 }
