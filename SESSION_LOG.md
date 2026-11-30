@@ -605,3 +605,19 @@ Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, 
 End: 5-hour window 30 %, weekly 4 %, context 71 % (measured 20:58).
 - After the report, the user answered the new item-18 question: **yes**, the self-test meshes the draft wing with real
   Gmsh (step (f), `mesh.realGmsh`).
+
+## Session 19, 2026-11-30 21:00– CET — PROMPT_PLAN step P6: M5 slice 2, step (d1) (the user pasted the handover; Ultracode on)
+
+Start: 5-hour window 35 %, weekly 5 %, context 36 %. Start steps: doctor clean, core 11/11, cli-e2e 19/19, build-app
+(118 package tests, self-test 14/14).
+- Reading the code for (d) (runner, store, bridge, app model, model types, fakes): context 36 % to 53 %. (d) split:
+  (d1) the package's meshing flow here, (d2) the bridge and the app model in the next session.
+- Checked: `gmsh-run.py -version` prints `4.15.2` on stdout, nothing on stderr. Captured `aero_meshing_parse_output`
+  from the real core through ctypes (Apple's Python, the installed dylib) on the probe's capture log (6 progress
+  events) and on four test lines (a warning and an error).
+- Advisor on the plan: commit A (package), then B (bridge, which moves to (d2) past about 63 %); docs before any
+  review; review only at or below about 60 % of the window, with Sonnet reviewers; no `FakeEngineRunner` (`/bin/sh`
+  jobs through the real runner); cancel before the start, a live `job.json`, a poll that ends on exit, lines split at
+  newline bytes; check the version's stream first.
+- (d1) `c8fb604`: 134 package tests (60 services, 38 model, 36 app), all passing on the first run; `build-app.sh` 134
+  and self-test 14/14 (21:42). Context 69 % after (d1), so B moved to (d2) with the rest.

@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-30 20:58 CET (session 18, P6 in progress: M5 slice 2 steps (a)-(c); D-027)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-30 21:45 CET (session 19, P6 in progress: M5 slice 2 steps (a)-(c) and (d1))._
 
 ## Stage
 
@@ -26,13 +26,16 @@ defect edges, picking through the core's ray cast; an offscreen self-test with P
 The engine probe (`AeroTrace --probe-engines`, headless, staged app) answered **yes**: the app runs Gmsh (Apple's Python)
 and a temp-folder copy of SU2 as the launcher does and brings mesh and run into a project on the T7; no new DeepGuard
 rule is needed (P4 not needed). Gmsh may even work in the project; SU2 may not (DeepGuard refuses its read on the T7).
-**M5 slice 2 (P6, session 18, `Documentation/reports/app-meshing.md`): in progress, steps (a)-(c) of (a)-(f) done.**
+**M5 slice 2 (P6, session 18, `Documentation/reports/app-meshing.md`): in progress, steps (a)-(c) and (d1) of (a)-(f) done.**
 Engine probe rerun on the current build: passed (CL 0.2812, converged in 38 iterations); SU2 in the project now also
 passes with no DeepGuard block (cause unknown; D-026 unchanged). D-027: the mesh key gains the case's reference mode
 (the check D-026 named held). Built: (b) mesh model (`41a70ae`: `MeshKey` schema 2, kept mesh needs
 `mesh-inputs.json`, mesh presets/settings/changes, report and estimate parsers on real core output); (c) engine runner
 (`6a5c335`: job spec, `ProcessEngineRunner` with SIGTERM then SIGKILL after 5 s, `job.json` by PID plus kernel start
-time). Not built yet: (d) `CaseMesher` and the bridge, (e) the Mesh group UI, (f) self-test with a real Gmsh mesh.
+time). (d1) (`c8fb604`, session 19): core events and log lines, `MeshingCore`, `MeshingTools` (wrapper, version, tools
+JSON, mesher string), `CaseMesher` (prepare, reuse or run, cancel, `job.json`, live log, report, commit), tested
+with real `/bin/sh` jobs through `ProcessEngineRunner`. Not built yet: (d2) the bridge calls and the app model's
+meshing state, (e) the Mesh group UI, (f) self-test with a real Gmsh mesh.
 
 **M5 slice 1 (P5, session 17, `Documentation/reports/app-domain.md`): built and tested headless.** D-025 in the core
 (`aero_solver_prepare` refuses auto reference values that differ from `mesh-inputs.json`); the Simulation section edits
@@ -186,7 +189,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-P6 (M5 slice 2) in progress: next is step (d), `NEXT_SESSION.md` section 7. Weekly allowance 4 % after session 18.
+P6 (M5 slice 2) in progress: next is step (d2), `NEXT_SESSION.md` section 7. Weekly allowance 7 % after session 19.
 
 None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
@@ -234,6 +237,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-11-30 (session 19): start checks clean (core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14); after
+(d1) 134 package tests (60 services, 38 model, 36 app); `build-app.sh` result in `SESSION_LOG.md`.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
 
 `Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker

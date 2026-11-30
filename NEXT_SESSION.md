@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-30 (session 18: PROMPT_PLAN step P6, M5 slice 2, meshing from
-the app, **in progress**: see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-11-30 (session 19: PROMPT_PLAN step P6, M5 slice 2, meshing from
+the app, **in progress**: step (d1) done, (d2) next; see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,11 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
+  plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
+  the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
+  `OPUS_GUIDE.md`'s "above about 250k tokens: finish nothing new" predates these measurements (sessions start at about
+  175-180k of a 500k window); the working limit for new work is about 65 % of the window.
 - P6 steps (a)-(c) (session 18, directly, the advisor once, no review agent): **11 % to 30 %** of the 5-hour window
   (20:33-20:58 CET), weekly 2 % to 4 %; context 36 % at the start to 71 % (measured). The context set the size again: specification, probe,
   key check, model and runner; the flow, UI and self-test did not fit.
@@ -83,6 +88,15 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 19 (the user pasted the handover with Ultracode and the workflow skill; 2026-11-30 from 21:00 CET): start checks
+clean (doctor, core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14). Step (d) did not fit (context 53 % after
+reading the code), so it was split. The advisor reviewed the plan: no fake runner (the fake core returns `/bin/sh` jobs
+for the real runner), four `CaseMesher` cases (cancel before the start, a live `job.json` in staging, the poll ends on
+exit, lines split at newline bytes), commit and docs before any review. Built **(d1)** `c8fb604`: `MeshingEvent`,
+`MeshingProgress`, `LogLines` (AeroModel); `MeshingCore`, `MeshingTools`, `CaseMesher` (AeroServices); 16 new tests,
+parse-output fixtures captured from the real core through ctypes. 134 package tests; `build-app.sh` 134 and self-test
+14/14 (21:42). Decisions: `app-meshing.md` section 9. Not done: (d2), the bridge and the app model.
 
 Session 18 (the user's prompt P6; 2026-11-30 evening): start checks clean (doctor, core 11/11, cli-e2e 19/19, 100
 package tests, self-test 14/14). **Engine probe rerun** on the current build (the user's one exception): all steps ok,
@@ -196,7 +210,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 118 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 134 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -338,13 +352,15 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **P6 in progress (session 18; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
-   the steps; its section 9 the progress).** Done: (a) specification, D-027, probe record (`672c724`); (b) mesh model
-   (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`). **Next, one commit each:**
-   (d) **exact next task:** `FakeEngineRunner` (scripted log text, files written into the working folder, exit code,
-   or wait for cancel), `MeshingCore` protocol, `CaseMesher`,
-   bridge calls (`meshingPrepare`, `meshingParseOutput`, `meshingReport`, `meshWall`; estimate inside
-   `checkGeometry`), the app model's meshing state; (e) the Mesh group UI (preset picker + Custom, Advanced without
+2. **P6 in progress (sessions 18-19; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
+   the steps; its section 9 the progress and (d1)'s decisions).** Done: (a) specification, D-027, probe record
+   (`672c724`); (b) mesh model (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`); (d1) meshing flow
+   (`c8fb604`: `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines). **Next, one commit each:**
+   (d2) **exact next task:** the bridge calls (`CoreAccess` refines `MeshingCore` and gains `meshWall(meshFile:)`;
+   `CoreBridge`: `meshingPrepare(file:…)` through `withGeometry`, `meshingParseOutput`, `meshWall`; the estimate inside
+   `checkGeometry` into `DomainOutput` and `CaseDomainState`), `FakeCore` meshing calls that return `/bin/sh` jobs for
+   the real runner (no fake runner), and the app model's meshing state (`app-meshing.md` section 9, "Left for
+   (d2)"). If context runs short, the bridge first, then the model; (e) the Mesh group UI (preset picker + Custom, Advanced without
    `minSize`/`curvatureElements`, estimate, Mesh/Cancel, progress, log tail, report, kept list, wall preview), the
    close/remove/quit question, orphan Stop; (f) self-test `mesh.realGmsh` (**acceptance check**: the draft wing meshed
    for real through `CaseMesher` in a T7 project; `mesh-inputs.json` beside the kept `mesh.su2`; verdict not unusable;

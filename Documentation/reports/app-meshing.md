@@ -207,7 +207,8 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 | (a) specification, D-027, probe record | `7fdbc6e`, `672c724` | done (session 18) |
 | (b) mesh model and tests | `41a70ae` | done: 111 package tests, self-test 14/14 |
 | (c) engine runner, `job.json` | `6a5c335` | done: 118 package tests, self-test 14/14 |
-| (d) `MeshingCore`, `CaseMesher`, bridge, app model state | — | next |
+| (d1) `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines | `c8fb604` | done (session 19): 134 package tests |
+| (d2) bridge calls, estimate in `checkGeometry`, `meshWall`, app model state | — | next |
 | (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
 | (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
 
@@ -216,6 +217,25 @@ to that PID stops Gmsh with nothing left, so the runner's cancel reaches Gmsh. N
 through `CaseMesher`, mesh edits through the real core's validation. The section 5 self-test with real Gmsh was approved by
 the user (2026-11-30).
 
-Notes for (d): `FakeEngineRunner` is not written yet (planned with the flow tests); the AeroAppTests copy of
-`CoreFixtures.swift` lacks the three new fixtures (copy them when the app model needs them); `CaseSummary` gains the
-parsed `CaseMeshSettings`; `DomainOutput` gains the estimate.
+Step (d) was split at the context limit (session 19): (d1) is the package's meshing flow, (d2) the bridge and the
+app model. Decisions in (d1), from the advisor's review of the plan:
+- **No `FakeEngineRunner`** (deviation from section 4.3): the tests' fake core returns `/bin/sh -c` jobs that the real
+  `ProcessEngineRunner` runs, so `CaseMesher` is tested through the runner. (d2)'s app-model tests do the same.
+- `CaseMesher` refuses to start when `meshes/.staging/job.json` names a live process (checked before
+  `prepareStaging()` would delete the folder); a cancel before the start never starts Gmsh (the start happens under
+  the lock `cancel()` takes); the poll interval is injectable (0.5 s in the app) and the poll ends when the engine
+  exits, not at its next tick; the capture log is split into lines at newline bytes before decoding; an empty chunk
+  makes no core call; `alreadyKept` at commit is treated as reuse (D-022); a `job.json` that cannot be written is a
+  note in the status, not a failure. The core's working folder must be the staging folder.
+- `MeshingTools`: `gmsh-run.py -version` prints the version on stdout, nothing on stderr (checked, session 19);
+  `locate` names what is missing (no workspace, wrapper, Python); the tools JSON has no `su2` key.
+- Fixtures: `aero_meshing_parse_output` captured from the real core through ctypes on the probe's
+  `gmsh-output.log` (six progress events) and on four lines with a warning and an error.
+
+Left for (d2): `CoreAccess` refines `MeshingCore` and gains `meshWall(meshFile:)`; `CoreBridge` gains
+`meshingPrepare(file:…)` (through `withGeometry`), `meshingParseOutput`, `meshWall` (`aero_volume_mesh_open`,
+boundary `wall`, triangles) and the estimate in `domain()`; `DomainOutput` and `CaseDomainState` gain the estimate or
+its failure; the AeroAppTests copy of `CoreFixtures.swift` lacks the three fixtures of (b); `CaseSummary` gains the
+parsed `CaseMeshSettings`; the app model's meshing state (section 4.4: tools and version once per launch, the
+precondition reasons, start and cancel, one job at a time, orphans from `job.json`, `changeCaseMesh` with
+`CaseEditGroup.mesh`, a running job cancelled when its project closes or its case is removed).
