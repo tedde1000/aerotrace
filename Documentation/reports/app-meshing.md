@@ -169,7 +169,7 @@ States: `idle → preparing → reusing(meshID) | meshing(fraction, stage, warni
 - `CaseMesher` with a fake core and fake runner: prepare → mesh → report → commit; reuse without a run; cancel keeps
   nothing; exit 1 and an error event keep staging's log; `unusable` not kept; a mode switch meshes anew.
 - **Self-test with real Gmsh** (review: otherwise nothing runs the app's path against Gmsh; the probe uses its own
-  `JobRun`): `mesh.realGmsh` meshes the draft wing in a T7 project through `CaseMesher`, the real bridge and
+  `JobRun`; **approved by the user on 2026-11-30**): `mesh.realGmsh` meshes the draft wing in a T7 project through `CaseMesher`, the real bridge and
   `ProcessEngineRunner` (about 1-2 s), and asserts `mesh-inputs.json` beside the kept `mesh.su2`, the core's verdict
   (not unusable), reuse on a second Mesh (no Gmsh run), and a new mesh ID after switching the case to manual mode.
   Skipped, with the reason printed, when the workspace or the wrapper is missing. It runs where every self-test
@@ -213,8 +213,8 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 
 Checked after (c): `/usr/bin/python3` execs the real Python (one PID, Xcode's `Python.app`, no children) and SIGTERM
 to that PID stops Gmsh with nothing left, so the runner's cancel reaches Gmsh. Not yet run: the runner with Gmsh
-through `CaseMesher`, mesh edits through the real core's validation. The section 5 self-test with real Gmsh is a
-proposal waiting for the user (NEXT_SESSION item 18).
+through `CaseMesher`, mesh edits through the real core's validation. The section 5 self-test with real Gmsh was approved by
+the user (2026-11-30).
 
 Notes for (d): `FakeEngineRunner` is not written yet (planned with the flow tests); the AeroAppTests copy of
 `CoreFixtures.swift` lacks the three new fixtures (copy them when the app model needs them); `CaseSummary` gains the

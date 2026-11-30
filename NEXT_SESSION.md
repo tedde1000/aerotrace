@@ -295,10 +295,9 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    app's DeepGuard rule) or beside it. **D-026** (Gmsh in the project, SU2 in the temp folder) was decided in this
    unattended run: the user may veto it. **Session 18:** the probe's SU2 ran in the project without a DeepGuard block
    (refused on 2026-11-18). Did the user add a rule for SU2 (or graphify's Python, item 2)? D-026 stays either way.
-   **New question (session 18, the advisor's proposal, not decided):** may the self-test (`build-app.sh`, headless,
-   the staged app) mesh the draft wing with real Gmsh (about 1-2 s) as step (f)'s `mesh.realGmsh`? It reverses
-   `app-simulation.md` 5.6's engine-free self-test. If no: (f) stays engine-free and the report says meshing from
-   the app was never run with real Gmsh. The user's P6 answers: no ⌘M, one engine job at a time. D-027 (mesh key + reference mode) was decided by the
+   **Answered by the user 2026-11-30 (session 18): yes**, the self-test (`build-app.sh`, headless, the staged app)
+   meshes the draft wing with real Gmsh (about 1-2 s) as step (f)'s `mesh.realGmsh`; this replaces
+   `app-simulation.md` 5.6's engine-free self-test. The user's P6 answers: no ⌘M, one engine job at a time. D-027 (mesh key + reference mode) was decided by the
    session on the check D-026 named.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two

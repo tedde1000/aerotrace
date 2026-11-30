@@ -603,3 +603,5 @@ Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, 
 - After (c), the advisor's open point: `/usr/bin/python3` execs (same PID shows Xcode's Python, no children); SIGTERM
   stops Gmsh with nothing left. Docs corrected (times, usage, the P6 continuation prompt, `app-simulation.md` 5).
 End: 5-hour window 30 %, weekly 4 %, context 71 % (measured 20:58).
+- After the report, the user answered the new item-18 question: **yes**, the self-test meshes the draft wing with real
+  Gmsh (step (f), `mesh.realGmsh`).

@@ -113,8 +113,7 @@ stays for this Mac (and keeps needing its DeepGuard rule). Decide before P15.
 > AEROTRACE, PROMPT_PLAN step P6 continued: steps (d)-(f) of Documentation/reports/app-meshing.md (section 7; the
 > exact next task is in NEXT_SESSION.md section 7). No engine probe rerun. The P6 decisions stand (mesh-inputs.json
 > beside every kept mesh.su2; D-027 done; no ⌘M; one engine job at a time; keep kit-test.log and the alert text if a
-> package test fails at newProject). Answer first, if not yet: may the self-test mesh the draft wing with real Gmsh
-> (NEXT_SESSION item 18)?
+> package test fails at newProject; the self-test meshes the draft wing with real Gmsh: the user's yes, 2026-11-30).
 
 **P7**
 > AEROTRACE, PROMPT_PLAN step P7: M5 slice 3, the flow, fluid and solver panels (basic and advanced), per
