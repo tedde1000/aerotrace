@@ -22,6 +22,9 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P6 steps (a)-(c) (session 18, directly, the advisor once, no review agent): **11 % to about 31 %** of the 5-hour window,
+  weekly 2 % to 4 %; context 36 % at the start to about 75 %. The context set the size again: specification, probe,
+  key check, model and runner; the flow, UI and self-test did not fit.
 - P5, M5 slice 1 (session 17, directly, the advisor twice, no review agent): **31 % to 59 %** of the 5-hour (one review agent included)
   window, weekly 72 % to 76 %; context 35 % at the start (before any work) to about 77 %: the context, again, set the size.
 - P3, M5 specification and engine probe (session 16, scheduled run, the advisor three times, no review agent): **3 %
@@ -85,8 +88,10 @@ Session 18 (the user's prompt P6; 2026-11-30 evening): start checks clean (docto
 package tests, self-test 14/14). **Engine probe rerun** on the current build (the user's one exception): all steps ok,
 SU2 converged in 38 iterations, CL 0.2812 (−5.5 %); **new: SU2 with its run folder in the project passed and DeepGuard
 logged no block** (refused in session 16; cause unknown; D-026 unchanged). D-026's mesh-key check holds → **D-027**
-(the key gains the reference mode). Specification `Documentation/reports/app-meshing.md`, advisor-reviewed. Steps
-done: see section 7.
+(the key gains the reference mode). Specification `Documentation/reports/app-meshing.md`, advisor-reviewed. Built:
+(b) `41a70ae` mesh model (`MeshKey` schema 2, kept mesh needs `mesh-inputs.json`, presets, settings, changes, report,
+estimate); (c) `6a5c335` engine runner (`ProcessEngineRunner`, SIGTERM then SIGKILL, `job.json` by PID + start time).
+118 package tests, self-test 14/14. `graphify query` and `graphify update .` work again.
 
 Session 17 (the user's prompt P5): D-025 in the core (`222f9b2`; 11/11, cli-e2e 19/19 after one 18/19 from a fresh
 mesh's CL, D-020). M5 slice 1 (`Documentation/reports/app-domain.md`, advisor-reviewed): model types (`5ab0f64`), app
@@ -191,7 +196,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 100 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 118 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -332,11 +337,10 @@ names; the plan says what each step covers and what it needs from the user first
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
 2. **P6 in progress (session 18; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
-   the steps).** Done: (a) specification, D-027, probe record. **Next, one commit each:**
-   (b) model and tests: `MeshKey` schema 2 (`referenceMode` from staged `mesh-inputs.json`, fourth ID line), the
-   store's invariant (complete = `mesh.su2` + `mesh-inputs.json`), `CaseMeshSettings`, `CaseMeshChange`, `MeshReport`,
-   estimate parse; (c) `EngineJob`, `EngineRunner`, `ProcessEngineRunner` (SIGTERM, SIGKILL after 5 s), `job.json` with
-   PID + kernel start time, `FakeEngineRunner`, tests against `/bin/sh`; (d) `MeshingCore` protocol, `CaseMesher`,
+   the steps; its section 9 the progress).** Done: (a) specification, D-027, probe record (`672c724`); (b) mesh model
+   (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`). **Next, one commit each:**
+   (d) **exact next task:** `FakeEngineRunner` (scripted log text, files written into the working folder, exit code,
+   or wait for cancel), `MeshingCore` protocol,
    bridge calls (`meshingPrepare`, `meshingParseOutput`, `meshingReport`, `meshWall`; estimate inside
    `checkGeometry`), the app model's meshing state; (e) the Mesh group UI (preset picker + Custom, Advanced without
    `minSize`/`curvatureElements`, estimate, Mesh/Cancel, progress, log tail, report, kept list, wall preview), the
@@ -374,6 +378,13 @@ names; the plan says what each step covers and what it needs from the user first
 - The app on the T7 (session 12): listing a folder works and `isReadableFile` says yes, but opening the user's files
   fails; `.DS_Store` can be readable; creating a file works, removing it does not (DeepGuard's rules, D-023). Xcode registers each build
   with LaunchServices (the T7 copy cannot start); pass DerivedData by its real path, not through `~/T7`.
+- Foundation's `URL.resolvingSymlinksInPath()` maps `/private/var/…` to `/var/…`: compare temp paths by their last
+  component or `realpath`, not with it (session 18).
+- A signal ignored with `trap '' TERM` stays ignored across `exec`, so `sh -c "trap '' TERM; exec sleep 30"` is a
+  one-process engine that needs SIGKILL (the runner's grace test).
+- Gmsh through `gmsh-run.py` writes its stdout capture (`gmsh-output.log`) while it runs; its own `-log` file
+  (`gmsh.log`) arrives in 4 KB blocks. Parse the capture for progress (session 18).
+- `gmsh-run.py -version` prints the Gmsh version (`4.15.2`).
 - Never fake results; lift from draft meshes is indicative (±5 % from meshing alone, V-2), drag is not usable (V-1).
 - In "auto" reference mode the host copies `aero_domain_json`'s reference into the case before
   `aero_solver_prepare` (`aerocore.h`); since session 17 the core refuses a mismatch against `mesh-inputs.json` (D-025).

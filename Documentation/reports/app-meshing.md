@@ -199,3 +199,18 @@ case without `reference` checked (recorded as auto); (4) decision 2 as the store
 check repeated at length 2.0; (6) live progress checked on the capture log; (7) `MeshingCore` in AeroServices, tools
 without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project and `graphify query` worked today
 (both refused on 18 November). Scope: P6 does not fit this session; (a)-(c) here, UI next session; no review agent.
+
+## 9. Progress
+
+| Step | Commit | State |
+|---|---|---|
+| (a) specification, D-027, probe record | `7fdbc6e`, `672c724` | done (session 18) |
+| (b) mesh model and tests | `41a70ae` | done: 111 package tests, self-test 14/14 |
+| (c) engine runner, `job.json` | `6a5c335` | done: 118 package tests, self-test 14/14 |
+| (d) `MeshingCore`, `CaseMesher`, bridge, app model state | — | next |
+| (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
+| (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
+
+Notes for (d): `FakeEngineRunner` is not written yet (planned with the flow tests); the AeroAppTests copy of
+`CoreFixtures.swift` lacks the three new fixtures (copy them when the app model needs them); `CaseSummary` gains the
+parsed `CaseMeshSettings`; `DomainOutput` gains the estimate.

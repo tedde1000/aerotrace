@@ -590,3 +590,14 @@ Start: 5-hour window 11 %, weekly 2 %, context 36 %. Start steps: doctor clean, 
 - Specification `Documentation/reports/app-meshing.md` (`7fdbc6e` draft); advisor: eight amendments (real Gmsh in the
   self-test, orphans by PID + start time, key mode from `mesh-inputs.json`, the store's invariant, the length-2.0
   check, live progress from the capture log, `MeshingCore`, tell the user what changed) and the scope: (a)-(c) here.
+- (a) `672c724` specification reviewed, D-027, probe record, NEXT_SESSION step list.
+- (b) `41a70ae` mesh model: `MeshKey` schema 2 (mode from staged `mesh-inputs.json`), kept mesh needs
+  `mesh-inputs.json`, `MeshCapabilities`, `CaseMeshSettings`, `CaseMeshChange`, `MeshReport`, `MeshEstimate` (real core
+  fixtures: capabilities, the Balanced wing's report, the wing's estimate). One compile fix (`try` inside `&&`).
+  111 package tests, self-test 14/14.
+- (c) `6a5c335` engine runner: `EngineJob`, `ProcessEngineRunner` (SIGTERM, SIGKILL after the grace), `EngineJobRecord`
+  (`job.json`, PID + kernel start time). Two test expectations fixed (8 arguments, not 9; Foundation's
+  `resolvingSymlinksInPath` drops `/private`). 118 package tests, self-test 14/14. `graphify update .` exit 0 (worked
+  again).
+- Stopped after (c) at 69 % context, as the advisor's scope said (the threshold for (d) was 65 %). No review agent.
+End: 5-hour window about 31 %, weekly 4 %, context about 75 %.
