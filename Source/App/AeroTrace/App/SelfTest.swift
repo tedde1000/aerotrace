@@ -304,6 +304,22 @@ enum SelfTest {
             // through the app model, CaseMesher and ProcessEngineRunner, in a project on the T7 (app-meshing.md, 5).
             try await RealMeshCheck.run(core: core, workspace: workspace, directory: directory)
         }
+        var realRunCL: Double?
+        await check("run.realSU2") {
+            // P8 (f): the draft wing at α 5° run by real Gmsh and real SU2 through the app model, moved into a project on
+            // the T7, then a real cancel (app-solving.md, section 5). Hard checks only.
+            let (detail, cl) = try await RealRunCheck.run(core: core, workspace: workspace)
+            realRunCL = cl
+            return detail
+        }
+        await check("run.realSU2.clBand") {
+            // D-020 on its own line (review): Gmsh never repeats a mesh, so a fresh draft mesh's CL may stray.
+            guard let cl = realRunCL else { return "skipped: no converged run" }
+            let off = (cl - RealRunCheck.referenceCL) / RealRunCheck.referenceCL * 100
+            try require(abs(off) <= 10, String(format: "CL %.4f is %+.1f %% from %.4f (D-020: within 10 %%)", cl, off,
+                                                    RealRunCheck.referenceCL))
+            return String(format: "CL %.4f, %+.1f %% from %.4f (D-020: within 10 %%)", cl, off, RealRunCheck.referenceCL)
+        }
 
         var reported: [String: String] = [:]
         if let reportPath {

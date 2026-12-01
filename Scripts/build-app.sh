@@ -83,7 +83,8 @@ done
 import json, sys
 doc = json.load(open(sys.argv[1]))
 # A check that could not run (e.g. mesh.realGmsh without the wing or Gmsh's wrapper) says "skipped: why" and is
-# shown as SKIP, never as a pass; mesh.realGmsh's detail is always printed (advisor, session 20).
+# shown as SKIP, never as a pass; the details of mesh.realGmsh (advisor, session 20) and of run.realSU2 and its CL
+# band (P8) are always printed.
 skipped = 0
 for check in doc["checks"]:
     detail = check["detail"]
@@ -91,7 +92,7 @@ for check in doc["checks"]:
         skipped += 1
         print("  SKIP  " + check["name"] + ": " + detail)
     elif check["ok"]:
-        print("  ok    " + check["name"] + (": " + detail if check["name"] == "mesh.realGmsh" else ""))
+        print("  ok    " + check["name"] + (": " + detail if check["name"] in ("mesh.realGmsh", "run.realSU2", "run.realSU2.clBand") else ""))
     else:
         print("  FAIL  " + check["name"] + ": " + detail)
 for name, value in sorted(doc.get("reported", {}).items()):

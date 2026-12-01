@@ -238,3 +238,9 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   result with CL, CD, CMy, L/D and the labels; Runs group, newest first); the quit and close questions name SU2 or a
   run's mesh stage; quit waits for any engine job; the Remove Case note. 187 package tests, self-test 18/18, no warnings.
   Not looked at on screen yet.
+- (f) Self-test with the real engines: `AeroTrace/App/RealRunCheck.swift`, checks `run.realSU2` (hard: converged,
+  forces CL equal to the status' CL, the run in the project with the core's files and without `mesh.su2`, the temporary
+  folder gone, listed with labels; then a second run cancelled while SU2 runs: kept as cancelled, no SU2 left) and
+  `run.realSU2.clBand` (D-020 on its own line). First result (2026-12-02 00:50): **SU2 8.6.0 converged in 38 iterations,
+  CL 0.2997 (+0.8 % from 0.2975), 5.3 s with Gmsh; the cancel: SU2 answered SIGTERM, 0.1 s from cancel to the end.**
+  `build-app.sh` prints both details. 187 package tests, self-test 20/20.
