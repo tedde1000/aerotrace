@@ -42,6 +42,15 @@ struct ReportReader {
         return value
     }
 
+    /// A number the core writes as null when it has none (a mesh without cells, a volume it could not compute).
+    func numberOrNull(_ key: String) throws -> Double? {
+        switch object[key] {
+        case .null?: return nil
+        case .number(let value)? where value.isFinite: return value
+        default: throw fail(key, "a number or null")
+        }
+    }
+
     func count(_ key: String) throws -> Int {
         let value = try number(key)
         guard value >= 0, value == value.rounded(), value < 9e15 else { throw fail(key, "a whole number") }

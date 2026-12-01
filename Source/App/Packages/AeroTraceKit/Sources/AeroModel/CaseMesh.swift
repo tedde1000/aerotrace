@@ -225,9 +225,10 @@ public struct MeshEstimate: Equatable, Sendable {
 public struct MeshReport: Equatable, Sendable {
     public struct Quality: Equatable, Sendable {
         public var measure: String
-        public var minimum: Double
-        public var mean: Double
-        public var maximum: Double
+        /// Null in the core's report when the mesh has no cells (`mesh_report.cpp`).
+        public var minimum: Double?
+        public var mean: Double?
+        public var maximum: Double?
         public var histogramEdges: [Double]
         public var histogramCounts: [Int]
         public var poorCells: Int
@@ -235,10 +236,14 @@ public struct MeshReport: Equatable, Sendable {
         public var invertedCells: Int
     }
 
+    /// The wall's volume check: each value is null in the core's report when it could not be computed, e.g. without
+    /// `surface.enclosedVolume` in `mesh-inputs.json` (`judge_wall`, `mesh_report.cpp`).
     public struct Wall: Equatable, Sendable {
-        public var enclosedVolume: Double
-        public var expectedVolume: Double
-        public var relativeDifference: Double
+        /// Inside the mesh's `wall` marker.
+        public var enclosedVolume: Double?
+        /// Inside the surface given to the mesher.
+        public var expectedVolume: Double?
+        public var relativeDifference: Double?
     }
 
     public struct CellTypeCount: Equatable, Sendable {
@@ -280,8 +285,8 @@ public struct MeshReport: Equatable, Sendable {
                 throw CoreReportError(report: "mesh report", detail: "quality.histogram needs one more edge than counts")
             }
             quality = Quality(
-                measure: try q.string("measure"), minimum: try q.number("minimum"), mean: try q.number("mean"),
-                maximum: try q.number("maximum"),
+                measure: try q.string("measure"), minimum: try q.numberOrNull("minimum"), mean: try q.numberOrNull("mean"),
+                maximum: try q.numberOrNull("maximum"),
                 histogramEdges: try edges.map { item in
                     guard case .number(let v) = item, v.isFinite else {
                         throw CoreReportError(report: "mesh report", detail: "quality.histogram.edges must be numbers")
@@ -300,8 +305,9 @@ public struct MeshReport: Equatable, Sendable {
         var wall: Wall?
         if case .object? = r.value("wall") {
             let w = try r.reader("wall")
-            wall = Wall(enclosedVolume: try w.number("enclosedVolume"), expectedVolume: try w.number("expectedVolume"),
-                        relativeDifference: try w.number("relativeDifference"))
+            wall = Wall(enclosedVolume: try w.numberOrNull("enclosedVolume"),
+                        expectedVolume: try w.numberOrNull("expectedVolume"),
+                        relativeDifference: try w.numberOrNull("relativeDifference"))
         }
         var issues: [Issue] = []
         if case .array(let items)? = r.value("issues") {

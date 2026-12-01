@@ -92,11 +92,29 @@ private func wake(_ data: Data) throws -> [String: JSONValue] {
     #expect(report.cellTypes == [MeshReport.CellTypeCount(type: "tetrahedron", count: 371997)])
     let quality = try #require(report.quality)
     #expect(quality.measure == "radiusRatio" && quality.histogramEdges.count == 21 && quality.histogramCounts.count == 20)
-    #expect(abs(quality.minimum - 0.11747432049407197) < 1e-15 && quality.poorCells == 0 && quality.invertedCells == 0)
+    #expect(abs(try #require(quality.minimum) - 0.11747432049407197) < 1e-15)
+    #expect(quality.poorCells == 0 && quality.invertedCells == 0)
     #expect(quality.histogramCounts.reduce(0, +) == 371997)
     let wall = try #require(report.wall)
-    #expect(abs(wall.relativeDifference - -0.0010627571651526345) < 1e-15)
+    #expect(abs(try #require(wall.relativeDifference) - -0.0010627571651526345) < 1e-15)
     #expect(report.issues.isEmpty)
+
+    // The core writes null where it has no number: no cells, or no volume from mesh-inputs.json (mesh_report.cpp).
+    var nulls = try object(Data(Fixtures.wingMeshReport.utf8))
+    guard case .object(var q)? = nulls["quality"], case .object(var w)? = nulls["wall"] else {
+        Issue.record("fixture without quality or wall"); return
+    }
+    for key in ["minimum", "mean", "maximum"] { q[key] = .null }
+    w["expectedVolume"] = .null
+    w["relativeDifference"] = .null
+    nulls["quality"] = .object(q)
+    nulls["wall"] = .object(w)
+    let partial = try MeshReport.parse(JSONEncoder().encode(JSONValue.object(nulls)))
+    #expect(partial.quality?.minimum == nil && partial.quality?.mean == nil && partial.quality?.histogramCounts.count == 20)
+    #expect(partial.wall?.enclosedVolume != nil && partial.wall?.expectedVolume == nil && partial.wall?.relativeDifference == nil)
+    w["enclosedVolume"] = .string("x")
+    nulls["wall"] = .object(w)
+    #expect(throws: CoreReportError.self) { try MeshReport.parse(JSONEncoder().encode(JSONValue.object(nulls))) }
 
     var unusable = try object(Data(Fixtures.wingMeshReport.utf8))
     unusable["ok"] = .bool(false)
