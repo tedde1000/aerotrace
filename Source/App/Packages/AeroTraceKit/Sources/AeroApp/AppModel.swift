@@ -44,7 +44,7 @@ public final class AppModel {
     public let log: AppLog
     public let appVersion: String
 
-    @ObservationIgnored private let core: CoreAccess
+    @ObservationIgnored let core: CoreAccess
     @ObservationIgnored private let recentStore: RecentProjects
     @ObservationIgnored private let projectStore: ProjectStore
     @ObservationIgnored private let monitor: StorageMonitor
@@ -70,7 +70,7 @@ public final class AppModel {
     public private(set) var geometryFormatsFailure: String?
     @ObservationIgnored private var checkCache: [String: CachedCheck] = [:]
     /// The last case edit; the next one waits for it (review, session 13).
-    @ObservationIgnored private var caseEdits: Task<Void, Never>?
+    @ObservationIgnored var caseEdits: Task<Void, Never>?
     /// What the 3D view shows for the selected model (app-viewport.md, section 3).
     public private(set) var viewMeshes: ViewMeshState = .placeholder("No model selected.")
     @ObservationIgnored private var viewMeshesKey: ViewMeshKey?
@@ -92,10 +92,40 @@ public final class AppModel {
     /// Bumped after every settings change so views re-read values.
     public private(set) var settingsGeneration = 0
 
+    // MARK: meshing state (app-meshing.md, section 4; the logic is in AppMeshing.swift)
+
+    @ObservationIgnored let meshingSetup: MeshingSetup
+    /// What the core offers for meshing (`aero_capabilities_json`), or why it could not be read.
+    public internal(set) var meshCapabilities: MeshCapabilities?
+    public internal(set) var meshCapabilitiesFailure: String?
+    /// Gmsh as this launch found it.
+    public internal(set) var meshingTools: MeshingToolsState = .unknown
+    @ObservationIgnored var meshingToolsKey: String?
+    @ObservationIgnored var meshingToolsTask: Task<Void, Never>?
+    @ObservationIgnored var meshingToolsGeneration = 0
+    /// The Mesh action that runs, in whichever project; freed only when its run has returned.
+    public internal(set) var meshingJob: MeshingJob?
+    @ObservationIgnored var activeMesher: CaseMesher?
+    @ObservationIgnored var meshingTask: Task<Void, Never>?
+    @ObservationIgnored var meshingTokens = 0
+    /// How the last Mesh action of each case of the open project ended.
+    public internal(set) var meshingResults: [String: MeshingStatus] = [:]
+    /// Gmsh left running by an earlier session, by case ID.
+    public internal(set) var meshingOrphans: [String: MeshingOrphan] = [:]
+    @ObservationIgnored var orphanWatch: Task<Void, Never>?
+    /// The kept mesh chosen per case (none chosen: the newest).
+    public internal(set) var selectedMeshIDs: [String: String] = [:]
+    /// Kept meshes' reports and walls, by "caseID/meshID".
+    public internal(set) var keptMeshReports: [String: KeptMeshReportState] = [:]
+    public internal(set) var meshWalls: [String: MeshWallState] = [:]
+    /// Whether the 3D view shows the selected kept mesh's wall.
+    public var showsMeshWall = false
+
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
-                log: AppLog = AppLog(), appVersion: String) {
+                log: AppLog = AppLog(), appVersion: String, meshing: MeshingSetup = MeshingSetup()) {
         self.core = core
+        self.meshingSetup = meshing
         self.registry = registry
         self.log = log
         self.settings = SettingsStore(registry: registry, backend: backend, onInvalidValue: { key, why in
@@ -224,7 +254,9 @@ public final class AppModel {
         settingsGeneration += 1
         log.log(.info, "settings", "\(key) is now \(settings.value(key, project: project?.manifest).map { "\($0)" } ?? "unset")")
         switch key {
-        case SettingKey.workspaceRoot: refreshStorage(checkAccess: true)
+        case SettingKey.workspaceRoot:
+            refreshStorage(checkAccess: true)
+            forgetMeshingTools()  // Gmsh's wrapper lives in the workspace
         case SettingKey.lowSpaceWarningGB: timerTick()
         case SettingKey.loggingLevel: configureLogFile()
         case SettingKey.recentLimit: refreshRecents()
@@ -260,6 +292,8 @@ public final class AppModel {
     public func openProject(_ url: URL) async {
         do {
             let (opened, issues) = try projectStore.open(url)
+            // Gmsh of the project being closed is stopped, and waited for, before the switch (advisor, session 20).
+            await stopMeshingAndWait()
             closeProject()
             project = opened
             openIssues = issues
@@ -280,6 +314,16 @@ public final class AppModel {
     public func closeProject() {
         guard let closing = project else { return }
         log.log(.info, "projects", "closed \(closing.url.path)")
+        // Callers stop Gmsh and wait first (stopMeshingAndWait); this cancel only catches one that did not. The job's
+        // slot stays until its run has returned (advisor, session 20).
+        if meshingJob?.projectURL == closing.url { cancelMeshing() }
+        meshingResults = [:]
+        meshingOrphans = [:]
+        orphanWatch?.cancel()
+        orphanWatch = nil
+        selectedMeshIDs = [:]
+        keptMeshReports = [:]
+        meshWalls = [:]
         project = nil
         openIssues = []
         cases = []
@@ -334,6 +378,12 @@ public final class AppModel {
     }
 
     public func removeCase(_ id: String) async {
+        // Gmsh working in the case's folder is stopped first: the folder goes to the Trash (advisor, session 20). A
+        // project keeps at least one case, and then nothing is stopped.
+        if (project?.manifest.cases.count ?? 0) > 1 {
+            if isMeshing(id) { await stopMeshingAndWait() }
+            if meshingOrphans[id] != nil { await stopOrphan(id) }
+        }
         mutateProject("The case was not removed") { store, project in try store.removeCase(id, from: &project) }
         await refreshProjectContent()
     }
@@ -419,6 +469,7 @@ public final class AppModel {
             var placementFailure: String?
             var domain: CaseDomain?
             var reference: CaseReference?
+            var mesh: CaseMeshSettings?
             if let data {
                 caseJSONs[entry.id] = data
                 do {
@@ -433,6 +484,7 @@ public final class AppModel {
                     geometry = try CaseGeometry.parse(normalizedCase: normalized)
                     domain = try? CaseDomain.parse(normalizedCase: normalized)
                     reference = try? CaseReference.parse(normalizedCase: normalized)
+                    mesh = try? CaseMeshSettings.parse(normalizedCase: normalized)
                 } catch {
                     geometryFailure = Self.describe(error)
                 }
@@ -450,12 +502,15 @@ public final class AppModel {
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
                                          geometry: geometry, geometryFailure: geometryFailure, placement: placement,
-                                         placementFailure: placementFailure, domain: domain, reference: reference))
+                                         placementFailure: placementFailure, domain: domain, reference: reference,
+                                         mesh: mesh))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
         cases = summaries
         runs = allRuns
+        loadKeptMeshReports(project, summaries)
+        refreshOrphans()
         await ensureGeometryFormats()
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
         let listing = GeometryImporter.list(geometryDirectory: project.geometryDirectory,
@@ -527,9 +582,18 @@ public final class AppModel {
             let data = try await Task.detached { try core.capabilitiesJSON() }.value
             geometryFormats = try GeometryFormat.parse(capabilities: data)
             geometryFormatsFailure = nil
+            // The mesh presets come with the same capabilities (app-meshing.md, section 4.1).
+            do {
+                meshCapabilities = try MeshCapabilities.parse(capabilities: data)
+                meshCapabilitiesFailure = nil
+            } catch {
+                meshCapabilitiesFailure = Self.describe(error)
+                log.log(.error, "mesh", "presets: \(meshCapabilitiesFailure ?? "")")
+            }
             return true
         } catch {
             geometryFormatsFailure = Self.describe(error)
+            meshCapabilitiesFailure = geometryFormatsFailure
             log.log(.error, "geometry", "formats: \(geometryFormatsFailure ?? "")")
             return false
         }
@@ -628,13 +692,14 @@ public final class AppModel {
         var pathPrefix: String
         var group: CaseEditGroup?
         var expected: Data? = nil
-        var apply: (Data) throws -> Data
+        /// Runs off the main actor: it may call the core (a mesh number edit normalises the stored case).
+        var apply: @Sendable (Data) throws -> Data
     }
 
     /// Case edits run one after another, so an edit never starts from a file another edit is replacing; an edit meant
     /// for a project that is no longer open does nothing (review, session 13).
     @discardableResult
-    private func applyCaseChange(_ caseID: String, in projectURL: URL, _ edit: CaseEdit) async -> Bool {
+    func applyCaseChange(_ caseID: String, in projectURL: URL, _ edit: CaseEdit) async -> Bool {
         let previous = caseEdits
         let task = Task { @MainActor () -> Bool in
             await previous?.value
@@ -652,7 +717,8 @@ public final class AppModel {
         do {
             let stored = try Data(contentsOf: project.caseFile(caseID))
             if let expected = edit.expected, stored != expected { return false }  // changed meanwhile: stale
-            let edited = try edit.apply(stored)
+            let apply = edit.apply
+            let edited = try await Task.detached { try apply(stored) }.value
             let validation = CaseValidation.parse(try await Task.detached { try core.validateCaseJSON(edited) }.value)
             if let failure = validation.failure { throw CaseEditError(detail: failure) }
             let errors = validation.errors(at: edit.pathPrefix)

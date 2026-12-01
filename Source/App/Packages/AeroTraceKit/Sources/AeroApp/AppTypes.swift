@@ -127,6 +127,8 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     /// The case's domain and reference sections as the core reads them (app-domain.md, section 3).
     public var domain: CaseDomain? = nil
     public var reference: CaseReference? = nil
+    /// The case's mesh section as the core reads it: presets resolved, every key present (app-meshing.md, 4.1).
+    public var mesh: CaseMeshSettings? = nil
     public var id: String { entry.id }
 }
 
@@ -174,7 +176,7 @@ public struct CaseDomainState: Equatable, Sendable {
 
 /// The groups of the Simulation section whose edits can be refused.
 public enum CaseEditGroup: String, Sendable {
-    case domain, reference
+    case domain, reference, mesh
 }
 
 public struct FileItem: Identifiable, Equatable, Sendable {
