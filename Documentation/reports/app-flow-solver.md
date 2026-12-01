@@ -174,3 +174,10 @@ consequences stated: Manual overwrites earlier manual values (3.1), and the mode
   `FlowConditions` with `manualFluid`, `PhysicsOption`, `SolverCapabilities`) and `CaseSettingsTests.swift`, 7 tests
   (the `NumberEntry` round trips of large and tiny values passed as they are); fixture `derivedDefault` (the real
   core's `case derived`) in both `CoreFixtures.swift`. `build-app.sh`: 167 package tests, self-test 17/17.
+- (c) Bridge and app model: `CoreAccess.derivedCaseJSON` (`aero_case_derived_json` in `CoreBridge`);
+  `CaseSummary.settings`, `.conditions`, `.conditionsFailure` read in every refresh; `CaseEditGroup` flow, fluid,
+  solver; `CaseEdit.alsoRefusedAt`; `AppModel.changeCaseSettings` (one group per change; flow and fluid refused by
+  errors at either path), `setFluidMode` (Manual from the values in effect, derived inside the edit),
+  `solverCapabilities`; `CaseSettingsChange` prints as "flow.speed = 40.0" in the log. `FakeCore`: derived values
+  from the fixture with the case's speed; rules for speed, the Mach limit of a manual fluid and a fractional
+  iteration count. `SettingsModelTests.swift`, 4 tests. `build-app.sh`: 171 package tests, self-test 17/17.

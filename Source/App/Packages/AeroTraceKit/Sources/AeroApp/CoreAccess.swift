@@ -17,6 +17,9 @@ public protocol CoreAccess: MeshingCore {
     func validateCaseJSON(_ caseJSON: Data) throws -> Data
     /// `aero_case_normalize_json` of a case, unparsed: the case as the core reads it, every key present.
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data
+    /// `aero_case_derived_json` of a case, unparsed: the fluid in effect, Mach, Reynolds and dynamic pressure
+    /// (`Documentation/reports/app-flow-solver.md`, section 2, fact 1).
+    func derivedCaseJSON(_ caseJSON: Data) throws -> Data
     /// Loads a model once and reports it: `aero_geometry_info_json`, `aero_geometry_validate_json` and, for each
     /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8), `aero_domain_json`
     /// and `aero_domain_render_mesh` (`app-domain.md`, section 4) and `aero_meshing_estimate_json` (`app-meshing.md`,

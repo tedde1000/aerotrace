@@ -269,3 +269,19 @@ public struct SolverCapabilities: Equatable, Sendable {
 
     public static func timeModeLabel(_ id: String) -> String { id == "steady" ? "Steady" : id }
 }
+
+/// "flow.speed = 40.0" for the app's log.
+extension CaseSettingsChange: CustomStringConvertible {
+    public var description: String {
+        values.sorted { $0.key.rawValue < $1.key.rawValue }.map { setting, value in
+            let text: String
+            switch value {
+            case .number(let n): text = "\(n)"
+            case .bool(let b): text = b ? "on" : "off"
+            case .string(let s): text = s
+            default: text = "\(value)"
+            }
+            return "\(setting.path.joined(separator: ".")) = \(text)"
+        }.joined(separator: ", ")
+    }
+}

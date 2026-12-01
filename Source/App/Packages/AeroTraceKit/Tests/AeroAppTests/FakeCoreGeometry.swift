@@ -39,6 +39,18 @@ extension FakeCore {
            case .number(let growth)? = mesh["growthRate"], !(growth > 1 && growth <= 2) {
             return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"mesh_growth","path":"case.mesh.growthRate","message":"The growth rate must be greater than 1 and at most 2."}]}"#.utf8)
         }
+        // P7 (app-flow-solver.md, section 4): the speed, the Mach limit a manual fluid can cross (reported at the
+        // speed, as the real core does) and a fractional iteration count, which makes the real validation fail.
+        if case .object(let flow)? = root["flow"], case .number(let speed)? = flow["speed"], !(speed > 0) {
+            return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"speed","path":"case.flow.speed","message":"The airflow speed must be greater than zero."}]}"#.utf8)
+        }
+        if case .object(let fluid)? = root["fluid"], fluid["mode"] == .string("manual"),
+           case .number(let temperature)? = fluid["temperature"], temperature < 10 {
+            return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"mach_too_high","path":"case.flow.speed","message":"Mach 0.89: the flow is compressible."}]}"#.utf8)
+        }
+        if case .object(let solver)? = root["solver"], case .number(let n)? = solver["iterations"], n != n.rounded() {
+            throw FakeCoreError(message: "case.solver.iterations: expected an integer")
+        }
         if forward.last == up.last {
             return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"axis_conflict","path":"case.geometry.up","message":"Forward and up must be two different, perpendicular model axes."}]}"#.utf8)
         }

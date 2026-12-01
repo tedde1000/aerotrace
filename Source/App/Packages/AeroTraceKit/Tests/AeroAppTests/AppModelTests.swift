@@ -18,6 +18,7 @@ struct FakeCore: CoreAccess {
     func defaultCaseJSON() throws -> Data { Data(#"{"schema":1,"flow":{"speed":30}}"#.utf8) }
     func validateCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.validated(caseJSON, otherwise: validation) }
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.normalized(caseJSON) }
+    func derivedCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.derived(caseJSON) }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)
     }

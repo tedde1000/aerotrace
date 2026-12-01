@@ -98,6 +98,9 @@ public final class AppModel {
     /// What the core offers for meshing (`aero_capabilities_json`), or why it could not be read.
     public internal(set) var meshCapabilities: MeshCapabilities?
     public internal(set) var meshCapabilitiesFailure: String?
+    /// The core's physics models, time modes and limiters (app-flow-solver.md, section 3.3), or why they are missing.
+    public internal(set) var solverCapabilities: SolverCapabilities?
+    public internal(set) var solverCapabilitiesFailure: String?
     /// Gmsh as this launch found it.
     public internal(set) var meshingTools: MeshingToolsState = .unknown
     @ObservationIgnored var meshingToolsKey: String?
@@ -482,6 +485,9 @@ public final class AppModel {
             var domain: CaseDomain?
             var reference: CaseReference?
             var mesh: CaseMeshSettings?
+            var settings: CaseSettings?
+            var conditions: FlowConditions?
+            var conditionsFailure: String?
             if let data {
                 caseJSONs[entry.id] = data
                 do {
@@ -497,6 +503,7 @@ public final class AppModel {
                     domain = try? CaseDomain.parse(normalizedCase: normalized)
                     reference = try? CaseReference.parse(normalizedCase: normalized)
                     mesh = try? CaseMeshSettings.parse(normalizedCase: normalized)
+                    settings = try? CaseSettings.parse(normalizedCase: normalized)
                 } catch {
                     geometryFailure = Self.describe(error)
                 }
@@ -504,6 +511,11 @@ public final class AppModel {
                     placement = try await Task.detached { try core.placementMatrix(caseJSON: data) }.value
                 } catch {
                     placementFailure = Self.describe(error)
+                }
+                do {
+                    conditions = try FlowConditions.parse(try await Task.detached { try core.derivedCaseJSON(data) }.value)
+                } catch {
+                    conditionsFailure = Self.describe(error)
                 }
             }
             let caseDirectory = project.caseDirectory(entry.id)
@@ -515,7 +527,8 @@ public final class AppModel {
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
                                          geometry: geometry, geometryFailure: geometryFailure, placement: placement,
                                          placementFailure: placementFailure, domain: domain, reference: reference,
-                                         mesh: mesh))
+                                         mesh: mesh, settings: settings, conditions: conditions,
+                                         conditionsFailure: conditionsFailure))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
@@ -602,10 +615,19 @@ public final class AppModel {
                 meshCapabilitiesFailure = Self.describe(error)
                 log.log(.error, "mesh", "presets: \(meshCapabilitiesFailure ?? "")")
             }
+            // And the Solver group's options (app-flow-solver.md, section 3.3).
+            do {
+                solverCapabilities = try SolverCapabilities.parse(capabilities: data)
+                solverCapabilitiesFailure = nil
+            } catch {
+                solverCapabilitiesFailure = Self.describe(error)
+                log.log(.error, "cases", "solver options: \(solverCapabilitiesFailure ?? "")")
+            }
             return true
         } catch {
             geometryFormatsFailure = Self.describe(error)
             meshCapabilitiesFailure = geometryFormatsFailure
+            solverCapabilitiesFailure = geometryFormatsFailure
             log.log(.error, "geometry", "formats: \(geometryFormatsFailure ?? "")")
             return false
         }
@@ -692,6 +714,37 @@ public final class AppModel {
         await refreshProjectContent()
     }
 
+    /// Changes Flow, Fluid or Solver keys of a case (one group per change), judged by the core first
+    /// (app-flow-solver.md, section 3.3). Flow and fluid edits are refused by errors at either path: the core reports
+    /// the Mach limit at `case.flow.speed`, whatever crossed it.
+    public func changeCaseSettings(_ caseID: String, _ change: CaseSettingsChange) async {
+        guard let url = project?.url, change.groups.count == 1, let group = change.groups.first,
+              let editGroup = CaseEditGroup(rawValue: group.rawValue) else { return }
+        let prefix = "case." + group.rawValue
+        let coupled = group == .solver ? [] : ["case.flow", "case.fluid"].filter { $0 != prefix }
+        await applyCaseChange(caseID, in: url, CaseEdit(what: "\(group.rawValue) changed: \(change)", pathPrefix: prefix,
+                                                        group: editGroup, alsoRefusedAt: coupled, apply: change.apply))
+        await refreshProjectContent()
+    }
+
+    /// Sets a case's fluid mode. Manual takes the values in effect from the stored bytes through the core inside the
+    /// edit, so no condition changes (app-flow-solver.md, section 3.1); the view writes typed values first.
+    public func setFluidMode(_ caseID: String, _ mode: FluidMode) async {
+        guard let url = project?.url else { return }
+        let core = self.core
+        let apply: @Sendable (Data) throws -> Data
+        if mode == .manual {
+            apply = { stored in try FlowConditions.parse(try core.derivedCaseJSON(stored)).manualFluid.apply(to: stored) }
+        } else {
+            apply = CaseSettingsChange(.fluidMode, choice: mode.rawValue).apply
+        }
+        await applyCaseChange(caseID, in: url, CaseEdit(what: "fluid mode \(mode.rawValue)"
+                                                            + (mode == .manual ? " (the values in effect written)" : ""),
+                                                        pathPrefix: "case.fluid", group: .fluid,
+                                                        alsoRefusedAt: ["case.flow"], apply: apply))
+        await refreshProjectContent()
+    }
+
     /// Why the last edit of `group` in a case was refused, if it was.
     public func caseEditFailure(_ caseID: String, _ group: CaseEditGroup) -> String? {
         caseEditFailures[caseID + "/" + group.rawValue]
@@ -704,6 +757,9 @@ public final class AppModel {
         var pathPrefix: String
         var group: CaseEditGroup?
         var expected: Data? = nil
+        /// More paths whose errors refuse the edit: a fluid edit can cross the Mach limit, which the core reports at
+        /// `case.flow.speed` (app-flow-solver.md, section 2, fact 2).
+        var alsoRefusedAt: [String] = []
         /// Runs off the main actor: it may call the core (a mesh number edit normalises the stored case).
         var apply: @Sendable (Data) throws -> Data
     }
@@ -733,7 +789,7 @@ public final class AppModel {
             let edited = try await Task.detached { try apply(stored) }.value
             let validation = CaseValidation.parse(try await Task.detached { try core.validateCaseJSON(edited) }.value)
             if let failure = validation.failure { throw CaseEditError(detail: failure) }
-            let errors = validation.errors(at: edit.pathPrefix)
+            let errors = ([edit.pathPrefix] + edit.alsoRefusedAt).flatMap { validation.errors(at: $0) }
             if !errors.isEmpty { throw CaseEditError(detail: errors.joined(separator: " ")) }
             // The project as it is now, not as it was before the awaits: a case removed meanwhile is not written
             // (review, session 20).

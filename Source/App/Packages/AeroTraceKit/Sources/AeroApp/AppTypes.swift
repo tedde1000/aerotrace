@@ -129,6 +129,11 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var reference: CaseReference? = nil
     /// The case's mesh section as the core reads it: presets resolved, every key present (app-meshing.md, 4.1).
     public var mesh: CaseMeshSettings? = nil
+    /// The Flow, Fluid and Solver keys as the core reads them, and the core's derived values or why there are none
+    /// (app-flow-solver.md, section 3.3).
+    public var settings: CaseSettings? = nil
+    public var conditions: FlowConditions? = nil
+    public var conditionsFailure: String? = nil
     public var id: String { entry.id }
 }
 
@@ -176,7 +181,7 @@ public struct CaseDomainState: Equatable, Sendable {
 
 /// The groups of the Simulation section whose edits can be refused.
 public enum CaseEditGroup: String, Sendable {
-    case domain, reference, mesh
+    case domain, reference, mesh, flow, fluid, solver
 }
 
 public struct FileItem: Identifiable, Equatable, Sendable {

@@ -47,6 +47,12 @@ struct CoreBridge: CoreAccess {
         }
     }
 
+    func derivedCaseJSON(_ caseJSON: Data) throws -> Data {
+        try caseText(caseJSON).withCString { input in
+            try takeString { aero_case_derived_json(input, $0) }
+        }
+    }
+
     /// One load; the handle is released on every path and never leaves this call (app-geometry.md, section 8).
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         var handle: OpaquePointer? = nil
