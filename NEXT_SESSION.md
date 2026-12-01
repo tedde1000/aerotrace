@@ -1,8 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 20:36 (session 22: P7's specification written and reviewed by
-the advisor, `Documentation/reports/app-flow-solver.md`; steps (b) model and (c) bridge and app model built and
-committed; next: P7 step (d), the three groups in the window and the self-test check, see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 00:40 (session 22, continued: P7 done; **P8 started in this
+session at the user's request**: specification `Documentation/reports/app-solving.md` written and reviewed by the
+advisor; next: P8 step (b), see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -112,6 +112,14 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 22, continued (2026-12-02 from 00:05 CET, after the usage reset): P7 step (d) (`010fcec`, self-test 18/18), so
+**P7 is done** headless. At the user's request CLAUDE.md gained the effort table, the advisor rule and when a review
+workflow is worth it. Then **P8** (the user: "start with P8 now"), in this session: start checks clean (core 11/11,
+cli-e2e 19/19); the specification `app-solving.md` (`6363a93`), reviewed by the advisor (six gaps closed: a moved run
+reads with its mesh path dead; the owner's PID in `run.json`; SU2's own 30 s kill grace; the Run's mesh stage sets
+`meshingJob`; laminar and RANS-SA run in SU2, the first viscous runs here; hard self-test invariants with D-020's band
+on its own line). No P8 code yet.
 
 Session 22 (started by session 21 for P7; the user chose to start at 69 % of the 5-hour window): start checks clean
 (doctor, core 11/11, cli-e2e 19/19, 160 package tests, self-test 17/17). P7's specification
@@ -456,8 +464,15 @@ names; the plan says what each step covers and what it needs from the user first
    (`0d63321`).
    **P7 in progress (session 22).** Specification and review: `Documentation/reports/app-flow-solver.md` (sections
    1-8; section 9 lists what is built: (a) spec, (b) model `ca98492`, (c) bridge and app model `02b7526`).
-   **P7 done (headless).** Exact next task: the user's look at the three groups (optional), then **P8** (run,
-   monitor, cancel) in a fresh session; per CLAUDE.md, P8 is a max-effort step with a review at its end. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
+   **P7 done (headless).** The user's look at the three groups is optional.
+   **P8 in progress (session 22, the user: "start with P8 now").** Specification and review:
+   `Documentation/reports/app-solving.md` (sections 1-9; section 10 lists what is built). **Exact next task: step
+   (b)**, the model: `SolverHistory`, `SolverStatus`, `SolverForces`, `RunRecord` (`run.json` with the owner's PID and
+   start time), `RunID`, `RunLabels`, parsed from the real outputs quoted in section 2 (rerun them with
+   `Scripts/aerotrace.sh solve status|history|forces RUN` on `$TMPDIR/aerotrace-e2e/solve` after `Scripts/cli-e2e.sh`).
+   Then (c) services with the move, (d) app model (the Run holds `runJob` and its mesh stage sets `meshingJob`),
+   (e) window, (f) self-test with a real run and a real cancel, (g) SU2 orphans, (h) the required review workflow.
+   Max effort (CLAUDE.md). The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
    `Scripts/aerotrace.sh case derived|validate CASE`). P7's number fields use `CaseNumberField`; the switch to Manual
    calls `FieldEdits.shared.writeAll()` first. Findings 3-6 of session 21 and the Geometry status line at 820 × 572
    stay open; none blocks P7.

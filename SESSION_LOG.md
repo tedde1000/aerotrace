@@ -741,3 +741,15 @@ waits for the reset at 00:00 CET (the session waits in the background and carrie
   `@MainActor` on the check's helpers). 171 package tests, self-test 18/18. P7 done headless; not looked at on screen.
   Also this session, at the user's request: CLAUDE.md gained the effort-by-task table, the advisor rule and when a
   review workflow (Ultracode) is worth it.
+
+## Session 22, continued, 2026-12-02 00:09– CET — PROMPT_PLAN step P8: M5 slice 4, run, monitor and cancel (the user: "start with P8 now", in this session)
+
+Start: 5-hour window 11 % (reset at 00:00), weekly 43 %, context 44 % of 1M. Effort max (CLAUDE.md: P8 runs SU2 and
+moves run folders). Start checks: doctor clean, core 11/11, cli-e2e 19/19; `build-app.sh` green at 00:05 with no change since.
+- Read the solver C API, `EngineProbe`, `EngineRunner`, `CaseMesher`, `MeshingCore`, `AppMeshing`. Captured the real
+  core's solver status (converged; a SIGTERM-stopped run reads as `maxIterations`), history and forces (with notes) from
+  the CLI check's runs; a run folder without `mesh.su2` still reads.
+- Specification `Documentation/reports/app-solving.md` (`6363a93`). The advisor: sound, six gaps, all closed: the dead
+  mesh path checked (the core reads `run-inputs.json` only when re-preparing); the owner's PID and start time in
+  `run.json`; SU2's own 30 s kill grace; the Run's mesh stage sets `meshingJob`; **laminar and RANS-SA run in SU2**
+  (5 iterations each, the first viscous runs here); hard self-test invariants, D-020's band on its own line; (h) required.

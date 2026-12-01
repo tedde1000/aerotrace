@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 20:28 CET (session 22: P7's specification written and advisor-reviewed, `Documentation/reports/app-flow-solver.md`; no code yet)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 00:40 CET (session 22: P7 done; P8 specified and advisor-reviewed, `Documentation/reports/app-solving.md`; no P8 code yet)._
 
 **P7, M5 slice 3 (session 22): specified; model and app model built.** `Documentation/reports/app-flow-solver.md`:
 Flow, Fluid and Solver groups in the Simulation section, one typed `CaseSettingsChange`, the core's derived values as

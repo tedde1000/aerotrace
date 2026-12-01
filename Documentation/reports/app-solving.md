@@ -31,7 +31,9 @@ _Written 2026-12-02 (session 22, after P7) before any P8 code. Refines `app-simu
    and can even have the wrong sign."). Passed a case other than the run's snapshot, it adds a note and uses the run's
    own values: the app passes the run's `case.snapshot.json`.
 5. **A run folder without `mesh.su2` still reads**: status, forces and `aerotrace results info` (18,951 points, 91,065
-   cells) on a copy of the converged run with its `mesh.su2` removed. `app-simulation.md` section 10's open risk is
+   cells) on a copy of the converged run with its `mesh.su2` removed **and its `run-inputs.json` naming a dead mesh
+   path**. The core reads `run-inputs.json` only when a run folder is prepared again (`mesh_was_copied_before`,
+   `solver/run.cpp`), which the app never does (a new run ID each time). `app-simulation.md` section 10's open risk is
    closed: the moved run keeps no mesh copy.
 6. Tools JSON: `{"gmsh":[…],"su2":"/path/SU2_CFD","threads":4}`. The run folder of a prepared run holds `config.cfg`,
    `case.snapshot.json`, `run-inputs.json` and `mesh.su2` (a symbolic link to `mesh_path`); SU2 writes `history.csv`,
@@ -41,6 +43,10 @@ _Written 2026-12-02 (session 22, after P7) before any P8 code. Refines `app-simu
    nor draft. Since P7 viscous physics can be chosen and the core warns that friction and viscous drag are unreliable
    without prism layers (`boundary_layer_unresolved`), so drag is "not reliable" for viscous runs too until boundary
    layers exist.
+8. **Viscous SU2 runs work** (the first here, after the review): laminar and RANS-SA on the draft wing, 5 iterations
+   through `aerotrace solve run`: SU2 accepted both configurations (1.0 s and 1.2 s), state `maxIterations` as expected,
+   friction parts present (CD friction 1.9e-5 and 2.1e-5), no forces notes, the CLI's labels `dragReliable: false`.
+   Run may offer P7's viscous models (item 18's default stands).
 
 ## 3. What P8 builds
 
@@ -53,12 +59,17 @@ Run is one action with two stages, holding the app's single engine slot (P6 deci
 
 Before it starts (the view first calls `FieldEdits.shared.writeAll()`): queued edits finish; a case written but not read
 in is read in (as Mesh does); the Run button's blocker (Mesh's reasons, plus: SU2 not found in the workspace, any core
-error in the case, free space) must be nil. The run is refused with the numbers when the internal disk has less than
-3 × the kept mesh's size plus the low-space margin, or the project's disk less than 2 × the mesh size plus the margin
-(`StorageMonitor.preflight`; the mesh's size is known after stage 1).
+error in the case) must be nil. **Between the stages**, once the kept mesh's size is known, the run is refused with the
+numbers when the internal disk has less than 3 × the mesh's size plus the low-space margin, or the project's disk less
+than 2 × the mesh's size plus the margin (`StorageMonitor.preflight`).
 
-While a Run holds the slot, Mesh is disabled ("SU2 is solving <case>…" / "<case> is being meshed for a run") and the
-Mesh group of that case is read-only during its mesh stage, as during Mesh. Flow, Fluid and Solver stay editable: the
+**The slot (review).** A Run holds `runJob` from start to end. Its mesh stage also sets `meshingJob`, marked as part of
+the run, so every reader of `meshingJob` sees Gmsh exactly as for Mesh: `refreshOrphans` (the run's own Gmsh is never
+"left by an earlier session"), `isMeshing`, `meshBlocker`, `stopMeshingAndWait`, and the questions and stops in
+`Actions.swift`, `AeroTraceApp.swift` and `AppModel.swift` (close, open, new, quit, remove case). Mesh's blocker also
+names a running Run, and Run's names a running Mesh. Cancel and stop-and-wait end the whole Run (either stage).
+While a Run holds the slot, Mesh is disabled and the Mesh group of that case is read-only during its mesh stage, as
+during Mesh. Flow, Fluid and Solver stay editable: the
 run uses the bytes it started with, recorded in its `case.snapshot.json`.
 
 ### 3.2 SU2 for the app (`SolverTools`, AeroServices)
@@ -81,20 +92,26 @@ rename). Missing source: Run is disabled with "SU2 not found at <path>". The ver
 5. Every 0.5 s while SU2 runs: new history rows (`from` = rows read so far), the core's status on the run's
    `case.snapshot.json`, the log tail (`solver.log`, last 200 lines, `LogLines`). Numbers only from these calls.
 6. At the end (exit, signal or cancel): read the rest, remove `job.json`, write the core's final `status.json` and
-   `forces.json` (verbatim) into the run folder; a call that fails is a note, not a stop.
+   `forces.json` (verbatim) and the core's validation of the run's snapshot as `validation.json` (for the viscous
+   label) into the run folder; a call that fails is a note, not a stop.
 7. **Move into the project**: copy every file except `mesh.su2` into `cases/<case>/runs/.incoming-<run-id>/`, compare
    each file's size with the source, write the final `run.json` there, rename to `runs/<run-id>/`, then remove the temp
    folder. If any of it fails, the temp folder stays whole (it holds the only copy) and the result says where; the
    orphan step (3.6) offers the move again.
-8. Cancel before SU2 starts: nothing starts, the temp folder is removed, outcome `cancelled` with no run kept. Cancel
-   while it runs: SIGTERM, SIGKILL after 5 s (the runner), then steps 6-7 with outcome `cancelled`.
+8. Cancel before SU2 starts, or any failure before it starts (prepare, the link, staging, `run.json`): nothing starts,
+   the temp folder is removed, no run is kept. Cancel while it runs: SIGTERM, then SIGKILL after the **solver's grace**,
+   then steps 6-7 with outcome `cancelled`. Once the move (step 7) has begun, cancel is too late. The grace is
+   `CaseSolver`'s parameter, **30 s** by default, not Gmsh's 5 s: SU2 writes its result files after SIGTERM (the stopped
+   CLI run has `flow.vtu` and `restart_flow.dat` after 7 iterations with output every 250), and a SIGKILL during that
+   would move truncated files as a cancelled run. The self-test's real cancel measures SIGTERM to exit.
 9. SU2's exit code ≠ 0 or a signal the app did not send: outcome `failed`, still moved (its log explains), message
    "SU2 ended with exit code N" plus the log's last error line if any.
 
 ### 3.4 `run.json` and the labels (AeroModel)
 
 `run.json` (schema 1): run ID, case ID and name, project folder, kept mesh ID, engine ("SU2", version or null, the staged
-path), started and ended (UTC), exit (code, signalled, cancelled), outcome (`running`, `finished`, `cancelled`,
+path), **the owning app's PID and process start time** (section 3.6), started and ended (UTC), exit (code, signalled,
+cancelled), outcome (`running`, `finished`, `cancelled`,
 `failed`, `interrupted`), the snapshot's SHA-256, its mesh preset and physics. The core's verdict and forces are in
 `status.json` and `forces.json` beside it, never copied into `run.json`.
 
@@ -108,9 +125,9 @@ Labels shown with every result (D-014, as the CLI's, section 2 fact 7):
 ### 3.5 Monitor and results (the window)
 
 Under the Solver group, a **Run** group: Run (or Cancel while it runs), the stage ("Meshing (reused the kept mesh …)",
-"Solving"), iteration of the limit, the residual drop of the target, elapsed time, and the remaining time "at SU2's
-current pace" (limit − iteration) × `averageIterationTime`, or before the first row the meshing estimate's
-`solveSecondsPerIteration` labelled "rough estimate". Two Swift Charts: residuals (`rmsPressure`, `rmsVelocityX/Y/Z` as
+"Solving"), iteration of the limit, the residual drop of the target, elapsed time, and "at most N more, if it runs to
+the limit, at SU2's current pace": (limit − iteration) × `averageIterationTime`, or before the first row the meshing
+estimate's `solveSecondsPerIteration` labelled "rough estimate". Two Swift Charts: residuals (`rmsPressure`, `rmsVelocityX/Y/Z` as
 SU2 writes them, log10, against iteration) and coefficients (CL, CD, CMy, each its own small chart). At most 2,000
 points per series are drawn (every k-th row; all rows are kept). "SU2's output" disclosure with the log tail. After
 the end: outcome, the core's message, CL, CD, CMy and L/D with the labels, and the run's folder (Show in Finder).
@@ -120,9 +137,11 @@ the end: outcome, the core's message, CL, CD, CMy and L/D with the labels, and t
 
 ### 3.6 SU2 left by an earlier session (`job.json`, as Gmsh's in P6)
 
-At launch and on every refresh, `<temp>/aerotrace-app-engines/runs/*/`: a live `job.json` is SU2 still running (Stop:
-SIGTERM, SIGKILL after 5 s, while the PID has its recorded start time); a folder without a live SU2 is an interrupted
-run. Runs of the open project are shown in its case's Run group with "Move into the project" (step 7 with outcome
+At launch and on every refresh, `<temp>/aerotrace-app-engines/runs/*/`, skipping the run IDs this process holds: a live
+`job.json` is SU2 still running (Stop: SIGTERM, SIGKILL after the solver's grace, while the PID has its recorded start
+time); a folder is an interrupted run only when **no SU2 runs in it and its owner** (`run.json`'s app PID and start
+time) **is not alive either**, so the app's own run between its steps (no `job.json` yet or any more) is never one
+(review). Runs of the open project are shown in its case's Run group with "Move into the project" (step 7 with outcome
 `interrupted` unless the core's status says the run finished), runs of other projects in the log only. Nothing is
 deleted silently.
 
@@ -152,10 +171,13 @@ the project as cancelled, with what SU2 had written."). Stop and wait covers bot
   copies when missing and again when the size differs.
 - App model with fakes: Run reuses a kept mesh then solves; one slot (Mesh refused while Run runs and the reverse);
   stop-and-wait before close; runs listed from `run.json`; an orphan found and moved.
-- **Self-test, the real thing** (as `mesh.realGmsh`, the P8 prompt's "end with a real run of the wing"): in the
-  self-test's T7 project, α 5° through `changeCaseSettings`, Run: the kept mesh reused, SU2 converged, CL within 10 %
-  of 0.2975 (D-020), the run in the project with its files and without `mesh.su2`, the temp folder gone; then a run
-  with residual reduction 14 cancelled after three history rows: moved as cancelled, no SU2 left. About 10 s.
+- **Self-test, the real thing** (as `mesh.realGmsh`, the P8 prompt's "end with a real run of the wing"; read
+  `RealMeshCheck.swift` first: it switches to manual mode and removes its project): in the self-test's T7 project, α 5°
+  through `changeCaseSettings`, Run. Hard checks (review: CL alone would make `build-app.sh` flaky, a fresh draft mesh
+  once gave 0.2676): the kept mesh reused, SU2 converged, the forces' CL equal to the status' CL, the run in the
+  project with `run.json`, `status.json`, `forces.json`, `validation.json` and without `mesh.su2`, the temp folder gone.
+  D-020's band (CL within 10 % of 0.2975) is its own check line. Then a run with residual reduction 14 cancelled after
+  three history rows: moved as cancelled, no SU2 left, SIGTERM to exit measured. About 10 s.
 
 ## 6. Build steps, one commit each
 
@@ -166,8 +188,9 @@ the project as cancelled, with what SU2 had written."). Stop and wait covers bot
 - (e) Window: the Run and Runs groups with the charts; the quit and close questions.
 - (f) Self-test: the real run and the real cancel.
 - (g) SU2 left by an earlier session.
-- (h) One read-only review workflow on (c), (d), (g) if at least half the 5-hour window is left (CLAUDE.md), the fixes,
-  docs.
+- (h) One read-only review workflow on (c), (d), (g), the fixes, docs. Required (CLAUDE.md: process code gets a review
+  at the end of its step): with less than half the 5-hour window left it runs first after the reset, and P8 is not done
+  before it.
 
 ## 7. Not in P8
 
@@ -179,7 +202,15 @@ None blocks P8. Item 18 (viscous physics offered) stands; P8 labels viscous drag
 
 ## 9. Review (advisor, session 22)
 
-_To be filled after the review._
+The spec is a sound plan; six gaps, closed: (1) fact 5 rested on a live mesh path: repeated with the path dead, and
+the core's only reader of `run-inputs.json` found (re-preparing); (2) the orphan rule would have called the app's own
+run interrupted between its steps: `run.json` records the owner's PID and start time (3.4, 3.6); (3) Gmsh's 5 s grace
+could truncate SU2's result files: the solver's own grace, 30 s, measured in the real cancel (3.3); (4) every reader of
+`meshingJob` was blind to a Run driving `CaseMesher`: the mesh stage sets `meshingJob` too (3.1); (5) no viscous SU2 run
+had ever been made: laminar and RANS-SA run (fact 8); (6) the 10 % CL band would make the build flaky: hard invariants,
+the band its own line (5). Folded in: the free-space check between the stages, no run kept for a failure before the
+start, cancel too late once the move begins, `validation.json` for the viscous label, the remaining time "at most, if it
+runs to the limit". (h) is required. No separate review workflow for this specification.
 
 ## 10. Progress
 
