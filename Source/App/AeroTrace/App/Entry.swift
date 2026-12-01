@@ -1,8 +1,9 @@
 import AppKit
 import Foundation
 
-/// The process entry point: `--self-test DIR [--report-storage PATH]` runs the headless checks of section 10 of
-/// `Documentation/reports/app-shell.md` and exits; anything else starts the SwiftUI application.
+/// The process entry point: `--self-test DIR [--report-storage PATH] [--workspace WORKSPACE]` runs the headless checks
+/// of section 10 of `Documentation/reports/app-shell.md` (with WORKSPACE, `mesh.realGmsh` meshes the draft wing with
+/// real Gmsh, `app-meshing.md` section 5) and exits; anything else starts the SwiftUI application.
 @main
 enum Entry {
     static func main() {

@@ -224,7 +224,10 @@ override; storage check of DIR is `ok`/`lowSpace`; mesh store round trip with fa
 → mesh, commit, decide → reuse, changed `domain.geo` → mesh). With `--report-storage PATH` it also reports, without
 judging, the storage state of PATH as this app process sees it (the T7 root: expected `notAccessible`). Prints one
 JSON document `{"ok", "checks": [...], "reported": {...}}`, exit 0 only when every check passed. DIR must be on the
-internal disk (P2).
+internal disk (P2). Later slices added checks (17 in session 20); with `--workspace WORKSPACE` (passed by
+`Scripts/build-app.sh`) `mesh.realGmsh` meshes the draft wing with real Gmsh in a project under
+`WORKSPACE/Temporary/self-test/` (`app-meshing.md`, section 5); a check that cannot run says "skipped: why", which
+`build-app.sh` prints as SKIP, never as a pass.
 
 ## 11. Tests (package, Swift Testing, hostless)
 
