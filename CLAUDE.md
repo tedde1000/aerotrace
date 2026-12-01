@@ -16,6 +16,31 @@ This file is loaded automatically. It is the entry point for session recovery.
 5. Continue with the "Exact next task" in `NEXT_SESSION.md`. Do not ask the user
    to explain the project again.
 
+## Effort level and advisor (the user's rule, 2026-12-01)
+
+Before the task's first real work, set the session's effort by the **hardest** task in it. If the session's effort is
+not that level, change it (in the desktop app with `mcp__ccd_session_mgmt__set_session_effort`; otherwise ask the user
+to switch). Bugs found later cost more than usage now: when unsure, go one level up.
+
+| Task type | Effort |
+|---|---|
+| Specifications, design decisions, DECISIONS.md entries | max |
+| Physics and solver integration (SU2 config, forces, results conversion, runs) | max |
+| Validation against references (P13, P14) | max |
+| Debugging something unexplained | max |
+| Code that runs processes or moves files (engine runner, cancel, job.json, runs into projects) | max |
+| Reviews (advisor, review agent) | max |
+| App model logic with tests; core C++ modules and C API glue | xhigh |
+| SwiftUI views from a written spec; self-test checks; looking at the app; packaging | high |
+| Scripts, housekeeping, docs checkpoints | medium |
+
+Use max whenever a mistake would show wrong numbers as results or leave processes or files broken; lower effort only
+where a mistake shows at once (build, test, screen).
+
+**Advisor:** consult the advisor (the user's choice: Fable 5.2) before writing a specification or committing to an
+approach, when stuck, and before calling a step done. If no advisor tool is available, ask the user to send
+`/advisor fable` as a message of its own; a session cannot switch it on itself.
+
 ## Hard rules
 
 - **T7 first.** The internal disk has ~12 GB free. Sources, tools, dependencies,
