@@ -2,8 +2,9 @@ import AeroApp
 import AeroModel
 import SwiftUI
 
-/// The Simulation section, slice 1 (`Documentation/reports/app-domain.md`, section 5): one case at a time with its 3D
-/// view and the domain box, the case's rows, its domain distances and its reference values.
+/// The Simulation section (`Documentation/reports/app-domain.md`, section 5; `app-meshing.md`, section 4): one case at
+/// a time with its 3D view, the domain box and a kept mesh's wall, the case's rows, its domain distances, its reference
+/// values, its mesh settings and Mesh action, and its kept meshes.
 struct SimulationView: View {
     @Environment(AppModel.self) private var model
     @State private var removing: CaseSummary?
@@ -26,14 +27,22 @@ struct SimulationView: View {
                         CaseSection(summary: summary, onRemove: { removing = summary })
                         DomainRows(summary: summary)
                         ReferenceRows(summary: summary)
+                        MeshRows(summary: summary)
+                        KeptMeshRows(summary: summary)
                     }
                     .formStyle(.grouped)
                     .frame(minHeight: 200)
+                }
+                // The wall is read when it is shown, once per kept mesh.
+                .task(id: "\(summary.id)|\(model.showsMeshWall)|\(model.selectedKeptMesh(summary.id)?.id ?? "")") {
+                    await model.loadMeshWall(summary.id)
                 }
             } else {
                 Text("This project has no case.").foregroundStyle(.secondary).padding()
             }
         }
+        // Gmsh is looked for once per workspace; a new workspace looks again.
+        .task(id: model.workspaceRoot) { await model.ensureMeshingTools() }
         .onAppear { model.showSimulationCase(model.simulationCase?.id) }
         .onChange(of: model.models.map(\.id)) { _, _ in model.showSimulationCase(model.simulationCase?.id) }
         // A removed case falls back to the first: point the view at that one (advisor, session 17).
@@ -51,15 +60,24 @@ struct SimulationView: View {
                 removing = nil
             }
         } message: {
-            Text("Its case.json, kept meshes and runs go to the Trash with it.")
+            Text("Its case.json, kept meshes and runs go to the Trash with it." + removalNote)
         }
+    }
+
+    /// Gmsh working in the case's folder is stopped before the folder goes to the Trash.
+    private var removalNote: String {
+        guard let id = removing?.id else { return "" }
+        if model.isMeshing(id) { return " Gmsh is meshing this case: it is stopped first, and nothing of this run is kept." }
+        if model.meshingOrphans[id] != nil { return " Gmsh from an earlier session runs in it: it is stopped first." }
+        return ""
     }
 
     /// The case's model placed by the case, with the core's domain box; a text when the case has no model.
     @ViewBuilder private func preview(_ summary: CaseSummary) -> some View {
         if let file = summary.geometry?.file, !file.isEmpty, model.models.contains(where: { $0.id == file }),
            model.selectedModel == file {
-            ViewportPanel(domainBox: model.domainPreview(summary.id), showsPlacementPicker: false)
+            ViewportPanel(domainBox: model.domainPreview(summary.id), meshWall: model.meshWallPreview(summary.id),
+                          showsPlacementPicker: false)
         } else {
             ZStack {
                 Rectangle().fill(.background.secondary)
@@ -86,7 +104,7 @@ struct CaseNumberField: View {
 }
 
 /// The core's validation notices and the last refused edit for one group of a case.
-private struct GroupMessages: View {
+struct GroupMessages: View {
     let summary: CaseSummary
     let failure: String?
     let prefix: String

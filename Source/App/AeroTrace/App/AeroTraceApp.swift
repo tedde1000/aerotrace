@@ -23,15 +23,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.last else { return }
         if launched {
-            Task { await model.openProject(url) }
+            Actions.open(url, model)  // asks about unsaved changes and a running Gmsh first
         } else {
             pending.append(url)
         }
     }
 
-    /// Quitting with changes that could not be written asks first.
+    /// Quitting with changes that could not be written, or while Gmsh meshes, asks first; Gmsh is then stopped and
+    /// waited for, so it is not left running without the app (app-meshing.md, section 4.4).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        Actions.confirmUnsaved(model, action: "Quit") ? .terminateNow : .terminateCancel
+        guard Actions.confirmUnsaved(model, action: "Quit"), Actions.confirmStopMeshing(model, action: "Quit") else {
+            return .terminateCancel
+        }
+        guard model.meshingJob != nil else { return .terminateNow }
+        Task {
+            await model.stopMeshingAndWait()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func start() async {

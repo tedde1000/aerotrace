@@ -124,12 +124,8 @@ struct CaseSection: View {
             validation
             LabeledContent("Geometry", value: summary.geometry.map { $0.file.isEmpty ? "No geometry" : $0.file }
                            ?? summary.geometryFailure ?? "Unknown")
-            if summary.meshes.isEmpty {
-                LabeledContent("Kept meshes", value: "None")
-            }
-            ForEach(summary.meshes) { mesh in
-                LabeledContent(mesh.id, value: meshText(mesh))
-            }
+            // Listed with their reports under Kept meshes (app-meshing.md, section 4.5).
+            LabeledContent("Kept meshes", value: summary.meshes.isEmpty ? "None" : "\(summary.meshes.count)")
             LabeledContent("Runs", value: summary.runs.isEmpty ? "None" : "\(summary.runs.count)")
             Button("Remove Case…", role: .destructive, action: onRemove)
                 .disabled(model.cases.count < 2)
@@ -156,14 +152,5 @@ struct CaseSection: View {
         } else {
             ProgressView().controlSize(.small)
         }
-    }
-
-    private func meshText(_ mesh: KeptMesh) -> String {
-        var parts: [String] = []
-        if let cells = mesh.cells { parts.append("\(cells.formatted()) cells") }
-        if let verdict = mesh.verdict { parts.append(verdict) }
-        parts.append(ByteCountFormatter.string(fromByteCount: mesh.meshBytes, countStyle: .file))
-        parts.append(mesh.key.created.formatted(date: .abbreviated, time: .shortened))
-        return parts.joined(separator: " · ")
     }
 }

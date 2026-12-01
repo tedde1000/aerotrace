@@ -22,6 +22,8 @@ final class ViewportRenderer {
     static let markerColor = SIMD4<Float>(1.0, 0.80, 0.0, 1)
     /// The domain box's edges (app-domain.md, section 5).
     static let domainColor = SIMD4<Float>(0.0, 0.62, 0.66, 1)
+    /// A kept mesh's wall edges (app-meshing.md, section 4.5).
+    static let meshWallColor = SIMD4<Float>(0.62, 0.36, 0.08, 1)
 
     /// Line segments in wind axes on the GPU (the domain box): drawn without the placement matrix.
     struct LineBuffers {
@@ -214,7 +216,7 @@ final class ViewportRenderer {
 
     /// Encodes one frame into a pass of `pixelSize` (the encoder's viewport covers the whole target).
     func draw(_ encoder: MTLRenderCommandEncoder, pixelSize: SIMD2<Double>, camera: ViewCamera, placement: Placement,
-              options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil) {
+              options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil) {
         let aspect = pixelSize.x / Swift.max(pixelSize.y, 1)
         let viewProjection = camera.viewProjection(aspect: aspect)
         let mvp = Self.float(viewProjection * placement.matrix)
@@ -256,6 +258,14 @@ final class ViewportRenderer {
             encoder.drawIndexedPrimitives(type: .line, indexCount: box.count, indexType: .uint32, indexBuffer: box.indices,
                                           indexBufferOffset: 0)
         }
+        if let wall {
+            // A kept mesh's wall: wind axes already, on the model's surface, which the depth bias keeps behind it.
+            encoder.setDepthStencilState(depthReadOnly)
+            lines(encoder, positions: wall.positions, colors: wall.positions, perVertex: false,
+                  mvp: Self.float(viewProjection), color: Self.meshWallColor)
+            encoder.drawIndexedPrimitives(type: .line, indexCount: wall.count, indexType: .uint32,
+                                          indexBuffer: wall.indices, indexBufferOffset: 0)
+        }
         if let marker {
             encoder.setDepthStencilState(onTop)
             var point = [Float(marker.x), Float(marker.y), Float(marker.z)]
@@ -290,11 +300,11 @@ final class ViewportRenderer {
 
     /// One frame without a window, through the same draw path (section 8).
     func renderImage(width: Int, height: Int, camera: ViewCamera, placement: Placement, options: Options,
-                     marker: SIMD3<Double>?, box: LineBuffers? = nil) throws -> OffscreenImage {
+                     marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil) throws -> OffscreenImage {
         try OffscreenTarget(device: device, width: width, height: height)
             .render(queue: queue, clear: clearColor(options)) { encoder in
                 draw(encoder, pixelSize: SIMD2(Double(width), Double(height)), camera: camera, placement: placement,
-                     options: options, marker: marker, box: box)
+                     options: options, marker: marker, box: box, wall: wall)
             }
     }
 

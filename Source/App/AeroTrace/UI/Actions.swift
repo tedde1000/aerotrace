@@ -16,19 +16,38 @@ enum Actions {
         panel.allowedContentTypes = [projectType]
         panel.canCreateDirectories = true
         if let folder = model.defaultProjectFolder() { panel.directoryURL = folder }
-        guard panel.runModal() == .OK, let url = panel.url, confirmUnsaved(model, action: "Close") else { return }
+        guard panel.runModal() == .OK, let url = panel.url, confirmUnsaved(model, action: "Close"),
+              confirmStopMeshing(model, action: "Close") else { return }
         let name = url.deletingPathExtension().lastPathComponent
+        // Opening the new project stops Gmsh and waits for it first (AppModel.openProject).
         Task { await model.newProject(named: name, in: url.deletingLastPathComponent()) }
     }
 
-    /// Opens a project from a list or menu, after settling unsaved changes of the open one.
+    /// Opens a project from a list, a menu or Finder, after settling unsaved changes and a running Gmsh.
     static func open(_ url: URL, _ model: AppModel) {
-        guard confirmUnsaved(model, action: "Close") else { return }
+        guard confirmUnsaved(model, action: "Close"), confirmStopMeshing(model, action: "Close") else { return }
         Task { await model.openProject(url) }
     }
 
     static func closeProject(_ model: AppModel) {
-        if confirmUnsaved(model, action: "Close") { model.closeProject() }
+        guard confirmUnsaved(model, action: "Close"), confirmStopMeshing(model, action: "Close") else { return }
+        Task {
+            await model.stopMeshingAndWait()
+            model.closeProject()
+        }
+    }
+
+    /// Asks before a running Gmsh is stopped by closing the project or quitting (app-meshing.md, section 4.4); true
+    /// when that may go ahead.
+    static func confirmStopMeshing(_ model: AppModel, action: String) -> Bool {
+        guard let job = model.meshingJob else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Gmsh is meshing \(job.caseName). Stop it and \(action.lowercased())?"
+        alert.informativeText = "Nothing of this run is kept; Mesh can run it again later."
+        alert.addButton(withTitle: "Stop and \(action)")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     static func showInFinder(_ url: URL) {
