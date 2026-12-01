@@ -41,11 +41,13 @@ struct GeometryView: View {
             }
             .frame(minWidth: 220, idealWidth: 260, maxWidth: 380)
 
+            // The minimum heights fit the smallest window (820 × 520; session 21: at 900 × 572 the content ran up
+            // under the title bar).
             VSplitView {
                 ViewportPanel()
-                    .frame(minHeight: 320, idealHeight: 440)
+                    .frame(minHeight: 250, idealHeight: 440)
                 form
-                    .frame(minHeight: 180)
+                    .frame(minHeight: 130)
             }
             .frame(minWidth: 380, maxWidth: .infinity)
         }
@@ -188,10 +190,9 @@ private struct CaseGeometryRows: View {
                         Text("Custom (\(Fmt.number(g.unitScale)) m per file unit)").tag(LengthUnit?.none)
                     }
                 }
-                TextField("Scale", value: Binding(get: { g.scale }, set: { value in
-                    // Written only when really changed: a field that rounds for display must not rewrite the case.
-                    if abs(value - g.scale) > 1e-12 * max(1, abs(g.scale)) { change(CaseGeometryChange(scale: value)) }
-                }), format: .number.precision(.significantDigits(1...15)))
+                CaseNumberField(title: "Scale", value: g.scale) {
+                    await model.changeCaseGeometry(summary.id, CaseGeometryChange(scale: $0))
+                }
                     .help("Model scale, applied after the units: 1 = the size the units give.")
                 axisPicker("Forward (towards the nose)", current: g.forwardAxis, other: g.upAxis) {
                     CaseGeometryChange(forward: $0)
@@ -223,12 +224,10 @@ private struct CaseGeometryRows: View {
         LabeledContent(title) {
             HStack {
                 ForEach(0..<3, id: \.self) { i in
-                    let current = values.count == 3 ? values[i] : 0
-                    TextField(["X", "Y", "Z"][i], value: Binding(get: { current }, set: { value in
-                        if abs(value - current) > 1e-12 * max(1, abs(current)) { change(make(i, value)) }
-                    }), format: .number.precision(.significantDigits(1...15)))
+                    CaseNumberField(title: ["X", "Y", "Z"][i], value: values.count == 3 ? values[i] : 0) {
+                        await model.changeCaseGeometry(summary.id, make(i, $0))
+                    }
                     .labelsHidden()
-                    .multilineTextAlignment(.trailing)
                     .frame(minWidth: 60)
                 }
             }

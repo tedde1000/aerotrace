@@ -42,13 +42,13 @@ struct MeshRows: View {
                 DisclosureGroup("Advanced", isExpanded: $advanced) {
                     ForEach(MeshNumber.allCases) { number in
                         CaseNumberField(title: "\(number.label) (\(number.unit))", value: mesh.values.value(number)) { value in
-                            Task { await model.changeCaseMeshNumbers(summary.id, [number: value]) }
+                            await model.changeCaseMeshNumbers(summary.id, [number: value])
                         }
                     }
                     Toggle("Wake refinement", isOn: Binding(get: { mesh.wakeEnabled },
                                                             set: { change(.wake(enabled: $0, length: nil)) }))
                     CaseNumberField(title: "Wake length (× body length along X)", value: mesh.wakeLength) {
-                        change(.wake(enabled: nil, length: $0))
+                        await model.changeCaseMesh(summary.id, .wake(enabled: nil, length: $0))
                     }
                     .disabled(!mesh.wakeEnabled)
                     Toggle("Optimise the mesh", isOn: Binding(get: { mesh.optimize },
@@ -111,7 +111,8 @@ struct MeshRows: View {
                 }
             }
             HStack {
-                Button("Mesh") { Task { await model.meshCase(summary.id) } }
+                // A value typed without Return is written first: Gmsh meshes what the fields show (session 21).
+                Button("Mesh") { Task { await FieldEdits.shared.writeAll(); await model.meshCase(summary.id) } }
                     .disabled(model.meshBlocker(summary.id) != nil)
                 if case .unavailable = model.meshingTools {
                     Button("Look for Gmsh Again") { Task { await model.recheckMeshingTools() } }

@@ -20,9 +20,10 @@ struct SimulationView: View {
                 .padding(8)
             }
             if let summary = model.simulationCase {
+                // The minimum heights fit the smallest window (820 × 520) with the Case picker shown (session 21).
                 VSplitView {
                     preview(summary)
-                        .frame(minHeight: 280, idealHeight: 400)
+                        .frame(minHeight: 250, idealHeight: 400)
                     Form {
                         CaseSection(summary: summary, onRemove: { removing = summary })
                         DomainRows(summary: summary)
@@ -31,7 +32,7 @@ struct SimulationView: View {
                         KeptMeshRows(summary: summary)
                     }
                     .formStyle(.grouped)
-                    .frame(minHeight: 200)
+                    .frame(minHeight: 130)
                 }
                 // The wall is read when it is shown, once per kept mesh.
                 .task(id: "\(summary.id)|\(model.showsMeshWall)|\(model.selectedKeptMesh(summary.id)?.id ?? "")") {
@@ -89,20 +90,6 @@ struct SimulationView: View {
     }
 }
 
-/// A number field that writes only a real change, committed on Return or when it loses focus (as Scale does).
-struct CaseNumberField: View {
-    let title: String
-    let value: Double
-    let commit: (Double) -> Void
-
-    var body: some View {
-        TextField(title, value: Binding(get: { value }, set: { new in
-            if abs(new - value) > 1e-12 * max(1, abs(value)) { commit(new) }
-        }), format: .number.precision(.significantDigits(1...15)))
-        .multilineTextAlignment(.trailing)
-    }
-}
-
 /// The core's validation notices and the last refused edit for one group of a case.
 struct GroupMessages: View {
     let summary: CaseSummary
@@ -131,7 +118,7 @@ private struct DomainRows: View {
                 LabeledContent("Kind", value: d.kind == "freeAir" ? "Free air (far field on all sides)" : d.kind)
                 ForEach(DomainDistance.allCases) { distance in
                     CaseNumberField(title: distance.label + " (× largest extent)", value: d.value(distance)) { value in
-                        Task { await model.changeCaseDomain(summary.id, CaseDomainChange(distance, value)) }
+                        await model.changeCaseDomain(summary.id, CaseDomainChange(distance, value))
                     }
                 }
                 GroupMessages(summary: summary, failure: model.caseEditFailure(summary.id, .domain), prefix: "case.domain")
@@ -228,13 +215,17 @@ private struct ReferenceRows: View {
     }
 
     @ViewBuilder private func manual(_ ref: CaseReference) -> some View {
-        CaseNumberField(title: "Length (m)", value: ref.length) { change(CaseReferenceChange(length: $0)) }
-        CaseNumberField(title: "Area (m²)", value: ref.area) { change(CaseReferenceChange(area: $0)) }
+        CaseNumberField(title: "Length (m)", value: ref.length) {
+            await model.changeCaseReference(summary.id, CaseReferenceChange(length: $0))
+        }
+        CaseNumberField(title: "Area (m²)", value: ref.area) {
+            await model.changeCaseReference(summary.id, CaseReferenceChange(area: $0))
+        }
         LabeledContent("Moment origin (m: X, Y, Z)") {
             HStack {
                 ForEach(0..<3, id: \.self) { i in
                     CaseNumberField(title: ["X", "Y", "Z"][i], value: ref.momentOrigin.count == 3 ? ref.momentOrigin[i] : 0) {
-                        change(CaseReferenceChange(momentOrigin: [i: $0]))
+                        await model.changeCaseReference(summary.id, CaseReferenceChange(momentOrigin: [i: $0]))
                     }
                     .labelsHidden()
                     .frame(minWidth: 60)

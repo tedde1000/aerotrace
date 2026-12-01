@@ -263,7 +263,7 @@ struct ViewportPanel: View {
                 Rectangle().fill(.background.secondary)
                 content
             }
-            .frame(minHeight: 260, idealHeight: 380)
+            .frame(minHeight: 160, idealHeight: 380)
             legend
         }
         .padding(8)
@@ -308,17 +308,36 @@ struct ViewportPanel: View {
         return nil
     }
 
+    /// One row of controls; where it does not fit (a narrow window), the views and toggles go into a View menu instead
+    /// of wrapping letter by letter (session 21).
     @ViewBuilder private var controls: some View {
-        HStack(spacing: 8) {
-            placementControl
-            Spacer(minLength: 8)
-            Button("Fit") { controller.fit() }
-            ForEach(ViewCamera.StandardView.allCases) { view in
-                Button(view.title) { controller.show(view) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                placementControl
+                Spacer(minLength: 8)
+                Button("Fit") { controller.fit() }
+                ForEach(ViewCamera.StandardView.allCases) { view in
+                    Button(view.title) { controller.show(view) }
+                }
+                Toggle("Wireframe", isOn: $wireframe).toggleStyle(.checkbox)
+                Toggle("Defect edges", isOn: $defects).toggleStyle(.checkbox)
             }
-            Toggle("Wireframe", isOn: $wireframe).toggleStyle(.checkbox)
-            Toggle("Defect edges", isOn: $defects).toggleStyle(.checkbox)
+            HStack(spacing: 8) {
+                placementControl
+                Spacer(minLength: 8)
+                Button("Fit") { controller.fit() }
+                Menu("View") {
+                    ForEach(ViewCamera.StandardView.allCases) { view in
+                        Button(view.title) { controller.show(view) }
+                    }
+                    Divider()
+                    Toggle("Wireframe", isOn: $wireframe)
+                    Toggle("Defect edges", isOn: $defects)
+                }
+                .fixedSize()
+            }
         }
+        .lineLimit(1)
         .controlSize(.small)
         .disabled(loaded == nil)
     }
@@ -358,7 +377,8 @@ struct ViewportPanel: View {
             Spacer(minLength: 0)
         }
         .font(.caption)
-        pickText.font(.caption).textSelection(.enabled)
+        .lineLimit(1)
+        pickText.font(.caption).lineLimit(1).textSelection(.enabled)
     }
 
     private func key(_ title: String, _ color: Color) -> some View {
