@@ -37,14 +37,26 @@ enum Actions {
         }
     }
 
-    /// Asks before a running Gmsh is stopped by closing the project or quitting (app-meshing.md, section 4.4); true
-    /// when that may go ahead.
+    /// Asks before a running engine job, Gmsh or a Run's SU2, is stopped by closing the project or quitting
+    /// (app-meshing.md, section 4.4; app-solving.md, section 3.7); true when that may go ahead.
     static func confirmStopMeshing(_ model: AppModel, action: String) -> Bool {
-        guard let job = model.meshingJob else { return true }
+        let message: String, detail: String
+        if let run = model.runJob, run.stage == .solving {
+            message = "SU2 is solving \(run.caseName)"
+            detail = "SU2 is stopped; the run is kept in the project as cancelled, with what SU2 had written."
+        } else if let run = model.runJob {
+            message = "\(run.caseName) is being meshed for a run"
+            detail = "Gmsh is stopped and the run does not start; a mesh it has not finished is not kept."
+        } else if let job = model.meshingJob {
+            message = "Gmsh is meshing \(job.caseName)"
+            detail = "Gmsh is stopped and a mesh it has not finished is not kept; Mesh can run again later."
+        } else {
+            return true
+        }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Gmsh is meshing \(job.caseName). Stop it and \(action.lowercased())?"
-        alert.informativeText = "Gmsh is stopped and a mesh it has not finished is not kept; Mesh can run again later."
+        alert.messageText = "\(message). Stop it and \(action.lowercased())?"
+        alert.informativeText = detail
         alert.addButton(withTitle: "Stop and \(action)")
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn

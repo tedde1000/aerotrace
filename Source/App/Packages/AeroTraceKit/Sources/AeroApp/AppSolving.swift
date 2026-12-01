@@ -54,6 +54,9 @@ public struct RunJob: Equatable, Sendable {
     /// The solve while it runs (stage 2).
     public var solving: SolvingStatus?
     public var cancelling = false
+    /// The iteration limit and residual target of the bytes the run started with (the case may be edited meanwhile).
+    public var iterationLimit: Int?
+    public var residualTarget: Double?
     let token: Int
 }
 
@@ -132,7 +135,10 @@ extension AppModel {
         }
         runTokens += 1
         let token = runTokens
-        runJob = RunJob(projectURL: project.url, caseID: caseID, caseName: summary.entry.name, stage: .meshing, token: token)
+        // The summary's settings are the normalised values of these same bytes (checked just above).
+        runJob = RunJob(projectURL: project.url, caseID: caseID, caseName: summary.entry.name, stage: .meshing,
+                        iterationLimit: summary.settings.map { Int($0.number(.iterations)) },
+                        residualTarget: summary.settings?.number(.residualReduction), token: token)
         runResults[caseID] = nil
         log.log(.info, "run", "\(summary.entry.name) (\(caseID)): Run started")
         let task = Task { @MainActor in

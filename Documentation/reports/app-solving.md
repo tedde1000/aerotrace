@@ -232,3 +232,9 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   running Run; `stopMeshingAndWait` ends a Run too; close and Remove Case stop it; `CaseSummary.runEntries` read in every
   refresh. `RunModelTests.swift`, 3 tests (reuse then solve, the one slot until stopped, no SU2). 187 package tests,
   self-test 18/18.
+- (e) Window: `AeroTrace/UI/RunViews.swift` (Run group: Run or Cancel, the stage, iteration of the limit and residual
+  drop of the target the run started with, the core's message, elapsed and "at most … if it runs to the limit",
+  `HistoryCharts` with Swift Charts (residuals log10, CL, CD, CMy; at most 2,000 points per series), SU2's output; the
+  result with CL, CD, CMy, L/D and the labels; Runs group, newest first); the quit and close questions name SU2 or a
+  run's mesh stage; quit waits for any engine job; the Remove Case note. 187 package tests, self-test 18/18, no warnings.
+  Not looked at on screen yet.

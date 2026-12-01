@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard Actions.confirmUnsaved(model, action: "Quit"), Actions.confirmStopMeshing(model, action: "Quit") else {
             return .terminateCancel
         }
-        guard model.meshingJob != nil else { return .terminateNow }
+        guard model.engineJobRunning else { return .terminateNow }
         Task {
             await model.stopMeshingAndWait()
             NSApp.reply(toApplicationShouldTerminate: true)
