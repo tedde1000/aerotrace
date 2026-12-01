@@ -1,6 +1,10 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 20:15 CET (session 21: the look at the app on the Mac, done by the session through computer use at the user's request; six findings, 1 and 2 fixed in `0677edd`; next P7)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 20:28 CET (session 22: P7's specification written and advisor-reviewed, `Documentation/reports/app-flow-solver.md`; no code yet)._
+
+**P7, M5 slice 3 (session 22): specified, not built.** `Documentation/reports/app-flow-solver.md`: Flow, Fluid and
+Solver groups in the Simulation section, one typed `CaseSettingsChange`, the core's derived values as read-outs,
+viscous physics offered with the core's own under-resolved warning. Build steps (b)-(e) are next.
 
 **The look at the app (session 21, `Documentation/reports/app-meshing.md` section 10):** at the user's request the
 session drove the staged app on the Mac (computer use) through NEXT_SESSION item 17: the six P6 steps passed (import,

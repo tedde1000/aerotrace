@@ -709,3 +709,21 @@ Start: 5-hour window 39 %, weekly 34 %, context 48 %.
   820 × 572. Evidence `Logs/app-look-20261201/20-…` to `25-…`.
 End: 5-hour window about 66 %, weekly 37 %, context about 65 % (20:15). P7 not started: at this size every step of
 this conversation re-reads over 600k tokens; P7 goes to a fresh session (NEXT_SESSION section 7).
+
+## Session 22, 2026-12-01 20:10– CET — PROMPT_PLAN step P7: M5 slice 3, the flow, fluid and solver panels (started by session 21 at the user's request, a fresh session to keep usage down)
+
+Start: 5-hour window **69 %**, above the task's 65 % stop line; the session asked, and the user chose "Start now
+anyway" (stop new work at about 90 %, carry on after the reset at 00:00 CET). Weekly 38 %, context 19 % of 1M.
+- Start steps: doctor clean; core 11/11; cli-e2e 19/19; the running AeroTrace quit through AppleScript (bundle id
+  `local.aerotrace.AeroTrace`); build-app 160 package tests, self-test 17/17 (`mesh.realGmsh` 91,273 cells, 0.8 s).
+- Read P7's entry, `app-simulation.md` section 6, the core's case model (`case.hpp`, `validate_case`,
+  `capabilities_json`, `flow_state_to_json`) and the app's edit path (`AppModel.applyCaseChange`, `CaseJSONEdit`,
+  `CaseValidation`, `SimulationView`, `MeshViews`, `NumberField`). Captured the real core's `case derived` and
+  `case validate` (default case; RANS-SA at 40 m/s; 300 m/s) with `Scripts/aerotrace.sh`.
+- Specification `Documentation/reports/app-flow-solver.md` (`6a2007b`). The advisor: holds, four amendments, all
+  applied: the self-test's assertions checked on the real core first (manual 5 K gives the Mach error at
+  `case.flow.speed`; a manual case with the derived values reproduces Mach and Reynolds exactly; validate itself fails
+  on 1000.5 iterations), `NumberEntry` tests for large and tiny values in (b), fact 5 widened (the mesher reads no flow,
+  fluid or solver key), two consequences written down.
+Checkpoint (20:28): 5-hour window 82 %, weekly 40 %, context 34 %. Reading the code and the core cost about 10 % of the
+window. Next: step (b).

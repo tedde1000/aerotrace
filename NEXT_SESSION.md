@@ -1,9 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 20:15 (session 21: the look at the app, item 17, **done by the
-session** through computer use at the user's request: the six P6 steps and more passed, six findings; at the user's
-request findings 1 and 2 fixed in `0677edd` and checked in the app; `Documentation/reports/app-meshing.md` section 10;
-next: P7, see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-01 20:28 (session 22: P7's specification written and reviewed by
+the advisor, `Documentation/reports/app-flow-solver.md`; no code yet; next: P7 step (b), see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -37,6 +35,10 @@ Development runs on Claude Pro. Measured:
   The cost was the conversation's size (every step re-read 500-630k tokens) and the in-app check (about 40 screenshots
   and zooms). **Do new P-steps in a fresh session**; a long conversation makes each step dear even with 1M of context. Screenshots are the cost:
   batch actions, zoom only where the result is read, and use the app's file log as the evidence.
+- P7's specification (session 22, a fresh session started by session 21, the advisor once, no agents): 5-hour window
+  **69 % to 82 %** (20:10-20:28 CET) for the start checks, reading the case model and the app's edit path (about 10 %
+  on its own), the real core's outputs and the specification; weekly 38 % to 40 %; context 19 % to 34 % of 1M. The
+  window stood at 69 % when the session started; the user chose to start anyway and stop new work at about 90 %.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -107,6 +109,16 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 22 (started by session 21 for P7; the user chose to start at 69 % of the 5-hour window): start checks clean
+(doctor, core 11/11, cli-e2e 19/19, 160 package tests, self-test 17/17). P7's specification
+`Documentation/reports/app-flow-solver.md` (`6a2007b`, then the review), advisor-reviewed: Flow, Fluid and Solver
+groups in the Simulation section; one typed `CaseSettingsChange` for their keys; the core's derived values
+(`aero_case_derived_json`: Mach, Reynolds, the fluid in effect) as read-outs; Manual fluid starts from the values in
+effect; viscous physics offered with the core's own `boundary_layer_unresolved` warning (item 18's default). Facts
+checked on the real core: the Mach limit is reported at `case.flow.speed` also when a fluid edit crosses it, so flow and
+fluid edits are refused by errors at either path; a fractional iteration count makes `aero_case_validate_json` fail.
+No code yet.
 
 Session 21, continued (the user: "Yes, fix them first", then P7, one P at a time; 19:50-20:15 CET): findings 1 and 2
 fixed in `0677edd` after the advisor reviewed the design: `CaseNumberField` writes once per entry (Return, focus loss,
@@ -434,12 +446,15 @@ names; the plan says what each step covers and what it needs from the user first
    (`6a5c335`); (d1) meshing flow (`c8fb604`, review fixes `669e525`); (d2) bridge and app model (`c5ebed2`,
    `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`, `a5af039`); review fixes
    (`0d63321`).
-   **Exact next task: P7** (`Documentation/PROMPT_PLAN.md`: M5 slice 3, the flow, fluid and solver panels); the user
-   asked for it after the fixes, one P at a time. Start in a fresh session (section 0). Read P7's entry and item 18's
-   defaults first, run the start checks, and write the specification before code, as P5 and P6 did. P7's number
-   fields must use `CaseNumberField` (writes once; actions that read the case call `FieldEdits.shared.writeAll()`
-   first, as Mesh does). Findings 1 and 2 of session 21 are fixed (`0677edd`); 3-6 and the Geometry status line at
-   820 × 572 are open, none blocks P7.
+   **P7 in progress (session 22).** Specification and review: `Documentation/reports/app-flow-solver.md` (sections
+   1-8; section 9 lists what is built). **Exact next task: step (b)**, the model types and their tests
+   (`AeroModel/CaseSettings.swift`: `CaseSetting`, `CaseSettings`, `CaseSettingsChange`, `FlowConditions`,
+   `SolverCapabilities`), with the `NumberEntry` tests first (a failure there blocks (d)); then (c) the bridge's
+   `derivedCaseJSON` and the app model, (d) the three groups and the self-test check `simulation.flowFluidSolver`,
+   (e) docs. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
+   `Scripts/aerotrace.sh case derived|validate CASE`). P7's number fields use `CaseNumberField`; the switch to Manual
+   calls `FieldEdits.shared.writeAll()` first. Findings 3-6 of session 21 and the Geometry status line at 820 × 572
+   stay open; none blocks P7.
    P5 done (session 17, `app-domain.md`).
    P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.
