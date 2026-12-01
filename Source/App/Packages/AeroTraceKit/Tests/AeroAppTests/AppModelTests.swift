@@ -27,7 +27,8 @@ struct FakeCore: CoreAccess {
     }
     func placementMatrix(caseJSON: Data) throws -> [Double] { try FakeCore.placement(caseJSON) }
     func meshingPrepare(file: URL, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
-        try FakeCore.prepare(caseJSON: caseJSON, workDirectory: workDirectory, script: meshScript)
+        counter?.add("prepare " + file.lastPathComponent)
+        return try FakeCore.prepare(caseJSON: caseJSON, workDirectory: workDirectory, script: meshScript)
     }
     func meshingParseOutput(_ text: String) throws -> Data { try FakeCore.parseOutput(text) }
     func meshingReport(workDirectory: URL) throws -> Data {

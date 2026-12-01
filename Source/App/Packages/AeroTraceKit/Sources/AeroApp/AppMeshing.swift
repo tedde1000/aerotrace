@@ -186,11 +186,16 @@ extension AppModel {
     }
 
     /// Meshes a case (section 4.4): waits for pending case edits and reads case.json from disk, so the key's reference
-    /// mode is the file's (D-027; advisor, session 20); then `CaseMesher` runs off the main actor and its statuses
-    /// reach `meshingJob` as they come. Returns when the action has ended.
+    /// mode is the file's (D-027; advisor, session 20); the model file, its check and the validation must belong to
+    /// those same bytes, so a case written but not yet read in is read in first (review, session 20). Then
+    /// `CaseMesher` runs off the main actor and its statuses reach `meshingJob` as they come. Returns when the action
+    /// has ended.
     public func meshCase(_ caseID: String) async {
         await ensureMeshingTools()
         await caseEdits?.value
+        if let project, let stored = try? Data(contentsOf: project.caseFile(caseID)), stored != checkedCaseJSON(caseID) {
+            await refreshProjectContent()
+        }
         if let blocker = meshBlocker(caseID) {
             log.log(.warning, "mesh", "\(caseID): Mesh not started: \(blocker)")
             return
@@ -203,6 +208,11 @@ extension AppModel {
             caseJSON = try Data(contentsOf: project.caseFile(caseID))
         } catch {
             meshingResults[caseID] = MeshingStatus(phase: .failed("case.json could not be read: \(Self.describe(error))"))
+            return
+        }
+        guard caseJSON == checkedCaseJSON(caseID) else {
+            meshingResults[caseID] = MeshingStatus(phase: .failed(
+                "The case changed while Mesh was starting and has not been checked again yet: press Mesh again."))
             return
         }
         let mesher = CaseMesher(core: core, runner: meshingSetup.runner,
@@ -308,11 +318,26 @@ extension AppModel {
     }
 
     /// Stops Gmsh of an earlier session in a case's staging folder: SIGTERM, then SIGKILL after the grace period, each
-    /// only while its PID still has the recorded start time (section 4.3).
+    /// only while its PID still has the recorded start time (section 4.3). A second call while a stop runs waits for
+    /// it (Remove Case after Stop; review, session 20).
     public func stopOrphan(_ caseID: String) async {
-        guard let orphan = meshingOrphans[caseID], !orphan.stopping else { return }
+        guard let project else { return }
+        let key = project.caseDirectory(caseID).path
+        if let running = orphanStops[key] {
+            await running.value
+            return
+        }
+        guard let orphan = meshingOrphans[caseID] else { return }
+        let task = Task { @MainActor in
+            await self.performOrphanStop(caseID, orphan.record, projectURL: project.url)
+            self.orphanStops[key] = nil
+        }
+        orphanStops[key] = task
+        await task.value
+    }
+
+    private func performOrphanStop(_ caseID: String, _ record: EngineJobRecord, projectURL: URL) async {
         meshingOrphans[caseID]?.stopping = true
-        let record = orphan.record
         let grace = meshingSetup.orphanKillGrace
         log.log(.info, "mesh", "\(caseID): stopping Gmsh of an earlier session (PID \(record.pid))")
         let ended = await Task.detached { () -> Bool in
@@ -330,8 +355,18 @@ extension AppModel {
             return !record.isAlive
         }.value
         if !ended { log.log(.warning, "mesh", "\(caseID): Gmsh (PID \(record.pid)) still runs after SIGKILL") }
+        // A project closed or switched meanwhile: its state is gone, another project's must not be touched.
+        guard project?.url == projectURL else { return }
         meshingOrphans[caseID]?.stopping = false
         refreshOrphans()
+    }
+
+    /// A removed case's results, selection, reports and walls go with it.
+    func forgetCaseMeshState(_ caseID: String) {
+        meshingResults[caseID] = nil
+        selectedMeshIDs[caseID] = nil
+        keptMeshReports = keptMeshReports.filter { !$0.key.hasPrefix(caseID + "/") }
+        meshWalls = meshWalls.filter { !$0.key.hasPrefix(caseID + "/") }
     }
 
     // MARK: Mesh settings

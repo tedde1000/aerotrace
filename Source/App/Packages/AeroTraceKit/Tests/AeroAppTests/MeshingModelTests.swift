@@ -313,3 +313,56 @@ private func until(_ condition: @MainActor () -> Bool) async -> Bool {
     #expect(wall.indices.count == 12 && wall.vertexCount == 4 && counter.count("meshWall") == 1)  // 6 edges, once
     #expect(model.meshWallState(id) == .loaded(wall))
 }
+
+// MARK: - Review, session 20
+
+@MainActor @Test func meshUsesTheModelOfTheCaseOnDisk() async throws {
+    // A case written but not read in yet (an edit whose refresh has not landed): Mesh reads it in first, so Gmsh gets
+    // the model the file names, with that model's check.
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let counter = CallCounter()
+    var core = FakeCore()
+    core.counter = counter
+    let (model, id) = try await meshProject(box, core: core)
+    let other = try box.folder("sources").appendingPathComponent("other.stl")
+    try Data("solid closed other".utf8).write(to: other)
+    #expect(await model.importGeometry(from: other))  // listed and checked; the case keeps cube.stl
+    #expect(model.cases[0].geometry?.file == "geometry/cube.stl")
+    try rewrite(model, id) { root in
+        guard case .object(var geometry)? = root["geometry"] else { return }
+        geometry["file"] = .string("geometry/other.stl")
+        root["geometry"] = .object(geometry)
+    }
+    await model.meshCase(id)
+    #expect(counter.count("prepare other.stl") == 1 && counter.count("prepare cube.stl") == 0)
+    #expect(model.cases[0].geometry?.file == "geometry/other.stl")
+    if case .kept? = model.meshingResults[id]?.phase {} else {
+        Issue.record("not kept: \(String(describing: model.meshingResults[id]))")
+    }
+}
+
+@MainActor @Test func removingACaseWaitsForAStopInProgress() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let (model, id) = try await meshProject(box)
+    await model.addCase(named: "Stays")
+    let staging = try CaseMeshStore(caseDirectory: try #require(model.project).caseDirectory(id)).prepareStaging()
+    // Gmsh of an earlier session that ignores SIGTERM: only SIGKILL after the grace period (1 s here) stops it.
+    let orphan = EngineJob(tool: "gmsh", executable: "/bin/sh",
+                           arguments: ["-c", "trap '' TERM; echo ready; exec sleep 30"],
+                           workingDirectory: staging, log: box.url.appendingPathComponent("orphan.log"))
+    let running = try ProcessEngineRunner(killGrace: 30).start(orphan)
+    for _ in 0..<500 where !((try? String(contentsOf: orphan.log, encoding: .utf8)) ?? "").contains("ready") {
+        try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    try EngineJobRecord(job: orphan, pid: running.pid, project: "/p/earlier.aerotrace", caseID: id).write(into: staging)
+    await model.refreshProjectContent()
+    #expect(model.meshingOrphans[id] != nil)
+    let stop = Task { await model.stopOrphan(id) }  // Stop pressed…
+    #expect(await until { model.meshingOrphans[id]?.stopping == true })
+    await model.removeCase(id)  // …then Remove Case: it waits for that stop before the folder goes
+    #expect(ProcessStartTime.of(running.pid) == nil)
+    let exit = await running.wait()
+    #expect(exit.signalled && exit.exitCode == SIGKILL)
+    #expect(model.cases.map(\.entry.name) == ["Stays"] && model.alert == nil)
+    await stop.value
+}

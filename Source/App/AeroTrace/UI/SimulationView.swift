@@ -67,7 +67,7 @@ struct SimulationView: View {
     /// Gmsh working in the case's folder is stopped before the folder goes to the Trash.
     private var removalNote: String {
         guard let id = removing?.id else { return "" }
-        if model.isMeshing(id) { return " Gmsh is meshing this case: it is stopped first, and nothing of this run is kept." }
+        if model.isMeshing(id) { return " Gmsh is meshing this case: it is stopped first." }
         if model.meshingOrphans[id] != nil { return " Gmsh from an earlier session runs in it: it is stopped first." }
         return ""
     }

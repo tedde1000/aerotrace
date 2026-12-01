@@ -113,6 +113,8 @@ public final class AppModel {
     /// Gmsh left running by an earlier session, by case ID.
     public internal(set) var meshingOrphans: [String: MeshingOrphan] = [:]
     @ObservationIgnored var orphanWatch: Task<Void, Never>?
+    /// A stop in progress per case folder, so a second caller (Remove Case) waits for it.
+    @ObservationIgnored var orphanStops: [String: Task<Void, Never>] = [:]
     /// The kept mesh chosen per case (none chosen: the newest).
     public internal(set) var selectedMeshIDs: [String: String] = [:]
     /// Kept meshes' reports and walls, by "caseID/meshID".
@@ -378,13 +380,23 @@ public final class AppModel {
     }
 
     public func removeCase(_ id: String) async {
+        // An edit of this case still queued finishes first, so it never writes into a removed case (review, session 20).
+        await caseEdits?.value
         // Gmsh working in the case's folder is stopped first: the folder goes to the Trash (advisor, session 20). A
         // project keeps at least one case, and then nothing is stopped.
         if (project?.manifest.cases.count ?? 0) > 1 {
             if isMeshing(id) { await stopMeshingAndWait() }
+            refreshOrphans()
             if meshingOrphans[id] != nil { await stopOrphan(id) }
+            // One that survives (or a stop still running) keeps the case: its job.json would go to the Trash with it.
+            if let orphan = meshingOrphans[id] {
+                alert = AppAlert(title: "The case was not removed",
+                                 message: "Gmsh (PID \(orphan.record.pid)) still runs in its folder and could not be stopped.")
+                return
+            }
         }
         mutateProject("The case was not removed") { store, project in try store.removeCase(id, from: &project) }
+        if project?.manifest.cases.contains(where: { $0.id == id }) == false { forgetCaseMeshState(id) }
         await refreshProjectContent()
     }
 
@@ -723,8 +735,11 @@ public final class AppModel {
             if let failure = validation.failure { throw CaseEditError(detail: failure) }
             let errors = validation.errors(at: edit.pathPrefix)
             if !errors.isEmpty { throw CaseEditError(detail: errors.joined(separator: " ")) }
-            guard self.project?.url == projectURL else { return false }
-            try projectStore.writeCaseFile(caseID, json: edited, in: project)
+            // The project as it is now, not as it was before the awaits: a case removed meanwhile is not written
+            // (review, session 20).
+            guard let current = self.project, current.url == projectURL,
+                  current.manifest.cases.contains(where: { $0.id == caseID }) else { return false }
+            try projectStore.writeCaseFile(caseID, json: edited, in: current)
         } catch {
             if let key {
                 let why = Self.describe(error)
@@ -740,6 +755,13 @@ public final class AppModel {
         // case.json is written; a failed manifest write offers Save Again (app-shell.md section 4, rule 4).
         mutateProject("The project was not saved") { store, project in try store.touchCase(caseID, in: &project) }
         return true
+    }
+
+    /// The case.json bytes the last check of the case's model was made with: its summary, validation and domain
+    /// belong to these bytes (app-meshing.md, section 9: Mesh compares them with the file).
+    func checkedCaseJSON(_ caseID: String) -> Data? {
+        guard let file = cases.first(where: { $0.id == caseID })?.geometry?.file, !file.isEmpty else { return nil }
+        return checkCache[file]?.key.cases.first { $0.id == caseID }?.json
     }
 
     /// Writes the core's derived reference values into every case in auto mode whose model's domain the core reported

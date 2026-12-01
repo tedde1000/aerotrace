@@ -44,7 +44,7 @@ enum Actions {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Gmsh is meshing \(job.caseName). Stop it and \(action.lowercased())?"
-        alert.informativeText = "Nothing of this run is kept; Mesh can run it again later."
+        alert.informativeText = "Gmsh is stopped and a mesh it has not finished is not kept; Mesh can run again later."
         alert.addButton(withTitle: "Stop and \(action)")
         alert.addButton(withTitle: "Cancel")
         return alert.runModal() == .alertFirstButtonReturn
