@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:55 CET (session 20, P6 done: M5 slice 2 built and tested headless)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:48 CET (session 20, P6 done: M5 slice 2 built and tested headless)._
 
 ## Stage
 
@@ -196,7 +196,7 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 ## Active tasks
 
 None running. P6 (M5 slice 2) done in session 20; next the user's look at the app (`NEXT_SESSION.md` item 17), then
-P7 (`Documentation/PROMPT_PLAN.md`). Weekly allowance 27 % (2026-12-01 14:50).
+P7 (`Documentation/PROMPT_PLAN.md`). Weekly allowance 27 % (2026-12-01 14:45).
 
 None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6

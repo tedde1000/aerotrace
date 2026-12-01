@@ -653,4 +653,4 @@ read-only review agent at the end).
   `Temporary/self-test/` (Gmsh 4.15.2, 91,753 cells, acceptable, 0.8 s; reuse without Gmsh; manual mode a new mesh;
   the wall drawn, `viewport-mesh-wall.png`; project removed), `mesh.settingsAndReport`. All passed on the first run:
   153 package tests, self-test 17/17 (14:43); DeepGuard logged no block. P6 done. Usage: 5-hour window 65 %, weekly
-  27 %, context 58 % (14:50).
+  27 %, context 58 % (14:45).

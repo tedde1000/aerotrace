@@ -299,7 +299,7 @@ private struct ReportRows: View {
             LabeledContent("Volume inside the surface given to Gmsh",
                            value: wall.expectedVolume.map { "\(Fmt.number($0)) m³" } ?? "not recorded")
             if let difference = wall.relativeDifference {
-                LabeledContent("Difference", value: "\(Fmt.number(difference * 100)) % (the core allows 2 %)")
+                LabeledContent("Difference", value: "\(Fmt.number(difference * 100)) %")
             }
         }
         ForEach(Array(report.issues.enumerated()), id: \.offset) { _, issue in

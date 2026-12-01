@@ -82,11 +82,24 @@ done
 /usr/bin/python3 -I - "$LOG/self-test.json" <<'EOF' || status=1
 import json, sys
 doc = json.load(open(sys.argv[1]))
+# A check that could not run (e.g. mesh.realGmsh without the wing or Gmsh's wrapper) says "skipped: why" and is
+# shown as SKIP, never as a pass; mesh.realGmsh's detail is always printed (advisor, session 20).
+skipped = 0
 for check in doc["checks"]:
-    print(("  ok    " if check["ok"] else "  FAIL  ") + check["name"] + ("" if check["ok"] else ": " + check["detail"]))
+    detail = check["detail"]
+    if check["ok"] and detail.startswith("skipped"):
+        skipped += 1
+        print("  SKIP  " + check["name"] + ": " + detail)
+    elif check["ok"]:
+        print("  ok    " + check["name"] + (": " + detail if check["name"] == "mesh.realGmsh" else ""))
+    else:
+        print("  FAIL  " + check["name"] + ": " + detail)
 for name, value in sorted(doc.get("reported", {}).items()):
     print("  report " + name + ": " + json.dumps(value))
-print("self-test: " + ("passed" if doc["ok"] else "FAILED") + f" ({sum(c['ok'] for c in doc['checks'])}/{len(doc['checks'])})")
+ran = len(doc["checks"]) - skipped
+print("self-test: " + ("passed" if doc["ok"] else "FAILED")
+      + f" ({sum(c['ok'] and not c['detail'].startswith('skipped') for c in doc['checks'])}/{ran}"
+      + (f", {skipped} skipped" if skipped else "") + ")")
 sys.exit(0 if doc["ok"] else 1)
 EOF
 if [ "$status" != 0 ]; then

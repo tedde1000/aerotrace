@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 14:55 (session 20: PROMPT_PLAN step P6, M5 slice 2, meshing
+_Rewritten at every checkpoint. Last update: 2026-12-01 14:48 (session 20: PROMPT_PLAN step P6, M5 slice 2, meshing
 from the app, **done**: steps (a)-(f) built and tested headless, the self-test meshes with real Gmsh; see section 7)._
 
 ## 0. Read this first: usage is the schedule
@@ -24,7 +24,7 @@ Development runs on Claude Pro. Measured:
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
 - P6 steps (d2)-(f) (session 20, directly, the advisor once, in the compacted conversation of session 18 with a 1M
   context window): 5-hour window **29 % to 53 %** for the start checks, reading the code (context 21 % to 38 %), the
-  plan and (d2) in two commits (14:16-14:38 CET); **53 % to 65 %** for (e), (f) and the report fix (to 14:50);
+  plan and (d2) in two commits (14:16-14:38 CET); **53 % to 65 %** for (e), (f) and the report fix (to 14:45, measured);
   weekly 22 % to 27 %; context 21 % to 58 %. With 1M of context the 5-hour window, not the context, sets the size.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
@@ -305,7 +305,9 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    tick "Show its wall in the 3D view": brown edges over the wing (expected picture:
    `Logs/build-app/viewport-mesh-wall.png`). Press Mesh again: "Uses the mesh kept on …" (no Gmsh). Switch Reference
    values to Manual and Mesh: a second kept mesh. Type 3 in Growth rate: refused, red text under Mesh. Close the
-   project while Gmsh runs (High quality takes longer): the question "Gmsh is meshing … Stop it and close?".
+   project while Gmsh runs (High quality takes longer): the question "Gmsh is meshing … Stop it and close?". The same
+   with ⌘Q while Gmsh runs: "Stop it and quit?", then the app quits; afterwards `pgrep -fl gmsh-run.py` in Terminal
+   must print nothing (no Gmsh left running; no headless test covers quitting).
    **M5 slice 1 (session 17):** Simulation section (⌘ shortcut as listed in
    the sidebar): with the wing imported, the 3D view shows the wing inside a teal box; change Downstream to 20 and press
    Return: the box grows behind the wing and the view refits; type 0: refused, red message under Domain, file unchanged (does the field show the old value again?);
