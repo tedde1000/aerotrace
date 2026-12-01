@@ -30,4 +30,6 @@ enum Fixtures {
     /// The same call on four lines written for the test: "Info    : Meshing 1D...", "Warning : 12 elements remain
     /// invalid in surface 3", "Error   : Unable to recover the edge 2-7 on curve 4", "Info    : Done meshing 1D (…)".
     static let warningAndErrorEvents = #"{"events":[{"kind":"progress","message":"Meshing 1D...","fraction":0.1},{"kind":"warning","message":"12 elements remain invalid in surface 3","fraction":null},{"kind":"error","message":"Unable to recover the edge 2-7 on curve 4","fraction":null},{"kind":"progress","message":"Done meshing 1D (Wall 0.01s, CPU 0.01s)","fraction":0.3}]}"#
+    /// `aerotrace case derived` on the default case (the real core, session 22; `aero_case_derived_json`).
+    static let derivedDefault = #"{"fluid":{"temperature":288.15,"pressure":101325.0,"density":1.225000018124288,"dynamicViscosity":1.789380278077583e-05,"kinematicViscosity":1.4607185727372237e-05,"speedOfSound":340.293988026089},"speed":30.0,"velocity":[30.0,0.0,0.0],"directions":{"drag":[1.0,0.0,0.0],"lift":[-0.0,0.0,1.0],"side":[-0.0,1.0,-0.0]},"mach":0.08815906555980654,"reynolds":2053783.703440105,"dynamicPressure":551.2500081559295,"referenceLength":1.0,"referenceArea":1.0}"#
 }

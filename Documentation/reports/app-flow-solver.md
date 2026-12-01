@@ -169,4 +169,8 @@ consequences stated: Manual overwrites earlier manual values (3.1), and the mode
 
 ## 9. Progress
 
-_Nothing built yet._
+- (a) Specification `6a2007b`, the advisor's review and the facts it asked for `911cccb` (session 22).
+- (b) Model: `AeroModel/CaseSettings.swift` (`CaseSetting`, `FluidMode`, `CaseSettings`, `CaseSettingsChange`,
+  `FlowConditions` with `manualFluid`, `PhysicsOption`, `SolverCapabilities`) and `CaseSettingsTests.swift`, 7 tests
+  (the `NumberEntry` round trips of large and tiny values passed as they are); fixture `derivedDefault` (the real
+  core's `case derived`) in both `CoreFixtures.swift`. `build-app.sh`: 167 package tests, self-test 17/17.
