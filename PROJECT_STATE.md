@@ -246,7 +246,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 2026-12-01 (session 20): start checks clean (core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14); after
 (d2) `build-app.sh`: 153 package tests (66 services, 38 model, 49 app), self-test 15/15 (14:36), no warnings; after
-(e) and (f): 153 package tests, self-test 17/17 with one real Gmsh run (14:43), no warnings.
+(e) and (f): 153 package tests, self-test 17/17 with one real Gmsh run (14:43), no warnings; after the review fixes
+(`0d63321`): 155 package tests, self-test 17/17 (14:53).
 2026-11-30 (session 19): start checks clean (core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14); after
 (d1) and its review fixes `build-app.sh`: 140 package tests (66 services, 38 model, 36 app), self-test 14/14.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
@@ -256,7 +257,7 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
-- App (2026-12-01 14:43, session 20): `Scripts/build-app.sh`: 153 package tests pass, self-test 17/17: `mesh.bridge`
+- App (2026-12-01 14:53, session 20): `Scripts/build-app.sh`: 155 package tests pass, self-test 17/17: `mesh.bridge`
   (the real core's estimate, prepare, parse, a mesh wall), `mesh.settingsAndReport` (presets and edits through the real
   core), `mesh.realGmsh` (the draft wing meshed by real Gmsh through the app model in a T7 project;
   `Logs/build-app/viewport-mesh-wall.png`).

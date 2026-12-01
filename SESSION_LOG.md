@@ -654,3 +654,9 @@ read-only review agent at the end).
   the wall drawn, `viewport-mesh-wall.png`; project removed), `mesh.settingsAndReport`. All passed on the first run:
   153 package tests, self-test 17/17 (14:43); DeepGuard logged no block. P6 done. Usage: 5-hour window 65 %, weekly
   27 %, context 58 % (14:45).
+- Advisor before calling P6 done: a skipped `mesh.realGmsh` looked like a pass (`build-app.sh` now prints SKIP and the
+  check's detail, `a5af039`); unmeasured times in the docs replaced by measured ones; one read-only review agent at
+  most. The review agent (Sonnet, about 168k tokens, 10 tool calls) found seven issues; fixed in `0d63321` (two
+  tests). 155 package tests, self-test 17/17 with real Gmsh (14:53).
+End: 5-hour window 77 %, weekly 29 %, context 63 % (14:54). Nothing pushed. P6 done; next the user's look at the app
+(NEXT_SESSION item 17), then P7.

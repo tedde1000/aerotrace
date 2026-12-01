@@ -305,4 +305,25 @@ app model (`7ee186c`). Decisions and deviations:
   removed when the check passes (kept as evidence when it fails). DeepGuard logged no block. `mesh.settingsAndReport`:
   the real core's Balanced preset picked, a custom surface size keeping the other values, the estimate following it
   (255,973 → 1,023,890 cells for the 10 mm cube), growth rate 3 refused.
-- P6 is complete: (a)-(f) built and tested headless; 153 package tests, self-test 17/17.
+- P6 is complete: (a)-(f) built and tested headless; after the review below, 155 package tests, self-test 17/17.
+
+**Review of (d2)-(f)** (session 20; one read-only Sonnet agent, about 168k tokens, 10 tool calls, 2 minutes; the
+advisor named its three questions). Seven findings, all checked against the code; fixed in `0d63321`:
+1. (medium) `meshCase` read case.json fresh but took the model file, its check and the validation from the last
+   refresh: after a model change written but not yet read in, Gmsh would have meshed the old model for the new case
+   (the key stays honest about the surface it hashed, but the case would show it as its mesh). Mesh now reads the case
+   in first when its bytes differ from those of the model's last check, and refuses ("press Mesh again") if they still
+   differ. Test `meshUsesTheModelOfTheCaseOnDisk`.
+2. (medium-high) Remove Case right after Stop: `stopOrphan` returned at once while a stop was running, so the case
+   folder could go to the Trash with Gmsh still alive (and its `job.json` with it). A second call now waits for the
+   stop in progress; `removeCase` reads the orphans first and keeps the case, with an alert, if one survives. Test
+   `removingACaseWaitsForAStopInProgress` (a shell that ignores SIGTERM; SIGKILL after 1 s).
+3. (medium) A queued case edit could write into a case removed meanwhile (an alert "… was not changed" for a case
+   just removed): `removeCase` waits for queued edits, and the edit checks the current project after its awaits.
+4. (low) An orphan stop ending after a project switch touched the new project's state: it checks the project first.
+5. (low) A removed case's mesh results, selection, reports and walls were kept: dropped now.
+6. (low) The stop question said "nothing of this run is kept", which a cancel during the commit can contradict:
+   now "a mesh it has not finished is not kept".
+7. No defect for late statuses or results on the wrong job or project, nor for a process left running by close,
+   open or quit (each waits for the run).
+The two tests fail without their fixes by construction; no mutation run was made (usage).

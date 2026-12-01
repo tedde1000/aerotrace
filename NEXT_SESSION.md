@@ -25,7 +25,7 @@ Development runs on Claude Pro. Measured:
 - P6 steps (d2)-(f) (session 20, directly, the advisor once, in the compacted conversation of session 18 with a 1M
   context window): 5-hour window **29 % to 53 %** for the start checks, reading the code (context 21 % to 38 %), the
   plan and (d2) in two commits (14:16-14:38 CET); **53 % to 65 %** for (e), (f) and the report fix (to 14:45, measured);
-  weekly 22 % to 27 %; context 21 % to 58 %. With 1M of context the 5-hour window, not the context, sets the size.
+  then the advisor, one review agent and its fixes **65 % to 77 %** (to 14:54); weekly 22 % to 29 %; context 21 % to 63 %. With 1M of context the 5-hour window, not the context, sets the size.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -107,7 +107,9 @@ the app model's meshing state (`AppMeshing.swift`) with 11 model tests. 153 pack
 after `aefc6e0` (the mesh report's nulls, a defect of (b)), and **(f)** `fa5e818`: `mesh.realGmsh` meshes the draft
 wing with real Gmsh through the app model in a T7 project (91,753 cells, acceptable, 0.8 s; reuse without Gmsh;
 manual mode a new mesh; the wall drawn, `Logs/build-app/viewport-mesh-wall.png`) and `mesh.settingsAndReport`.
-153 package tests, self-test 17/17. **P6 is done.**
+153 package tests, self-test 17/17. One read-only review agent: seven findings, fixed in `0d63321` (Mesh reads a case
+changed on disk in first; Remove Case waits for a Stop in progress; `app-meshing.md` section 9). 155 package tests,
+self-test 17/17. **P6 is done.**
 
 Session 19 (the user pasted the handover with Ultracode and the workflow skill; 2026-11-30 from 21:00 CET): start checks
 clean (doctor, core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14). Step (d) did not fit (context 53 % after
@@ -233,7 +235,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 153 package tests, app build, staged self-test 17/17 (one real Gmsh run, ~1 s), Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 155 package tests, app build, staged self-test 17/17 (one real Gmsh run, ~1 s), Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -390,7 +392,8 @@ names; the plan says what each step covers and what it needs from the user first
 2. **P6 done (sessions 18-20; `Documentation/reports/app-meshing.md`, section 9 lists every step, commit and decision).**
    (a) specification, D-027, probe record (`672c724`); (b) mesh model (`41a70ae`); (c) engine runner and `job.json`
    (`6a5c335`); (d1) meshing flow (`c8fb604`, review fixes `669e525`); (d2) bridge and app model (`c5ebed2`,
-   `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`).
+   `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`, `a5af039`); review fixes
+   (`0d63321`).
    **Exact next task:** the user's look at the Mesh group (item 17), then **P7** (`Documentation/PROMPT_PLAN.md`: M5
    slice 3, the flow, fluid and solver panels), with its own prompt from the user.
    P5 done (session 17, `app-domain.md`).
