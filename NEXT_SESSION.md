@@ -1,7 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 14:48 (session 20: PROMPT_PLAN step P6, M5 slice 2, meshing
-from the app, **done**: steps (a)-(f) built and tested headless, the self-test meshes with real Gmsh; see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-01 19:45 (session 21: the look at the app, item 17, **done by the
+session** through computer use at the user's request: the six P6 steps and more passed, five findings, no code
+changed; `Documentation/reports/app-meshing.md` section 10; see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -26,6 +27,10 @@ Development runs on Claude Pro. Measured:
   context window): 5-hour window **29 % to 53 %** for the start checks, reading the code (context 21 % to 38 %), the
   plan and (d2) in two commits (14:16-14:38 CET); **53 % to 65 %** for (e), (f) and the report fix (to 14:45, measured);
   then the advisor, one review agent and its fixes **65 % to 77 %** (to 14:54); weekly 22 % to 29 %; context 21 % to 63 %. With 1M of context the 5-hour window, not the context, sets the size.
+- The look at the app through computer use (session 21, directly, the advisor once, no agents): 5-hour window **7 % to
+  33 %** (19:09-19:45 CET) for the start checks, driving the app (about 70 screenshots and zooms, five full-screen
+  approvals by the user) and the write-up; weekly 30 % to 33 %; context 22 % to 45 % of 1M. Screenshots are the cost:
+  batch actions, zoom only where the result is read, and use the app's file log as the evidence.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -96,6 +101,17 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 21 (the user: "I rather let you do it, run the commands and stuff"; 2026-12-01 19:09-19:45 CET): start checks
+clean (doctor, core 11/11, cli-e2e 19/19, 155 package tests, self-test 17/17 with real Gmsh). The session did item
+17's look itself with computer use on the staged app (`Scripts/run-app.sh`), in a new project `Projects/Mesh
+check.aerotrace`: the user's six steps passed (import, Mesh, the wall, reuse, growth rate 3 refused, a real ⌘Q while
+Gmsh ran asking "Stop it and quit?", Gmsh gone with the app); also Close Project while Gmsh ran, Manual mode's second
+mesh and Auto's reuse, no orphan row after relaunch, Downstream 20 and 0, orbit, zoom, the view buttons, Wireframe and
+picking, all on screen. Five findings, none fixed (the user decides): the Geometry layout at the opening window size
+(900 × 572), number fields that commit partial entries several times, zoom anchored at the view centre, six-digit
+read-outs with ambiguous commas, Advanced ignoring an accessibility press. Report: `app-meshing.md` section 10;
+evidence `Logs/app-look-20261201/`. No code changed; docs commit only.
 
 Session 20 (the user: "continue with P6 now same chat but bigger context window"; 2026-12-01 from 14:16 CET): start
 checks clean (doctor, core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14). The advisor reviewed the (d2)
@@ -298,18 +314,25 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 14. Fixed (session 15): the job's capture is `gmsh-output.log`, Gmsh's `-log` stays `gmsh.log`; cli-e2e checks both.
 16. The CLI's end-to-end CL criterion: decided. The launcher meshes with 4 Gmsh threads (D-019); a fresh mesh's CL
    may be off by 10 % and SU2 must repeat exactly on one mesh (D-020).
-17. **The app on the Mac (needs the user).** **M5 slice 2 (P6, session 20):** Simulation section, with the wing
-   imported (the Geometry section's File ▸ Import Geometry…, `Validation/runs/gmsh-dev/wing.stl`): under **Mesh** the
-   preset picker (Draft, Balanced, High quality, from the core) and its description, Advanced (surface size, far-field
-   size, growth rate, wake size, wake on/off and length, optimise, re-mesh the surface), the core's rough estimate
-   (cells, nodes, memory, times). Press **Mesh**: a progress bar, Gmsh's stage and output, Cancel; after about a second
-   "Kept a new mesh: … cells, acceptable"; under **Kept meshes** the mesh with the core's report and quality histogram;
-   tick "Show its wall in the 3D view": brown edges over the wing (expected picture:
-   `Logs/build-app/viewport-mesh-wall.png`). Press Mesh again: "Uses the mesh kept on …" (no Gmsh). Switch Reference
-   values to Manual and Mesh: a second kept mesh. Type 3 in Growth rate: refused, red text under Mesh. Close the
-   project while Gmsh runs (High quality takes longer): the question "Gmsh is meshing … Stop it and close?". The same
-   with ⌘Q while Gmsh runs: "Stop it and quit?", then the app quits; afterwards `pgrep -fl gmsh-run.py` in Terminal
-   must print nothing (no Gmsh left running; no headless test covers quitting).
+17. **The app on the Mac.** **Looked at by the session (session 21, at the user's request, computer use on the staged
+   app; `Documentation/reports/app-meshing.md` section 10, evidence `Logs/app-look-20261201/`).** Passed: every P6
+   check that used to be listed here (import, Mesh with progress and "Kept a new mesh", the report and histogram, the
+   wall preview matching `Logs/build-app/viewport-mesh-wall.png`, reuse without Gmsh, Manual mode's second mesh, growth
+   rate 3 refused, "Stop it and close?" and a real ⌘Q's "Stop it and quit?" with no Gmsh left), and from the older
+   lists below: the project created in `Projects/` on the T7 and reopened at launch, the import's check numbers, the
+   Metal view drawing on screen untouched and after a resize, orbit, scroll zoom, Fit, the four views, Wireframe,
+   picking, the teal domain box, Downstream 20 (box grows, view refits) and 0 (refused, the field shows 20 again),
+   Auto values "Written to the case", Manual making the three editable. **Findings (none fixed; the user decides
+   whether before P7):** (1) the Geometry section's layout at the opening window size 900 × 572 (content under the
+   title bar, toolbar labels wrap); (2) number fields commit partial entries, each several times (typing "10" wrote 1
+   then 10, three times each); (3) zoom keeps the view's centre, so the wing leaves the frame in the Simulation view;
+   (4) six-digit read-outs, and comma-separated triples that the decimal comma makes ambiguous; (5) low: Advanced does
+   not open on an accessibility press. **Left for the user (optional):** pan by shift-drag or right-drag, pinch,
+   Defect edges on `wing_leaky.stl`, a file-unit change, Rotation Z 90, Area Frontal, two cases (Case and Placed-by
+   pickers), an import from outside the workspace (the DeepGuard message), Settings and Theme; whether the session's
+   look counts as theirs for marking M4 and M5 done in `ROADMAP.md`. Question still open: Side view from starboard
+   (flow right to left, confirmed on screen) or from port?
+   The older instructions, kept for the unchecked parts:
    **M5 slice 1 (session 17):** Simulation section (⌘ shortcut as listed in
    the sidebar): with the wing imported, the 3D view shows the wing inside a teal box; change Downstream to 20 and press
    Return: the box grows behind the wing and the view refits; type 0: refused, red message under Domain, file unchanged (does the field show the old value again?);
@@ -394,8 +417,10 @@ names; the plan says what each step covers and what it needs from the user first
    (`6a5c335`); (d1) meshing flow (`c8fb604`, review fixes `669e525`); (d2) bridge and app model (`c5ebed2`,
    `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`, `a5af039`); review fixes
    (`0d63321`).
-   **Exact next task:** the user's look at the Mesh group (item 17), then **P7** (`Documentation/PROMPT_PLAN.md`: M5
-   slice 3, the flow, fluid and solver panels), with its own prompt from the user.
+   **Exact next task:** the user's answer to session 21: fix its findings before P7 (recommended: (2) the number
+   fields, which P7's panels would reuse, and (1) the layout at the opening window size; `app-meshing.md` section 10)
+   or go straight to **P7** (`Documentation/PROMPT_PLAN.md`: M5 slice 3, the flow, fluid and solver panels), with its
+   own prompt from the user. The look itself (item 17) was done by the session in session 21.
    P5 done (session 17, `app-domain.md`).
    P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.

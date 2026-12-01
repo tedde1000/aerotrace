@@ -327,3 +327,65 @@ advisor named its three questions). Seven findings, all checked against the code
 7. No defect for late statuses or results on the wrong job or project, nor for a process left running by close,
    open or quit (each waits for the run).
 The two tests fail without their fixes by construction; no mutation run was made (usage).
+
+## 10. The look at the app on the Mac (session 21, done by the session at the user's request)
+
+The user asked the session to do NEXT_SESSION item 17's look itself ("run the commands and stuff") and to report only
+what is left for them. Done on 2026-12-01, 19:12-19:40 CET, with the staged app (`Scripts/run-app.sh`, the build of
+`9307ffb`), driven through computer use: background control where it works, full-screen control (approved by the user
+each time) for the import panel (macOS runs its file list in another process), typing into number fields, pop-up
+menus and a real ⌘Q. A new project `Projects/Mesh check.aerotrace` on the T7. Evidence: screenshots in
+`Logs/app-look-20261201/` (git-ignored), the app's own log `Logs/app/aerotrace-20261201.log` (18:14-18:40 UTC) and a
+process watcher (`Logs/app-look-20261201/gmsh-watch.log`, the app's and Gmsh's PIDs every 0.5 s). No code changed.
+
+**The user's six steps (item 17), all passed:**
+
+| Step | Result |
+|---|---|
+| 1. Start the app, import `Validation/runs/gmsh-dev/wing.stl` | The app reopened the last project; New Project… created "Mesh check" in `Projects/`; File ▸ Import Geometry… (Go to Folder in the panel): "Imported wing.stl. Case 1 now uses it.", Meshable, 13,116 triangles, 1 × 4 × 0,119978 file units. The Metal view drew the wing on screen untouched (`01-…jpg`). |
+| 2. Simulation, Mesh | Progress bar, Cancel, "Gmsh is starting… (PID 78514)" (`03-…`); about a second later "Kept a new mesh: 91 927 cells, acceptable." and "Gmsh's output (last 136 lines)" (`04-…`). Kept meshes: the report (Gmsh 4.15.2, 4 threads, reference mode auto, 19,072 nodes, all tetrahedra, histogram, wall volumes 0,325489 vs 0,32674 m³, one cell below 0.1). |
+| 3. Show its wall in the 3D view | Legend "Mesh wall"; the wing turns brown; zoomed in, the dense wall edges look like `Logs/build-app/viewport-mesh-wall.png` (dark background), the box edge correctly behind the wing (`05-…`). Pass with finding 3 below. |
+| 4. Mesh again | "Uses the mesh kept on 1 Dec 2026 at 19:16: it was made from the same inputs, so Gmsh did not run again." (`06-…`); no Gmsh process, still one kept mesh. |
+| 5. Growth rate 3 | Red under the Mesh settings: "The case could not be changed: The growth rate must be greater than 1 and at most 2."; the field shows 1,3 again; `case.json` keeps `growthRate: 1.3` (`07-…`). |
+| 6. High quality, Mesh, quit while Gmsh runs | Not as written on the first try: High quality meshed in 10.4 s (1,707,727 cells, acceptable; the estimate said 29.7 s), before the quit landed (⌘Q needed a further grant, the menu's Quit came 5 s late), so the app quit without a question, correctly with nothing running (inferred from the log). Redone with surface size 0,006 (Custom, about 4.7 M cells estimated): a real ⌘Q while "Gmsh: Meshing 2D… (PID 81859)" asked "Gmsh is meshing Case 1. Stop it and quit?" (`09-…`); Stop and Quit: the log has "Cancel asked for" and "Mesh cancelled; nothing was kept" 45 ms apart, the watcher saw Gmsh and the app gone together (19:27:17), `pgrep -fl gmsh-run.py` printed nothing, no crash report. |
+
+**Also checked:** Close Project while Gmsh ran asked "Gmsh is meshing Case 1. Stop it and close?" (`08-…`); Stop and
+Close stopped Gmsh (cancel 40 ms after the answer) and closed the project; the cancelled run kept nothing and left
+`meshes/.staging/` (3.8 MB, no `job.json`) for its log, as section 4.4 says. After the relaunch no "Gmsh from an
+earlier session" row. Manual reference mode with Draft kept a second mesh (91,642 cells); back in Auto, Mesh reused
+the 19:16 mesh (D-027). The content keys equal the self-test's (`mesh-4ca7d383e6c336b7` auto, `mesh-0ad3b498ce766f39`
+manual): same inputs, same key across projects (D-022). M5 slice 1: the teal box (`02-…`); Downstream 20 grew the box
+(101 × 44 × 40,12 m) and refit the view; 0 was refused ("The downstream domain distance must be greater than zero.",
+`10-…`) and the field showed 20 again; Auto reference values "Written to the case"; Manual made length, area and
+moment origin editable. M4 slice 2: orbit by drag, zoom by scroll, Fit, Front, Side, Top, Isometric, Wireframe, and a
+click on the wing ("Point: 0,384463, 0,453552, 0,0585403 m (wind axes)", `12-…`), all on screen; the view redrew
+after the window was resized (by the user) from 900 × 572 to 1400 × 864. Side looks from starboard: the leading edge
+is on the right, the flow right to left (`13-…`).
+
+**Findings, most important first (none fixed; the user decides whether before P7):**
+1. **Layout at the window's opening size (900 × 572 points).** The Geometry section's content runs into the title bar:
+   the sidebar rows sit under the window buttons, the "Models" header over the title, and the 3D toolbar wraps
+   ("Placed by Case 1" on three lines, "Wir/efr/am/e", "Def/ect/edg/es") and truncates ("Fro…", "Iso…") (`01-…`,
+   `01b-…`). In the Simulation section at that size the 3D toolbar overlaps the title row and "Defect edges" runs
+   under the Add Case button. At 1400 × 864 both are fine.
+2. **Number fields commit partial entries, each several times.** `CaseNumberField` (`TextField(value:format:)`) passes
+   values to the model while the user types: typing "10" into Downstream wrote 1.0 three times and then 10.0 three times
+   (log 18:34:27), so the case held downstream 1 for about 0.2 s; typing "0,006" into Surface size sent 0.0 (refused, a
+   red message for a moment) and then 0.006 three times (18:26:13). The final values were right. P7's flow, fluid and
+   solver panels would reuse the field: commit on Return or focus loss, once per value.
+3. **Zoom keeps the view's centre, not the point under the cursor.** In the Simulation section the view is fitted to
+   the domain box; zooming in pushes the wing out of the frame, and getting back needs shift-drag; Fit frames the box.
+   Looking at the wall takes zoom and pan. A zoom toward the cursor, or a way to frame the model there, would help.
+4. **Read-outs with six significant digits and ambiguous commas.** The rough estimate ("275,058 MB", "1,34235 s",
+   "0,0843762 s"), the report ("0,325489 m³", "−0,382905 %") and the picked point (`11-…`, `12-…`). With the decimal
+   comma, comma-separated triples (the point, "Moment origin 0,25, 0, 0 m") are hard to read.
+5. (low) **Advanced did not open on an accessibility press**, only on a real click (SwiftUI `DisclosureGroup` in a
+   `Form`); VoiceOver may have the same trouble. Not checked with VoiceOver.
+
+Estimate against reality: Draft 76,706 cells estimated, 91,927 and 91,642 made, 1.34 s estimated, about 1 s taken;
+High quality 1,697,541 estimated, 1,707,727 made (+0.6 %), 29.7 s estimated, 10.4 s taken (4 threads).
+
+**Not checked (left to the user, all optional):** pan by shift-drag or right-drag, pinch zoom, Defect edges on
+`wing_leaky.stl`, a change of file units, Rotation Z 90, Area Frontal, two cases (the Case and Placed-by pickers),
+an import from outside the workspace (the DeepGuard message), Settings and Theme. Open question for the user: keep the
+Side view from starboard (flow right to left) or look from port.

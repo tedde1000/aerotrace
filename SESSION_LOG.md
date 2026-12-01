@@ -660,3 +660,26 @@ read-only review agent at the end).
   tests). 155 package tests, self-test 17/17 with real Gmsh (14:53).
 End: 5-hour window 77 %, weekly 29 %, context 63 % (14:54). Nothing pushed. P6 done; next the user's look at the app
 (NEXT_SESSION item 17), then P7.
+
+## Session 21, 2026-12-01 19:09–19:45 CET — the look at the app (NEXT_SESSION item 17), done by the session through computer use (the user: "I rather let you do it, run the commands and stuff")
+
+Start: 5-hour window 7 %, weekly 30 %, context 22 % of 1M. Start steps: doctor clean, core 11/11, cli-e2e 19/19,
+build-app (155 package tests, self-test 17/17; `mesh.realGmsh` 91,477 cells, 0.9 s).
+- Staged app opened with `Scripts/run-app.sh`; the user granted AeroTrace to computer use and approved full-screen
+  control five times (the import panel's file list runs in another process; typing into number fields, pop-up menus
+  and a real ⌘Q need it). New project `Projects/Mesh check.aerotrace`; `wing.stl` imported through Go to Folder.
+- The user's six steps passed: Mesh ("Kept a new mesh: 91 927 cells, acceptable"), the wall (matches
+  `viewport-mesh-wall.png` when zoomed in), reuse without Gmsh, growth rate 3 refused (case.json unchanged). Step 6's
+  first try did not test the question: High quality meshed in 10.4 s (1,707,727 cells; estimate 29.7 s) before the late
+  quit, so the app quit without asking (nothing ran). Redone with surface size 0,006 (Custom): Close Project during Gmsh
+  asked "Stop it and close?", and a real ⌘Q asked "Stop it and quit?"; Stop and Quit: cancel 45 ms after the answer,
+  Gmsh and the app gone together (watcher), `pgrep -fl gmsh-run.py` empty, no crash report.
+- Advisor once (after the six steps): verify quit versus crash, report step 6 honestly, test number-field commits
+  with Downstream 20, then Manual/Auto meshing; record, no fixes, ask the user. Done: Downstream "10" wrote 1.0 three
+  times and then 10.0 three times (log 18:34:27): number fields commit partial entries. Manual mode kept a second mesh,
+  Auto reused the first; no orphan row after relaunch; orbit, zoom, Fit, views, Wireframe, picking on screen.
+- Findings (`app-meshing.md` section 10): Geometry layout at 900 × 572; number-field commits; zoom anchored at the
+  view centre; six-digit read-outs and comma-separated triples with decimal commas; Advanced ignores an accessibility
+  press (low). Evidence: `Logs/app-look-20261201/` (screenshots, process watcher), `Logs/app/aerotrace-20261201.log`.
+End: 5-hour window 33 %, weekly 33 %, context 45 % (19:40). No code changed. Next: the user's answer (fix the
+findings before P7, or P7).

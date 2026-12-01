@@ -1,6 +1,15 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:48 CET (session 20, P6 done: M5 slice 2 built and tested headless)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 19:45 CET (session 21: the look at the app on the Mac, done by the session through computer use at the user's request; five findings, no code changed)._
+
+**The look at the app (session 21, `Documentation/reports/app-meshing.md` section 10):** at the user's request the
+session drove the staged app on the Mac (computer use) through NEXT_SESSION item 17: the six P6 steps passed (import,
+Mesh, the wall preview, reuse without Gmsh, growth rate 3 refused, a real ⌘Q while Gmsh ran asked "Stop it and quit?"
+and left no Gmsh), and so did Close Project during Gmsh, Manual mode's second mesh, much of the M3/M4/M5-slice-1 lists
+and the Metal view on screen. Five findings, none fixed: the Geometry layout at the opening window size (900 × 572),
+number fields committing partial entries several times, zoom anchored at the view centre, six-digit read-outs with
+ambiguous decimal commas, Advanced ignoring an accessibility press. M3, M4 and M5 are not marked done in `ROADMAP.md`:
+the look was the session's, and it found things.
 
 ## Stage
 
@@ -21,12 +30,14 @@ done: the user has not looked at the app yet (item 17).
 
 **M4 slice 2, the Metal 3D view: built and tested headless (session 14, `Documentation/reports/app-viewport.md`):** the
 core's render mesh placed by a case's matrix, orbit, pan, zoom, Fit and four standard views, wireframe, the core's
-defect edges, picking through the core's ray cast; an offscreen self-test with PNGs. Not looked at on the Mac.
+defect edges, picking through the core's ray cast; an offscreen self-test with PNGs. On screen for the first time in
+session 21 (the session's look): it draws untouched and after a resize; orbit, zoom, Fit, the four views, wireframe
+and picking work; pan, pinch and defect edges not tried.
 **M5 Simulation in the app: specified (P3, session 16, `Documentation/reports/app-simulation.md`, advisor-reviewed, D-026).**
 The engine probe (`AeroTrace --probe-engines`, headless, staged app) answered **yes**: the app runs Gmsh (Apple's Python)
 and a temp-folder copy of SU2 as the launcher does and brings mesh and run into a project on the T7; no new DeepGuard
 rule is needed (P4 not needed). Gmsh may even work in the project; SU2 may not (DeepGuard refuses its read on the T7).
-**M5 slice 2 (P6, sessions 18-20, `Documentation/reports/app-meshing.md`): built and tested headless; not looked at on the Mac.**
+**M5 slice 2 (P6, sessions 18-20, `Documentation/reports/app-meshing.md`): built and tested headless; looked at on the Mac by the session (session 21, section 10).**
 Engine probe rerun on the current build: passed (CL 0.2812, converged in 38 iterations); SU2 in the project now also
 passes with no DeepGuard block (cause unknown; D-026 unchanged). D-027: the mesh key gains the case's reference mode
 (the check D-026 named held). Built: (b) mesh model (`41a70ae`: `MeshKey` schema 2, kept mesh needs
