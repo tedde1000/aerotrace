@@ -218,3 +218,10 @@ runs to the limit". (h) is required. No separate review workflow for this specif
 - (b) Model: `AeroModel/SolverRun.swift` (`SolverHistory` read in parts, `SolverStatus`, `SolverForces`, `CoreIssue`,
   `RunID`, `RunRecord` with the owner and the SU2 version from the log banner, `RunLabels`) and `SolverRunTests.swift`,
   5 tests on the real outputs of section 2 (one fix: `ended` rounded as stored). 176 package tests, self-test 18/18.
+- (c) Services: `AeroServices/CaseSolver.swift`: `SolverCore`, `SolverTools` (staging when missing or when size or date
+  differ; the date compared within a second, as the copy keeps less precision), `CaseSolver` (prepare, the link replaced
+  by a copy, `run.json` with the owner, start under the cancel lock, `job.json`, polling, the core's three files, the
+  outcome, the move), `RunMover`. `CaseSolverTests.swift`, 8 tests with real `/bin/sh` jobs: moved with the core's files
+  and no `mesh.su2`; cancel while running (answered SIGTERM, moved as cancelled); SIGKILL after the grace; cancel before
+  the start; a failing SU2 moved as failed with its log; failures before the start keep nothing; a move that cannot
+  write keeps the temp folder whole and can be done later; staging. 184 package tests, self-test 18/18.
