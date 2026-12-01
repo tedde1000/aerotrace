@@ -247,6 +247,58 @@ enum SelfTest {
             return "balanced picked, surface size \(fine) made it custom with the other values kept; estimate "
                 + "\(before.cells) → \(after.cells) cells; growth rate 3 refused by the core"
         }
+        await check("simulation.flowFluidSolver") {
+            // P7 (d): the Flow, Fluid and Solver edits through the real core (app-flow-solver.md, section 3.4).
+            let project = try model.project.unwrap("no project open")
+            let id = try model.cases.first.unwrap("no case").id
+            let file = project.caseFile(id)
+            @MainActor func summary() throws -> CaseSummary { try model.cases.first { $0.id == id }.unwrap("the case is gone") }
+            @MainActor func conditions() throws -> FlowConditions {
+                let s = try summary()
+                return try s.conditions.unwrap(s.conditionsFailure ?? "no derived values")
+            }
+            let start = try conditions()
+            let speed = try summary().settings.unwrap("no settings").number(.speed)
+            await model.changeCaseSettings(id, CaseSettingsChange(.speed, speed * 4 / 3))
+            let faster = try conditions()
+            try require(abs(faster.reynolds / start.reynolds - 4.0 / 3) < 1e-9 && abs(faster.mach / start.mach - 4.0 / 3) < 1e-9,
+                        "Re \(start.reynolds) → \(faster.reynolds), Mach \(start.mach) → \(faster.mach)")
+            var bytes = try Data(contentsOf: file)
+            await model.changeCaseSettings(id, CaseSettingsChange(.speed, 300))
+            let fast = try model.caseEditFailure(id, .flow).unwrap("300 m/s was not refused")
+            try require(try Data(contentsOf: file) == bytes && fast.contains("Mach"), "300 m/s: \(fast)")
+            await model.setFluidMode(id, .manual)
+            let manual = try conditions()
+            try require(try summary().settings?.fluidMode == .manual, "the fluid mode is not manual")
+            try require(abs(manual.reynolds / faster.reynolds - 1) < 1e-9 && abs(manual.mach / faster.mach - 1) < 1e-9,
+                        "Manual changed the conditions: Re \(faster.reynolds) → \(manual.reynolds)")
+            bytes = try Data(contentsOf: file)
+            await model.changeCaseSettings(id, CaseSettingsChange(.temperature, 5))
+            let cold = try model.caseEditFailure(id, .fluid).unwrap("5 K was not refused")
+            try require(try Data(contentsOf: file) == bytes && cold.contains("Mach"), "5 K: \(cold)")
+            await model.changeCaseSettings(id, CaseSettingsChange(.physics, choice: "ransSA"))
+            let rans = try summary()
+            try require(rans.settings?.choice(.physics) == "ransSA"
+                        && rans.validation?.notices(at: "case.mesh.boundaryLayer").isEmpty == false,
+                        "RANS-SA: \(rans.validation?.issues ?? [])")
+            bytes = try Data(contentsOf: file)
+            await model.changeCaseSettings(id, CaseSettingsChange(.iterations, 1000.5))
+            let fraction = try model.caseEditFailure(id, .solver).unwrap("1000.5 iterations were not refused")
+            try require(try Data(contentsOf: file) == bytes && fraction.contains("integer"), "1000.5: \(fraction)")
+            let numerics = try summary().settings.unwrap("no settings")
+            await model.changeCaseSettings(id, CaseSettingsChange(.limiter, choice: "none"))
+            let after = try summary().settings.unwrap("no settings")
+            try require(after.choice(.limiter) == "none" && after.number(.cfl) == numerics.number(.cfl)
+                        && after.number(.linearIterations) == numerics.number(.linearIterations)
+                        && after.flag(.secondOrder) == numerics.flag(.secondOrder), "limiter: \(after.values)")
+            // Back to the case the later checks expect.
+            await model.setFluidMode(id, .standardAtmosphere)
+            await model.changeCaseSettings(id, CaseSettingsChange([.speed: .number(speed)]))
+            await model.changeCaseSettings(id, CaseSettingsChange([.physics: .string("inviscid"),
+                                                                   .limiter: .string(numerics.choice(.limiter))]))
+            return "speed ×4/3 scaled Re and Mach; 300 m/s refused (\(fast)); Manual kept Re and Mach; 5 K refused "
+                + "under Fluid; RANS-SA warned by the core; 1000.5 iterations refused; limiter none kept the other numerics"
+        }
         await check("mesh.realGmsh") {
             // P6 (f), the acceptance check (approved by the user, 2026-11-30): the draft wing meshed by real Gmsh
             // through the app model, CaseMesher and ProcessEngineRunner, in a project on the T7 (app-meshing.md, 5).

@@ -181,3 +181,8 @@ consequences stated: Manual overwrites earlier manual values (3.1), and the mode
   `solverCapabilities`; `CaseSettingsChange` prints as "flow.speed = 40.0" in the log. `FakeCore`: derived values
   from the fixture with the case's speed; rules for speed, the Mach limit of a manual fluid and a fractional
   iteration count. `SettingsModelTests.swift`, 4 tests. `build-app.sh`: 171 package tests, self-test 17/17.
+- (d) Window and self-test (after the usage reset, 00:05 CET): `AeroTrace/UI/SolverViews.swift` (FlowRows, FluidRows,
+  SolverRows) in the form order of 3.1; `simulation.flowFluidSolver` in the self-test passes with the real core (speed
+  ×4/3 scales Re and Mach; 300 m/s and manual 5 K refused by the Mach error; Manual keeps Re and Mach; RANS-SA warned;
+  1000.5 iterations refused; limiter none keeps the other numerics; the case put back). 171 package tests, self-test
+  18/18. Not checked on screen yet.

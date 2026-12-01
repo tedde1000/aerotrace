@@ -5,8 +5,8 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-12-
 **P7, M5 slice 3 (session 22): specified; model and app model built.** `Documentation/reports/app-flow-solver.md`:
 Flow, Fluid and Solver groups in the Simulation section, one typed `CaseSettingsChange`, the core's derived values as
 read-outs, viscous physics offered with the core's own under-resolved warning. Built: (b) `ca98492` the model, (c)
-`02b7526` the bridge's `aero_case_derived_json` and the app model's edits (171 package tests, self-test 17/17). Next:
-(d) the groups in the window and the self-test check, (e) docs.
+`02b7526` the bridge's `aero_case_derived_json` and the app model's edits (171 package tests, self-test 17/17). (d) the groups
+in the window and the self-test check (self-test 18/18). **P7 built and tested headless**; not looked at on screen.
 
 **The look at the app (session 21, `Documentation/reports/app-meshing.md` section 10):** at the user's request the
 session drove the staged app on the Mac (computer use) through NEXT_SESSION item 17: the six P6 steps passed (import,

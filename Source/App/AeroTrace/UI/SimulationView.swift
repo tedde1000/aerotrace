@@ -26,10 +26,13 @@ struct SimulationView: View {
                         .frame(minHeight: 250, idealHeight: 400)
                     Form {
                         CaseSection(summary: summary, onRemove: { removing = summary })
+                        FlowRows(summary: summary)
+                        FluidRows(summary: summary)
                         DomainRows(summary: summary)
                         ReferenceRows(summary: summary)
                         MeshRows(summary: summary)
                         KeptMeshRows(summary: summary)
+                        SolverRows(summary: summary)
                     }
                     .formStyle(.grouped)
                     .frame(minHeight: 130)

@@ -124,7 +124,9 @@ fluid edits are refused by errors at either path; a fractional iteration count m
 Built: **(b)** `ca98492` `AeroModel/CaseSettings.swift` (`CaseSetting`, `CaseSettings`, `CaseSettingsChange`,
 `FlowConditions`, `SolverCapabilities`) with 7 tests; **(c)** `02b7526` `CoreAccess.derivedCaseJSON`, the summary's
 settings and derived conditions, `AppModel.changeCaseSettings` and `setFluidMode`, with 4 tests. 171 package tests,
-self-test 17/17. Not built: (d) the window's groups and the self-test check, (e) docs.
+self-test 17/17. **(d)** (after the usage reset) the Flow, Fluid and Solver groups (`UI/SolverViews.swift`) and the
+self-test check `simulation.flowFluidSolver` with the real core: 171 package tests, self-test 18/18. **P7 is built**;
+not yet looked at on screen.
 
 Session 21, continued (the user: "Yes, fix them first", then P7, one P at a time; 19:50-20:15 CET): findings 1 and 2
 fixed in `0677edd` after the advisor reviewed the design: `CaseNumberField` writes once per entry (Return, focus loss,
@@ -454,12 +456,8 @@ names; the plan says what each step covers and what it needs from the user first
    (`0d63321`).
    **P7 in progress (session 22).** Specification and review: `Documentation/reports/app-flow-solver.md` (sections
    1-8; section 9 lists what is built: (a) spec, (b) model `ca98492`, (c) bridge and app model `02b7526`).
-   **Exact next task: step (d)**: `AeroTrace/UI/SolverViews.swift` with FlowRows, FluidRows and SolverRows (section
-   3.1; `CaseNumberField` for every number, `GroupMessages` with the prefixes `case.flow`, `case.fluid`, and
-   `case.solver` plus `case.mesh.boundaryLayer`; the fluid picker calls `FieldEdits.shared.writeAll()` then
-   `model.setFluidMode`), placed in `SimulationView`'s form as Case, Flow, Fluid, Domain, Reference values, Mesh, Kept
-   meshes, Solver; then the self-test check `simulation.flowFluidSolver` (section 3.4) in `AeroTrace/App/SelfTest.swift`
-   after `mesh.settingsAndReport`; then (e) docs. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
+   **P7 done (headless).** Exact next task: the user's look at the three groups (optional), then **P8** (run,
+   monitor, cancel) in a fresh session; per CLAUDE.md, P8 is a max-effort step with a review at its end. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
    `Scripts/aerotrace.sh case derived|validate CASE`). P7's number fields use `CaseNumberField`; the switch to Manual
    calls `FieldEdits.shared.writeAll()` first. Findings 3-6 of session 21 and the Geometry status line at 820 × 572
    stay open; none blocks P7.

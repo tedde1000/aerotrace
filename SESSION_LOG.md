@@ -737,3 +737,7 @@ window. Next: step (b).
   inside `&&` in `#expect`). 171 package tests, self-test 17/17. 5-hour window 85 % to 89 %.
 Checkpoint (20:37): 5-hour window 89 %, weekly 41 %, context 40 %. Stopped new work at the user's 90 % line; step (d)
 waits for the reset at 00:00 CET (the session waits in the background and carries on after it).
+- After the reset (00:03 CET, window 8 %): (d) `UI/SolverViews.swift` and `simulation.flowFluidSolver` (one fix:
+  `@MainActor` on the check's helpers). 171 package tests, self-test 18/18. P7 done headless; not looked at on screen.
+  Also this session, at the user's request: CLAUDE.md gained the effort-by-task table, the advisor rule and when a
+  review workflow (Ultracode) is worth it.
