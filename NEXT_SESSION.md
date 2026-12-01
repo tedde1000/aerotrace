@@ -1,7 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 20:28 (session 22: P7's specification written and reviewed by
-the advisor, `Documentation/reports/app-flow-solver.md`; no code yet; next: P7 step (b), see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-01 20:36 (session 22: P7's specification written and reviewed by
+the advisor, `Documentation/reports/app-flow-solver.md`; steps (b) model and (c) bridge and app model built and
+committed; next: P7 step (d), the three groups in the window and the self-test check, see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -39,6 +40,8 @@ Development runs on Claude Pro. Measured:
   **69 % to 82 %** (20:10-20:28 CET) for the start checks, reading the case model and the app's edit path (about 10 %
   on its own), the real core's outputs and the specification; weekly 38 % to 40 %; context 19 % to 34 % of 1M. The
   window stood at 69 % when the session started; the user chose to start anyway and stop new work at about 90 %.
+  Then steps (b) (model, 7 tests) **82 % to 85 %** and (c) (bridge and app model, 4 tests, one compile fix) **85 % to
+  89 %** (20:28-20:36 CET), weekly to 41 %, context to 40 %: about 3-4 % per build step once the code has been read.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -118,7 +121,10 @@ groups in the Simulation section; one typed `CaseSettingsChange` for their keys;
 effect; viscous physics offered with the core's own `boundary_layer_unresolved` warning (item 18's default). Facts
 checked on the real core: the Mach limit is reported at `case.flow.speed` also when a fluid edit crosses it, so flow and
 fluid edits are refused by errors at either path; a fractional iteration count makes `aero_case_validate_json` fail.
-No code yet.
+Built: **(b)** `ca98492` `AeroModel/CaseSettings.swift` (`CaseSetting`, `CaseSettings`, `CaseSettingsChange`,
+`FlowConditions`, `SolverCapabilities`) with 7 tests; **(c)** `02b7526` `CoreAccess.derivedCaseJSON`, the summary's
+settings and derived conditions, `AppModel.changeCaseSettings` and `setFluidMode`, with 4 tests. 171 package tests,
+self-test 17/17. Not built: (d) the window's groups and the self-test check, (e) docs.
 
 Session 21, continued (the user: "Yes, fix them first", then P7, one P at a time; 19:50-20:15 CET): findings 1 and 2
 fixed in `0677edd` after the advisor reviewed the design: `CaseNumberField` writes once per entry (Return, focus loss,
@@ -447,11 +453,13 @@ names; the plan says what each step covers and what it needs from the user first
    `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`, `a5af039`); review fixes
    (`0d63321`).
    **P7 in progress (session 22).** Specification and review: `Documentation/reports/app-flow-solver.md` (sections
-   1-8; section 9 lists what is built). **Exact next task: step (b)**, the model types and their tests
-   (`AeroModel/CaseSettings.swift`: `CaseSetting`, `CaseSettings`, `CaseSettingsChange`, `FlowConditions`,
-   `SolverCapabilities`), with the `NumberEntry` tests first (a failure there blocks (d)); then (c) the bridge's
-   `derivedCaseJSON` and the app model, (d) the three groups and the self-test check `simulation.flowFluidSolver`,
-   (e) docs. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
+   1-8; section 9 lists what is built: (a) spec, (b) model `ca98492`, (c) bridge and app model `02b7526`).
+   **Exact next task: step (d)**: `AeroTrace/UI/SolverViews.swift` with FlowRows, FluidRows and SolverRows (section
+   3.1; `CaseNumberField` for every number, `GroupMessages` with the prefixes `case.flow`, `case.fluid`, and
+   `case.solver` plus `case.mesh.boundaryLayer`; the fluid picker calls `FieldEdits.shared.writeAll()` then
+   `model.setFluidMode`), placed in `SimulationView`'s form as Case, Flow, Fluid, Domain, Reference values, Mesh, Kept
+   meshes, Solver; then the self-test check `simulation.flowFluidSolver` (section 3.4) in `AeroTrace/App/SelfTest.swift`
+   after `mesh.settingsAndReport`; then (e) docs. The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
    `Scripts/aerotrace.sh case derived|validate CASE`). P7's number fields use `CaseNumberField`; the switch to Manual
    calls `FieldEdits.shared.writeAll()` first. Findings 3-6 of session 21 and the Geometry status line at 820 × 572
    stay open; none blocks P7.

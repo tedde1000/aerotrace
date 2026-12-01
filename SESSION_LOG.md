@@ -727,3 +727,13 @@ anyway" (stop new work at about 90 %, carry on after the reset at 00:00 CET). We
   fluid or solver key), two consequences written down.
 Checkpoint (20:28): 5-hour window 82 %, weekly 40 %, context 34 %. Reading the code and the core cost about 10 % of the
 window. Next: step (b).
+- (b) `ca98492`: `AeroModel/CaseSettings.swift` (`CaseSetting` with each key's path, kind, label and group;
+  `FluidMode`; `CaseSettings`; `CaseSettingsChange` merged along the paths; `FlowConditions` with `manualFluid`;
+  `PhysicsOption`, `SolverCapabilities`), 7 tests; the `NumberEntry` round trips of 101,325, 1.7894e-5, 1e-5 and the
+  sea-level density passed unchanged. 167 package tests, self-test 17/17. 5-hour window 82 % to 85 %.
+- (c) `02b7526`: `CoreAccess.derivedCaseJSON` (`aero_case_derived_json`), the summary's settings and derived
+  conditions, `changeCaseSettings` (flow and fluid refused by errors at either path), `setFluidMode` (Manual from the
+  values in effect, derived inside the edit), `solverCapabilities`; `FakeCore` rules; 4 tests (one compile fix: `try`
+  inside `&&` in `#expect`). 171 package tests, self-test 17/17. 5-hour window 85 % to 89 %.
+Checkpoint (20:37): 5-hour window 89 %, weekly 41 %, context 40 %. Stopped new work at the user's 90 % line; step (d)
+waits for the reset at 00:00 CET (the session waits in the background and carries on after it).
