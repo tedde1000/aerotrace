@@ -47,7 +47,7 @@ public final class AppModel {
     @ObservationIgnored let core: CoreAccess
     @ObservationIgnored private let recentStore: RecentProjects
     @ObservationIgnored private let projectStore: ProjectStore
-    @ObservationIgnored private let monitor: StorageMonitor
+    @ObservationIgnored let monitor: StorageMonitor
     @ObservationIgnored private var refreshGeneration = 0
 
     public var selection: AppSection = .home
@@ -126,11 +126,24 @@ public final class AppModel {
     /// Whether the 3D view shows the selected kept mesh's wall.
     public var showsMeshWall = false
 
+    // MARK: solving state (app-solving.md, section 3; the logic is in AppSolving.swift)
+
+    @ObservationIgnored let solvingSetup: SolvingSetup
+    /// The Run that holds the engine slot from its start to its end, in whichever project (section 3.1).
+    public internal(set) var runJob: RunJob?
+    @ObservationIgnored var activeSolver: CaseSolver?
+    @ObservationIgnored var runTask: Task<Void, Never>?
+    @ObservationIgnored var runTokens = 0
+    /// How the last Run of each case of the open project ended.
+    public internal(set) var runResults: [String: SolvingStatus] = [:]
+
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
-                log: AppLog = AppLog(), appVersion: String, meshing: MeshingSetup = MeshingSetup()) {
+                log: AppLog = AppLog(), appVersion: String, meshing: MeshingSetup = MeshingSetup(),
+                solving: SolvingSetup = SolvingSetup()) {
         self.core = core
         self.meshingSetup = meshing
+        self.solvingSetup = solving
         self.registry = registry
         self.log = log
         self.settings = SettingsStore(registry: registry, backend: backend, onInvalidValue: { key, why in
@@ -168,7 +181,7 @@ public final class AppModel {
 
     public var workspaceRoot: String? { settings.string(SettingKey.workspaceRoot) }
 
-    private func lowSpaceBytes(project: ProjectManifest?) -> Int64 {
+    func lowSpaceBytes(project: ProjectManifest?) -> Int64 {
         Int64(settings.integer(SettingKey.lowSpaceWarningGB, project: project) ?? 10) * 1_000_000_000
     }
 
@@ -322,6 +335,8 @@ public final class AppModel {
         // Callers stop Gmsh and wait first (stopMeshingAndWait); this cancel only catches one that did not. The job's
         // slot stays until its run has returned (advisor, session 20).
         if meshingJob?.projectURL == closing.url { cancelMeshing() }
+        if runJob?.projectURL == closing.url { cancelRun() }
+        runResults = [:]
         meshingResults = [:]
         meshingOrphans = [:]
         orphanWatch?.cancel()
@@ -388,7 +403,7 @@ public final class AppModel {
         // Gmsh working in the case's folder is stopped first: the folder goes to the Trash (advisor, session 20). A
         // project keeps at least one case, and then nothing is stopped.
         if (project?.manifest.cases.count ?? 0) > 1 {
-            if isMeshing(id) { await stopMeshingAndWait() }
+            if isMeshing(id) || isRunning(id) { await stopMeshingAndWait() }
             refreshOrphans()
             if meshingOrphans[id] != nil { await stopOrphan(id) }
             // One that survives (or a stop still running) keeps the case: its job.json would go to the Trash with it.
@@ -523,12 +538,14 @@ public final class AppModel {
                 atPath: caseDirectory.appendingPathComponent("runs").path)) ?? [])
                 .filter { !$0.hasPrefix(".") }.sorted()
             allRuns += runNames.map { RunItem(caseName: entry.name, caseID: entry.id, runID: $0) }
+            // Newest first: run IDs begin with their UTC start time (app-solving.md, section 3.5).
+            let runEntries = runNames.reversed().map { RunEntry.load(caseDirectory.appendingPathComponent("runs/\($0)")) }
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
                                          meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
                                          geometry: geometry, geometryFailure: geometryFailure, placement: placement,
                                          placementFailure: placementFailure, domain: domain, reference: reference,
                                          mesh: mesh, settings: settings, conditions: conditions,
-                                         conditionsFailure: conditionsFailure))
+                                         conditionsFailure: conditionsFailure, runEntries: runEntries))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }

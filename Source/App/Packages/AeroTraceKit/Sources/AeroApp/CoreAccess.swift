@@ -4,7 +4,7 @@ import Foundation
 /// What the application state needs from libAeroCore. The app target implements it with CoreBridge (the C API);
 /// tests use a fake. Every member may be called off the main actor. It refines `MeshingCore`, so `CaseMesher` meshes
 /// through it (`Documentation/reports/app-meshing.md`, section 4.6).
-public protocol CoreAccess: MeshingCore {
+public protocol CoreAccess: MeshingCore, SolverCore {
     /// The core's semantic version, e.g. "0.1.0".
     func version() -> String
     /// `aero_build_info_json`, unparsed.

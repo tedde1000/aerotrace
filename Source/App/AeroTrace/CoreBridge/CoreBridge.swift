@@ -306,6 +306,15 @@ extension CoreBridge {
     }
 
     /// `aero_solver_status_json`: the core's verdict on a run.
+    /// `SolverCore` (app-solving.md, section 4): the kept mesh as `mesh_path`.
+    func solverPrepare(caseJSON: Data, meshFile: URL, runDirectory: URL, toolsJSON: String) throws -> Data {
+        try solverPrepare(caseJSON: caseJSON, meshPath: meshFile, runDirectory: runDirectory, toolsJSON: toolsJSON)
+    }
+
+    func solverHistory(runDirectory: URL, fromRow: Int) throws -> Data {
+        try runDirectory.path.withCString { dir in try takeString { aero_solver_history_json(dir, Int64(fromRow), $0) } }
+    }
+
     func solverStatus(caseJSON: Data, runDirectory: URL) throws -> Data {
         let text = try caseText(caseJSON)
         return try text.withCString { input in

@@ -134,6 +134,8 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var settings: CaseSettings? = nil
     public var conditions: FlowConditions? = nil
     public var conditionsFailure: String? = nil
+    /// The case's runs, newest first, read from their `run.json`, `status.json`, `forces.json` (app-solving.md, 3.5).
+    public var runEntries: [RunEntry] = []
     public var id: String { entry.id }
 }
 

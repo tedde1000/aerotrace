@@ -61,6 +61,8 @@ public struct MeshingJob: Equatable, Sendable {
     public var status: MeshingStatus
     /// Cancel was asked for: Gmsh gets SIGTERM, then SIGKILL after the runner's grace period.
     public var cancelling = false
+    /// The mesh stage of a Run (app-solving.md, section 3.1): every reader of `meshingJob` sees its Gmsh as Mesh's.
+    public var forRun = false
     let token: Int
 }
 
@@ -147,6 +149,11 @@ extension AppModel {
     public func meshBlocker(_ caseID: String) -> String? {
         guard let project else { return "No project is open." }
         guard let summary = cases.first(where: { $0.id == caseID }) else { return "The case is not in this project." }
+        // A Run holds the one engine slot from its start to its end (app-solving.md, section 3.1).
+        if let run = runJob {
+            if run.caseID == caseID && run.projectURL == project.url { return "A run of this case is in progress." }
+            return "A run of \(run.caseName) is in progress; one engine job runs at a time."
+        }
         if let job = meshingJob {
             if job.caseID == caseID && job.projectURL == project.url { return "Gmsh is meshing this case." }
             return "Gmsh is meshing \(job.caseName); one engine job runs at a time."
@@ -234,7 +241,7 @@ extension AppModel {
 
     /// Runs the mesher detached; one loop on the main actor takes its statuses in order (the newest when it falls
     /// behind); the final status settles the job.
-    private func runMeshing(_ mesher: CaseMesher, token: Int) async {
+    func runMeshing(_ mesher: CaseMesher, token: Int) async {
         let (stream, continuation) = AsyncStream<MeshingStatus>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let run = Task.detached { () -> MeshingStatus in
             let final = await mesher.run { continuation.yield($0) }
@@ -274,9 +281,13 @@ extension AppModel {
         mesher.cancel()
     }
 
-    /// Cancels the running Mesh action and waits until it has ended (closing, opening another project, removing its
-    /// case, quitting).
+    /// Cancels the running engine job, a Mesh action or a Run (either stage, the move included), and waits until it has
+    /// ended (closing, opening another project, removing its case, quitting).
     public func stopMeshingAndWait() async {
+        if runJob != nil {
+            cancelRun()
+            await runTask?.value
+        }
         guard meshingJob != nil else { return }
         cancelMeshing()
         await meshingTask?.value

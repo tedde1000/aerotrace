@@ -12,6 +12,8 @@ struct FakeCore: CoreAccess {
     /// What the mesh job runs (`/bin/sh -c`) and what the core reports on its mesh.
     var meshScript = FakeMeshing.success
     var meshReport = Fixtures.wingMeshReport
+    /// What the solver job runs (`/bin/sh -c`, app-solving.md section 5).
+    var solveScript = FakeSolving.success
     func version() -> String { "0.0.0-test" }
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
     func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilitiesWithPresets.utf8) }
@@ -19,6 +21,12 @@ struct FakeCore: CoreAccess {
     func validateCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.validated(caseJSON, otherwise: validation) }
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.normalized(caseJSON) }
     func derivedCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.derived(caseJSON) }
+    func solverPrepare(caseJSON: Data, meshFile: URL, runDirectory: URL, toolsJSON: String) throws -> Data {
+        try FakeCore.solvePrepare(caseJSON: caseJSON, meshFile: meshFile, runDirectory: runDirectory, script: solveScript)
+    }
+    func solverHistory(runDirectory: URL, fromRow: Int) throws -> Data { try FakeCore.solveHistory(runDirectory, fromRow) }
+    func solverStatus(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveStatus(runDirectory) }
+    func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveForces(runDirectory) }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)
     }

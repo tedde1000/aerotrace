@@ -225,3 +225,10 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   and no `mesh.su2`; cancel while running (answered SIGTERM, moved as cancelled); SIGKILL after the grace; cancel before
   the start; a failing SU2 moved as failed with its log; failures before the start keep nothing; a move that cannot
   write keeps the temp folder whole and can be done later; staging. 184 package tests, self-test 18/18.
+- (d) Bridge and app model: `CoreAccess` refines `SolverCore` (`CoreBridge`: the kept mesh as `mesh_path`,
+  `aero_solver_history_json`); `AppSolving.swift` (`SolvingSetup` with SU2's 30 s grace, `RunJob`, `RunEntry`,
+  `runCase`: stage 1 through `CaseMesher` with `meshingJob.forRun`, the free-space check between the stages, SU2 staged,
+  stage 2 through `CaseSolver`; `cancelRun`, `runBlocker`, `isRunning`, `engineJobRunning`); Mesh's blocker names a
+  running Run; `stopMeshingAndWait` ends a Run too; close and Remove Case stop it; `CaseSummary.runEntries` read in every
+  refresh. `RunModelTests.swift`, 3 tests (reuse then solve, the one slot until stopped, no SU2). 187 package tests,
+  self-test 18/18.
