@@ -1,0 +1,186 @@
+# M5 slice 4 — run, monitor and cancel a simulation (PROMPT_PLAN step P8)
+
+_Written 2026-12-02 (session 22, after P7) before any P8 code. Refines `app-simulation.md` sections 3 and 7
+(advisor-reviewed in session 16). Reviewed by the advisor: section 9. Progress: section 10._
+
+## 1. Inputs and scope
+
+- The prompt (P8): run, monitor and cancel a simulation from the app (residual and coefficient plots, log, unconverged
+  runs labelled), per `app-simulation.md`; end with a real run of the wing. The user: "start with P8 now", in this
+  session; CLAUDE.md: max effort (P8 runs SU2 and moves run folders), the advisor before code and before done, a review
+  workflow at the end of the process code if usage allows.
+- Binding: D-014 (labels), D-018/D-021/D-023/D-026 (SU2 from a temp-folder copy, run folder in the temp folder, the app
+  moves it into the project), D-020/D-022/D-027 (kept meshes, reused), D-025 (auto reference values checked at
+  preparation), the P6 decisions (one engine job at a time, no shortcuts), "show only what the core returns".
+- Not in P8: results in the 3D view (M6: P9-P11), deleting runs, queues and polars, parallel SU2, boundary layers.
+
+## 2. Facts checked against the real core (session 22, the CLI's SU2 runs of `Scripts/cli-e2e.sh`)
+
+1. `aero_solver_status_json(case, run)`: `{"state","iterations","residualDrop","coefficients":{"cl","cd","csf","cmx",
+   "cmy","cmz","liftToDrag"},"coefficientChange":{"cl","cd","window","judged"},"finished","message"}`. The converged
+   wing: state `converged`, 37 iterations, drop 4.17, CL 0.3162, and a full sentence in `message`.
+2. **A run stopped by SIGTERM is `maxIterations` to the core** ("The result is NOT converged: SU2 stopped after 7 of
+   1000 iterations … Treat the coefficients as indicative only."): the core cannot know it was cancelled, so the app
+   records the cancel itself (section 3.4) and shows both.
+3. `aero_solver_history_json(run, from)`: `{"rows","from","columns","series"}`; the series include `iteration`,
+   `rmsPressure`, `rmsVelocityX/Y/Z` (SU2's log10 values, e.g. −7.86), `relRmsPressure` (the drop from the running
+   maximum that the verdict uses, D-015), `cl`, `cd`, `cmy`, `averageIterationTime` (SU2's own running average, s).
+4. `aero_solver_forces_json(case, run)`: `coefficients` (total, pressure, friction, momentum for cl, cd, csf, cmx, cmy,
+   cmz, cfx, cfy, cfz), `forces` (lift, drag, side, N), `liftToDrag`, `reference`, `source`, `notes`. The notes carry
+   the core's own labels ("Inviscid (Euler) flow has no viscous stresses … Pressure drag on coarse meshes is unreliable
+   and can even have the wrong sign."). Passed a case other than the run's snapshot, it adds a note and uses the run's
+   own values: the app passes the run's `case.snapshot.json`.
+5. **A run folder without `mesh.su2` still reads**: status, forces and `aerotrace results info` (18,951 points, 91,065
+   cells) on a copy of the converged run with its `mesh.su2` removed. `app-simulation.md` section 10's open risk is
+   closed: the moved run keeps no mesh copy.
+6. Tools JSON: `{"gmsh":[…],"su2":"/path/SU2_CFD","threads":4}`. The run folder of a prepared run holds `config.cfg`,
+   `case.snapshot.json`, `run-inputs.json` and `mesh.su2` (a symbolic link to `mesh_path`); SU2 writes `history.csv`,
+   `forces_breakdown.dat`, `flow.vtu`, `surface_flow.vtu`, `restart_flow.dat`; the job's log is `solver.log`, whose
+   banner names the version ("Release 8.6.0").
+7. The CLI's D-014 labels (`cli/pipelines.cpp`): `indicative` = mesh preset `draft`; `dragReliable` = neither inviscid
+   nor draft. Since P7 viscous physics can be chosen and the core warns that friction and viscous drag are unreliable
+   without prism layers (`boundary_layer_unresolved`), so drag is "not reliable" for viscous runs too until boundary
+   layers exist.
+
+## 3. What P8 builds
+
+### 3.1 The Run action (one case, one engine job)
+
+Run is one action with two stages, holding the app's single engine slot (P6 decision) from start to end:
+1. **Mesh stage**: P6's `CaseMesher` on the case's stored bytes: the kept mesh for the current inputs is reused (no
+   Gmsh), or Gmsh meshes and it is kept. A failure or a cancel ends the Run there.
+2. **Solve stage**: `CaseSolver` (3.3) with that kept mesh and the same case bytes.
+
+Before it starts (the view first calls `FieldEdits.shared.writeAll()`): queued edits finish; a case written but not read
+in is read in (as Mesh does); the Run button's blocker (Mesh's reasons, plus: SU2 not found in the workspace, any core
+error in the case, free space) must be nil. The run is refused with the numbers when the internal disk has less than
+3 × the kept mesh's size plus the low-space margin, or the project's disk less than 2 × the mesh size plus the margin
+(`StorageMonitor.preflight`; the mesh's size is known after stage 1).
+
+While a Run holds the slot, Mesh is disabled ("SU2 is solving <case>…" / "<case> is being meshed for a run") and the
+Mesh group of that case is read-only during its mesh stage, as during Mesh. Flow, Fluid and Solver stay editable: the
+run uses the bytes it started with, recorded in its `case.snapshot.json`.
+
+### 3.2 SU2 for the app (`SolverTools`, AeroServices)
+
+The staged copy: `<DARWIN_USER_TEMP_DIR>aerotrace-app-engines/su2/SU2_CFD`, copied from the workspace's
+`Solvers/su2/bin/SU2_CFD` when missing or when size or modification date differ (copy to a hidden name, mode 755,
+rename). Missing source: Run is disabled with "SU2 not found at <path>". The version is read from the first run's
+`solver.log` banner ("Release 8.6.0"), not by an extra start. Tools JSON: Gmsh's (P6) plus `"su2"`.
+
+### 3.3 One solve (`CaseSolver`, AeroServices, tested hostless like `CaseMesher`)
+
+`run(update:)` once; `cancel()` from any thread at any time.
+1. Run ID `run-<UTC yyyyMMddTHHmmssZ>-<4 hex>`; run folder `<temp>/aerotrace-app-engines/runs/<run-id>/` (must not exist).
+2. `aero_solver_prepare(case, <kept mesh>/mesh.su2, run folder, tools)` (D-025 checks the kept `mesh-inputs.json`);
+   the spec's working folder must be the run folder.
+3. Replace the run folder's `mesh.su2` symbolic link (it must point at the kept mesh) by a copy of the mesh, then
+   compare sizes (probe C, D-026: SU2 in the temp folder may not read the T7).
+4. Write `run.json` (3.4) with outcome `running`, then start SU2 under the lock `cancel` takes (a cancel is never lost)
+   and write `job.json` (PID and start time, project and case, as Gmsh's).
+5. Every 0.5 s while SU2 runs: new history rows (`from` = rows read so far), the core's status on the run's
+   `case.snapshot.json`, the log tail (`solver.log`, last 200 lines, `LogLines`). Numbers only from these calls.
+6. At the end (exit, signal or cancel): read the rest, remove `job.json`, write the core's final `status.json` and
+   `forces.json` (verbatim) into the run folder; a call that fails is a note, not a stop.
+7. **Move into the project**: copy every file except `mesh.su2` into `cases/<case>/runs/.incoming-<run-id>/`, compare
+   each file's size with the source, write the final `run.json` there, rename to `runs/<run-id>/`, then remove the temp
+   folder. If any of it fails, the temp folder stays whole (it holds the only copy) and the result says where; the
+   orphan step (3.6) offers the move again.
+8. Cancel before SU2 starts: nothing starts, the temp folder is removed, outcome `cancelled` with no run kept. Cancel
+   while it runs: SIGTERM, SIGKILL after 5 s (the runner), then steps 6-7 with outcome `cancelled`.
+9. SU2's exit code ≠ 0 or a signal the app did not send: outcome `failed`, still moved (its log explains), message
+   "SU2 ended with exit code N" plus the log's last error line if any.
+
+### 3.4 `run.json` and the labels (AeroModel)
+
+`run.json` (schema 1): run ID, case ID and name, project folder, kept mesh ID, engine ("SU2", version or null, the staged
+path), started and ended (UTC), exit (code, signalled, cancelled), outcome (`running`, `finished`, `cancelled`,
+`failed`, `interrupted`), the snapshot's SHA-256, its mesh preset and physics. The core's verdict and forces are in
+`status.json` and `forces.json` beside it, never copied into `run.json`.
+
+Labels shown with every result (D-014, as the CLI's, section 2 fact 7):
+- the outcome: cancelled ("Cancelled after N iterations"), failed (the reason), interrupted;
+- convergence: the core's status `message`, verbatim (it says "NOT converged … indicative only" when it is not);
+- "Draft mesh: indicative" when the snapshot's preset is `draft`;
+- "Drag not reliable" when the physics is inviscid, the preset draft, or the physics viscous without prism layers,
+  each with its reason: the core's forces notes (inviscid) or the core's `boundary_layer_unresolved` warning (viscous).
+
+### 3.5 Monitor and results (the window)
+
+Under the Solver group, a **Run** group: Run (or Cancel while it runs), the stage ("Meshing (reused the kept mesh …)",
+"Solving"), iteration of the limit, the residual drop of the target, elapsed time, and the remaining time "at SU2's
+current pace" (limit − iteration) × `averageIterationTime`, or before the first row the meshing estimate's
+`solveSecondsPerIteration` labelled "rough estimate". Two Swift Charts: residuals (`rmsPressure`, `rmsVelocityX/Y/Z` as
+SU2 writes them, log10, against iteration) and coefficients (CL, CD, CMy, each its own small chart). At most 2,000
+points per series are drawn (every k-th row; all rows are kept). "SU2's output" disclosure with the log tail. After
+the end: outcome, the core's message, CL, CD, CMy and L/D with the labels, and the run's folder (Show in Finder).
+
+**Runs** group: the case's runs from `runs/*/run.json` (newest first): date, outcome, the core's state, CL and CD from
+`forces.json`, the labels; a folder without a readable `run.json` is listed as "not a run of this app" with its name.
+
+### 3.6 SU2 left by an earlier session (`job.json`, as Gmsh's in P6)
+
+At launch and on every refresh, `<temp>/aerotrace-app-engines/runs/*/`: a live `job.json` is SU2 still running (Stop:
+SIGTERM, SIGKILL after 5 s, while the PID has its recorded start time); a folder without a live SU2 is an interrupted
+run. Runs of the open project are shown in its case's Run group with "Move into the project" (step 7 with outcome
+`interrupted` unless the core's status says the run finished), runs of other projects in the log only. Nothing is
+deleted silently.
+
+### 3.7 Quit, close, open, remove
+
+The questions of P6 name SU2 as well: "SU2 is solving <case>. Stop it and quit?" ("SU2 is stopped; the run is kept in
+the project as cancelled, with what SU2 had written."). Stop and wait covers both engines, including the move.
+
+## 4. Model and services (tested hostless)
+
+- AeroModel: `SolverHistory` (incremental rows; the residual and coefficient series), `SolverStatus`, `SolverForces`,
+  `RunRecord` (`run.json`), `RunID`, `RunLabels`; all parsed from the real outputs of section 2.
+- AeroServices: `SolverCore` protocol (prepare, history, status, forces; `CoreAccess` refines it), `SolverTools`
+  (staging), `CaseSolver`, `RunMover`.
+- AeroApp: the run job (`RunJob`: stage, meshing status, solving status, cancelling), `runCase`, `cancelRun`,
+  `stopEnginesAndWait`, runs per case, SU2 orphans.
+
+## 5. Tests
+
+- Model: parse each real output (status converged and stopped, history from a row, forces with notes); `run.json`
+  round trip; the labels for inviscid draft, viscous balanced, cancelled, failed.
+- `CaseSolver` with the real `ProcessEngineRunner` and `/bin/sh` jobs (as `CaseMesher`'s tests): a fake core whose job
+  appends history rows and whose status and history read them; success moves the run with `run.json`, `status.json`,
+  `forces.json` and no `mesh.su2`, and removes the temp folder; the job finds `mesh.su2` a copy, not a link; `job.json`
+  exists while it runs and is gone after; cancel before the start (nothing kept, no temp folder), cancel while it runs
+  (moved as cancelled); a failing exit (moved as failed); a move that cannot write keeps the temp folder whole; staging
+  copies when missing and again when the size differs.
+- App model with fakes: Run reuses a kept mesh then solves; one slot (Mesh refused while Run runs and the reverse);
+  stop-and-wait before close; runs listed from `run.json`; an orphan found and moved.
+- **Self-test, the real thing** (as `mesh.realGmsh`, the P8 prompt's "end with a real run of the wing"): in the
+  self-test's T7 project, α 5° through `changeCaseSettings`, Run: the kept mesh reused, SU2 converged, CL within 10 %
+  of 0.2975 (D-020), the run in the project with its files and without `mesh.su2`, the temp folder gone; then a run
+  with residual reduction 14 cancelled after three history rows: moved as cancelled, no SU2 left. About 10 s.
+
+## 6. Build steps, one commit each
+
+- (a) This specification and the advisor's review.
+- (b) Model: history, status, forces, `run.json`, labels.
+- (c) Services: `SolverCore`, `SolverTools`, `CaseSolver` with the move.
+- (d) Bridge and app model: the Run action, one slot, stop and wait, runs per case.
+- (e) Window: the Run and Runs groups with the charts; the quit and close questions.
+- (f) Self-test: the real run and the real cancel.
+- (g) SU2 left by an earlier session.
+- (h) One read-only review workflow on (c), (d), (g) if at least half the 5-hour window is left (CLAUDE.md), the fixes,
+  docs.
+
+## 7. Not in P8
+
+Results in the 3D view (M6), deleting runs, run queues and polars, parallel SU2, boundary layers, a Run shortcut.
+
+## 8. Questions for the user
+
+None blocks P8. Item 18 (viscous physics offered) stands; P8 labels viscous drag "not reliable" with the core's warning.
+
+## 9. Review (advisor, session 22)
+
+_To be filled after the review._
+
+## 10. Progress
+
+_Nothing built yet._
