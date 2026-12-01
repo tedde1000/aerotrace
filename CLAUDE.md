@@ -41,6 +41,16 @@ where a mistake shows at once (build, test, screen).
 approach, when stuck, and before calling a step done. If no advisor tool is available, ask the user to send
 `/advisor fable` as a message of its own; a session cannot switch it on itself.
 
+**Ultracode / review workflows (measured on Claude Pro, NEXT_SESSION section 0):** off by default; build steps are
+written directly. Run a review workflow only for:
+- a new specification (session 10: two reviewers found 21 real problems, about 40 % of a 5-hour window);
+- code that runs processes, moves files or computes physics, at the end of its step (session 19: two Sonnet reviewers,
+  about 13 %, found two test gaps and six defects);
+- validation results (P13, P14) and the end of a milestone.
+Conditions: commit first; at least 50 % of the 5-hour window left; at most two reviewers, read-only, time-boxed (about
+25 tool calls, 6 findings each); check usage between phases. Four max-effort agents once took the window from 25 % to
+100 % in 18 minutes and lost three reports.
+
 ## Hard rules
 
 - **T7 first.** The internal disk has ~12 GB free. Sources, tools, dependencies,
