@@ -690,3 +690,22 @@ build-app (155 package tests, self-test 17/17; `mesh.realGmsh` 91,477 cells, 0.9
   `Logs/app-look-20261201/` (screenshots, process watcher), `Logs/app/aerotrace-20261201.log`.
 End: 5-hour window 39 %, weekly 34 %, context 48 % (19:44). No code changed. Next: the user's answer (fix
 the findings before P7, or P7).
+
+## Session 21, continued, 2026-12-01 19:50–20:15 CET — fixes for findings 1 and 2 (the user: "Yes, fix them first"; then "start with P7 … one P at a time")
+
+Start: 5-hour window 39 %, weekly 34 %, context 48 %.
+- Read the field and layout code; the advisor reviewed the design: an idempotent commit (Return, then an alert taking
+  the focus), a typed value with Mesh clicked (a button does not take the focus on macOS), parse what format prints,
+  measure the layout, one full-screen approval for the checks, no review agents for this diff.
+- `0677edd`: `CaseNumberField` in `AeroTrace/UI/NumberField.swift` (draft, one write, `pending`, Escape, `FieldEdits`
+  for Mesh), Geometry's Scale/Rotation/Translation on it, `NumberEntry` in AeroModel with five tests; minimum heights
+  lowered, a compact 3D toolbar (`ViewThatFits`, a View menu), one-line legend and point. The first test run caught
+  Foundation's parser reading "12abc" as 12; fixed with a character check. 160 package tests, self-test 17/17.
+- Checked in the rebuilt app (full-screen control approved once; the window dragged to its real minimum 820 × 572):
+  both sections fit; the log has one line per edit; a refused 0 reverts; Upstream written by a focus change; growth
+  rate 1,25 typed and Mesh clicked: the edit (19:05:09.017) before "Mesh started" (19:05:09.218); Scale 0: one alert;
+  Rotation Z 90: placed size swapped. Values, preset and the window frame put back (the frame through the app's
+  `NSWindow Frame main` default, written while it was not running). Left: Geometry's status line without text at
+  820 × 572. Evidence `Logs/app-look-20261201/20-…` to `25-…`.
+End: 5-hour window about 66 %, weekly 37 %, context about 65 % (20:15). P7 not started: at this size every step of
+this conversation re-reads over 600k tokens; P7 goes to a fresh session (NEXT_SESSION section 7).

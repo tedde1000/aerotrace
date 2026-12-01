@@ -1,15 +1,17 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 19:45 CET (session 21: the look at the app on the Mac, done by the session through computer use at the user's request; six findings, no code changed)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 20:15 CET (session 21: the look at the app on the Mac, done by the session through computer use at the user's request; six findings, 1 and 2 fixed in `0677edd`; next P7)._
 
 **The look at the app (session 21, `Documentation/reports/app-meshing.md` section 10):** at the user's request the
 session drove the staged app on the Mac (computer use) through NEXT_SESSION item 17: the six P6 steps passed (import,
 Mesh, the wall preview, reuse without Gmsh, growth rate 3 refused, a real ⌘Q while Gmsh ran asked "Stop it and quit?"
 and left no Gmsh), and so did Close Project during Gmsh, Manual mode's second mesh, much of the M3/M4/M5-slice-1 lists
-and the Metal view on screen. Six findings, none fixed: number fields commit every keystroke that changes the
-number, three times each; the layout of small windows (900 × 572; the app allows 820 × 520); zoom anchored at the
-view centre; six-digit read-outs with ambiguous decimal commas; the quality histogram drawn as floating bars;
-Advanced ignoring an accessibility press. M3, M4 and M5 are not marked done in `ROADMAP.md`:
+and the Metal view on screen. Six findings: number fields committed every keystroke that changes the number, three
+times each, and the layout of small windows (900 × 572; the app allows 820 × 520) broke: **both fixed in `0677edd`**
+(`CaseNumberField` writes once per entry, Mesh writes typed values first, `NumberEntry` parses in the user's locale;
+lower minimum heights and a compact 3D toolbar) and checked in the app at 820 × 572. Open: zoom anchored at the view
+centre; six-digit read-outs with ambiguous decimal commas; the quality histogram drawn as floating bars; Advanced
+ignoring an accessibility press; Geometry's status line without text at 820 × 572. M3, M4 and M5 are not marked done in `ROADMAP.md`:
 the look was the session's, and it found things.
 
 ## Stage

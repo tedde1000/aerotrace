@@ -1,8 +1,9 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-01 19:45 (session 21: the look at the app, item 17, **done by the
-session** through computer use at the user's request: the six P6 steps and more passed, six findings, no code
-changed; `Documentation/reports/app-meshing.md` section 10; see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-01 20:15 (session 21: the look at the app, item 17, **done by the
+session** through computer use at the user's request: the six P6 steps and more passed, six findings; at the user's
+request findings 1 and 2 fixed in `0677edd` and checked in the app; `Documentation/reports/app-meshing.md` section 10;
+next: P7, see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -30,7 +31,11 @@ Development runs on Claude Pro. Measured:
 - The look at the app through computer use (session 21, directly, the advisor twice, no agents): 5-hour window **7 %
   to 39 %** (19:09-19:45 CET) for the start checks, driving the app (about 75 screenshots and zooms; four full-screen
   approvals and two access grants by the user) and the write-up with its corrections; weekly 30 % to 34 %; context
-  22 % to 48 % of 1M. Screenshots are the cost:
+  22 % to 48 % of 1M.
+- The fixes for findings 1 and 2 in the same conversation (session 21, the advisor twice, no agents): 5-hour window
+  **39 % to about 66 %** (19:50-20:15 CET), weekly 34 % to 37 %, context 48 % to about 65 %; the user had guessed 43-45 %.
+  The cost was the conversation's size (every step re-read 500-630k tokens) and the in-app check (about 40 screenshots
+  and zooms). **Do new P-steps in a fresh session**; a long conversation makes each step dear even with 1M of context. Screenshots are the cost:
   batch actions, zoom only where the result is read, and use the app's file log as the evidence.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
@@ -102,6 +107,14 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 21, continued (the user: "Yes, fix them first", then P7, one P at a time; 19:50-20:15 CET): findings 1 and 2
+fixed in `0677edd` after the advisor reviewed the design: `CaseNumberField` writes once per entry (Return, focus loss,
+going away; Mesh writes typed values first through `FieldEdits`), Geometry's Scale/Rotation/Translation use it,
+`NumberEntry` (AeroModel, five tests) parses in the user's locale; lower minimum heights and a compact 3D toolbar.
+160 package tests, self-test 17/17. Checked in the rebuilt app at the real minimum window (820 × 572): one log line
+per edit, a refused value reverts, a typed growth rate is written before Mesh starts, Scale 0 gives one alert, Rotation
+Z 90 works; both sections fit. Left: Geometry's status line shows no text at that size. `app-meshing.md` section 10.
 
 Session 21 (the user: "I rather let you do it, run the commands and stuff"; 2026-12-01 19:09-19:45 CET): start checks
 clean (doctor, core 11/11, cli-e2e 19/19, 155 package tests, self-test 17/17 with real Gmsh). The session did item
@@ -324,10 +337,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    lists below: the project created in `Projects/` on the T7 and reopened at launch, the import's check numbers, the
    Metal view drawing on screen untouched and after a resize, orbit, scroll zoom, Fit, the four views, Wireframe,
    picking, the teal domain box, Downstream 20 (box grows, view refits) and 0 (refused, the field shows 20 again),
-   Auto values "Written to the case", Manual making the three editable. **Findings (none fixed; the user decides
-   whether before P7):** (1) number fields commit every keystroke that changes the number, three times each (typing
-   "20" wrote 2 then 20, "10" wrote 1 then 10); (2) the layout of small windows: at 900 × 572 (the app allows
-   820 × 520) the Geometry section's content runs under the title bar and the toolbar labels wrap; (3) zoom keeps the
+   Auto values "Written to the case", Manual making the three editable. **Findings ((1) and (2) fixed in `0677edd`
+   and checked in the app; (3)-(6) open):** (1) number fields commit every keystroke that changes the number, three
+   times each (typing "20" wrote 2 then 20, "10" wrote 1 then 10); (2) the layout of small windows: at 900 × 572 (the
+   app allows 820 × 520) the Geometry section's content runs under the title bar and the toolbar labels wrap; (3) zoom keeps the
    view's centre, so the wing leaves the frame in the Simulation view; (4) six-digit read-outs, and comma-separated
    triples that the decimal comma makes ambiguous; (5) low: the quality histogram draws floating bars, not columns;
    (6) low: Advanced does not open on an accessibility press. **Left for the user (optional):** Cancel during a Mesh,
@@ -421,10 +434,12 @@ names; the plan says what each step covers and what it needs from the user first
    (`6a5c335`); (d1) meshing flow (`c8fb604`, review fixes `669e525`); (d2) bridge and app model (`c5ebed2`,
    `7ee186c`); (e) the Mesh group UI (`aefc6e0`, `0e7b1ef`); (f) self-test with real Gmsh (`fa5e818`, `a5af039`); review fixes
    (`0d63321`).
-   **Exact next task:** the user's answer to session 21: fix its findings before P7 (recommended: (1) the number
-   fields, which P7's panels would reuse, and (2) the layout of small windows; `app-meshing.md` section 10)
-   or go straight to **P7** (`Documentation/PROMPT_PLAN.md`: M5 slice 3, the flow, fluid and solver panels), with its
-   own prompt from the user. The look itself (item 17) was done by the session in session 21.
+   **Exact next task: P7** (`Documentation/PROMPT_PLAN.md`: M5 slice 3, the flow, fluid and solver panels); the user
+   asked for it after the fixes, one P at a time. Start in a fresh session (section 0). Read P7's entry and item 18's
+   defaults first, run the start checks, and write the specification before code, as P5 and P6 did. P7's number
+   fields must use `CaseNumberField` (writes once; actions that read the case call `FieldEdits.shared.writeAll()`
+   first, as Mesh does). Findings 1 and 2 of session 21 are fixed (`0677edd`); 3-6 and the Geometry status line at
+   820 × 572 are open, none blocks P7.
    P5 done (session 17, `app-domain.md`).
    P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.

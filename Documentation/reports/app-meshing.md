@@ -364,7 +364,8 @@ zoomed in, Fit framed the whole wing again); the view redrew after the window wa
 1400 × 864 (not by the session; cause not observed). Side looks from starboard: the leading edge is on the right, the
 flow right to left (`13-…`).
 
-**Findings, most important first (none fixed; the user decides whether before P7):**
+**Findings, most important first (the user chose to fix 1 and 2 before P7: both fixed in `0677edd`, see the end of
+this section; 3-6 open):**
 1. **Number fields commit every keystroke that changes the number, each three times.** `CaseNumberField`
    (`TextField(value:format:)`, `SimulationView.swift`) passes values to the model while the user types (the full log):
    typing "20" into Downstream wrote 2.0 three times and then 20.0 three times (18:34:12-13); "10" wrote 1.0 three times,
@@ -399,3 +400,26 @@ pinch zoom, Defect edges on
 `wing_leaky.stl`, a change of file units, Rotation Z 90, Area Frontal, two cases (the Case and Placed-by pickers),
 an import from outside the workspace (the DeepGuard message), Settings and Theme. Open question for the user: keep the
 Side view from starboard (flow right to left) or look from port.
+
+**Fixes for findings 1 and 2 (`0677edd`, same session; the advisor reviewed the design first).**
+- Finding 1: `CaseNumberField` (`AeroTrace/UI/NumberField.swift`) keeps the typed text as a local draft and writes it
+  once, on Return, on the loss of focus or when the field goes away; Escape shows the stored value again. The value
+  in flight is not sent twice (Return, then an alert taking the focus). After the edit the field shows what the case
+  holds, so a refused value reverts. Mesh writes typed values first (`FieldEdits`): a click on a button does not take
+  the focus from a text field on macOS, and Gmsh would have meshed a value other than the one shown. Geometry's
+  Scale, Rotation and Translation use the same field. `NumberEntry` (AeroModel) formats and parses in the user's
+  locale; it checks the characters first, because Foundation's parser reads "12abc" as 12 and "1.2.3" as 1 (a new
+  test caught it before the app did), and reads "." as a decimal point where the locale does not use it. Five tests.
+- Finding 2: the minimum heights are lower (viewport 160, panels 250, forms 130), the 3D toolbar falls back to a View
+  menu where its row does not fit, and the legend and the picked point stay on one line.
+- Checked in the rebuilt app (computer use, the window at its real minimum, 820 × 572 points): Geometry and
+  Simulation fit, nothing under the title bar, Geometry shows the compact toolbar and Simulation the full one
+  (`Logs/app-look-20261201/20-…`, `21-…`). The full log has one line per edit: Downstream "20" + Return wrote 20.0 only;
+  0 was refused once and the field showed 20 again (`22-…`); Upstream 6 was written by clicking another field; growth
+  rate 1,25 typed without Return and then Mesh: "mesh changed: growthRate 1.25" at 19:05:09.017 before "Mesh started"
+  at 19:05:09.218, and Gmsh meshed it (109,087 cells, `23-…`); Scale 0 + Return gave exactly one alert and one log line
+  (`24-…`); Rotation Z 90 swapped the placed size to X 4 m · Y 1 m and refit the view (`25-…`), then back to 0. The
+  values, the preset (Draft) and the window frame (1404 × 840) were put back.
+- Left: at 820 × 572 the Geometry section's status line shows its band but no text (Home and Simulation show it);
+  not chased.
+- 160 package tests (five new), self-test 17/17.
