@@ -17,13 +17,19 @@ enum SelfTest {
 
     static func run(arguments: [String]) async -> Int32 {
         guard let first = arguments.first, first.hasPrefix("/") else {
-            FileHandle.standardError.write(Data("usage: AeroTrace --self-test DIR [--report-storage PATH]\n".utf8))
+            FileHandle.standardError.write(Data(
+                "usage: AeroTrace --self-test DIR [--report-storage PATH] [--workspace WORKSPACE]\n".utf8))
             return 2
         }
         let directory = URL(fileURLWithPath: first, isDirectory: true)
         var reportPath: String?
         if let index = arguments.firstIndex(of: "--report-storage"), index + 1 < arguments.count {
             reportPath = arguments[index + 1]
+        }
+        // The AEROTRACE workspace on the T7: Gmsh's wrapper and the draft wing for `mesh.realGmsh`.
+        var workspace: URL?
+        if let index = arguments.firstIndex(of: "--workspace"), index + 1 < arguments.count {
+            workspace = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
         }
         var checks: [Check] = []
         func check(_ name: String, _ body: () async throws -> String) async {
@@ -212,6 +218,39 @@ enum SelfTest {
             }
             try store.discardStaging()
             return id
+        }
+        await check("mesh.settingsAndReport") {
+            // P6 (f): mesh settings through the real core's normalisation and validation (app-meshing.md, section 5):
+            // a preset pick writes its values, a custom edit keeps the others in effect, the estimate follows the
+            // surface size, a refused edit leaves the file and is kept for the Mesh group.
+            let project = try model.project.unwrap("no project open")
+            let caseID = try model.cases.first.unwrap("no case").id
+            let caps = try model.meshCapabilities.unwrap(model.meshCapabilitiesFailure ?? "no mesh presets")
+            let balanced = try caps.presets.first { $0.id == "balanced" }.unwrap("presets \(caps.presets.map(\.id))")
+            await model.changeCaseMesh(caseID, .preset(id: balanced.id, values: balanced.values))
+            let picked = try (model.cases.first { $0.id == caseID }?.mesh).unwrap("no mesh settings")
+            try require(picked.preset == "balanced" && picked.values == balanced.values, "after the pick: \(picked)")
+            let before = try (model.domainState(caseID)?.estimate).unwrap("no estimate after the pick")
+            let fine = balanced.values.surfaceSize / 2
+            await model.changeCaseMeshNumbers(caseID, [.surfaceSize: fine])
+            let custom = try (model.cases.first { $0.id == caseID }?.mesh).unwrap("no mesh settings")
+            var expected = balanced.values
+            expected.surfaceSize = fine
+            try require(custom.isCustom && custom.values == expected, "after the edit: \(custom)")
+            let after = try (model.domainState(caseID)?.estimate).unwrap("no estimate after the edit")
+            try require(after.cells > before.cells, "estimate \(before.cells) → \(after.cells) cells")
+            let file = project.caseFile(caseID)
+            let bytes = try Data(contentsOf: file)
+            await model.changeCaseMeshNumbers(caseID, [.growthRate: 3])
+            let refused = try model.caseEditFailure(caseID, .mesh).unwrap("growth rate 3 was not refused")
+            try require(try Data(contentsOf: file) == bytes && refused.contains("growth rate"), "refusal: \(refused)")
+            return "balanced picked, surface size \(fine) made it custom with the other values kept; estimate "
+                + "\(before.cells) → \(after.cells) cells; growth rate 3 refused by the core"
+        }
+        await check("mesh.realGmsh") {
+            // P6 (f), the acceptance check (approved by the user, 2026-11-30): the draft wing meshed by real Gmsh
+            // through the app model, CaseMesher and ProcessEngineRunner, in a project on the T7 (app-meshing.md, 5).
+            try await RealMeshCheck.run(core: core, workspace: workspace, directory: directory)
         }
 
         var reported: [String: String] = [:]

@@ -70,8 +70,10 @@ rm -rf "$STAGE/AeroTrace.app"
 /bin/mv "$STAGE/AeroTrace.app.tmp" "$STAGE/AeroTrace.app"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/aerotrace-selftest.XXXXXX")"
 status=0
+# --workspace: mesh.realGmsh meshes the draft wing with real Gmsh in a project under Temporary/self-test/ on the T7
+# (P6 step f, approved by the user on 2026-11-30; app-meshing.md, section 5).
 "$STAGE/AeroTrace.app/Contents/MacOS/AeroTrace" --self-test "$WORK" --report-storage "$AEROTRACE_ROOT" \
-  > "$LOG/self-test.json" 2> "$LOG/self-test.stderr" || status=$?
+  --workspace "$AEROTRACE_ROOT" > "$LOG/self-test.json" 2> "$LOG/self-test.stderr" || status=$?
 # The 3D view's offscreen renders (app-viewport.md, section 8), kept for looking at.
 rm -f "$LOG"/viewport-*.png
 for png in "$WORK"/viewport-*.png; do
