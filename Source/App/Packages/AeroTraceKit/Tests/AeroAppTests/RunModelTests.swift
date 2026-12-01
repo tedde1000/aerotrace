@@ -101,6 +101,31 @@ private func waitFor(_ seconds: Double = 5, _ condition: () -> Bool) async -> Bo
     #expect(model.cases.first { $0.id == id }?.runEntries.first?.labels?.lines.first?.text.hasPrefix("Cancelled after") == true)
 }
 
+@Test @MainActor func anInterruptedRunOfTheOpenProjectIsShownAndMoved() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id, engines) = try await runProject(box)
+    let project = try #require(model.project)
+    let runID = RunID.make(random: 9)
+    let folder = engines.appendingPathComponent("runs/\(runID)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let record = RunRecord(runID: runID, caseID: id, caseName: "Case 1", project: project.url.path, meshID: "mesh-1",
+                           engine: .init(executable: "/bin/sh"), owner: .init(pid: 999_999, processStart: 1),
+                           meshPreset: "draft", physics: "inviscid")
+    try record.write(into: folder)
+    try Data(#"{"schema":1}"#.utf8).write(to: folder.appendingPathComponent(RunRecord.snapshotFile))
+    try Data().write(to: folder.appendingPathComponent("stopped"))
+    await model.refreshProjectContent()
+    #expect(model.orphanRuns(id).map(\.id) == [runID] && model.orphanRuns(id).first?.kind == .interrupted)
+    await model.ensureMeshingTools()
+    #expect(model.runBlocker(id) == nil)  // an interrupted run does not block a new one
+    await model.moveOrphanRun(runID)
+    #expect(model.orphanRuns(id).isEmpty && model.alert == nil)
+    let entry = try #require(model.cases.first { $0.id == id }?.runEntries.first)
+    #expect(entry.id == runID && entry.record?.outcome == .interrupted)
+    #expect(entry.labels?.lines.first?.text.hasPrefix("Interrupted:") == true)
+}
+
 @Test @MainActor func runIsRefusedWithoutSU2() async throws {
     let box = try Sandbox()
     defer { box.cleanUp() }

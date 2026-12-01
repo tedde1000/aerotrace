@@ -753,3 +753,9 @@ moves run folders). Start checks: doctor clean, core 11/11, cli-e2e 19/19; `buil
   mesh path checked (the core reads `run-inputs.json` only when re-preparing); the owner's PID and start time in
   `run.json`; SU2's own 30 s kill grace; the Run's mesh stage sets `meshingJob`; **laminar and RANS-SA run in SU2**
   (5 iterations each, the first viscous runs here); hard self-test invariants, D-020's band on its own line; (h) required.
+- (b) `d1f1ed2` model (5 tests, real outputs); (c) `abaa804` `CaseSolver`, staging and the move (8 tests with real
+  `/bin/sh` jobs; one fix: the staged date compared within a second); (d) `7ef4ba0` the Run action, one slot,
+  `meshingJob.forRun` (3 tests; one test fix); (e) `b7a2597` the Run and Runs groups with Swift Charts (no warnings);
+  (f) `a3b6eef` the self-test with real SU2: converged in 38 iterations, CL 0.2997 (+0.8 %), 5.3 s with Gmsh, a real
+  cancel answered SIGTERM in 0.1 s; (g) SU2 orphans (4 tests). 191 package tests, self-test 20/20.
+Checkpoint (00:58): 5-hour window about 43 %, weekly 47 %, context 71 %. Next: (h) the review.

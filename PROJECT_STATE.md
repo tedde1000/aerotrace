@@ -1,6 +1,12 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 00:40 CET (session 22: P7 done; P8 specified and advisor-reviewed, `Documentation/reports/app-solving.md`; no P8 code yet)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 00:58 CET (session 22: P7 done; P8 steps (a)-(g) built and tested, the review (h) next)._
+
+**P8, M5 slice 4 (session 22): built (steps a-g), review pending.** `Documentation/reports/app-solving.md`: the Run
+button meshes (or reuses the kept mesh) and runs SU2 in the temp folder, monitors residuals, coefficients and the log,
+cancels, and moves the run into the case's runs folder with the core's verdict and D-014 labels; SU2 left by a crash
+can be stopped or moved. The self-test runs the wing with real Gmsh and real SU2 (converged in 38 iterations, CL within
+D-020's band) and a real cancel. Laminar and RANS-SA were run in SU2 for the first time (5 iterations each).
 
 **P7, M5 slice 3 (session 22): specified; model and app model built.** `Documentation/reports/app-flow-solver.md`:
 Flow, Fluid and Solver groups in the Simulation section, one typed `CaseSettingsChange`, the core's derived values as

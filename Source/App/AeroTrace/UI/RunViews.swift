@@ -16,6 +16,7 @@ struct RunRows: View {
             if model.isRunning(summary.id), let job = model.runJob {
                 running(job)
             } else {
+                ForEach(model.orphanRuns(summary.id)) { orphan in orphanRow(orphan) }
                 HStack {
                     // A value typed without Return is written first: the run uses what the fields show (session 21).
                     Button("Run") { Task { await FieldEdits.shared.writeAll(); await model.runCase(summary.id) } }
@@ -30,6 +31,33 @@ struct RunRows: View {
             Text("Run")
         } footer: {
             Text("Run meshes the case, or uses its kept mesh, then runs SU2 in the temporary folder and moves the run into the case's runs folder with SU2's files and the core's verdict. The charts show SU2's own values.")
+        }
+    }
+
+    /// SU2 left by an earlier session (section 3.6): Stop, or Move into the Project.
+    @ViewBuilder private func orphanRow(_ orphan: SolverOrphan) -> some View {
+        let busy = model.solverOrphanWork.contains(orphan.id)
+        let when = orphan.record.started.formatted(date: .abbreviated, time: .shortened)
+        LabeledContent {
+            switch orphan.kind {
+            case .running:
+                Button(busy ? "Stopping…" : "Stop") { Task { await model.stopSolverOrphan(orphan.id) } }.disabled(busy)
+            case .interrupted, .unmoved:
+                Button(busy ? "Moving…" : "Move into the Project") { Task { await model.moveOrphanRun(orphan.id) } }
+                    .disabled(busy)
+            }
+        } label: {
+            switch orphan.kind {
+            case .running(let job):
+                Label("SU2 from an earlier session still runs this case (PID \(job.pid), started \(when)).",
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .interrupted:
+                Label("A run started \(when) was interrupted: AeroTrace or the Mac stopped before it was finished. It is in the temporary folder.",
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .unmoved:
+                Label("A run started \(when) ended but was not moved into the project. It is in the temporary folder.",
+                      systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
         }
     }
 

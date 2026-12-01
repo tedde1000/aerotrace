@@ -244,3 +244,9 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   `run.realSU2.clBand` (D-020 on its own line). First result (2026-12-02 00:50): **SU2 8.6.0 converged in 38 iterations,
   CL 0.2997 (+0.8 % from 0.2975), 5.3 s with Gmsh; the cancel: SU2 answered SIGTERM, 0.1 s from cancel to the end.**
   `build-app.sh` prints both details. 187 package tests, self-test 20/20.
+- (g) SU2 left by an earlier session: `AeroServices/RunOrphans.swift` (`scan`: a live `job.json` is running; else an
+  orphan only when its owner is dead: `interrupted` if it never ended, `unmoved` if it ended; no `run.json`: left alone;
+  `recover`: the core's files for an interrupted run, then the move; a run already in the project only loses its
+  temporary copy; refused while SU2 runs); the app model's `solverOrphans` (read in every refresh, other projects' runs
+  logged once), Stop (30 s grace), Move into the Project, a running orphan blocks Run; the rows in the Run group.
+  4 tests. 191 package tests, self-test 20/20 (that run: CL 0.2915, −2.0 %, a fresh mesh, D-020).

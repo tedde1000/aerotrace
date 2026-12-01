@@ -1,5 +1,6 @@
 import AeroModel
 import AeroServices
+import Darwin
 import Foundation
 
 // The app model's Run (`Documentation/reports/app-solving.md`, sections 3.1-3.5; P8 step d): one action with two stages
@@ -19,6 +20,8 @@ public struct SolvingSetup: Sendable {
     public var missing: @Sendable (_ workspace: URL?) -> String?
 
     public static let killGrace: TimeInterval = 30
+    /// Between SIGTERM and SIGKILL when SU2 of an earlier session is stopped.
+    public var orphanKillGrace: TimeInterval = SolvingSetup.killGrace
 
     public init(runner: EngineRunner = ProcessEngineRunner(killGrace: SolvingSetup.killGrace), pollInterval: TimeInterval = 0.5,
                 enginesDirectory: URL = SolverTools.enginesDirectory,
@@ -103,7 +106,81 @@ extension AppModel {
     /// errors, Gmsh) and SU2's.
     public func runBlocker(_ caseID: String) -> String? {
         if let blocker = meshBlocker(caseID) { return blocker }
+        for orphan in orphanRuns(caseID) {
+            if case .running(let job) = orphan.kind {
+                return "SU2 from an earlier session (PID \(job.pid)) still runs this case; stop it before running again."
+            }
+        }
         return solvingSetup.missing(workspaceRoot.map { URL(fileURLWithPath: $0, isDirectory: true) })
+    }
+
+    // MARK: SU2 left by an earlier session (section 3.6)
+
+    /// Reads the temp folder's run folders that no live app owns; one of another project goes to the log once.
+    func refreshSolverOrphans() {
+        let holding = Set([runJob?.solving?.runID].compactMap { $0 })
+        let found = RunOrphans.scan(engines: solvingSetup.enginesDirectory, holding: holding)
+        for orphan in found where !loggedSolverOrphans.contains(orphan.id) {
+            loggedSolverOrphans.insert(orphan.id)
+            log.log(.warning, "run", "run \(orphan.id) of \(orphan.record.caseName) (\(orphan.record.project)) was left in "
+                    + "\(orphan.folder.path): \(orphan.kind)")
+        }
+        if found != solverOrphans { solverOrphans = found }
+    }
+
+    /// The orphaned runs of a case of the open project.
+    public func orphanRuns(_ caseID: String) -> [SolverOrphan] {
+        guard let project else { return [] }
+        let path = project.url.standardizedFileURL.path
+        return solverOrphans.filter {
+            $0.record.caseID == caseID && URL(fileURLWithPath: $0.record.project).standardizedFileURL.path == path
+        }
+    }
+
+    /// Moves an orphaned run into its case's runs folder (an interrupted one gets the core's files first).
+    public func moveOrphanRun(_ runID: String) async {
+        guard let project, let orphan = solverOrphans.first(where: { $0.id == runID }),
+              !solverOrphanWork.contains(runID) else { return }
+        solverOrphanWork.insert(runID)
+        let core = self.core
+        let caseDirectory = project.caseDirectory(orphan.record.caseID)
+        do {
+            let record = try await Task.detached {
+                try RunOrphans.recover(orphan, caseDirectory: caseDirectory, core: core)
+            }.value
+            log.log(.info, "run", "run \(runID) moved into the project (\(record.outcome.rawValue))")
+        } catch {
+            alert = AppAlert(title: "The run was not moved", message: Self.describe(error))
+        }
+        solverOrphanWork.remove(runID)
+        await refreshProjectContent()
+    }
+
+    /// Stops SU2 of an earlier session: SIGTERM, then SIGKILL after the grace, each only while its PID still has the
+    /// recorded start time. The run is then an interrupted one, to be moved.
+    public func stopSolverOrphan(_ runID: String) async {
+        guard let orphan = solverOrphans.first(where: { $0.id == runID }), case .running(let job) = orphan.kind,
+              !solverOrphanWork.contains(runID) else { return }
+        solverOrphanWork.insert(runID)
+        let grace = solvingSetup.orphanKillGrace
+        log.log(.info, "run", "stopping SU2 of an earlier session (PID \(job.pid)) in run \(runID)")
+        let ended = await Task.detached { () -> Bool in
+            guard job.send(SIGTERM) else { return true }
+            let deadline = Date().addingTimeInterval(grace)
+            while Date() < deadline {
+                if !job.isAlive { return true }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            job.send(SIGKILL)
+            for _ in 0..<40 {
+                if !job.isAlive { return true }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            return !job.isAlive
+        }.value
+        if !ended { log.log(.warning, "run", "SU2 (PID \(job.pid)) still runs after SIGKILL") }
+        solverOrphanWork.remove(runID)
+        refreshSolverOrphans()
     }
 
     /// Runs a case (section 3.1): waits for pending edits, reads case.json from disk (the bytes its model was checked

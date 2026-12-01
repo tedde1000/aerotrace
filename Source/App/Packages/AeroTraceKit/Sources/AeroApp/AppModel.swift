@@ -136,6 +136,10 @@ public final class AppModel {
     @ObservationIgnored var runTokens = 0
     /// How the last Run of each case of the open project ended.
     public internal(set) var runResults: [String: SolvingStatus] = [:]
+    /// Run folders in the temp folder that no live app owns (section 3.6), and the ones being stopped or moved.
+    public internal(set) var solverOrphans: [SolverOrphan] = []
+    public internal(set) var solverOrphanWork: Set<String> = []
+    @ObservationIgnored var loggedSolverOrphans: Set<String> = []
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -553,6 +557,7 @@ public final class AppModel {
         runs = allRuns
         loadKeptMeshReports(project, summaries)
         refreshOrphans()
+        refreshSolverOrphans()
         await ensureGeometryFormats()
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
         let listing = GeometryImporter.list(geometryDirectory: project.geometryDirectory,
