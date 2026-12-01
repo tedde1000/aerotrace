@@ -214,4 +214,7 @@ runs to the limit". (h) is required. No separate review workflow for this specif
 
 ## 10. Progress
 
-_Nothing built yet._
+- (a) Specification `6363a93`; the advisor's review and the checks it asked for `5b5aa09` (session 22).
+- (b) Model: `AeroModel/SolverRun.swift` (`SolverHistory` read in parts, `SolverStatus`, `SolverForces`, `CoreIssue`,
+  `RunID`, `RunRecord` with the owner and the SU2 version from the log banner, `RunLabels`) and `SolverRunTests.swift`,
+  5 tests on the real outputs of section 2 (one fix: `ended` rounded as stored). 176 package tests, self-test 18/18.
