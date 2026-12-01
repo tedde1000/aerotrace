@@ -34,6 +34,11 @@ extension FakeCore {
                 }
             }
         }
+        // The core judges the values in effect: under a named preset the stored growth rate is ignored.
+        if case .object(let mesh)? = root["mesh"], mesh["preset"] == .string(MeshCapabilities.customPreset),
+           case .number(let growth)? = mesh["growthRate"], !(growth > 1 && growth <= 2) {
+            return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"mesh_growth","path":"case.mesh.growthRate","message":"The growth rate must be greater than 1 and at most 2."}]}"#.utf8)
+        }
         if forward.last == up.last {
             return Data(#"{"ok":false,"errors":1,"warnings":0,"issues":[{"severity":"error","code":"axis_conflict","path":"case.geometry.up","message":"Forward and up must be two different, perpendicular model axes."}]}"#.utf8)
         }
@@ -66,6 +71,32 @@ extension FakeCore {
             for (key, value) in values where section[key] == nil { section[key] = value }
             root[name] = .object(section)
         }
+        // Mesh: the draft defaults for missing keys, then the core's `resolve_presets`: a named preset fixes the six
+        // values; wake on/off and length, optimise, threads and re-meshing stay the case's (tests opt in).
+        if case .object(var mesh)? = root["mesh"] {
+            var wake: [String: JSONValue] = [:]
+            if case .object(let stored)? = mesh["wake"] { wake = stored }
+            let draft = FakeMeshing.presets["draft"]!
+            let defaults: [String: JSONValue] = [
+                "preset": .string("draft"), "surfaceSize": .number(draft.surfaceSize), "minSize": .number(draft.minSize),
+                "farSize": .number(draft.farSize), "growthRate": .number(draft.growthRate),
+                "curvatureElements": .number(Double(draft.curvatureElements)), "optimize": .bool(true),
+                "threads": .number(0), "remeshSurface": .bool(true),
+            ]
+            for (key, value) in defaults where mesh[key] == nil { mesh[key] = value }
+            for (key, value) in ["enabled": JSONValue.bool(true), "length": .number(2), "size": .number(draft.wakeSize)]
+                where wake[key] == nil { wake[key] = value }
+            if case .string(let preset)? = mesh["preset"], let values = FakeMeshing.presets[preset] {
+                mesh["surfaceSize"] = .number(values.surfaceSize)
+                mesh["minSize"] = .number(values.minSize)
+                mesh["farSize"] = .number(values.farSize)
+                mesh["growthRate"] = .number(values.growthRate)
+                mesh["curvatureElements"] = .number(Double(values.curvatureElements))
+                wake["size"] = .number(values.wakeSize)
+            }
+            mesh["wake"] = .object(wake)
+            root["mesh"] = .object(mesh)
+        }
         return try JSONEncoder().encode(JSONValue.object(root))
     }
 
@@ -94,8 +125,19 @@ extension FakeCore {
     }
 
     /// The real core's cube domain (`Fixtures.cubeDomain`) times `factor`; in manual mode the case's own reference
-    /// values, as the core reports them; the box as its 12 edges.
+    /// values, as the core reports them; the box as its 12 edges; the wing's estimate (`Fixtures.wingMeshEstimate`),
+    /// or an estimate failure for a case named "noestimate".
     static func domain(factor f: Double, root: [String: JSONValue]) -> DomainOutput {
+        var output = domainOnly(factor: f, root: root)
+        if root["name"] == .string("noestimate") {
+            output.estimateFailure = "invalid case: no estimate for this case"
+        } else {
+            output.estimate = Data(Fixtures.wingMeshEstimate.utf8)
+        }
+        return output
+    }
+
+    private static func domainOnly(factor f: Double, root: [String: JSONValue]) -> DomainOutput {
         var length = 10 * f, area = 100 * f * f, origin = [2.5 * f, 5 * f, 5 * f]
         if case .object(let r)? = root["reference"], r["mode"] == .string("manual") {
             if case .number(let n)? = r["length"] { length = n }

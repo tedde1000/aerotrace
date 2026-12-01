@@ -70,9 +70,12 @@ private func logText(_ job: EngineJob) -> String { (try? String(contentsOf: job.
 
 @Test func anEngineThatIgnoresSIGTERMGetsSIGKILL() async throws {
     let tmp = try TemporaryDirectory(); defer { tmp.cleanUp() }
-    // An ignored signal stays ignored across exec, so `sleep` itself ignores SIGTERM.
-    let running = try ProcessEngineRunner(killGrace: 0.3).start(shell("trap '' TERM; exec sleep 30", in: tmp.url))
-    try await Task.sleep(nanoseconds: 200_000_000)
+    // An ignored signal stays ignored across exec, so `sleep` itself ignores SIGTERM. The cancel waits until the
+    // shell has set its trap: under the parallel tests' load a fixed 0.2 s was not always enough (session 20).
+    let job = shell("trap '' TERM; echo ready; exec sleep 30", in: tmp.url)
+    let running = try ProcessEngineRunner(killGrace: 0.3).start(job)
+    for _ in 0..<500 where !logText(job).contains("ready") { try await Task.sleep(nanoseconds: 10_000_000) }
+    #expect(logText(job).contains("ready"))
     running.cancel()
     let exit = await running.wait()
     #expect(exit.cancelled && exit.signalled && exit.exitCode == SIGKILL && exit.seconds < 5)

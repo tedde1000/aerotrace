@@ -6,12 +6,15 @@ import Testing
 
 struct FakeCore: CoreAccess {
     var validation = #"{"ok":true,"errors":0,"warnings":1,"issues":[{"severity":"warning","code":"w","path":"flow.speed","message":"slow"}]}"#
-    /// Counts `viewMeshes` calls; holds a load of a file whose text contains "slow" until opened.
+    /// Counts `viewMeshes` and `meshWall` calls; holds a load of a file whose text contains "slow" until opened.
     var counter: CallCounter? = nil
     var gate: Gate? = nil
+    /// What the mesh job runs (`/bin/sh -c`) and what the core reports on its mesh.
+    var meshScript = FakeMeshing.success
+    var meshReport = Fixtures.wingMeshReport
     func version() -> String { "0.0.0-test" }
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
-    func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilities.utf8) }
+    func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilitiesWithPresets.utf8) }
     func defaultCaseJSON() throws -> Data { Data(#"{"schema":1,"flow":{"speed":30}}"#.utf8) }
     func validateCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.validated(caseJSON, otherwise: validation) }
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data { try FakeCore.normalized(caseJSON) }
@@ -23,6 +26,17 @@ struct FakeCore: CoreAccess {
         return try FakeCore.meshes(file: file, gate: gate)
     }
     func placementMatrix(caseJSON: Data) throws -> [Double] { try FakeCore.placement(caseJSON) }
+    func meshingPrepare(file: URL, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
+        try FakeCore.prepare(caseJSON: caseJSON, workDirectory: workDirectory, script: meshScript)
+    }
+    func meshingParseOutput(_ text: String) throws -> Data { try FakeCore.parseOutput(text) }
+    func meshingReport(workDirectory: URL) throws -> Data {
+        try FakeCore.report(workDirectory: workDirectory, report: meshReport)
+    }
+    func meshWall(meshFile: URL) throws -> RenderMeshData {
+        counter?.add("meshWall")
+        return try FakeCore.wall(meshFile: meshFile)
+    }
 }
 
 struct Sandbox {

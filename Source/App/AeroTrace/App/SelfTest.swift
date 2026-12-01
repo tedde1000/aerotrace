@@ -80,6 +80,40 @@ enum SelfTest {
             // P5: the core's domain box for the 10 m cube, checked and drawn (app-domain.md, section 5).
             try ViewportCheck.domain(core: core, directory: directory)
         }
+        await check("mesh.bridge") {
+            // P6 (d2): the bridge's meshing calls on the real core, without Gmsh (app-meshing.md, section 4.6): the
+            // estimate rides on the model check, prepare writes the inputs and a job for the work folder, the parser
+            // reads Gmsh's lines, and a one-tetrahedron SU2 mesh gives its wall back as four triangles.
+            let cube = directory.appendingPathComponent("selftest-bridge-cube.stl")
+            try Data(CubeSTL.text(edge: 10).utf8).write(to: cube)
+            let caseJSON = try core.defaultCaseJSON()
+            let output = try core.checkGeometry(file: cube, cases: [CaseJSON(id: "c", json: caseJSON)])
+            let state = CaseDomainState(try output.domains["c"].unwrap("no domain output"))
+            let estimate = try state.estimate.unwrap(state.estimateFailure ?? "no estimate")
+            try require(estimate.cells > 0 && estimate.confidence == "rough" && state.report != nil, "\(state)")
+            let work = directory.appendingPathComponent("selftest-bridge-mesh", isDirectory: true)
+            let tools = MeshingTools(wrapper: directory.appendingPathComponent("gmsh-run.py"), gmshVersion: "0")
+            let job = try EngineJob.parse(try core.meshingPrepare(file: cube, caseJSON: caseJSON, workDirectory: work,
+                                                                  toolsJSON: tools.toolsJSON))
+            try require(job.workingDirectory.resolvingSymlinksInPath().path == work.resolvingSymlinksInPath().path,
+                        "job runs in \(job.workingDirectory.path)")
+            try require(job.executable == MeshingTools.defaultPython && job.log.lastPathComponent == "gmsh-output.log",
+                        "job: \(job.commandLine), log \(job.log.path)")
+            for name in [CaseMeshStore.surfaceFile, CaseMeshStore.domainFile, CaseMeshStore.inputsFile] {
+                try require(FileManager.default.fileExists(atPath: work.appendingPathComponent(name).path), "\(name) missing")
+            }
+            try require(CaseMeshStore.referenceMode(inputs: work.appendingPathComponent(CaseMeshStore.inputsFile)) == "auto",
+                        "no reference mode in mesh-inputs.json")
+            let events = try MeshingEvent.parse(core.meshingParseOutput("Info    : Meshing 1D...\nWarning : x\n"))
+            try require(events.first == MeshingEvent(kind: .progress, message: "Meshing 1D...", fraction: 0.1)
+                        && events.contains { $0.kind == .warning }, "events: \(events)")
+            let tet = directory.appendingPathComponent("selftest-tet.su2")
+            try Data(TetSU2.text.utf8).write(to: tet)
+            let wall = try core.meshWall(meshFile: tet)
+            try require(wall.indices.count == 12 && wall.vertexCount >= 4, "wall: \(wall.indices.count) indices")
+            return "estimate \(estimate.cells) cells (\(estimate.confidence)); prepare: inputs and \(job.tool) job in the "
+                + "work folder; parse: \(events.count) events; wall: 4 triangles"
+        }
 
         let model = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
                              projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),
@@ -216,6 +250,28 @@ enum CubeSTL {
         }
         return text + "endsolid cube\n"
     }
+}
+
+/// One tetrahedron in SU2's format with all four faces marked `wall` (the layout of the core's `tiny.su2`).
+enum TetSU2 {
+    static let text = """
+        NDIME= 3
+        NELEM= 1
+        10 0 1 2 3 0
+        NPOIN= 4
+        0 0 0 0
+        1 0 0 1
+        0 1 0 2
+        0 0 1 3
+        NMARK= 1
+        MARKER_TAG= wall
+        MARKER_ELEMS= 4
+        5 0 2 1
+        5 0 1 3
+        5 0 3 2
+        5 1 2 3
+
+        """
 }
 
 private extension Optional {

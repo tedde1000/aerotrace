@@ -1,8 +1,10 @@
+import AeroServices
 import Foundation
 
 /// What the application state needs from libAeroCore. The app target implements it with CoreBridge (the C API);
-/// tests use a fake. Every member may be called off the main actor.
-public protocol CoreAccess: Sendable {
+/// tests use a fake. Every member may be called off the main actor. It refines `MeshingCore`, so `CaseMesher` meshes
+/// through it (`Documentation/reports/app-meshing.md`, section 4.6).
+public protocol CoreAccess: MeshingCore {
     /// The core's semantic version, e.g. "0.1.0".
     func version() -> String
     /// `aero_build_info_json`, unparsed.
@@ -17,13 +19,17 @@ public protocol CoreAccess: Sendable {
     func normalizeCaseJSON(_ caseJSON: Data) throws -> Data
     /// Loads a model once and reports it: `aero_geometry_info_json`, `aero_geometry_validate_json` and, for each
     /// given case, `aero_geometry_placed_bounds` (`Documentation/reports/app-geometry.md`, section 8), `aero_domain_json`
-    /// and `aero_domain_render_mesh` (`app-domain.md`, section 4). Throws when the core cannot load the file.
+    /// and `aero_domain_render_mesh` (`app-domain.md`, section 4) and `aero_meshing_estimate_json` (`app-meshing.md`,
+    /// section 4.2). Throws when the core cannot load the file.
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput
     /// Loads a model for the 3D view: `aero_geometry_render_mesh` and `aero_geometry_defect_edges` copied out, the
     /// surface kept by the core for ray casts (`Documentation/reports/app-viewport.md`, section 3).
     func viewMeshes(file: URL) throws -> ViewMeshes
     /// `aero_case_placement_matrix`: 16 numbers, column-major, file coordinates to wind axes in metres.
     func placementMatrix(caseJSON: Data) throws -> [Double]
+    /// `aero_volume_mesh_open` and `aero_volume_mesh_boundary` with the marker `wall`: a kept mesh's wall as triangles,
+    /// copied out. The mesh is in metres and wind axes, like the domain box (`app-meshing.md`, section 4.5).
+    func meshWall(meshFile: URL) throws -> RenderMeshData
 }
 
 /// A case's JSON with its ID, as stored in the project.
@@ -68,14 +74,21 @@ public struct GeometryCoreOutput: Sendable, Equatable {
     }
 }
 
-/// `aero_domain_json` (unparsed) and the box's edges from `aero_domain_render_mesh` for one case, or the core's error.
+/// `aero_domain_json` (unparsed) and the box's edges from `aero_domain_render_mesh` for one case, or the core's error;
+/// and `aero_meshing_estimate_json` (unparsed) or its own error, which never takes the domain with it (advisor,
+/// session 20: a refused estimate must not cost the box or the auto reference values of D-025).
 public struct DomainOutput: Sendable, Equatable {
     public var report: Data?
     public var box: RenderMeshData?
     public var failure: String?
-    public init(report: Data? = nil, box: RenderMeshData? = nil, failure: String? = nil) {
+    public var estimate: Data?
+    public var estimateFailure: String?
+    public init(report: Data? = nil, box: RenderMeshData? = nil, failure: String? = nil, estimate: Data? = nil,
+                estimateFailure: String? = nil) {
         self.report = report
         self.box = box
         self.failure = failure
+        self.estimate = estimate
+        self.estimateFailure = estimateFailure
     }
 }

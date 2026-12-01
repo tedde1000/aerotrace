@@ -130,32 +130,44 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var id: String { entry.id }
 }
 
-/// The core's domain for one case: the parsed report and the box's edges, or why there is none.
+/// The core's domain for one case: the parsed report and the box's edges, or why there is none; and the core's
+/// meshing estimate, or why there is none, judged on its own (app-meshing.md, section 4.2).
 public struct CaseDomainState: Equatable, Sendable {
     public var report: DomainReport?
     public var box: RenderMeshData?
     public var failure: String?
+    public var estimate: MeshEstimate?
+    public var estimateFailure: String?
 
-    public init(report: DomainReport? = nil, box: RenderMeshData? = nil, failure: String? = nil) {
+    public init(report: DomainReport? = nil, box: RenderMeshData? = nil, failure: String? = nil,
+                estimate: MeshEstimate? = nil, estimateFailure: String? = nil) {
         self.report = report
         self.box = box
         self.failure = failure
+        self.estimate = estimate
+        self.estimateFailure = estimateFailure
     }
 
-    /// Parses the core's output; an unreadable report is a failure.
+    /// Parses the core's output; an unreadable report or estimate is a failure of that part only.
     public init(_ output: DomainOutput) {
+        func describe(_ error: Error) -> String { (error as? LocalizedError)?.errorDescription ?? "\(error)" }
+        self.init()
         if let failure = output.failure {
-            self.init(failure: failure)
-            return
+            self.failure = failure
+        } else if let data = output.report {
+            do {
+                report = try DomainReport.parse(data)
+                box = output.box
+            } catch {
+                failure = describe(error)
+            }
+        } else {
+            failure = "The core gave no domain report."
         }
-        guard let data = output.report else {
-            self.init(failure: "The core gave no domain report.")
-            return
-        }
-        do {
-            self.init(report: try DomainReport.parse(data), box: output.box)
-        } catch {
-            self.init(failure: (error as? LocalizedError)?.errorDescription ?? "\(error)")
+        if let data = output.estimate {
+            do { estimate = try MeshEstimate.parse(data) } catch { estimateFailure = describe(error) }
+        } else {
+            estimateFailure = output.estimateFailure ?? "The core gave no estimate."
         }
     }
 }

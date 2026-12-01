@@ -112,6 +112,30 @@ private func reference(_ root: [String: JSONValue]) -> [String: JSONValue] {
     #expect(model.cases[0].domain?.upstream == 7)
 }
 
+@MainActor @Test func theEstimateRidesOnTheModelCheck() async throws {
+    let box = try Sandbox(); defer { box.cleanUp() }
+    let (model, id) = try await cubeProject(box)
+    let state = try #require(model.domainState(id))
+    #expect(state.estimate?.cells == 76706 && state.estimate?.confidence == "rough" && state.estimateFailure == nil)
+    // A refused estimate is the estimate's failure only: the box and the auto reference values stay (advisor, session 20).
+    try edit(model, id) { root in root["name"] = .string("noestimate") }
+    await model.refreshProjectContent()
+    let refused = try #require(model.domainState(id))
+    #expect(refused.estimate == nil && refused.estimateFailure == "invalid case: no estimate for this case")
+    #expect(refused.report != nil && refused.box != nil && refused.failure == nil)
+    #expect(reference(try stored(model, id))["length"] == .number(10))
+}
+
+@Test func theEstimateAndTheDomainAreReadApart() {
+    let badEstimate = CaseDomainState(DomainOutput(report: Data(Fixtures.cubeDomain.utf8), estimate: Data("{}".utf8)))
+    #expect(badEstimate.report?.largestExtent == 10 && badEstimate.estimate == nil)
+    #expect(badEstimate.estimateFailure?.contains("mesh estimate") == true)
+    let noDomain = CaseDomainState(DomainOutput(failure: "geometry error: x", estimate: Data(Fixtures.wingMeshEstimate.utf8)))
+    #expect(noDomain.failure == "geometry error: x" && noDomain.estimate?.nodes == 15040)
+    let neither = CaseDomainState(DomainOutput())
+    #expect(neither.failure == "The core gave no domain report." && neither.estimateFailure == "The core gave no estimate.")
+}
+
 @MainActor @Test func theSimulationCasePointsTheViewAndItsBoxReachesThePreview() async throws {
     let box = try Sandbox(); defer { box.cleanUp() }
     let (model, id) = try await cubeProject(box)

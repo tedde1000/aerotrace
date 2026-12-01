@@ -1,4 +1,5 @@
 import AeroApp
+import AeroServices
 import Foundation
 
 /// A failed core call: the status code and `aero_last_error()` of the calling thread.
@@ -72,8 +73,11 @@ struct CoreBridge: CoreAccess {
         return GeometryCoreOutput(info: info, validation: validation, placed: placed, domains: domains)
     }
 
-    /// `aero_domain_json` and `aero_domain_render_mesh` for one case on a loaded geometry, or the core's error.
+    /// `aero_domain_json` and `aero_domain_render_mesh` for one case on a loaded geometry, or the core's error; then
+    /// `aero_meshing_estimate_json`, whose error is its own (app-meshing.md, section 4.2).
     private func domain(_ handle: OpaquePointer, _ caseJSON: Data) -> DomainOutput {
+        func describe(_ error: Error) -> String { (error as? LocalizedError)?.errorDescription ?? "\(error)" }
+        var output: DomainOutput
         do {
             let text = try caseText(caseJSON)
             let report = try text.withCString { input in try takeString { aero_domain_json(handle, input, $0) } }
@@ -81,10 +85,19 @@ struct CoreBridge: CoreAccess {
             let status = text.withCString { aero_domain_render_mesh(handle, $0, &mesh) }
             guard status == AERO_OK, let mesh else { throw lastError(status) }
             defer { aero_render_mesh_release(mesh) }
-            return DomainOutput(report: report, box: try Self.copy(mesh, expecting: AERO_PRIMITIVE_LINES))
+            output = DomainOutput(report: report, box: try Self.copy(mesh, expecting: AERO_PRIMITIVE_LINES))
         } catch {
-            return DomainOutput(failure: (error as? LocalizedError)?.errorDescription ?? "\(error)")
+            output = DomainOutput(failure: describe(error))
         }
+        do {
+            let text = try caseText(caseJSON)
+            output.estimate = try text.withCString { input in
+                try takeString { aero_meshing_estimate_json(handle, input, $0) }
+            }
+        } catch {
+            output.estimateFailure = describe(error)
+        }
+        return output
     }
 
     /// One load, released at once: the surface's render mesh and the defect edges are copied for the view; the
@@ -237,9 +250,39 @@ extension CoreBridge {
         }
     }
 
-    /// `aero_meshing_report_json` on a finished mesh's folder.
+    /// `aero_meshing_report_json` on a finished mesh's folder (`MeshingCore`).
     func meshingReport(workDirectory: URL) throws -> Data {
         try workDirectory.path.withCString { dir in try takeString { aero_meshing_report_json(dir, $0) } }
+    }
+
+    /// `aero_meshing_prepare` on the model file, loaded for this call only (`MeshingCore`; app-meshing.md, 4.6).
+    func meshingPrepare(file: URL, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
+        try withGeometry(file) { geometry in
+            try meshingPrepare(geometry: geometry, caseJSON: caseJSON, workDirectory: workDirectory, toolsJSON: toolsJSON)
+        }
+    }
+
+    /// `aero_meshing_parse_output` on whole lines of the mesher's output (`MeshingCore`). A NUL byte would cut the
+    /// text short, so it is refused rather than passed on.
+    func meshingParseOutput(_ text: String) throws -> Data {
+        guard !text.utf8.contains(0) else {
+            throw CoreError(status: -1, message: "The mesher's output holds a NUL byte, so it was not passed to the core.")
+        }
+        return try text.withCString { input in try takeString { aero_meshing_parse_output(input, $0) } }
+    }
+
+    /// A kept mesh's wall: `aero_volume_mesh_open`, then `aero_volume_mesh_boundary` with the marker `wall` as
+    /// triangles, copied out; the volume mesh is released at once (app-meshing.md, section 4.5).
+    func meshWall(meshFile: URL) throws -> RenderMeshData {
+        var volume: OpaquePointer? = nil
+        let status = meshFile.path.withCString { aero_volume_mesh_open($0, &volume) }
+        defer { if let volume { aero_volume_mesh_release(volume) } }
+        guard status == AERO_OK, let volume else { throw lastError(status) }
+        var wall: OpaquePointer? = nil
+        let boundary = aero_volume_mesh_boundary(volume, "wall", &wall)
+        guard boundary == AERO_OK, let wall else { throw lastError(boundary) }
+        defer { aero_render_mesh_release(wall) }
+        return try Self.copy(wall, expecting: AERO_PRIMITIVE_TRIANGLES)
     }
 
     /// `aero_solver_prepare`: writes the solver's configuration into `runDirectory` and returns the job spec.
