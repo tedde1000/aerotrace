@@ -208,7 +208,7 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 | (b) mesh model and tests | `41a70ae` | done: 111 package tests, self-test 14/14 |
 | (c) engine runner, `job.json` | `6a5c335` | done: 118 package tests, self-test 14/14 |
 | (d1) `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines | `c8fb604`, review fixes after it | done (session 19): 140 package tests after the review |
-| (d2) bridge calls, estimate in `checkGeometry`, `meshWall`, app model state | — | next |
+| (d2) bridge calls, estimate in `checkGeometry`, `meshWall`, app model state | `c5ebed2`, `7ee186c` | done (session 20): 153 package tests, self-test 15/15 (new `mesh.bridge`) |
 | (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
 | (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
 
@@ -255,3 +255,31 @@ its failure; the AeroAppTests copy of `CoreFixtures.swift` lacks the three fixtu
 parsed `CaseMeshSettings`; the app model's meshing state (section 4.4: tools and version once per launch, the
 precondition reasons, start and cancel, one job at a time, orphans from `job.json`, `changeCaseMesh` with
 `CaseEditGroup.mesh`, a running job cancelled when its project closes or its case is removed).
+
+**Step (d2)** (session 20; the advisor reviewed the plan before any code). Two commits: the bridge (`c5ebed2`) and the
+app model (`7ee186c`). Decisions and deviations:
+- **The estimate has its own failure** (`DomainOutput.estimate`/`estimateFailure`, parsed apart in `CaseDomainState`): a
+  refused estimate must not take the domain box or D-025's auto reference values with it.
+- **The Mesh job belongs to the app, not to the open project.** `closeProject()` only cancels; the job's slot is freed
+  when its run has returned, and a result whose project was closed meanwhile goes to the log only. `openProject` (so
+  also New Project and a Finder open) and `removeCase` call `stopMeshingAndWait()` first; quitting needs
+  `.terminateLater` (step e).
+- **Mesh reads case.json from disk** after the queued case edits, not the last refresh's copy: the key's reference mode
+  must be the file's (D-027).
+- **Number edits take the values in effect inside the serialised edit** (`changeCaseMeshNumbers` normalises the stored
+  case there), so a second edit queued behind a first never undoes it; `CaseEdit.apply` now runs off the main actor.
+- **The running job's case is never an orphan** (its own `job.json` exists before its PID reaches the main actor);
+  orphans are read at every content read and polled each second only while one is known (not on the storage timer).
+  A live orphan is stopped before its case is removed, like a running job.
+- Gmsh is looked for through an injectable `MeshingToolsLocator`, once per workspace (again after the workspace
+  setting changes, or with "look again"); tests never start Python. `meshBlocker` gives the disabled Mesh button's
+  reason in this order: project, case, running job, orphan, case.json, model (none, checking, unreadable, not
+  meshable), case errors, domain, Gmsh.
+- Kept meshes: the newest is selected until one is chosen; after Mesh the produced or reused one. Each kept mesh's
+  `mesh-report.json` is read once (kept meshes never change, D-022). The wall is loaded only when shown, once per mesh,
+  and turned into unique edges off the main actor.
+- New self-test check `mesh.bridge` (not in section 5's list): the real core's estimate, prepare (inputs and a job for
+  the work folder, no Gmsh run), parse and the wall of a one-tetrahedron SU2 mesh.
+- A session-18 runner test (`anEngineThatIgnoresSIGTERMGetsSIGKILL`) lost a race once under the parallel tests' load
+  (SIGTERM before the shell's `trap`); it now waits for the shell's ready line. Log kept:
+  `Logs/session20-kit-test-fail1.log`.

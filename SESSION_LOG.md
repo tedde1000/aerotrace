@@ -606,7 +606,7 @@ End: 5-hour window 30 %, weekly 4 %, context 71 % (measured 20:58).
 - After the report, the user answered the new item-18 question: **yes**, the self-test meshes the draft wing with real
   Gmsh (step (f), `mesh.realGmsh`).
 
-## Session 19, 2026-11-30 21:00– CET — PROMPT_PLAN step P6: M5 slice 2, step (d1) (the user pasted the handover; Ultracode on)
+## Session 19, 2026-11-30 21:00–21:50 CET — PROMPT_PLAN step P6: M5 slice 2, step (d1) (the user pasted the handover; Ultracode on)
 
 Start: 5-hour window 35 %, weekly 5 %, context 36 %. Start steps: doctor clean, core 11/11, cli-e2e 19/19, build-app
 (118 package tests, self-test 14/14).
@@ -628,3 +628,21 @@ Start: 5-hour window 35 %, weekly 5 %, context 36 %. Start steps: doctor clean, 
   `build-app.sh` self-test 14/14.
 End: 5-hour window 65 %, weekly 9 %, context 83 % (measured about 21:50). Next: P6 step (d2), the bridge and the app
 model's meshing state (`NEXT_SESSION.md` section 7), in a fresh session.
+
+## Session 20, 2026-12-01 14:16– CET — PROMPT_PLAN step P6 continued: (d2), then (e) and (f) (the user: "continue with P6 now same chat but bigger context window"; the conversation of session 18, compacted, with a 1M context window)
+
+Start: 5-hour window 29 %, weekly 22 %, context 21 % of 1M. Start steps: doctor clean, core 11/11, cli-e2e 19/19,
+build-app (140 package tests, self-test 14/14). The rules of the P6 prompt still bind (no Workflow, at most one
+read-only review agent at the end).
+- Advisor on the (d2) plan: the estimate with its own failure; the job belongs to the app (close only cancels, the
+  slot is freed when the run returns; stop and wait in openProject and removeCase; quit with .terminateLater); Mesh
+  reads case.json from disk after queued edits; number edits take the values in effect inside the serialised edit;
+  the running job's case is never an orphan; an honest fake core (resolve_presets, a case.mesh refusal); the wall
+  preview last; two commits.
+- (d2) part 1 `c5ebed2`: bridge calls, the estimate, the test core's meshing; new self-test check `mesh.bridge`. One
+  package test failed on the first run: `anEngineThatIgnoresSIGTERMGetsSIGKILL` (session 18's), a race between SIGTERM
+  and the shell's `trap` under the parallel tests' load (log kept: `Logs/session20-kit-test-fail1.log`); fixed (it
+  waits for the shell's ready line). 142 package tests, self-test 15/15.
+- (d2) part 2 `7ee186c`: the app model's meshing state (`AppMeshing.swift`), 11 model tests with /bin/sh jobs; all
+  passed on the first run. 153 package tests, self-test 15/15 (14:36). Usage after (d2): 5-hour window 53 %, weekly 26 %,
+  context 50 %.

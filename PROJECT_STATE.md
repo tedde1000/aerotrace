@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-11-30 21:45 CET (session 19, P6 in progress: M5 slice 2 steps (a)-(c) and (d1))._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:45 CET (session 20, P6 in progress: M5 slice 2 steps (a)-(d) done; (e) next)._
 
 ## Stage
 
@@ -34,8 +34,11 @@ passes with no DeepGuard block (cause unknown; D-026 unchanged). D-027: the mesh
 (`6a5c335`: job spec, `ProcessEngineRunner` with SIGTERM then SIGKILL after 5 s, `job.json` by PID plus kernel start
 time). (d1) (`c8fb604`, review fixes `669e525`, session 19): core events and log lines, `MeshingCore`, `MeshingTools` (wrapper, version, tools
 JSON, mesher string), `CaseMesher` (prepare, reuse or run, cancel, `job.json`, live log, report, commit), tested
-with real `/bin/sh` jobs through `ProcessEngineRunner`. Not built yet: (d2) the bridge calls and the app model's
-meshing state, (e) the Mesh group UI, (f) self-test with a real Gmsh mesh.
+with real `/bin/sh` jobs through `ProcessEngineRunner`. (d2) (`c5ebed2`, `7ee186c`, session 20): the bridge's meshing
+calls and the core's estimate (with its own failure), the app model's meshing state (Gmsh looked for once per
+workspace, the reasons Mesh cannot run, one engine job at a time, cancel, stop-and-wait before close/open/remove,
+Gmsh of an earlier session with Stop, mesh edits, kept meshes with their reports and the wall preview). Not built yet:
+(e) the Mesh group UI and the close/quit questions, (f) self-test with a real Gmsh mesh.
 
 **M5 slice 1 (P5, session 17, `Documentation/reports/app-domain.md`): built and tested headless.** D-025 in the core
 (`aero_solver_prepare` refuses auto reference values that differ from `mesh-inputs.json`); the Simulation section edits
@@ -189,7 +192,8 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-P6 (M5 slice 2) in progress: next is step (d2), `NEXT_SESSION.md` section 7. Weekly allowance 7 % after session 19.
+P6 (M5 slice 2) in progress (session 20): next is step (e), `NEXT_SESSION.md` section 7. Weekly allowance 26 %
+(2026-12-01 14:38).
 
 None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
@@ -237,6 +241,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-01 (session 20): start checks clean (core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14); after
+(d2) `build-app.sh`: 153 package tests (66 services, 38 model, 49 app), self-test 15/15 (14:36), no warnings.
 2026-11-30 (session 19): start checks clean (core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14); after
 (d1) and its review fixes `build-app.sh`: 140 package tests (66 services, 38 model, 36 app), self-test 14/14.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
@@ -246,6 +252,8 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-12-01 14:36, session 20): `Scripts/build-app.sh`: 153 package tests pass, self-test 15/15 (new
+  `mesh.bridge`: the real core's estimate, prepare, parse and a mesh wall).
 - App (2026-11-30 20:54, session 18): `Scripts/build-app.sh`: 118 package tests pass (48 services, 34 model, 36 app), self-test 14/14. Engine probe (staged app, 20:35): all steps ok.
 
 - App (2026-11-18 08:02, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14

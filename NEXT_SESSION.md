@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-11-30 (session 19: PROMPT_PLAN step P6, M5 slice 2, meshing from
-the app, **in progress**: step (d1) done, (d2) next; see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-01 14:45 (session 20: PROMPT_PLAN step P6, M5 slice 2, meshing
+from the app, **in progress**: steps (a)-(d) done, (e) next; see section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -22,6 +22,10 @@ Development runs on Claude Pro. Measured:
 - M4 slice 1 (session 13, implemented directly, two advisor calls, one read-only Sonnet review agent of about 161k
   tokens): about **31 %** of a 5-hour window (3 % to 34 %) for everything, steps (a)-(d) and the fixes; weekly 58 % to 62 %. The conversation's
   context reached 79 % first: **the context, not the window, ends a session of this size**; start fresh sessions.
+- P6 step (d2) (session 20, directly, the advisor once, in the compacted conversation of session 18 with a 1M context
+  window): 5-hour window **29 % to 53 %** for the start checks, reading the code (context 21 % to 38 %), the plan and
+  (d2) in two commits (14:16-14:45 CET), weekly 22 % to 26 %; context 21 % to 50 %. With 1M of context the 5-hour
+  window, not the context, sets the size.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -92,6 +96,13 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 20 (the user: "continue with P6 now same chat but bigger context window"; 2026-12-01 from 14:16 CET): start
+checks clean (doctor, core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14). The advisor reviewed the (d2)
+plan (decisions: `app-meshing.md` section 9, "Step (d2)"). Built **(d2)** in two commits: `c5ebed2` the bridge
+(`meshingPrepare(file:)`, `meshingParseOutput`, `meshWall`, the estimate in `checkGeometry` with its own failure) and
+the test core's meshing; new self-test check `mesh.bridge`; a session-18 runner test's race fixed (log kept). `7ee186c`
+the app model's meshing state (`AppMeshing.swift`) with 11 model tests. 153 package tests, self-test 15/15.
 
 Session 19 (the user pasted the handover with Ultracode and the workflow skill; 2026-11-30 from 21:00 CET): start checks
 clean (doctor, core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14). Step (d) did not fit (context 53 % after
@@ -217,7 +228,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 140 package tests, app build, staged self-test 14/14, Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 153 package tests, app build, staged self-test 15/15, Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -359,20 +370,26 @@ names; the plan says what each step covers and what it needs from the user first
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture
    `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU in `RESULTS` item 11) must stay as it is.
-2. **P6 in progress (sessions 18-19; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
-   the steps; its section 9 the progress and (d1)'s decisions).** Done: (a) specification, D-027, probe record
-   (`672c724`); (b) mesh model (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`); (d1) meshing flow
-   (`c8fb604`, review fixes `669e525`: `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines).
+2. **P6 in progress (sessions 18-20; `Documentation/reports/app-meshing.md`, the specification; section 7 there lists
+   the steps; its section 9 the progress and the decisions of (d1) and (d2)).** Done: (a) specification, D-027, probe
+   record (`672c724`); (b) mesh model (`41a70ae`); (c) engine runner and `job.json` (`6a5c335`); (d1) meshing flow
+   (`c8fb604`, review fixes `669e525`); (d2) bridge and app model (`c5ebed2`, `7ee186c`).
    **Next, one commit each:**
-   (d2) **exact next task:** the bridge calls (`CoreAccess` refines `MeshingCore` and gains `meshWall(meshFile:)`;
-   `CoreBridge`: `meshingPrepare(file:…)` through `withGeometry`, `meshingParseOutput`, `meshWall`; the estimate inside
-   `checkGeometry` into `DomainOutput` and `CaseDomainState`), `FakeCore` meshing calls that return `/bin/sh` jobs for
-   the real runner (no fake runner), and the app model's meshing state (`app-meshing.md` section 9, "Left for
-   (d2)"). If context runs short, the bridge first, then the model; (e) the Mesh group UI (preset picker + Custom, Advanced without
-   `minSize`/`curvatureElements`, estimate, Mesh/Cancel, progress, log tail, report, kept list, wall preview), the
-   close/remove/quit question, orphan Stop; (f) self-test `mesh.realGmsh` (**acceptance check**: the draft wing meshed
-   for real through `CaseMesher` in a T7 project; `mesh-inputs.json` beside the kept `mesh.su2`; verdict not unusable;
-   a second Mesh reuses without Gmsh; manual mode gives a new mesh ID) and `mesh.settingsAndReport`, docs.
+   (e) **exact next task:** the Mesh group UI in the Simulation section (a new `AeroTrace/UI/MeshViews.swift`; the
+   app target picks new files up by itself): preset picker + Custom (description under it), Advanced (the four
+   numbers with their units, wake on/off and length, optimise, surface re-meshing only while
+   `capabilities.surfaceRemeshing`; disabled while the case meshes), the core's estimate ("rough estimate"), Mesh with
+   `meshBlocker`'s reason, "look again" when Gmsh is unavailable, Cancel, progress (indeterminate until the first
+   event), stage, warnings, errors, notes and the log tail, the last result; Gmsh of an earlier session with Stop; the
+   kept meshes (newest first; date, cells, verdict, size), the selected mesh's report (verdict, nodes, cells, cell
+   types, quality with a histogram, wall volume check, issues, mesher, reference mode) and "show its wall" (the view's
+   `meshWall` lines like the domain box, own colour and legend key); the questions: `Actions.confirmStopMeshing`
+   ("Gmsh is meshing X. Stop it and close?") in New/Open/Close Project, a Finder open through `Actions.open`, quit with
+   `.terminateLater` and `stopMeshingAndWait`, the Remove Case dialog naming a running or orphan Gmsh. The model API is
+   in `AppMeshing.swift`. (f) self-test `mesh.realGmsh` (**acceptance check**: the draft wing meshed for real through
+   the app model in a T7 project; `mesh-inputs.json` beside the kept `mesh.su2`; verdict not unusable; a second Mesh
+   reuses without Gmsh; manual mode gives a new mesh ID; `build-app.sh` passes the workspace) and
+   `mesh.settingsAndReport` (a preset pick and a custom edit through the real core's validation), docs.
    P5 done (session 17, `app-domain.md`).
    P3 done (session 16, `app-simulation.md`, D-026; P4 not needed).
    M4 is marked done in `ROADMAP.md` only after the user's look finds nothing left.
