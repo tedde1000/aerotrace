@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:45 CET (session 20, P6 in progress: M5 slice 2 steps (a)-(d) done; (e) next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-01 14:55 CET (session 20, P6 done: M5 slice 2 built and tested headless)._
 
 ## Stage
 
@@ -26,7 +26,7 @@ defect edges, picking through the core's ray cast; an offscreen self-test with P
 The engine probe (`AeroTrace --probe-engines`, headless, staged app) answered **yes**: the app runs Gmsh (Apple's Python)
 and a temp-folder copy of SU2 as the launcher does and brings mesh and run into a project on the T7; no new DeepGuard
 rule is needed (P4 not needed). Gmsh may even work in the project; SU2 may not (DeepGuard refuses its read on the T7).
-**M5 slice 2 (P6, session 18, `Documentation/reports/app-meshing.md`): in progress, steps (a)-(c) and (d1) of (a)-(f) done.**
+**M5 slice 2 (P6, sessions 18-20, `Documentation/reports/app-meshing.md`): built and tested headless; not looked at on the Mac.**
 Engine probe rerun on the current build: passed (CL 0.2812, converged in 38 iterations); SU2 in the project now also
 passes with no DeepGuard block (cause unknown; D-026 unchanged). D-027: the mesh key gains the case's reference mode
 (the check D-026 named held). Built: (b) mesh model (`41a70ae`: `MeshKey` schema 2, kept mesh needs
@@ -37,8 +37,11 @@ JSON, mesher string), `CaseMesher` (prepare, reuse or run, cancel, `job.json`, l
 with real `/bin/sh` jobs through `ProcessEngineRunner`. (d2) (`c5ebed2`, `7ee186c`, session 20): the bridge's meshing
 calls and the core's estimate (with its own failure), the app model's meshing state (Gmsh looked for once per
 workspace, the reasons Mesh cannot run, one engine job at a time, cancel, stop-and-wait before close/open/remove,
-Gmsh of an earlier session with Stop, mesh edits, kept meshes with their reports and the wall preview). Not built yet:
-(e) the Mesh group UI and the close/quit questions, (f) self-test with a real Gmsh mesh.
+Gmsh of an earlier session with Stop, mesh edits, kept meshes with their reports and the wall preview). (e)
+(`0e7b1ef`, after the report fix `aefc6e0`): the Mesh group and Kept meshes in the Simulation section, the wall in the
+3D view, the questions before Gmsh stops (close, open, new, quit, remove case). (f) (`fa5e818`): the self-test meshes
+the draft wing with real Gmsh through the app model in a T7 project (`mesh.realGmsh`: 91,753 cells, acceptable, 0.8 s,
+reuse without Gmsh, a new mesh in manual mode, the wall drawn) and checks mesh settings through the real core.
 
 **M5 slice 1 (P5, session 17, `Documentation/reports/app-domain.md`): built and tested headless.** D-025 in the core
 (`aero_solver_prepare` refuses auto reference values that differ from `mesh-inputs.json`); the Simulation section edits
@@ -192,8 +195,8 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-P6 (M5 slice 2) in progress (session 20): next is step (e), `NEXT_SESSION.md` section 7. Weekly allowance 26 %
-(2026-12-01 14:38).
+None running. P6 (M5 slice 2) done in session 20; next the user's look at the app (`NEXT_SESSION.md` item 17), then
+P7 (`Documentation/PROMPT_PLAN.md`). Weekly allowance 27 % (2026-12-01 14:50).
 
 None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
@@ -242,7 +245,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 ## Build status
 
 2026-12-01 (session 20): start checks clean (core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14); after
-(d2) `build-app.sh`: 153 package tests (66 services, 38 model, 49 app), self-test 15/15 (14:36), no warnings.
+(d2) `build-app.sh`: 153 package tests (66 services, 38 model, 49 app), self-test 15/15 (14:36), no warnings; after
+(e) and (f): 153 package tests, self-test 17/17 with one real Gmsh run (14:43), no warnings.
 2026-11-30 (session 19): start checks clean (core 11/11, cli-e2e 19/19, 118 package tests, self-test 14/14); after
 (d1) and its review fixes `build-app.sh`: 140 package tests (66 services, 38 model, 36 app), self-test 14/14.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
@@ -252,8 +256,10 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
-- App (2026-12-01 14:36, session 20): `Scripts/build-app.sh`: 153 package tests pass, self-test 15/15 (new
-  `mesh.bridge`: the real core's estimate, prepare, parse and a mesh wall).
+- App (2026-12-01 14:43, session 20): `Scripts/build-app.sh`: 153 package tests pass, self-test 17/17: `mesh.bridge`
+  (the real core's estimate, prepare, parse, a mesh wall), `mesh.settingsAndReport` (presets and edits through the real
+  core), `mesh.realGmsh` (the draft wing meshed by real Gmsh through the app model in a T7 project;
+  `Logs/build-app/viewport-mesh-wall.png`).
 - App (2026-11-30 20:54, session 18): `Scripts/build-app.sh`: 118 package tests pass (48 services, 34 model, 36 app), self-test 14/14. Engine probe (staged app, 20:35): all steps ok.
 
 - App (2026-11-18 08:02, session 17): `Scripts/build-app.sh`: 100 package tests pass, self-test 14/14

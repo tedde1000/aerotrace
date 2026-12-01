@@ -209,8 +209,8 @@ without `su2`, Remove Case guarded; (8) the user is told that SU2 in the project
 | (c) engine runner, `job.json` | `6a5c335` | done: 118 package tests, self-test 14/14 |
 | (d1) `MeshingCore`, `MeshingTools`, `CaseMesher`, core events and log lines | `c8fb604`, review fixes after it | done (session 19): 140 package tests after the review |
 | (d2) bridge calls, estimate in `checkGeometry`, `meshWall`, app model state | `c5ebed2`, `7ee186c` | done (session 20): 153 package tests, self-test 15/15 (new `mesh.bridge`) |
-| (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | — | open |
-| (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | — | open |
+| (e) Mesh group UI, kept list, report, preview, questions, orphan Stop | `aefc6e0` (report fix), `0e7b1ef` | done (session 20) |
+| (f) self-test `mesh.realGmsh`, `mesh.settingsAndReport`, docs | `fa5e818` | done (session 20): self-test 17/17 with real Gmsh |
 
 Checked after (c): `/usr/bin/python3` execs the real Python (one PID, Xcode's `Python.app`, no children) and SIGTERM
 to that PID stops Gmsh with nothing left, so the runner's cancel reaches Gmsh. Not yet run: the runner with Gmsh
@@ -283,3 +283,26 @@ app model (`7ee186c`). Decisions and deviations:
 - A session-18 runner test (`anEngineThatIgnoresSIGTERMGetsSIGKILL`) lost a race once under the parallel tests' load
   (SIGTERM before the shell's `trap`); it now waits for the shell's ready line. Log kept:
   `Logs/session20-kit-test-fail1.log`.
+
+**Steps (e) and (f)** (session 20):
+- **A defect of (b) found in (e):** the core writes `null` for the quality's minimum, mean and maximum when a mesh has
+  no cells and for the wall's volumes when it cannot compute them (`mesh_report.cpp`, `judge_wall`); `MeshReport`
+  required numbers, so such a report would not parse and `CaseMesher` would have failed a mesh it could keep. Fixed in
+  `aefc6e0` (`numberOrNull`; tested).
+- (e) `0e7b1ef`: `AeroTrace/UI/MeshViews.swift` (the Mesh group and Kept meshes, section 4.1-4.5) in the Simulation
+  section; the case header shows the kept meshes' count only (they are listed with their reports below). The mesh
+  settings are disabled while their case meshes (the settings in effect for the running Gmsh). The wall preview draws
+  the selected mesh's `wall` edges in wind axes like the domain box (own colour, legend "Mesh wall"); it never changes
+  the framing. The questions: "Gmsh is meshing X. Stop it and close?" before New, Open, Close Project and Quit (Quit
+  answers `.terminateLater` and replies once Gmsh has stopped); a Finder open goes through `Actions.open`; the Remove
+  Case dialog says a running or orphan Gmsh is stopped first. The views were built and type-checked; no window was
+  opened (the user's look, NEXT_SESSION item 17).
+- (f) `fa5e818`: `build-app.sh` passes `--workspace`; `mesh.realGmsh` (`AeroTrace/App/RealMeshCheck.swift`) meshes the
+  draft wing in `Temporary/self-test/` on the T7 through the app model: Gmsh 4.15.2, 91,753 cells, acceptable, 0.8 s;
+  `mesh-inputs.json`, `mesh-key.json`, `mesh-report.json` and both logs beside `mesh.su2`; the second Mesh reused it
+  without Gmsh; the real wall (18,801 edges) drawn through the window's draw path (`Logs/build-app/viewport-mesh-wall.png`,
+  12,037 wall-coloured pixels; the edges lie on the placed model); manual mode kept a second mesh. The project is
+  removed when the check passes (kept as evidence when it fails). DeepGuard logged no block. `mesh.settingsAndReport`:
+  the real core's Balanced preset picked, a custom surface size keeping the other values, the estimate following it
+  (255,973 → 1,023,890 cells for the 10 mm cube), growth rate 3 refused.
+- P6 is complete: (a)-(f) built and tested headless; 153 package tests, self-test 17/17.

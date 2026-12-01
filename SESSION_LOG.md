@@ -646,3 +646,11 @@ read-only review agent at the end).
 - (d2) part 2 `7ee186c`: the app model's meshing state (`AppMeshing.swift`), 11 model tests with /bin/sh jobs; all
   passed on the first run. 153 package tests, self-test 15/15 (14:36). Usage after (d2): 5-hour window 53 %, weekly 26 %,
   context 50 %.
+- (e) and (f), built together, committed apart: `aefc6e0` the mesh report's nulls (the core writes null for quality
+  without cells and for wall volumes it cannot compute; `MeshReport` required numbers: a defect of (b), found while
+  writing the report view); `0e7b1ef` the Mesh group, kept meshes, wall preview and the questions before Gmsh stops;
+  `fa5e818` the self-test with real Gmsh: `mesh.realGmsh` meshed the draft wing through the app model in
+  `Temporary/self-test/` (Gmsh 4.15.2, 91,753 cells, acceptable, 0.8 s; reuse without Gmsh; manual mode a new mesh;
+  the wall drawn, `viewport-mesh-wall.png`; project removed), `mesh.settingsAndReport`. All passed on the first run:
+  153 package tests, self-test 17/17 (14:43); DeepGuard logged no block. P6 done. Usage: 5-hour window 65 %, weekly
+  27 %, context 58 % (14:50).
