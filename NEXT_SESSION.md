@@ -41,6 +41,11 @@ Development runs on Claude Pro. Measured:
   window stood at 69 % when the session started; the user chose to start anyway and stop new work at about 90 %.
   Then steps (b) (model, 7 tests) **82 % to 85 %** and (c) (bridge and app model, 4 tests, one compile fix) **85 % to
   89 %** (20:28-20:36 CET), weekly to 41 %, context to 40 %: about 3-4 % per build step once the code has been read.
+- P8 (session 22, after the reset, in the same conversation; the advisor three times, one review agent): 5-hour window
+  **11 % to 64 %** (00:09-01:09 CET): start checks, reading the solver side, the specification and its checks on the
+  real core (11-28 %), steps (b)-(g) (28-41 %), then the review agent (about 268k subagent tokens, 17 minutes, max
+  effort), its five fixes, the advisor's check and its one fix (41-64 %); weekly 43 % to 50 %; context 44 % to about
+  78 % of 1M. The review was the dearest part and found one medium defect; the advisor's last check found another.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -293,7 +298,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 155 package tests, app build, staged self-test 17/17 (one real Gmsh run, ~1 s), Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 197 package tests, app build, staged self-test 20/20 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -417,6 +422,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    meshes the draft wing with real Gmsh (about 1-2 s) as step (f)'s `mesh.realGmsh`; this replaces
    `app-simulation.md` 5.6's engine-free self-test. The user's P6 answers: no ⌘M, one engine job at a time. D-027 (mesh key + reference mode) was decided by the
    session on the check D-026 named.
+   **Session 22 (P8), the session's decisions, open to veto:** the self-test runs real SU2 on every `build-app.sh`
+   (`run.realSU2`, about 5 s, as the user approved for Gmsh); viscous drag is labelled "not reliable" with the core's
+   warning. A red `run.realSU2.clBand` alone is a fresh mesh's variation (D-020): rerun. The Run group and its charts
+   have been compiled and tested headless, never drawn on screen.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
@@ -466,7 +475,8 @@ names; the plan says what each step covers and what it needs from the user first
    **P7 done (headless).** The user's look at the three groups is optional.
    **P8 done headless (session 22)**, `Documentation/reports/app-solving.md` section 10: model (`d1f1ed2`), `CaseSolver`
    and the move (`abaa804`), the Run action and one engine slot (`7ef4ba0`), the Run and Runs groups (`b7a2597`), the
-   self-test with real SU2 (`a3b6eef`), SU2 orphans (`f1395b3`), the review's five fixes (step h). 195 package tests,
+   self-test with real SU2 (`a3b6eef`), SU2 orphans (`f1395b3`), the review's five fixes (`8a233b3`) and the advisor's
+   fix (`c092ac9`). 197 package tests,
    self-test 20/20 (`run.realSU2`: converged in 38 iterations, CL within D-020's band; a real cancel answered in 0.1 s).
    **Next:** the user's look at the Run group (`Scripts/run-app.sh`, a project with the wing): set α 5°, Run, watch the
    charts and SU2's output, Cancel a second run, read the Runs list and its labels, quit during a run ("SU2 is
@@ -551,3 +561,12 @@ names; the plan says what each step covers and what it needs from the user first
   triangles whose merged corners coincide (the core turns it off and welds itself); STL, OBJ and PLY coordinates
   arrive as float32; `vtkGLTFReader` applies node transforms for .gltf and .glb; reader errors go to an observer
   (executive errors do not yet, item 13).
+- SU2 8.6.0 writes its result files and "Exit Success" after SIGTERM: the core's status of such a run is
+  `maxIterations` with `finished: true`, so `finished` cannot tell a run that ended by itself from one stopped (session 22).
+- `aero_case_validate_json` fails (`INVALID_CASE`, "expected an integer") on a fractional integer key instead of listing
+  an issue (session 22).
+- Viscous SU2 runs work: laminar and RANS-SA on the draft wing, 5 iterations each through `aerotrace solve run`
+  (session 22); none has been converged or validated yet (P13).
+- A run folder reads (status, forces, results) without `mesh.su2` and with `run-inputs.json` naming a dead mesh path; the
+  core reads `run-inputs.json` only when re-preparing a run folder (session 22).
+- A staged copy's modification date keeps less precision than the source's: compare within a second (session 22).

@@ -758,8 +758,13 @@ moves run folders). Start checks: doctor clean, core 11/11, cli-e2e 19/19; `buil
   `meshingJob.forRun` (3 tests; one test fix); (e) `b7a2597` the Run and Runs groups with Swift Charts (no warnings);
   (f) `a3b6eef` the self-test with real SU2: converged in 38 iterations, CL 0.2997 (+0.8 %), 5.3 s with Gmsh, a real
   cancel answered SIGTERM in 0.1 s; (g) SU2 orphans (4 tests). 191 package tests, self-test 20/20.
-Checkpoint (00:58): 5-hour window about 43 %, weekly 47 %, context 71 %. Next: (h) the review.
-- (g) `f1395b3` SU2 orphans. (h) One read-only review agent (max effort; window 41 % to about 48 %): no high-severity
+Checkpoint (00:42): 5-hour window 41 %, weekly 47 %, context 71 %. Next: (h) the review.
+- (g) `f1395b3` SU2 orphans. (h) `8a233b3`: one read-only review agent (max effort): no high-severity
   defect; one medium (a failed move not offered again until a relaunch) and four lows (a possibly false sentence for left
   runs, SU2 unseen after a failed `job.json` write, Remove Case and SU2 orphans, no re-scan of a running orphan): all
   fixed with 4 tests. 195 package tests, self-test 20/20 (CL 0.2962). **P8 done headless.**
+- `c092ac9`: the advisor's check before calling P8 done: the freshness guard refused a Move right after Stop, so Remove
+  Case failed; fixed (the guard only without a `job.json`), 2 tests; the documents' estimated times and percentages
+  corrected from the commits and the usage tool. 197 package tests, self-test 20/20 (CL 0.2882).
+End (01:12): 5-hour window 64 % (the review agent, its fixes and the advisor's check took 41 % to 64 %), weekly 50 %,
+context about 78 %. P8 done headless. Next: the user's look at the Run group, then P9 in a fresh session.

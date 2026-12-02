@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 01:25 CET (session 22: P7 done; P8 built, reviewed and tested with real SU2; the user's look next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 01:12 CET (session 22: P7 done; P8 built, reviewed and tested with real SU2; the user's look next)._
 
 **P8, M5 slice 4 (session 22): built, reviewed (five fixes) and tested headless; not looked at on screen.** `Documentation/reports/app-solving.md`: the Run
 button meshes (or reuses the kept mesh) and runs SU2 in the temp folder, monitors residuals, coefficients and the log,
@@ -215,14 +215,23 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   AeroModel `CaseDomain`, `CaseReference`, `DomainReport`, `CaseDomainChange`, `CaseReferenceChange`, `CaseJSONEdit`;
   AeroApp domain per case in `checkGeometry`, grouped case edits, auto write-back, `simulationCase`; `SimulationView`
   with Domain and Reference values groups; the domain box in the renderer. 100 package tests; self-test 14/14.
+- M5 slice 3, P7 (session 22; `Documentation/reports/app-flow-solver.md`): the Flow, Fluid and Solver groups
+  (`CaseSetting`, `CaseSettingsChange`, the core's derived values, viscous physics with the core's warning); 171 package
+  tests, self-test 18/18 (`simulation.flowFluidSolver`).
+- M5 slice 4, P8 (session 22; `Documentation/reports/app-solving.md`): the Run action (mesh stage, then SU2 in the temp
+  folder, the move into the project), the monitor with Swift Charts, cancel, runs per case with D-014 labels, SU2 left
+  by a crash; reviewed (five fixes) and checked by the advisor (one fix). 197 package tests, self-test 20/20 with real
+  SU2.
 - `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. P6 (M5 slice 2) done in session 20; next the user's look at the app (`NEXT_SESSION.md` item 17), then
-P7 (`Documentation/PROMPT_PLAN.md`). Weekly allowance 27 % (2026-12-01 14:45).
+None running. P7 and P8 done headless in session 22 (2026-12-02 01:12); next the user's look at the Flow, Fluid, Solver
+and Run groups, then P9 in a fresh session. Weekly allowance 50 %, 5-hour window 64 % (2026-12-02 01:09).
+
+Earlier: P6 (M5 slice 2) done in session 20. Weekly allowance 27 % (2026-12-01 14:45).
 
 None running. Weekly allowance at 76 % after session 17 (resets Monday 2026-11-23 20:00 CET). M4 and M5 slice 1
 built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESSION.md` section 4, item 17); next P6
@@ -270,6 +279,9 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-02 (session 22): start checks clean (core 11/11, cli-e2e 19/19); after P7 171 package tests, self-test
+18/18; after P8 197 package tests (79 services, 55 model, 63 app), self-test 20/20 with real Gmsh and real SU2 (01:08), no
+warnings.
 2026-12-01 (session 20): start checks clean (core 11/11, cli-e2e 19/19, 140 package tests, self-test 14/14); after
 (d2) `build-app.sh`: 153 package tests (66 services, 38 model, 49 app), self-test 15/15 (14:36), no warnings; after
 (e) and (f): 153 package tests, self-test 17/17 with one real Gmsh run (14:43), no warnings; after the review fixes
@@ -283,6 +295,9 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-12-02 01:08, session 22): `Scripts/build-app.sh`: 197 package tests, self-test 20/20: `run.realSU2` (the
+  draft wing at α 5° through the app model: SU2 8.6.0 converged in 38 iterations, CL 0.2882; a real cancel answered
+  SIGTERM in 0.2 s) and `run.realSU2.clBand` (−3.1 %, D-020).
 - App (2026-12-01 14:53, session 20): `Scripts/build-app.sh`: 155 package tests pass, self-test 17/17: `mesh.bridge`
   (the real core's estimate, prepare, parse, a mesh wall), `mesh.settingsAndReport` (presets and edits through the real
   core), `mesh.realGmsh` (the draft wing meshed by real Gmsh through the app model in a T7 project;
