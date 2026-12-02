@@ -1,6 +1,12 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 08:05 CET (session 23: P9, the M6 specification and slice 1, built and tested headless; the user's look next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 08:35 CET (session 23: P9 done headless; P10 started: specification and slices built and tested headless; next P10's probe and streamlines)._
+
+**P10, M6 slice 2 (session 23, in progress):** `Documentation/reports/app-results.md` section 12. Built: the results
+handle kept with the shown run (`CoreResults`, a lock, released with its document), slices normal to X, Y or Z through
+the app model, "Colour by" over every field the core reports with one range over the shown objects, the slice row in
+the Results view; `results.realSlice` judges the real wing's slice against the core's ray cast (0 of 4,030 samples
+disagree). Next: the point probe, then streamlines.
 
 **P9, M6 specification and slice 1 (session 23): specified, reviewed by the advisor, built and tested headless; not looked
 at on screen.** `Documentation/reports/app-results.md` (M6 for P9-P11, slice 1 in detail): the Results section opens a
@@ -296,6 +302,7 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-02 (session 23, P10 at 08:34): 207 package tests (79 services, 59 model, 69 app), self-test 25/25, no warnings.
 2026-12-02 (session 23): start checks clean (doctor, core 11/11, cli-e2e 19/19, 197 package tests, self-test 20/20);
 after P9 204 package tests (79 services, 59 model, 66 app), self-test 24/24 with real Gmsh and real SU2, no warnings.
 2026-12-02 (session 22): start checks clean (core 11/11, cli-e2e 19/19); after P7 171 package tests, self-test

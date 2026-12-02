@@ -1,8 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 08:05 (session 23: **P9 done headless**: the M6 specification
-`Documentation/reports/app-results.md` and slice 1, surface colouring in the Results section; next: the user's look, then
-P10, section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 08:35 (session 23: **P9 done headless**; **P10 in progress**:
+specification `app-results.md` section 12 and step (b), slices, built and tested headless; next: P10 steps (c) probe,
+(d) streamlines, (e) docs and the advisor, section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -121,6 +121,15 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 23, continued (2026-12-02 08:20-08:35 CET, the user: "Make a rainbow map avaliable sure, while the app runs for
+2" and "Start it here. Use and follow graphify to save usage while not cheating out on work"): "Rainbow (Turbo)" added
+and the two answers recorded (D-028, `213b719`); **P10 started in this conversation**: the core's slice, streamline and
+probe outputs captured (`app-results.md` 12.1), the advisor on the plan, specification section 12 (`ac99164`), step (b)
+in two commits: the kept results handle, `showSlice` and the scene's range (`2d59e10`), then the slice drawn with the
+wall, "Colour by" over every field, the slice row and `results.realSlice` (`1b16122`: 0 of 4,030 samples disagree with
+the core's ray cast on the real slice). 207 package tests, self-test 25/25. Stopped at the 5-hour window's 82 %
+(resets 11:50 CET).
 
 Session 23 (2026-12-02 07:25-08:05 CET): **P9, the M6 specification and slice 1**, in a fresh session started at the
 user's request. Start checks clean (core 11/11, cli-e2e 19/19, 197 package tests, self-test 20/20). The real core's
@@ -315,7 +324,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 204 package tests, app build, staged self-test 24/24 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
+Scripts/build-app.sh      # 207 package tests, app build, staged self-test 25/25 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -506,6 +515,16 @@ names; the plan says what each step covers and what it needs from the user first
    **P9 done headless (session 23)**, `Documentation/reports/app-results.md` (section 11): specification `12214e3`
    (reviewed `954ac53`), model `161d906`, bridge and app model `41a96d7`, field pipeline and self-test `61c69a2`, the real
    run's results `3684e2e`, the Results section `1d7c848`. 204 package tests, self-test 24/24.
+   **P10 in progress (session 23)**, `app-results.md` section 12 (12.8 lists what is built): (a) `ac99164`, (b) `2d59e10`
+   and `1b16122` (the kept handle, slices, "Colour by" over every field, the slice row, `results.realSlice`).
+   **Next (P10):** step (c), the point probe (12.2 item 5, 12.4, 12.5): `ProbeResult` parsed from the real outputs of
+   12.1 fact 3 (inside, inside the body, beyond the domain), `ResultsVolume.probe`, the click path in wind axes (rays at
+   the wall's and the slice's `raycaster`, the nearer hit; not the Geometry view's `pick`), the typed point, the table
+   and the marker; the self-test drives the click path at pixels of the real slice and compares the shown value with
+   the slice oracle (1e-3 of the range). Then (d) streamlines (`FieldGeometry` already carries `.line`; the core's
+   default seeds with a direction; render alone for its check), then (e) documents and the advisor's check before
+   calling P10 done. Read `app-results.md` section 12 and the code it names (`AppResults.swift`, `ResultsCheck.swift`,
+   `ViewportView.swift`'s `updateResults`, `CoreBridge.swift`'s `CoreResults`) through `graphify query` first.
    **Next (P9):** the user's look at the Results section (`Scripts/run-app.sh`; a project with a run, or import
    `Validation/runs/gmsh-dev/wing.stl`, set α 5° and Run first): Results in the sidebar; the newest run opens coloured
    by the pressure coefficient; read the labels above the view; change Field (Velocity magnitude), Colours (Viridis,

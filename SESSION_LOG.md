@@ -805,3 +805,13 @@ End (08:15): 5-hour window about 62 %, weekly 58 %. Next: the user's look at the
   added (polynomial approximation, coefficients from memory, checked by a shape test and a sample at 11 points that
   matches Turbo's look); `Documentation/THIRD_PARTY_LICENSES.md` started; view settings stay in memory. Then "Now do
   the next step": P10 started in a fresh session (the project's rule: one P-step per fresh session).
+- P10 in this conversation (the user: "Start it here. Use and follow graphify to save usage while not cheating out on
+  work"; 08:20-08:35): graphify located the core's `slice_render_mesh`, `streamlines_render_mesh` and `probe_json`; the
+  CLI captured slices (2,471 and 1,875 vertices, spanning the domain), default streamlines (3,485 vertices, 0.10 s),
+  the probe inside, inside the body and beyond the domain, a missed plane (empty mesh), a surface-only run (NOT_FOUND)
+  and the handle's memory (about 19 MB). The advisor on the plan (vertical build, slice 1 kept intact, primitive carried,
+  core's default seeds, oracle renders of one object, the probe through the app's click path). Section 12 `ac99164`;
+  (b1) `2d59e10` the kept handle, `showSlice`, the scene range (2 tests); (b2) `1b16122` the renderer's layers, the clip
+  box (1 test), "Colour by", the slice row, `results.realSlice` (0 of 4,030 samples disagree). 207 package tests,
+  self-test 25/25.
+Checkpoint (08:35): 5-hour window 82 %, weekly 62 %, context 71 %. Stopped new work before the 90 % line; next P10 (c).
