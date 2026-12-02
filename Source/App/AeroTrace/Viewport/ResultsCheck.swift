@@ -1,5 +1,6 @@
 import AeroApp
 import AeroModel
+import AeroServices
 import CoreGraphics
 import Foundation
 import simd
@@ -436,6 +437,68 @@ enum ResultsCheck {
         try require(checked >= 200 && Double(outside) <= 0.01 * Double(checked),
                     "the uniform wall: \(outside) of \(checked) flat pixels outside the ambient share…the model colour")
         return "the wall without Q-criterion drawn in the model colour, shaded: \(checked) flat pixels, \(outside) outside"
+    }
+
+    /// `results.realAnalysis` (P11, section 13.4): the Analysis rows the app builds for the real run, against
+    /// `forces.json` read from disk and a direct call of the core's integration; the saved history against the verdict;
+    /// then the project reopened by a fresh app model (a relaunch): the same rows, the run folder unchanged, no new engine
+    /// run.
+    static func analysis(model: AppModel, core: CoreBridge, ref: RunRef, folder: URL) async throws -> String {
+        await model.showAnalysis(ref)
+        guard let document = model.analysis.document else { throw Failed(description: "analysis: \(model.analysis)") }
+        let file = try SolverForces.parse(Data(contentsOf: folder.appendingPathComponent(RunRecord.forcesFile)))
+        let snapshot = try Data(contentsOf: folder.appendingPathComponent(RunRecord.snapshotFile))
+        let direct = try SolverForces.parse(core.integrateForces(runDirectory: folder, caseJSON: snapshot))
+        let rows = document.comparison.rows
+        try require(rows.count == 9, "\(rows.count) rows")
+        var worst = 0.0
+        for row in rows {
+            try require(row.solver == file.coefficients[row.id], "\(row.id): SU2's columns are not forces.json's")
+            try require(row.core == direct.coefficients[row.id]?.total, "\(row.id): the core's column is not its integration")
+            guard let d = row.difference else { throw Failed(description: "\(row.id): no difference") }
+            worst = max(worst, abs(d))
+        }
+        try require(worst <= 2e-6, "the integration differs from SU2's coefficients by up to \(worst)")
+        try require(rows.first { $0.id == "cd" }?.dragMarked == true, "CD is not marked (draft, inviscid)")
+        guard let su2 = document.forces, let mine = document.integration else { throw Failed(description: "no forces") }
+        // Forces in N are the coefficients times q S, so they carry the coefficients' tolerance (SU2's 6-decimal file):
+        // 2e-6 q S, about 4.4e-3 N here (a relative 1e-5 failed on drag, −28.7 N: section 13.4).
+        let qS = su2.dynamicPressure * (su2.referenceArea ?? 1)
+        for (a, b, name) in [(su2.lift, mine.lift, "lift"), (su2.drag, mine.drag, "drag"), (su2.side, mine.side, "side")] {
+            try require(abs(a - b) <= 2e-6 * qS, "\(name): SU2 \(a) N, the core \(b) N (tolerance \(2e-6 * qS) N)")
+        }
+        guard let history = document.history, let status = document.status,
+              let lastCL = history.values("cl").last, let statusCL = status.coefficients["cl"] else {
+            throw Failed(description: "no history or verdict")
+        }
+        try require(history.rows == status.iterations && abs(lastCL - statusCL) <= 1e-12 * max(1, abs(statusCL)),
+                    "history \(history.rows) rows, CL \(lastCL); verdict \(status.iterations), CL \(statusCL)")
+
+        // Reopen (advisor): a fresh model, as after a relaunch; nothing in the run folder changes, no engine runs.
+        guard let projectURL = model.project?.url else { throw Failed(description: "no project") }
+        func listing(_ url: URL) -> [String] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+            return names.sorted().map { name in
+                let a = try? FileManager.default.attributesOfItem(atPath: url.appendingPathComponent(name).path)
+                return "\(name) \((a?[.size] as? NSNumber)?.int64Value ?? -1) \((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1)"
+            }
+        }
+        let engineRuns = SolverTools.enginesDirectory.appendingPathComponent("runs", isDirectory: true)
+        let before = (listing(folder), listing(engineRuns))
+        let fresh = AppModel(core: core, registry: .standard(environment: [:]), backend: MemoryBackend(),
+                             projectStore: ProjectStore(trash: { try FileManager.default.removeItem(at: $0) }),
+                             appVersion: "self-test")
+        await fresh.openProject(projectURL)
+        await fresh.showAnalysis(ref)
+        guard let again = fresh.analysis.document else { throw Failed(description: "reopened: \(fresh.analysis)") }
+        try require(again.comparison.rows == rows && again.history?.rows == history.rows && fresh.runJob == nil,
+                    "reopened: other rows or history, or a run started")
+        fresh.closeProject()
+        try require(listing(folder) == before.0, "the run folder changed while it was read")
+        try require(listing(engineRuns) == before.1, "a new engine run folder appeared")
+        return "9 coefficient rows: SU2's columns equal forces.json, the core's its integration, differences up to "
+            + "\(n(worst)); lift, drag and side within 2e-6 q S; CD marked not reliable; history \(history.rows) rows ending at the "
+            + "verdict's CL; reopened by a fresh model: the same rows, the folder unchanged, no engine run"
     }
 
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the

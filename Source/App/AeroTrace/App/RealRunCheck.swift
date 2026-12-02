@@ -18,16 +18,17 @@ enum RealRunCheck {
     /// Returns the run's detail, its CL for D-020's line, and the results check's outcome for its own line (P9 step e):
     /// a colouring failure never turns `run.realSU2` red, and keeps the project as evidence.
     static func run(core: CoreBridge, workspace: URL?, directory: URL) async throws
-        -> (detail: String, cl: Double?, results: Result<String, any Error>?, slice: Result<String, any Error>?) {
+        -> (detail: String, cl: Double?, results: Result<String, any Error>?, slice: Result<String, any Error>?,
+            analysis: Result<String, any Error>?) {
         func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
             if !condition { throw Failed(description: message()) }
         }
-        guard let workspace else { return ("skipped: no --workspace given", nil, nil, nil) }
+        guard let workspace else { return ("skipped: no --workspace given", nil, nil, nil, nil) }
         let wing = workspace.appendingPathComponent("Validation/runs/gmsh-dev/wing.stl")
         for file in [wing, workspace.appendingPathComponent(MeshingTools.wrapperPath),
                      workspace.appendingPathComponent(SolverTools.sourcePath)]
             where !FileManager.default.fileExists(atPath: file.path) {
-            return ("skipped: \(file.path) is missing", nil, nil, nil)
+            return ("skipped: \(file.path) is missing", nil, nil, nil, nil)
         }
         let parent = workspace.appendingPathComponent("Temporary/self-test", isDirectory: true)
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -115,11 +116,22 @@ enum RealRunCheck {
         } catch {
             results = .failure(error)
         }
+        // P11 (e): the converged run's Analysis, on its own line; a failure keeps the project as evidence.
+        let analysis: Result<String, any Error>
+        do {
+            analysis = .success(try await ResultsCheck.analysis(model: model, core: core,
+                                                                ref: RunRef(caseID: id, runID: result.record.runID),
+                                                                folder: result.folder))
+        } catch {
+            analysis = .failure(error)
+        }
         model.closeProject()
         // A passing check leaves nothing on the T7; a failing one keeps its project as evidence.
         var removed = "removed"
         if case .failure = results {
             removed = "kept as evidence for results.realRun: \(project.url.path)"
+        } else if case .failure = analysis {
+            removed = "kept as evidence for results.realAnalysis: \(project.url.path)"
         } else if case .failure? = slice {
             removed = "kept as evidence for results.realVolume: \(project.url.path)"
         } else {
@@ -129,7 +141,7 @@ enum RealRunCheck {
                 + String(format: "%.4f", statusCL) + String(format: " (%.1f s with Gmsh); ", seconds)
                 + "the run in the project with the core's files, no mesh.su2, temporary folder gone; a second run "
                 + "cancelled: \(answered), " + String(format: "%.1f s", stopSeconds) + " from cancel to the end, kept as "
-                + "cancelled; project \(removed)", statusCL, results, slice)
+                + "cancelled; project \(removed)", statusCL, results, slice, analysis)
     }
 
     /// `results.realRun` (app-results.md, section 5): the converged run opened through the app model, coloured by its

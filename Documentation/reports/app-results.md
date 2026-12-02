@@ -594,8 +594,9 @@ output (parts nil, totals kept) and the integration (surface parsed); `ForcesCom
 laminar pair; the drag marks follow the labels; the loader with fakes: `forces.json` missing → the core asked once; a
 failing integration fails only itself; overtaken loads dropped.
 Self-test on the real wing run (its own line `results.realAnalysis`): the rows the app builds compared with
-`forces.json` read from disk and with a direct call of the core's integration (coefficients within 2e-6, forces in N
-relatively within 1e-5); the history's rows equal the verdict's iterations and its last CL the verdict's CL. **Reopen**
+`forces.json` read from disk and with a direct call of the core's integration (coefficients within 2e-6; forces in N
+within 2e-6 q S, since they are the coefficients times q S and carry SU2's 6-decimal rounding: a relative 1e-5 failed on
+the first run, drag −28.667 N against −28.668 N); the history's rows equal the verdict's iterations and its last CL the verdict's CL. **Reopen**
 (advisor): a fresh `AppModel` (as a relaunch) opens the project and the run's analysis: the same rows; the run folder's
 names, sizes and dates unchanged; no new folder under the engines' `runs`.
 Not checked: the Analysis view on screen.
@@ -622,3 +623,24 @@ after every step.
   this), reference area, length and moment origin, the integration's `Surface`; `ForcesComparison` (rows in the fixed
   order, SU2's parts, the core's total, the difference, CD marked when drag is not reliable). 1 test on the real
   laminar pair and the no-breakdown output. 211 package tests, self-test 25/25.
+- (c) The loader and app model: `CoreAccess.integrateForces` (its own open, released at once), `AnalysisDocument.load`
+  (run.json; the verdict from `status.json` or the core; `forces.json` or the core's forces once; the labels with the
+  drag flag; the core's integration with its own failure; the history from row 0), `AnalysisState`,
+  `AppModel.showAnalysis` (loaded only by the Analysis section; overtaken loads dropped; cleared when its run leaves the
+  project or the project closes) and `analysisDefaultRun`. 1 test (the files read, the core asked once for missing
+  forces, a broken run failing only its integration, null parts kept as "no value"). 212 package tests (17:32).
+- (d) The Analysis view (`UI/AnalysisViews.swift`): the run picker, the labels, the coefficients table (SU2's total and
+  parts, the core's integration, the difference; CD marked "not reliable" inline; CFx-CFz in a disclosure; the rounding
+  note only for source `solver`), forces in N with the drag and L/D marks, the reference values, the integration's
+  surface summary, every note labelled by its source, the saved history's charts. Not drawn on screen yet.
+- (e) `results.realAnalysis` (its own line; a failure keeps the project): 9 rows whose SU2 columns equal `forces.json` and
+  whose core column equals a direct integration, differences up to 4.4e-7; forces within 2e-6 q S (the first run's
+  relative 1e-5 failed on drag: the forces carry SU2's 6-decimal rounding; that project was removed after the
+  diagnosis); CD marked; the history's 38 rows end at the verdict's CL; reopened by a fresh `AppModel`: the same rows,
+  the run folder unchanged, no new engine run. Self-test 26/26 (17:36, and again 17:44 after the Mac's crash).
+- The Mac froze at about 17:38 during the commit of (c)-(e): nothing was committed, no file was truncated (every changed
+  file checked), the progress lines above were lost and written again. **After the restart DeepGuard blocks Apple's
+  `xctest` from loading the package's test bundles on the T7** (105 "Got block" lines in five minutes), so the package
+  tests could not be rerun; none of the package's sources changed after their last passing run (17:32, 212 tests). The
+  app build and the staged self-test (26/26) pass. A workaround outside the T7 was refused by the session's permission
+  check; the fix is the user's (a DeepGuard rule, NEXT_SESSION section 4).

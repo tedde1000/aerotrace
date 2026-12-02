@@ -48,7 +48,7 @@ struct ContentView: View {
         case .geometry: GeometryView()
         case .simulation: SimulationView()
         case .results: ResultsView()
-        case .analysis: RunsView(title: "Analysis")
+        case .analysis: AnalysisView()
         case .settings: SettingsView()
         }
     }

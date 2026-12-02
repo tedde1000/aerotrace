@@ -320,14 +320,16 @@ enum SelfTest {
         var realRunCL: Double?
         var realRunResults: Result<String, any Error>?
         var realRunSlice: Result<String, any Error>?
+        var realRunAnalysis: Result<String, any Error>?
         await check("run.realSU2") {
             // P8 (f): the draft wing at α 5° run by real Gmsh and real SU2 through the app model, moved into a project on
             // the T7, then a real cancel (app-solving.md, section 5). Hard checks only.
-            let (detail, cl, results, slice) = try await RealRunCheck.run(core: core, workspace: workspace,
-                                                                          directory: directory)
+            let (detail, cl, results, slice, analysis) = try await RealRunCheck.run(core: core, workspace: workspace,
+                                                                                    directory: directory)
             realRunCL = cl
             realRunResults = results
             realRunSlice = slice
+            realRunAnalysis = analysis
             return detail
         }
         await check("run.realSU2.clBand") {
@@ -347,6 +349,11 @@ enum SelfTest {
             // P10 (b)-(d): the real run's slice (against the core's ray cast on it), the probe through the app's click
             // path (against the slice) and the streamlines (segment colours by hue), through the app model.
             guard let outcome = realRunSlice else { return "skipped: no real run's results" }
+            return try outcome.get()
+        }
+        await check("results.realAnalysis") {
+            // P11 (e): the real run's Analysis against forces.json and the core's integration, then reopened.
+            guard let outcome = realRunAnalysis else { return "skipped: no real run" }
             return try outcome.get()
         }
 
