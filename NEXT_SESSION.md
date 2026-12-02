@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 01:12 (session 22: **P8 done headless** (steps a-h, reviewed): the
-Run action runs real Gmsh and real SU2 from the app; next: the user's look at the Run group, then P9, see section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 08:05 (session 23: **P9 in progress**: the M6 specification
+`Documentation/reports/app-results.md` written and reviewed by the advisor; slice 1's build steps next, section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -480,7 +480,8 @@ names; the plan says what each step covers and what it needs from the user first
    self-test 20/20 (`run.realSU2`: converged in 38 iterations, CL within D-020's band; a real cancel answered in 0.1 s).
    **Next:** the user's look at the Run group (`Scripts/run-app.sh`, a project with the wing): set α 5°, Run, watch the
    charts and SU2's output, Cancel a second run, read the Runs list and its labels, quit during a run ("SU2 is
-   solving…"). Then **P9** (M6 specification and slice 1: results in the 3D view) in a fresh session; the CLAUDE.md
+   solving…"). **P9 in progress (session 23):** specification `Documentation/reports/app-results.md` (reviewed;
+   section 6 lists build steps (b)-(g), section 11 what is built). Was: then **P9** (M6 specification and slice 1: results in the 3D view) in a fresh session; the CLAUDE.md
    rules apply (max effort for the specification, the advisor, a review at the end). The real core's outputs used for fixtures are quoted in the specification's section 2 (rerun with
    `Scripts/aerotrace.sh case derived|validate CASE`). P7's number fields use `CaseNumberField`; the switch to Manual
    calls `FieldEdits.shared.writeAll()` first. Findings 3-6 of session 21 and the Geometry status line at 820 × 572
