@@ -55,7 +55,7 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ⬜ Run, monitor (residuals, coefficients, log), cancel
 
 ### M6 — Results and analysis ⬜
-- ⬜ Surface and slice colouring by any available field, colour maps, legends, ranges
+- 🔶 Surface and slice colouring by any available field, colour maps, legends, ranges (surface colouring built and tested headless in P9, `reports/app-results.md`; slices in P10)
 - ⬜ Streamlines
 - ⬜ Forces and coefficients with pressure / viscous split, convergence plots
 - ⬜ Point probe

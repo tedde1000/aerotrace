@@ -784,3 +784,16 @@ specification and code that reads solver results). Start checks: doctor clean; c
   cast as oracle, buffers passed into `draw`, unlit by default, sRGB layer, legend beside the view, no symmetric
   mode); specification `Documentation/reports/app-results.md` (`12214e3`); the advisor's review: six edits, all applied
   (section 10).
+- (b) `161d906` model: `ResultsInfo`, `ColorMap` (Moreland's map from the paper's algorithm passed its tests at once),
+  `ColorRange`, `ScalarColoring` (t computed in Double, so the GPU never divides: a recorded deviation from the reviewed
+  3.3), `ResultsProvenance`, `RunLabels`' no-verdict line; 4 tests on the real info JSON (one test fix). 201 package tests.
+- (c) `41a96d7` bridge and app model: `resultsSurface`, `SurfaceHit` with the core's weights, `ResultsDocument`, the
+  results state, per-field ranges; 3 tests (one compile fix). 204 package tests, self-test 20/20.
+- (d) `61c69a2` the field pipeline, buffers passed into `draw`, the sRGB layer; `results.fixtureColour` (Cp and
+  velocityX stepped at their visible medians: 0 of 600 and 617 counted samples disagree with the core's ray cast; exact
+  colours at 545 samples, worst 0.78/255; 692 rays in 0.17 s) and `results.noValue`, both passing on the first build.
+- (e) `3684e2e` `results.realRun` on its own line: the app's own converged run (velocityMagnitude 30.27 m/s on the wall,
+  34.46 in the info) and the cancelled run ("Cancelled after 8 iterations."); SU2's "Exit Success" in both logs.
+- (f) `1d7c848` the Results section with the legend beside the view; `results.legendImage`. Self-test 24/24.
+Checkpoint (08:05): 5-hour window 58 %, weekly 58 %, context 57 % of 1M. P9 slice 1 done headless, never drawn on
+screen. Next: the advisor's check before calling it done; then the user's look; P10 in a fresh session.

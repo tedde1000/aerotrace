@@ -48,7 +48,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | P7 ✅ | Claude | M5 slice 3: flow, fluid and solver panels. Done 2026-12-02 (session 22, `app-flow-solver.md`, about 28 % / 5 % over two windows) | 20-30 % / 3-4 % | Fri 20-Sat 21 |
 | — | — | **Weekly window near 85-90 %: stop until Mon 23 Nov 20:00 CET** | | |
 | P8 ✅ | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel. Done 2026-12-02 (session 22, `app-solving.md`, about 53 % / 7 %; a real SU2 run in the self-test) | 30-40 % / 4-5 % | Mon 23 evening |
-| P9 | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend | 30-35 % / 4 % | Tue 24 |
+| P9 ✅ | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend. Done 2026-12-02 (session 23, `app-results.md`, about 37 % / 5 %; headless, not drawn on screen yet) | 30-35 % / 4 % | Tue 24 |
 | P10 | Claude | M6 slice 2: slices, streamlines, point probe | 25-35 % / 4 % | Wed 25 |
 | P11 | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results | 25-30 % / 4 % | Wed 25-Thu 26 |
 | P12 | YOU | The whole workflow on the wing: import, domain, mesh, run, results | none | after P11 |

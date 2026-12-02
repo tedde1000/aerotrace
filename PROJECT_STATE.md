@@ -1,6 +1,15 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 01:12 CET (session 22: P7 done; P8 built, reviewed and tested with real SU2; the user's look next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 08:05 CET (session 23: P9, the M6 specification and slice 1, built and tested headless; the user's look next)._
+
+**P9, M6 specification and slice 1 (session 23): specified, reviewed by the advisor, built and tested headless; not looked
+at on screen.** `Documentation/reports/app-results.md` (M6 for P9-P11, slice 1 in detail): the Results section opens a
+run of the project through the core and colours its wall in the 3D view by any field the core reads from SU2's files,
+with Cool to warm (Moreland), Viridis or Grey, an automatic range (the wall's own minimum and maximum, never the info's)
+or a manual one per field, a legend beside the view from the same table as the GPU, and the run's D-014 labels, the
+core's verdict, which iteration the files hold and the core's results issues always visible. The self-test judges the
+colouring pixel by pixel against the core's own ray cast on the pinned real SU2 fixture (0 of 600 samples disagree,
+exact colours within 0.78/255) and colours the real wing run of `run.realSU2` through the app model.
 
 **P8, M5 slice 4 (session 22): built, reviewed (five fixes) and tested headless; not looked at on screen.** `Documentation/reports/app-solving.md`: the Run
 button meshes (or reuses the kept mesh) and runs SU2 in the temp folder, monitors residuals, coefficients and the log,
@@ -222,14 +231,22 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
   folder, the move into the project), the monitor with Swift Charts, cancel, runs per case with D-014 labels, SU2 left
   by a crash; reviewed (five fixes) and checked by the advisor (one fix). 197 package tests, self-test 20/20 with real
   SU2.
+- M6 slice 1, P9 (session 23; `Documentation/reports/app-results.md`): AeroModel `ResultsInfo`, `ColorMap`, `ColorRange`,
+  `ScalarColoring`, `ResultsProvenance`; AeroApp `AppResults.swift` (`ResultsDocument`, the results state, per-field
+  ranges), `SurfaceHit`; `CoreBridge.resultsSurface`; the renderer's field pipeline; `ResultsView` and `ResultsLegend`;
+  `ResultsCheck` (`results.fixtureColour`, `results.noValue`, `results.legendImage`) and `results.realRun`. 204 package
+  tests, self-test 24/24.
 - `Scripts/doctor.sh` (session 13): the start-of-session check of drive, space, toolchain and built pieces.
 - Tested Gmsh recipes (3-D wing, 2-D NACA 0012 with boundary layer), wing STL generator.
 - Real solver test data for unit tests: `Source/Core/tests/data/su2-tiny/` (456 KB).
 
 ## Active tasks
 
-None running. P7 and P8 done headless in session 22 (2026-12-02 01:12); next the user's look at the Flow, Fluid, Solver
-and Run groups, then P9 in a fresh session. Weekly allowance 50 %, 5-hour window 64 % (2026-12-02 01:09).
+None running. P9 (M6 specification and slice 1) done headless in session 23 (2026-12-02 08:05); next the user's look at
+the Results section (and at P7/P8's groups), then P10 in a fresh session. Weekly allowance about 59 %, 5-hour window
+about 60 % (2026-12-02 08:05).
+
+Earlier: P7 and P8 done headless in session 22 (2026-12-02 01:12). Weekly allowance 50 %, 5-hour window 64 % (01:09).
 
 Earlier: P6 (M5 slice 2) done in session 20. Weekly allowance 27 % (2026-12-01 14:45).
 
@@ -279,6 +296,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-02 (session 23): start checks clean (doctor, core 11/11, cli-e2e 19/19, 197 package tests, self-test 20/20);
+after P9 204 package tests (79 services, 59 model, 66 app), self-test 24/24 with real Gmsh and real SU2, no warnings.
 2026-12-02 (session 22): start checks clean (core 11/11, cli-e2e 19/19); after P7 171 package tests, self-test
 18/18; after P8 197 package tests (79 services, 55 model, 63 app), self-test 20/20 with real Gmsh and real SU2 (01:08), no
 warnings.
@@ -295,6 +314,12 @@ warning (`ignoring duplicate libraries`), present since session 1; no compiler w
 
 ## Last successful test
 
+- App (2026-12-02 08:03, session 23): `Scripts/build-app.sh`: 204 package tests, self-test 24/24: `results.fixtureColour`
+  (the pinned real SU2 fixture coloured through the window's draw path: Cp and velocityX stepped at their visible medians
+  agree with the core's ray cast at all 600 and 617 counted samples; exact colours at 545 samples, worst 0.78/255),
+  `results.noValue`, `results.legendImage` and `results.realRun` (the converged and the cancelled wing run opened
+  through the app model; velocityMagnitude's range the wall's own, 30.27 against the info's 34.46 m/s; SU2's "Exit
+  Success" in both logs). `Logs/build-app/results-*.png` looked at.
 - App (2026-12-02 01:08, session 22): `Scripts/build-app.sh`: 197 package tests, self-test 20/20: `run.realSU2` (the
   draft wing at α 5° through the app model: SU2 8.6.0 converged in 38 iterations, CL 0.2882; a real cancel answered
   SIGTERM in 0.2 s) and `run.realSU2.clBand` (−3.1 %, D-020).

@@ -325,3 +325,12 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
   magenta, looked at: the suction peak blue behind the leading edge, the trailing edge warm. The cancelled run: "Cancelled
   after 8 iterations.", the core's not-converged message, files of the last iteration with "Exit Success" in its log
   (SU2 answered SIGTERM). Self-test 23/23.
+- (f) `1d7c848` The Results section: `UI/ResultsViews.swift` (`ResultsView`: the run picker newest first, folders
+  without `run.json` named, Show in Finder; the labels, provenance, the core's issues and free stream in a scroll box,
+  always visible; the Field picker grouped by the core's groups, with the definition and source; Colours; Shading;
+  `RangeRow`: Automatic shows the wall's minimum and maximum, Manual reads From and To with `NumberEntry` on Return or
+  focus loss, "± largest"; Fit and the views; the controller's `updateResults` feeding the field layer; `ResultsLegend`
+  beside the view: the bar from `barImage` (the same table), five labels, the mode, the counts outside a manual range
+  and without a value). `results.legendImage` reads the bar back for every map (within 1/255, upper end at the top).
+  The Analysis section stays the run list (P11). 204 package tests, self-test 24/24 (08:03, full `build-app.sh`, no
+  warnings). **Slice 1 built and tested headless; not drawn on screen yet** (the user's look, `NEXT_SESSION.md`).

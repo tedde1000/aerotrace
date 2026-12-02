@@ -1,7 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 08:05 (session 23: **P9 in progress**: the M6 specification
-`Documentation/reports/app-results.md` written and reviewed by the advisor; slice 1's build steps next, section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 08:05 (session 23: **P9 done headless**: the M6 specification
+`Documentation/reports/app-results.md` and slice 1, surface colouring in the Results section; next: the user's look, then
+P10, section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -46,6 +47,10 @@ Development runs on Claude Pro. Measured:
   real core (11-28 %), steps (b)-(g) (28-41 %), then the review agent (about 268k subagent tokens, 17 minutes, max
   effort), its five fixes, the advisor's check and its one fix (41-64 %); weekly 43 % to 50 %; context 44 % to about
   78 % of 1M. The review was the dearest part and found one medium defect; the advisor's last check found another.
+- P9 (session 23, a fresh session; the advisor three times, no agents): 5-hour window **21 % to 58 %** (07:27-08:05
+  CET): start checks and reading the results, viewport and solving code and the core's real outputs (21-30 %), the
+  specification and the advisor's two rounds (30-36 %), steps (b)-(f) with seven builds (36-58 %); weekly 53 % to 58 %;
+  context 16 % to 57 % of 1M. About 4-5 % per build step once the code had been read.
 - P6 step (d1) (session 19, directly, the advisor once): 5-hour window **35 % to 49 %** for the start checks, the
   plan and (d1) with its tests (about 21:00-21:40 CET), weekly 5 % to 7 %; context **36 % to 69 %**, of which reading
   the code for (d) alone took 36 % to 53 % before any code. (d) did not fit one session, so it was split (d1/d2).
@@ -116,6 +121,18 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 23 (2026-12-02 07:25-08:05 CET): **P9, the M6 specification and slice 1**, in a fresh session started at the
+user's request. Start checks clean (core 11/11, cli-e2e 19/19, 197 package tests, self-test 20/20). The real core's
+`results info|surface` captured on the CLI check's wing run and on a copy of the pinned fixture: the info's ranges span
+both grids (velocityMagnitude 34.08 m/s in the info, 30.19 on the wall), the wall is in wind axes, density is a
+zero-width range, and SU2 writes its result files once more when it stops (one "File Writing Summary" after the last
+iteration in four runs, then "Exit Success"). The advisor before writing and on the written specification
+(`Documentation/reports/app-results.md`, `12214e3`, review `954ac53`): twelve points, all applied. Built: model
+`161d906`, bridge and app model `41a96d7`, the field pipeline with `results.fixtureColour` and `results.noValue`
+`61c69a2` (0 of 600 samples disagree with the core's ray cast; exact colours within 0.78/255), `results.realRun`
+`3684e2e` (the app's own converged and cancelled wing runs), the Results section and legend `1d7c848`. 204 package
+tests, self-test 24/24. Not drawn on screen yet.
 
 Session 22, continued (2026-12-02 from 00:05 CET, after the usage reset): P7 step (d) (`010fcec`, self-test 18/18), so
 **P7 is done** headless. At the user's request CLAUDE.md gained the effort table, the advisor rule and when a review
@@ -298,7 +315,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 197 package tests, app build, staged self-test 20/20 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png
+Scripts/build-app.sh      # 204 package tests, app build, staged self-test 24/24 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -426,6 +443,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    (`run.realSU2`, about 5 s, as the user approved for Gmsh); viscous drag is labelled "not reliable" with the core's
    warning. A red `run.realSU2.clBand` alone is a fresh mesh's variation (D-020): rerun. The Run group and its charts
    have been compiled and tested headless, never drawn on screen.
+   **P9 (session 23), to look at:** the Results section (sidebar) has been compiled and judged headless (pixels against
+   the core's ray cast; `Logs/build-app/results-*.png`), never drawn on screen: does the view draw at once and after a
+   resize; do the legend's colours match the wall; are the labels above the view readable; does Manual range take
+   typed numbers on Return and on leaving the field; the layout at 820 × 572. **P9 questions (`app-results.md` section
+   9; defaults apply, none blocks P10):** a rainbow map (Turbo) on request (default: not offered); remember the field,
+   map and range per case on disk (P11) or only while the app runs (the default now).
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
@@ -478,7 +501,16 @@ names; the plan says what each step covers and what it needs from the user first
    self-test with real SU2 (`a3b6eef`), SU2 orphans (`f1395b3`), the review's five fixes (`8a233b3`) and the advisor's
    fix (`c092ac9`). 197 package tests,
    self-test 20/20 (`run.realSU2`: converged in 38 iterations, CL within D-020's band; a real cancel answered in 0.1 s).
-   **Next:** the user's look at the Run group (`Scripts/run-app.sh`, a project with the wing): set α 5°, Run, watch the
+   **P9 done headless (session 23)**, `Documentation/reports/app-results.md` (section 11): specification `12214e3`
+   (reviewed `954ac53`), model `161d906`, bridge and app model `41a96d7`, field pipeline and self-test `61c69a2`, the real
+   run's results `3684e2e`, the Results section `1d7c848`. 204 package tests, self-test 24/24.
+   **Next (P9):** the user's look at the Results section (`Scripts/run-app.sh`; a project with a run, or import
+   `Validation/runs/gmsh-dev/wing.stl`, set α 5° and Run first): Results in the sidebar; the newest run opens coloured
+   by the pressure coefficient; read the labels above the view; change Field (Velocity magnitude), Colours (Viridis,
+   Grey), Range (Manual: type −1 and 1, then "± largest", then Automatic), Shading; orbit, Fit, Top. Then **P10** (M6
+   slice 2: slices, streamlines, point probe; `app-results.md` section 7) in a fresh session: its detailed section
+   first, reviewed by the advisor.
+   **Earlier next:** the user's look at the Run group (`Scripts/run-app.sh`, a project with the wing): set α 5°, Run, watch the
    charts and SU2's output, Cancel a second run, read the Runs list and its labels, quit during a run ("SU2 is
    solving…"). **P9 in progress (session 23):** specification `Documentation/reports/app-results.md` (reviewed;
    section 6 lists build steps (b)-(g), section 11 what is built). Was: then **P9** (M6 specification and slice 1: results in the 3D view) in a fresh session; the CLAUDE.md
