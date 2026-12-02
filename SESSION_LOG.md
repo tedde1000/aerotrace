@@ -869,3 +869,14 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   - App built.
 - **What DeepGuard stops in the primary.** It stops the staged app removing files there (self-test 20/22) and kills
   `graphify update .` (exit 137). The user's rule line is in NEXT_SESSION item 21.
+- **19:40, P13 started at the user's word ("Start P13 now"), specification draft only.**
+  `Documentation/reports/validation-naca0012.md` holds the advisor-checked approach and the facts from a
+  `solve prepare` probe on the earlier 2-D mesh (prepare only; temp folder removed).
+  - The core accepts `NDIME= 2`.
+  - At α = 10° it writes `INC_VELOCITY_INIT= (V cos α, 0, V sin α)`, so the core cannot run the 2-D case at α ≠ 0 as it
+    stands.
+  - Its wall marker `wall` differs from the recipe's `airfoil`.
+  - SU2 8.6.0's default SA has no ft2 term.
+  - Re 6 million comes through a manual viscosity.
+
+  Decisions A-C are the user's. Usage at the end: 5-hour window about 83 %, weekly 89 %.
