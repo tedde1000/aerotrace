@@ -257,7 +257,7 @@ Self-test (staged app, headless; `build-app.sh` copies `results-*.png` to `Logs/
 
 ## 7. Slices 2 and 3 (outline; each gets its own detailed section before its code)
 
-**P10, slice 2: slices, streamlines, point probe.** A results handle stays open while a run is shown (opened once,
+**P10, slice 2: slices, streamlines, point probe.** In detail: section 12 (it replaces this outline). A results handle stays open while a run is shown (opened once,
 serialised by a lock, released on another run, project close or quit; memory measured on the wing first). Slice: a
 plane normal to X, Y or Z with its position on a slider within the volume's bounds (or a typed origin and normal),
 `aero_results_slice`, coloured by any volume field with slice 1's colouring; the body drawn beside it in grey.
@@ -358,3 +358,126 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
 - (h) The user's answers (2026-12-02, D-028): "Rainbow (Turbo)" added to `ColorMap` (shape test; the legend, the GPU
   table and `results.legendImage` take every map), `Documentation/THIRD_PARTY_LICENSES.md` started with the colour
   maps' sources and Turbo's Apache-2.0 notice; view settings stay in memory only.
+
+## 12. Slice 2 (P10): slices, streamlines and the point probe
+
+_Written 2026-12-02 (session 23, continued in the same conversation at the user's request: "Start it here. Use and
+follow graphify to save usage while not cheating out on work"). The advisor reviewed the plan before writing; its
+points are folded in (12.7)._
+
+### 12.1 Facts checked against the real core (`Scripts/aerotrace.sh results …` on the converged wing run of `cli-e2e.sh`)
+
+1. `aero_results_slice` through y = 0 (normal +Y): 2,471 vertices, 4,674 triangles, all 13 volume fields; its bounds
+   span the whole volume (x −20…41 m, z ±20 m) around the 4 m wing. Through x = 1.5 m (the wake): 1,875 vertices, 3,621
+   triangles. A plane that misses the volume (x = 100 m): an empty mesh (0 vertices, every field 0…0). Vertex normals
+   are the unit plane normal (`core-results.md`).
+2. `aero_results_streamlines` with null options (the core's default: 40 seeds on a line a quarter body length upstream,
+   at mid-height, across the span widened by 10 % each side, both directions): 3,485 line vertices, 3,405 segments
+   (6,810 indices), 0.10 s; 15 fields (the 13 volume fields, `integrationTime` [s] and `seedIndex`); the lines reach
+   x −20 and 41 m and end short of the boundary (D-017).
+3. `aero_results_probe_json` at (1.5, 0, 0): `inside: true`, 13 interpolated values, `nearestNode` {distance 0.097 m,
+   index, position, values}. Inside the body (0.5, 0, 0) and beyond the domain (100, 0, 0): `inside: false`,
+   `values: {}`, `interpolated: false`, the nearest node still given (0.053 m and 59 m away).
+4. A surface-only run (the pinned fixture): slice, probe and streamlines fail with NOT_FOUND "The run has no volume
+   solution (flow.vtu is missing in …)".
+5. Memory and time: `aerotrace results info` on the wing peaks at 25.9 MB resident against 6.6 MB for `aerotrace help`,
+   so an open results handle of the wing costs about 19 MB; the open took 0.06 s.
+
+### 12.2 What slice 2 builds
+
+1. **A results handle per shown run.** `aero_results_surface`'s open (3.2) keeps its handle when the info says the run
+   has a volume: a `CoreResults` object owns it, serialises every call with a lock (one thread at a time per handle) and
+   releases it when the shown run's document goes (another run, a refresh that removes it, project close, quit). A
+   surface-only run keeps none, and its slice, streamline and probe controls are hidden with one line saying why
+   (fact 4).
+2. **One "Colour by" field for the scene.** The picker lists every field the core reports (the wall's and the volume's,
+   in the info's order, grouped). Each shown object takes it when it carries it: the wall when the field is
+   `onSurface`, the slice and the streamlines when it is `onVolume`. An object without it is drawn in the view's neutral
+   model colour, always shaded, and named in the legend ("Wall: no Q-criterion"); it never takes the no-value (magenta)
+   path, and a flat grey would read as a value of the Grey map (advisor).
+   - Range: automatic is **the wall's own minimum and maximum while only the wall is shown** (slice 1 unchanged); with
+     a slice or streamlines shown, the union of the core's minimum and maximum over the shown objects that carry the
+     field, and the legend says so and that it moves with the slice. Manual per field as before.
+   - The legend's counts (no value; below and above a manual range) cover every shown object that carries the field.
+3. **Slice.** Off by default; a normal along X, Y or Z; the position on a slider over the volume's bounds along that
+   axis and in a typed field (`NumberEntry`), starting at the wall's centre; the core's slice for that plane, drawn
+   through the field pipeline in wind axes, coloured as 2 says. A plane that misses the volume: "The plane misses the
+   flow volume." Slices are made off the main actor; a newer request drops an older result (a token); a change of field
+   or range recolours without a new slice (the slice carries every volume field).
+4. **Camera.** Fit frames the wall; the clip planes cover every shown object (the slice and the lines reach the
+   domain's boundaries): `ViewCamera` gets a clip box beside its framing sphere (display only).
+5. **Point probe.** A click (no drag) casts the camera's ray in wind axes (results need no placement, so not the Geometry
+   view's `pick`, advisor) at the wall and the slice with the core's ray cast on each render mesh; the nearer hit is the
+   point. Or a typed point (X, Y, Z, Probe). `aero_results_probe_json` there, shown as a table: each volume field's
+   interpolated value with its unit, and the nearest node's own values with its distance. When `inside` is false: "The
+   point is not in the flow volume (inside the body or beyond the domain); the nearest mesh node is d m away", and the
+   node's values labelled as the node's. A click on the wall also shows the wall field's value at the hit, interpolated
+   with the core's ray-cast weights (surface file values). A marker shows the point.
+6. **Streamlines.** A toggle; the core's default seeds (null options; advisor: no second definition of "default" in
+   Swift) with a direction (both, forward, backward) passed as `{"direction":…}`; drawn through the field pipeline as
+   lines (`FieldGeometry` carries its primitive, shading off: lines have no normals), coloured as 2 says. The legend:
+   "Streamlines end at their last point inside the volume, up to half a cell short of the boundary (D-017)." Optional,
+   dropped first if the window runs short: a typed seed line (from, to, count) passed verbatim, the core's option errors
+   shown.
+
+### 12.3 Package and app split
+
+- AeroModel: `ProbeResult` (the probe JSON: inside, values, interpolated, nearest node with distance, index, position,
+  values), `SliceAxis` (X, Y, Z: the normal, the slider's range from the volume's bounds, the start at the wall's
+  centre).
+- AeroApp: `ResultsVolume` (slice, streamlines and probe on the kept handle; `Sendable`); `ResultsSurfaceOutput.volume`;
+  `SceneMesh` (a render mesh with its primitive, bounds and fields with the core's minimum and maximum, and its ray
+  caster); the results state's slice, streamlines and probe parts; `AppModel` calls to set the slice, the streamlines,
+  probe a point or a ray; the scene's range and counts.
+- App target: `CoreResults`; `CoreBridge.resultsSurface` keeps it; `FieldGeometry.primitive`; the renderer draws several
+  field layers and uniform layers; `ResultsView`'s controls and the probe table; `ResultsCheck` additions.
+
+### 12.4 Tests and checks
+
+Package: `ProbeResult` on the real outputs of fact 3 (inside, inside the body, beyond the domain); `SliceAxis`; the app
+model with a fake volume: a slice uses the kept handle (no second open), a newer slice drops an older one, a missed
+plane says so, a recolour makes no new slice; the range is the wall's own with only the wall shown and the union with
+a slice; the counts over the shown objects; a probe through the click path takes the nearer of the wall's and the
+slice's hits; a surface-only run has no volume tools; the handle is released with its document.
+
+Self-test on the real wing run (its own line, as `results.realRun`):
+- **Slice** y = 0, rendered **alone**, unlit (advisor: from the side half the wing is in front of the plane), with a
+  step range at the median of the oracle values: the core's ray cast on the slice's render mesh through a grid of
+  pixels; samples within 0.1 % of the range from the median skipped (the free stream is nearly flat); uniform 3×3 blocks
+  by hue; at least 300 counted, each class at least 20 %, at most 1 % disagreeing; no magenta; no border assertion
+  (the slice crosses the frame).
+- **Probe through the app model's click path** (pixel, ray, hit, point, the displayed value) at sampled pixels of that
+  render: the interpolated value the app shows equals the slice oracle's value at that pixel within 1e-3 of the range
+  (both are the linear interpolation in the same tetrahedron of the draft mesh).
+- **Streamlines** (default seeds) rendered **alone**, unlit, with a step range at the median of the line vertices'
+  values: at segment midpoints whose two ends lie on one side of the median by more than 0.1 % of the range, the pixel's
+  hue class matches (at least 100 counted, at most 5 % disagreeing: lines are one pixel wide and cross).
+- The fixture (surface only): no volume handle; its volume calls refused with the core's message.
+
+### 12.5 Build steps (vertical, advisor; one commit each with `build-app.sh` green)
+
+- (a) This section.
+- (b) The handle and the slice end to end: `CoreResults` kept with the document, `ResultsVolume.slice`, `SceneMesh`,
+  the slice state and controls, the scene's range, several layers and the uniform layer in the renderer, the clip box;
+  tests; the slice check.
+- (c) The probe: `ProbeResult`, the click path, the typed point, the table; tests; the probe check.
+- (d) Streamlines: `FieldGeometry.primitive`, lines through the field pipeline, the toggle and direction, the D-017
+  note; tests; the lines check; then, optionally, the typed seed line.
+- (e) Documents and the advisor's check before calling P10 done.
+
+### 12.6 Not in slice 2
+
+Isosurfaces, planes at any angle and a draggable plane, several slices at once, seed grids, exports.
+
+### 12.7 The advisor before writing (session 23)
+
+The plan holds; folded in: build vertically and call the advisor again only before calling P10 done; one "Colour by"
+field must not break slice 1 (wall-only range unchanged, counts over all shown objects, the union range said to move, an
+uncoloured object shaded and named, never magenta); lines need their primitive carried (the default's 6,810 indices
+pass a "divisible by 3" test by coincidence); three facts checked first (12.1, 3-4); the core's default seeds only, a
+typed line optional; the oracle renders show one object alone, skip near-median samples, assert no border, and the
+probe is checked through the app's own click path, not the bridge.
+
+### 12.8 Progress (P10)
+
+- (a) This section (session 23).
