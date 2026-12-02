@@ -482,6 +482,11 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    around a security control, so the fix is **the user's**: a DeepGuard rule for `xctest` on the workspace (like the
    app's, D-023), or permission to run the package tests from the internal disk. Until then `build-app.sh` stops at the
    package tests; the last passing run is 212 tests at 17:32 on the code now committed.
+   **Decided by the user (2026-12-02 17:55): they add a DeepGuard rule** for the program DeepGuard names in its blocks,
+   `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest`, on the
+   workspace (like the app's rule). The next session first runs `Scripts/build-app.sh` in full: the three "Test run with
+   … passed" lines (212 tests) close this item; if it still fails, read the blocks with
+   `/usr/bin/log show --last 10m --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the

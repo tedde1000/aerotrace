@@ -854,3 +854,5 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   integration fails with "not found") and the cancelled run ("Cancelled after 8 iterations.", 8 rows, forces from
   SU2's file); 13.4 corrected. Self-test 26/26. **P11 done headless.** The laminar and no-breakdown copies removed from
   the internal disk's temp folder.
+- The user's decision (17:55): "I'll add a DeepGuard rule" for `xctest` (NEXT_SESSION item 20, with the exact path); the
+  next session reruns `Scripts/build-app.sh` in full first.
