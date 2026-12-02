@@ -293,12 +293,16 @@ public final class CaseSolver: @unchecked Sendable {
         case .failure(let error)?: return discard(.failed(Self.describe(error)))
         case .success(let value)?: running = value
         }
+        // Without job.json a crash of the app would leave SU2 unseen and its folder movable under it: SU2 is stopped
+        // and the run fails (review, P8).
+        var jobRecordFailure: String?
         do {
             try EngineJobRecord(job: job, pid: running.pid, project: request.project.path, caseID: request.caseID)
                 .write(into: runDirectory)
         } catch {
-            status.notes.append("job.json could not be written, so a crash of the app would leave SU2 unseen: "
-                                + Self.describe(error))
+            jobRecordFailure = "job.json could not be written, so SU2 was stopped (a crash of the app would have left it "
+                + "unseen): " + Self.describe(error)
+            running.cancel()
         }
         status.phase = .solving
         status.pid = running.pid
@@ -356,7 +360,10 @@ public final class CaseSolver: @unchecked Sendable {
         record.ended = Date()
         record.exit = .init(code: exit.exitCode, signalled: exit.signalled, cancelled: exit.cancelled)
         record.engine.version = RunRecord.su2Version(log: Self.head(of: job.log))
-        if exit.cancelled {
+        if let jobRecordFailure {
+            record.outcome = .failed
+            record.outcomeDetail = jobRecordFailure
+        } else if exit.cancelled {
             record.outcome = .cancelled
         } else if exit.signalled {
             record.outcome = .failed

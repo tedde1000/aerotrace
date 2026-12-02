@@ -140,6 +140,8 @@ public final class AppModel {
     public internal(set) var solverOrphans: [SolverOrphan] = []
     public internal(set) var solverOrphanWork: Set<String> = []
     @ObservationIgnored var loggedSolverOrphans: Set<String> = []
+    /// While SU2 of an earlier session runs, the run folders are looked at again every second (review, P8).
+    @ObservationIgnored var solverOrphanWatch: Task<Void, Never>?
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -345,6 +347,9 @@ public final class AppModel {
         meshingOrphans = [:]
         orphanWatch?.cancel()
         orphanWatch = nil
+        solverOrphanWatch?.cancel()
+        solverOrphanWatch = nil
+        solverOrphans = []
         selectedMeshIDs = [:]
         keptMeshReports = [:]
         meshWalls = [:]
@@ -414,6 +419,22 @@ public final class AppModel {
             if let orphan = meshingOrphans[id] {
                 alert = AppAlert(title: "The case was not removed",
                                  message: "Gmsh (PID \(orphan.record.pid)) still runs in its folder and could not be stopped.")
+                return
+            }
+            // SU2 left by an earlier session in this case (review, P8): stopped, and its runs moved into the case so they
+            // go to the Trash with it; one that cannot be stopped or moved keeps the case.
+            refreshSolverOrphans()
+            for orphan in orphanRuns(id) {
+                if case .running = orphan.kind { await stopSolverOrphan(orphan.id) }
+            }
+            refreshSolverOrphans()
+            for orphan in orphanRuns(id) where orphan.kind == .interrupted || orphan.kind == .unmoved {
+                await moveOrphanRun(orphan.id)
+            }
+            if let left = orphanRuns(id).first {
+                alert = AppAlert(title: "The case was not removed",
+                                 message: "Its run \(left.id) is still in \(left.folder.path) and could not be "
+                                    + "stopped or moved into the case.")
                 return
             }
         }

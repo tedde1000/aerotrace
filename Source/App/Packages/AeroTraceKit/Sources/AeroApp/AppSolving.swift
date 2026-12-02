@@ -126,6 +126,20 @@ extension AppModel {
                     + "\(orphan.folder.path): \(orphan.kind)")
         }
         if found != solverOrphans { solverOrphans = found }
+        // While one runs, look again every second, so Run follows when it ends by itself (review, P8; Gmsh's watch).
+        let running = found.contains { if case .running = $0.kind { return true } else { return false } }
+        if !running {
+            solverOrphanWatch?.cancel()
+            solverOrphanWatch = nil
+        } else if solverOrphanWatch == nil {
+            solverOrphanWatch = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    guard let self, !Task.isCancelled else { return }
+                    self.refreshSolverOrphans()
+                }
+            }
+        }
     }
 
     /// The orphaned runs of a case of the open project.

@@ -136,3 +136,74 @@ private func waitFor(_ seconds: Double = 5, _ condition: () -> Bool) async -> Bo
     #expect(model.runJob == nil && model.runResults[id] == nil && model.meshingResults[id] == nil)
     #expect(((try? FileManager.default.contentsOfDirectory(atPath: engines.path)) ?? []).isEmpty)
 }
+
+@Test @MainActor func aRunThatCouldNotBeMovedIsOfferedAgainAtOnce() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id, _) = try await runProject(box)
+    let runs = try #require(model.project).caseDirectory(id).appendingPathComponent("runs", isDirectory: true)
+    try FileManager.default.createDirectory(at: runs, withIntermediateDirectories: true)
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: runs.path)
+    await model.runCase(id)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: runs.path)
+    guard case .ended(let result)? = model.runResults[id]?.phase else {
+        Issue.record("not ended: \(String(describing: model.runResults[id]?.phase))")
+        return
+    }
+    #expect(!result.moved && result.moveFailure != nil)
+    #expect(model.orphanRuns(id).map(\.id) == [result.record.runID] && model.orphanRuns(id).first?.kind == .unmoved)
+    await model.moveOrphanRun(result.record.runID)
+    #expect(model.orphanRuns(id).isEmpty && model.alert == nil)
+    #expect(model.cases.first { $0.id == id }?.runEntries.first?.record?.outcome == .finished)
+}
+
+@Test @MainActor func runFollowsWhenSU2OfAnEarlierSessionEndsByItself() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id, engines) = try await runProject(box)
+    let project = try #require(model.project)
+    let runID = RunID.make(random: 10)
+    let folder = engines.appendingPathComponent("runs/\(runID)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try RunRecord(runID: runID, caseID: id, caseName: "Case 1", project: project.url.path, meshID: "mesh-1",
+                  engine: .init(executable: "/bin/sleep"), owner: .init(pid: 999_999, processStart: 1),
+                  meshPreset: "draft", physics: "inviscid").write(into: folder)
+    let sleeper = Process()
+    sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    sleeper.arguments = ["30"]
+    try sleeper.run()
+    defer { if sleeper.isRunning { sleeper.terminate() } }
+    let job = EngineJob(tool: "su2", executable: "/bin/sleep", arguments: ["30"], workingDirectory: folder,
+                        log: folder.appendingPathComponent("solver.log"))
+    try EngineJobRecord(job: job, pid: sleeper.processIdentifier, project: project.url.path, caseID: id).write(into: folder)
+    await model.refreshProjectContent()
+    await model.ensureMeshingTools()
+    #expect(model.runBlocker(id)?.hasPrefix("SU2 from an earlier session") == true)
+    sleeper.terminate()
+    sleeper.waitUntilExit()
+    // No refresh from anything else: the watch looks again every second (review, P8).
+    #expect(await waitFor(5) { model.runBlocker(id) == nil })
+    #expect(model.orphanRuns(id).first?.kind == .interrupted)
+}
+
+@Test @MainActor func removeCaseMovesTheCasesLeftRunsIntoItFirst() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id, engines) = try await runProject(box)
+    await model.addCase(named: "Case 2")
+    let second = try #require(model.cases.first { $0.id != id }).id
+    let project = try #require(model.project)
+    let runID = RunID.make(random: 11)
+    let folder = engines.appendingPathComponent("runs/\(runID)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try RunRecord(runID: runID, caseID: second, caseName: "Case 2", project: project.url.path, meshID: "mesh-1",
+                  engine: .init(executable: "/bin/sh"), owner: .init(pid: 999_999, processStart: 1),
+                  meshPreset: "draft", physics: "inviscid").write(into: folder)
+    try Data(#"{"schema":1}"#.utf8).write(to: folder.appendingPathComponent(RunRecord.snapshotFile))
+    try Data().write(to: folder.appendingPathComponent("stopped"))
+    await model.refreshProjectContent()
+    #expect(model.orphanRuns(second).count == 1)
+    await model.removeCase(second)
+    #expect(model.alert == nil && !model.cases.contains { $0.id == second } && model.solverOrphans.isEmpty)
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+}

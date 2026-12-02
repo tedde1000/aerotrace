@@ -52,7 +52,7 @@ struct RunRows: View {
                 Label("SU2 from an earlier session still runs this case (PID \(job.pid), started \(when)).",
                       systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             case .interrupted:
-                Label("A run started \(when) was interrupted: AeroTrace or the Mac stopped before it was finished. It is in the temporary folder.",
+                Label("A run started \(when) was left behind when the app that ran it stopped. It is in the temporary folder.",
                       systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             case .unmoved:
                 Label("A run started \(when) ended but was not moved into the project. It is in the temporary folder.",

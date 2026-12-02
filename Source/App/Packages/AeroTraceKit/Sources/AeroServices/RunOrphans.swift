@@ -43,7 +43,9 @@ public enum RunOrphans {
                 found.append(SolverOrphan(folder: folder, record: record, kind: .running(job)))
                 continue
             }
-            if record.owner.isAlive { continue }
+            // A live owner's run is skipped, except one this process ended but could not move: it is offered again at
+            // once (review, P8); `holding` keeps the run in progress out.
+            if record.owner.isAlive && !(record.owner.pid == getpid() && record.outcome != .running) { continue }
             found.append(SolverOrphan(folder: folder, record: record,
                                       kind: record.outcome == .running ? .interrupted : .unmoved))
         }
@@ -65,11 +67,22 @@ public enum RunOrphans {
             try fm.removeItem(at: orphan.folder)
             return kept
         }
+        // Without a job.json a live SU2 cannot be seen (a crash between its start and the record): a log written in the
+        // last 30 s means it may still run (review, P8).
+        if case .interrupted = orphan.kind,
+           let modified = (try? fm.attributesOfItem(atPath: orphan.folder.appendingPathComponent("solver.log").path))?[
+               .modificationDate] as? Date, Date().timeIntervalSince(modified) < 30 {
+            throw SolvingError("SU2 may still be writing this run: its log changed "
+                               + "\(max(0, Int(Date().timeIntervalSince(modified)))) s ago. Try again in a minute.")
+        }
         var record = orphan.record
         EngineJobRecord.remove(in: orphan.folder)
         if case .interrupted = orphan.kind {
+            // Whether SU2 then ended by itself cannot be told: the core's `finished` is true for a run stopped by SIGTERM
+            // too (review, P8). The core's verdict beside it says how far SU2 got.
             record.outcome = .interrupted
-            record.outcomeDetail = "AeroTrace or the Mac stopped before the run was finished; it holds what SU2 had written."
+            record.outcomeDetail = "The app that started this run stopped before it could finish and move it; the core's "
+                + "verdict shows how far SU2 got."
             if let snapshot = try? Data(contentsOf: orphan.folder.appendingPathComponent(RunRecord.snapshotFile)) {
                 let calls: [(String, () throws -> Data)] = [
                     (RunRecord.statusFile, { try core.solverStatus(caseJSON: snapshot, runDirectory: orphan.folder) }),

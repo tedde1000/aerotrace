@@ -1,8 +1,8 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 00:58 CET (session 22: P7 done; P8 steps (a)-(g) built and tested, the review (h) next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 01:25 CET (session 22: P7 done; P8 built, reviewed and tested with real SU2; the user's look next)._
 
-**P8, M5 slice 4 (session 22): built (steps a-g), review pending.** `Documentation/reports/app-solving.md`: the Run
+**P8, M5 slice 4 (session 22): built, reviewed (five fixes) and tested headless; not looked at on screen.** `Documentation/reports/app-solving.md`: the Run
 button meshes (or reuses the kept mesh) and runs SU2 in the temp folder, monitors residuals, coefficients and the log,
 cancels, and moves the run into the case's runs folder with the core's verdict and D-014 labels; SU2 left by a crash
 can be stopped or moved. The self-test runs the wing with real Gmsh and real SU2 (converged in 38 iterations, CL within

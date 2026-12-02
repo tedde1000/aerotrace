@@ -88,7 +88,8 @@ rename). Missing source: Run is disabled with "SU2 not found at <path>". The ver
 3. Replace the run folder's `mesh.su2` symbolic link (it must point at the kept mesh) by a copy of the mesh, then
    compare sizes (probe C, D-026: SU2 in the temp folder may not read the T7).
 4. Write `run.json` (3.4) with outcome `running`, then start SU2 under the lock `cancel` takes (a cancel is never lost)
-   and write `job.json` (PID and start time, project and case, as Gmsh's).
+   and write `job.json` (PID and start time, project and case, as Gmsh's). If it cannot be written, SU2 is stopped and
+   the run fails (review, section 10: without it a crash would leave SU2 unseen and its folder movable under it).
 5. Every 0.5 s while SU2 runs: new history rows (`from` = rows read so far), the core's status on the run's
    `case.snapshot.json`, the log tail (`solver.log`, last 200 lines, `LogLines`). Numbers only from these calls.
 6. At the end (exit, signal or cancel): read the rest, remove `job.json`, write the core's final `status.json` and
@@ -141,14 +142,20 @@ At launch and on every refresh, `<temp>/aerotrace-app-engines/runs/*/`, skipping
 `job.json` is SU2 still running (Stop: SIGTERM, SIGKILL after the solver's grace, while the PID has its recorded start
 time); a folder is an interrupted run only when **no SU2 runs in it and its owner** (`run.json`'s app PID and start
 time) **is not alive either**, so the app's own run between its steps (no `job.json` yet or any more) is never one
-(review). Runs of the open project are shown in its case's Run group with "Move into the project" (step 7 with outcome
-`interrupted` unless the core's status says the run finished), runs of other projects in the log only. Nothing is
-deleted silently.
+(review). A run this app ended but could not move is offered at once (its owner is this app; the run in progress is
+held out). Runs of the open project are shown in its case's Run group with "Move into the project" (step 7; an
+interrupted one is always recorded `interrupted`: the core's `finished` is true for a run stopped by SIGTERM too, so it
+cannot tell whether SU2 ended by itself, and the core's verdict beside it says how far SU2 got); runs of other projects
+go to the log only. Move refuses an interrupted folder whose `solver.log` changed in the last 30 s. While SU2 of an
+earlier session runs, the folders are looked at every second, so Run follows when it ends. Nothing is deleted
+silently.
 
 ### 3.7 Quit, close, open, remove
 
 The questions of P6 name SU2 as well: "SU2 is solving <case>. Stop it and quit?" ("SU2 is stopped; the run is kept in
-the project as cancelled, with what SU2 had written."). Stop and wait covers both engines, including the move.
+the project as cancelled, with what SU2 had written."). Stop and wait covers both engines, including the move. Remove
+Case first stops SU2 of an earlier session in the case and moves its left runs into it, so they go to the Trash with
+it; one that cannot be stopped or moved keeps the case.
 
 ## 4. Model and services (tested hostless)
 
@@ -250,3 +257,13 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   temporary copy; refused while SU2 runs); the app model's `solverOrphans` (read in every refresh, other projects' runs
   logged once), Stop (30 s grace), Move into the Project, a running orphan blocks Run; the rows in the Run group.
   4 tests. 191 package tests, self-test 20/20 (that run: CL 0.2915, −2.0 %, a fresh mesh, D-020).
+- (h) One read-only review agent (max effort, 24 tool calls, about 268k tokens, 17 minutes; window 41 % to about 48 %):
+  no high-severity defect (cancels reach every stage, the slot is always freed, no folder is deleted while it holds the
+  only copy, no main-actor deadlock); one medium and four lows, all fixed: (1, medium) a run whose move failed was
+  skipped by the scan (its owner is this live app) until a relaunch: now offered at once; (2) Move recorded every left
+  run with a sentence that could be false: truthful now, and the specification no longer upgrades by the core's
+  `finished` (true for SIGTERM-stopped runs too); (3) a failed `job.json` write let SU2 run unseen: SU2 is stopped and
+  the run fails, and Move refuses a folder whose log changed in the last 30 s; (4) Remove Case left SU2 orphans of the
+  case: stopped, their runs moved in first; (5) SU2 orphans were never looked at again: a 1 s watch while one runs.
+  4 new tests. 195 package tests, self-test 20/20 (CL 0.2962, −0.4 %). **P8 built and reviewed**; not yet looked at
+  on screen.

@@ -15,6 +15,8 @@ struct FakeSolverCore: SolverCore {
     var prepareFailure: String? = nil
     /// Where prepare's link points; nil: the mesh it was given.
     var linkTarget: URL? = nil
+    /// A folder named job.json in the run folder, so the record cannot be written.
+    var blockJobRecord = false
 
     func solverPrepare(caseJSON: Data, meshFile: URL, runDirectory: URL, toolsJSON: String) throws -> Data {
         if let prepareFailure { throw FakeCoreError(message: prepareFailure) }
@@ -22,6 +24,10 @@ struct FakeSolverCore: SolverCore {
         try Data("MESH_FILENAME= mesh.su2\n".utf8).write(to: runDirectory.appendingPathComponent("config.cfg"))
         try FileManager.default.createSymbolicLink(atPath: runDirectory.appendingPathComponent("mesh.su2").path,
                                                    withDestinationPath: (linkTarget ?? meshFile).path)
+        if blockJobRecord {
+            try FileManager.default.createDirectory(at: runDirectory.appendingPathComponent("job.json"),
+                                                    withIntermediateDirectories: false)
+        }
         let spec: [String: Any] = ["tool": "su2", "executable": executable, "arguments": ["-c", script],
                                    "workingDirectory": runDirectory.path, "environment": ["OMP_NUM_THREADS": "1"],
                                    "log": "solver.log", "outputs": ["history": "history.csv"]]
@@ -301,4 +307,14 @@ private func result(_ status: SolvingStatus) -> RunResult? {
     #expect(try String(contentsOf: tools.su2, encoding: .utf8).contains("two, longer"))
     let hidden = try FileManager.default.contentsOfDirectory(atPath: engines.appendingPathComponent("su2").path)
     #expect(hidden == ["SU2_CFD"])
+}
+
+@Test func su2IsStoppedWhenItsJobRecordCannotBeWritten() async throws {
+    // Without job.json a crash would leave SU2 unseen and its folder movable under it (review, P8).
+    let f = try SolverFixture()
+    defer { f.root.cleanUp() }
+    let final = await f.solver(FakeSolverCore(script: SolverScript.untilStopped, blockJobRecord: true)).run()
+    let run = try #require(result(final))
+    #expect(run.moved && run.record.outcome == .failed && run.record.exit?.cancelled == true)
+    #expect(run.record.outcomeDetail?.hasPrefix("job.json could not be written, so SU2 was stopped") == true)
 }
