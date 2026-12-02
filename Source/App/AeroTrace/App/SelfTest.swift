@@ -95,6 +95,10 @@ enum SelfTest {
             // P9 (d): a vertex without a value and a zero-width range, on a hand-built wall.
             try ResultsCheck.noValue(directory: directory)
         }
+        await check("results.legendImage") {
+            // P9 (f): the legend's bar is the GPU's table, the upper end at the top.
+            try ResultsCheck.legendImage()
+        }
         await check("mesh.bridge") {
             // P6 (d2): the bridge's meshing calls on the real core, without Gmsh (app-meshing.md, section 4.6): the
             // estimate rides on the model check, prepare writes the inputs and a job for the work folder, the parser

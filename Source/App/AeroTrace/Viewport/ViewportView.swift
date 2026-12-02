@@ -1,4 +1,5 @@
 import AeroApp
+import AeroModel
 import AppKit
 import MetalKit
 import SwiftUI
@@ -88,6 +89,49 @@ final class ViewportController: NSObject, MTKViewDelegate {
 
     func redraw() { view?.needsDisplay = true }
 
+    // MARK: the Results section (app-results.md, section 3.6): a run's wall coloured by a field, with its own buffers
+    // passed into `draw`; the shared renderer's model is neither drawn nor changed.
+
+    private var drawsModel = true
+    private var fieldLayer: ViewportRenderer.FieldLayer?
+    private var fieldGeometry: ViewportRenderer.FieldGeometry?
+    private var resultsDocument: ObjectIdentifier?
+    private struct ColoringKey: Equatable {
+        var document: ObjectIdentifier
+        var field: String
+        var range: ColorRange
+    }
+    private var coloringKey: ColoringKey?
+
+    /// A new run frames its wall (wind axes, no placement); a new field or range sends new per-vertex data only.
+    func updateResults(document: ResultsDocument, field: ResultsField, range: ColorRange, map: ColorMap, shading: Bool) {
+        guard let renderer else { return }
+        drawsModel = false
+        onPick = nil
+        let id = ObjectIdentifier(document)
+        if resultsDocument != id {
+            resultsDocument = id
+            fieldGeometry = renderer.fieldGeometry(document.surface)
+            coloringKey = nil
+            let b = document.surface.bounds
+            box = b.count == 6 ? PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])) : nil
+            placement = .identity
+            needsFit = true
+        }
+        var colors = fieldLayer?.colors
+        let key = ColoringKey(document: id, field: field.id, range: range)
+        if key != coloringKey {
+            coloringKey = key
+            colors = renderer.fieldColors(ScalarColoring(values: field.values, range: range))
+        }
+        if let geometry = fieldGeometry, let colors, let table = renderer.colorTable(map) {
+            fieldLayer = .init(geometry: geometry, colors: colors, table: table, shading: shading)
+        } else {
+            fieldLayer = nil
+        }
+        redraw()
+    }
+
     private var aspect: Double {
         guard let view, view.bounds.height > 0 else { return 1 }
         return view.bounds.width / view.bounds.height
@@ -154,7 +198,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
               let commands = renderer.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
-                      options: options, marker: marker, box: boxBuffers, wall: wallBuffers)
+                      options: options, marker: drawsModel ? marker : nil, box: boxBuffers, wall: wallBuffers,
+                      model: drawsModel, field: fieldLayer)
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()

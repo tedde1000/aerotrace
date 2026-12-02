@@ -1,0 +1,333 @@
+import AeroApp
+import AeroModel
+import AppKit
+import SwiftUI
+
+/// The Results section (`Documentation/reports/app-results.md`, section 3.1): a run of the open project, what its
+/// results can be trusted for (D-014), the field, colour map, range and shading, and the run's wall in the 3D view with
+/// the legend beside it. Every colour comes from a field the core read from SU2's files.
+struct ResultsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let runs = model.resultsRuns
+        VStack(alignment: .leading, spacing: 8) {
+            if runs.isEmpty {
+                Text("No runs yet: run a case in the Simulation section.").foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                runPicker(runs)
+                content
+            }
+        }
+        .padding(12)
+        .task(id: runs.map(\.id)) { await model.showResults() }
+    }
+
+    @ViewBuilder private func runPicker(_ runs: [ResultsRunItem]) -> some View {
+        HStack {
+            Picker("Run", selection: Binding(get: { model.results.ref ?? model.defaultResultsRun },
+                                             set: { ref in Task { await model.openResults(ref) } })) {
+                ForEach(runs.filter(\.openable)) { item in Text(title(item)).tag(Optional(item.ref)) }
+            }
+            .fixedSize()
+            Spacer()
+            if let ref = model.results.ref, let project = model.project {
+                Button("Show in Finder") {
+                    Actions.showInFinder(project.caseDirectory(ref.caseID).appendingPathComponent("runs/\(ref.runID)"))
+                }
+            }
+        }
+        let others = runs.filter { !$0.openable }
+        if !others.isEmpty {
+            Text("Not runs of this app (no readable run.json): " + others.map { "\($0.caseName)/\($0.ref.runID)" }
+                .joined(separator: ", "))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func title(_ item: ResultsRunItem) -> String {
+        guard let record = item.entry.record else { return "\(item.caseName): \(item.ref.runID)" }
+        let when = record.started.formatted(date: .abbreviated, time: .shortened)
+        let state = item.entry.status.map { $0.isConverged ? "converged" : $0.state } ?? "no verdict"
+        return "\(item.caseName): \(when), \(record.outcome.rawValue), \(state)"
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.results {
+        case .none:
+            Spacer()
+        case .loading:
+            ProgressView("Opening the run's results…")
+            Spacer()
+        case .failed(let ref, let why):
+            if let entry = model.resultsRuns.first(where: { $0.ref == ref })?.entry {
+                ForEach(Array((entry.labels?.lines ?? []).enumerated()), id: \.offset) { _, line in labelRow(line) }
+            }
+            Label(why, systemImage: "xmark.octagon").foregroundStyle(.red)
+            Spacer()
+        case .loaded(let document):
+            ResultsDocumentView(document: document)
+        }
+    }
+
+    private func labelRow(_ line: RunLabels.Line) -> some View {
+        Label(line.text, systemImage: Fmt.icon(line.severity))
+            .foregroundStyle(line.severity == "warning" ? Color.orange : Color.secondary)
+            .font(.caption)
+    }
+}
+
+/// One opened run: its labels, the controls, the view and the legend.
+private struct ResultsDocumentView: View {
+    @Environment(AppModel.self) private var model
+    let document: ResultsDocument
+    @State private var controller = ViewportController()
+
+    var body: some View {
+        trust
+        if let field = model.resultsShownField, let described = document.info.field(field.id) {
+            controls(field, described)
+            HStack(alignment: .top, spacing: 10) {
+                ZStack {
+                    Rectangle().fill(.background.secondary)
+                    viewport(field)
+                }
+                .frame(minHeight: 220, idealHeight: 380)
+                ResultsLegend(field: field, described: described, range: model.resultsRange(field),
+                              manual: model.resultsRangeIsManual(field.id), map: model.resultsMap)
+                    .frame(width: 150)
+            }
+            Text("Drag to orbit, shift-drag to pan, scroll or pinch to zoom.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text("The core reports no field on this run's wall.").foregroundStyle(.secondary)
+            Spacer()
+        }
+    }
+
+    /// What the result can be trusted for: always visible (section 3.1, item 2).
+    @ViewBuilder private var trust: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(document.labels.enumerated()), id: \.offset) { _, line in
+                    Label(line.text, systemImage: Fmt.icon(line.severity))
+                        .foregroundStyle(line.severity == "warning" ? Color.orange : Color.secondary)
+                }
+                ForEach(Array(document.info.issues.enumerated()), id: \.offset) { _, issue in
+                    Label(issue.message, systemImage: Fmt.icon(issue.severity))
+                        .foregroundStyle(issue.severity == "warning" || issue.severity == "error" ? Color.orange : Color.secondary)
+                }
+                if let f = document.info.freeStream {
+                    Text("Free stream (the core): \(Fmt.number(f.speed)) m/s, \(Fmt.number(f.density)) kg/m^3, "
+                         + "\(Fmt.number(f.temperature)) K, q \(Fmt.number(f.dynamicPressure)) Pa; \(document.info.physics)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.caption)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 120)
+    }
+
+    @ViewBuilder private func controls(_ field: ResultsField, _ described: ResultsInfo.Field) -> some View {
+        @Bindable var model = model
+        HStack(spacing: 12) {
+            Picker("Field", selection: Binding(get: { field.id }, set: { model.selectResultsField($0) })) {
+                ForEach(groups, id: \.title) { group in
+                    Section(group.title) {
+                        ForEach(group.fields) { f in Text("\(f.label) [\(f.unitText)]").tag(f.id) }
+                    }
+                }
+            }
+            .fixedSize()
+            Picker("Colours", selection: $model.resultsMap) {
+                ForEach(ColorMap.allCases) { map in Text(map.title).tag(map) }
+            }
+            .fixedSize()
+            Toggle("Shading (changes the colours' lightness)", isOn: $model.resultsShading).toggleStyle(.checkbox)
+            Spacer()
+        }
+        Text("\(described.definition) Values \(described.sourceText).").font(.caption).foregroundStyle(.secondary)
+            .lineLimit(2).textSelection(.enabled)
+        RangeRow(field: field)
+        HStack(spacing: 8) {
+            Button("Fit") { controller.fit() }
+            ForEach(ViewCamera.StandardView.allCases) { view in Button(view.title) { controller.show(view) } }
+            Spacer()
+        }
+        .controlSize(.small)
+    }
+
+    private var groups: [(title: String, fields: [ResultsInfo.Field])] {
+        var result: [(title: String, fields: [ResultsInfo.Field])] = []
+        for f in document.info.surfaceFields {
+            if let i = result.firstIndex(where: { $0.title == f.groupTitle }) { result[i].fields.append(f) }
+            else { result.append((f.groupTitle, [f])) }
+        }
+        return result
+    }
+
+    @ViewBuilder private func viewport(_ field: ResultsField) -> some View {
+        switch ViewportRenderer.shared {
+        case .failure(let error):
+            Label("The 3D view needs Metal: \(error.localizedDescription)", systemImage: "xmark.octagon")
+                .foregroundStyle(.red).padding()
+        case .success:
+            ResultsRepresentable(controller: controller, document: document, field: field,
+                                 range: model.resultsRange(field), map: model.resultsMap, shading: model.resultsShading)
+        }
+    }
+}
+
+private struct ResultsRepresentable: NSViewRepresentable {
+    let controller: ViewportController
+    let document: ResultsDocument
+    let field: ResultsField
+    let range: ColorRange
+    let map: ColorMap
+    let shading: Bool
+
+    func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
+
+    func updateNSView(_ view: ViewportMTKView, context: Context) {
+        controller.updateResults(document: document, field: field, range: range, map: map, shading: shading)
+    }
+}
+
+/// Automatic (the wall's minimum and maximum) or manual, per field (section 3.1, item 5).
+private struct RangeRow: View {
+    @Environment(AppModel.self) private var model
+    let field: ResultsField
+    @State private var from = ""
+    @State private var to = ""
+    @State private var refusal: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let automatic = field.automaticRange
+        let manual = model.resultsRangeIsManual(field.id)
+        HStack(spacing: 8) {
+            Picker("Range", selection: Binding(get: { manual }, set: { wantsManual in
+                if wantsManual {
+                    refusal = model.setResultsManualRange(field.id, from: automatic.lower, to: automatic.upper)
+                } else {
+                    model.setResultsAutomaticRange(field.id)
+                    refusal = nil
+                }
+            })) {
+                Text("Automatic").tag(false)
+                Text("Manual").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            if manual {
+                TextField("From", text: $from).frame(width: 90).focused($focused).onSubmit(apply)
+                TextField("To", text: $to).frame(width: 90).focused($focused).onSubmit(apply)
+                Button("± largest") {
+                    if let symmetric = ColorRange.symmetric(around: automatic) {
+                        refusal = model.setResultsManualRange(field.id, from: symmetric.lower, to: symmetric.upper)
+                    }
+                }
+                .disabled(ColorRange.symmetric(around: automatic) == nil)
+            } else {
+                Text("The wall's minimum and maximum: \(Fmt.number(automatic.lower)) to \(Fmt.number(automatic.upper))")
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .font(.callout)
+        .onAppear(perform: show)
+        .onChange(of: field.id) { _, _ in refusal = nil; show() }
+        .onChange(of: model.resultsRange(field)) { _, _ in show() }
+        .onChange(of: focused) { _, isFocused in if !isFocused, manual { apply() } }
+        if let refusal { Text(refusal).font(.caption).foregroundStyle(.red) }
+    }
+
+    private func show() {
+        let range = model.resultsRange(field)
+        from = NumberEntry.format(range.lower)
+        to = NumberEntry.format(range.upper)
+    }
+
+    private func apply() {
+        refusal = model.setResultsManualRange(field.id, from: NumberEntry.parse(from), to: NumberEntry.parse(to))
+        if refusal == nil { show() }
+    }
+}
+
+/// The legend beside the view (section 3.5): the bar drawn from the map's table, the same function as the GPU's.
+struct ResultsLegend: View {
+    let field: ResultsField
+    let described: ResultsInfo.Field
+    let range: ColorRange
+    let manual: Bool
+    let map: ColorMap
+
+    private static let barHeight = 200.0
+
+    var body: some View {
+        let coloring = ScalarColoring(values: field.values, range: range)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(described.label).font(.caption.bold()).lineLimit(3)
+            Text(described.unitText).font(.caption).foregroundStyle(.secondary)
+            if coloring.hasNoFiniteValue {
+                swatch(ColorMap.noValue, "No finite values")
+            } else if range.isZeroWidth {
+                swatch(map.color(at: 0.5), "constant \(Fmt.number(range.lower)) \(described.unitText)")
+            } else {
+                HStack(alignment: .top, spacing: 6) {
+                    bar.frame(width: 18, height: Self.barHeight)
+                    ZStack(alignment: .topLeading) {
+                        let values = range.legendValues
+                        ForEach(Array(values.enumerated()), id: \.offset) { i, value in
+                            Text(value.formatted(.number.precision(.significantDigits(1...4))))
+                                .font(.caption.monospacedDigit())
+                                .offset(y: Self.barHeight * (1 - Double(i) / Double(values.count - 1)) - 7)
+                        }
+                    }
+                    .frame(height: Self.barHeight, alignment: .topLeading)
+                }
+                Text(manual ? "Manual range" : "Automatic: the wall's minimum and maximum")
+                    .font(.caption).foregroundStyle(.secondary)
+                if manual, coloring.belowCount + coloring.aboveCount > 0 {
+                    Text("\(coloring.belowCount) vertices below, \(coloring.aboveCount) above (drawn in the end colours)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if coloring.noValueCount > 0, !coloring.hasNoFiniteValue {
+                swatch(ColorMap.noValue, "No value: \(coloring.noValueCount) vertices")
+            }
+        }
+    }
+
+    /// The map's 256 table entries as a 1-pixel-wide sRGB image, the upper end (t = 1) in the top row: the same table
+    /// as the GPU's (section 3.4); the self-test reads it back (`results.legendImage`).
+    static func barImage(_ map: ColorMap) -> CGImage? {
+        let table = map.table()
+        var bytes: [UInt8] = []
+        for entry in table.reversed() {
+            bytes += [UInt8((entry.x * 255).rounded()), UInt8((entry.y * 255).rounded()), UInt8((entry.z * 255).rounded()), 255]
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: 1, height: table.count, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider,
+                       decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    private var bar: some View {
+        Group {
+            if let image = Self.barImage(map) { Image(decorative: image, scale: 1).resizable().interpolation(.none) }
+            else { Rectangle().fill(.gray) }
+        }
+    }
+
+    private func swatch(_ color: SIMD3<Double>, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(.sRGB, red: color.x, green: color.y, blue: color.z))
+                .frame(width: 12, height: 12)
+            Text(text).font(.caption)
+        }
+    }
+}

@@ -1,5 +1,6 @@
 import AeroApp
 import AeroModel
+import CoreGraphics
 import Foundation
 import simd
 
@@ -164,6 +165,30 @@ enum ResultsCheck {
             + "the wall's own; \(cp.line); \(vx.line); the class changes at \(differ) of \(shared.count) samples "
             + "between them; exact colours at \(compared) flat samples, \(outside) beyond 4/255 (worst \(n(worst))/255); "
             + "\(samples.count) rays in " + String(format: "%.2f s", castSeconds)
+    }
+
+    /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the
+    /// upper end at the top, for every map (section 3.5; advisor: one table for shader and legend).
+    static func legendImage() throws -> String {
+        for map in ColorMap.allCases {
+            guard let image = ResultsLegend.barImage(map), let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: 1, height: image.height, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                  let data = { context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: image.height)); return context.data }()
+            else { throw Failed(description: "\(map.title): no bar image") }
+            let bytes = data.bindMemory(to: UInt8.self, capacity: 4 * image.height)
+            let table = map.table()
+            try require(image.height == table.count, "\(map.title): \(image.height) rows")
+            for row in 0..<image.height {
+                // The context's first row is the image's top row; the top row is the table's last entry.
+                let expected = table[table.count - 1 - row] * 255
+                let got = SIMD3(Double(bytes[4 * row]), Double(bytes[4 * row + 1]), Double(bytes[4 * row + 2]))
+                let error = max(abs(got.x - expected.x), abs(got.y - expected.y), abs(got.z - expected.z))
+                try require(error <= 1, "\(map.title): row \(row) is \(got), the table's \(expected)")
+            }
+        }
+        return "the bar of every map (\(ColorMap.allCases.map(\.title).joined(separator: ", "))) equals the GPU's table "
+            + "within 1/255, the upper end at the top"
     }
 
     /// `results.noValue`: a hand-built wall of two triangles, one touching a vertex without a value; then a zero-width
