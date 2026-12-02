@@ -317,3 +317,11 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
   touching the NaN vertex; zero width draws (221, 221, 221)). Passed on the first build. `build-app.sh` copies
   `results-*.png`; looked at: `results-fixture-cp.png` shows the suction side from above, the suction peak blue along
   the leading edge (top), recovery towards the trailing edge. Self-test 22/22.
+- (e) `results.realRun`: `RealRunCheck` runs it after the cancelled run and returns its outcome for its own line (a
+  failure keeps the project as evidence). First result (08:00): the converged run opened through the app model in
+  0.06 s, 8 wall fields, Cp shown by default; `velocityMagnitude`'s range the wall's own, **max 30.27 m/s against the
+  info's 34.46** (fact 2 on the app's own run); labels with the core's verdict and "Draft mesh"; the provenance claims
+  the last iteration and `solver.log` holds "Exit Success"; `results-wing-cp.png` (Isometric, unlit) 9 % covered, no
+  magenta, looked at: the suction peak blue behind the leading edge, the trailing edge warm. The cancelled run: "Cancelled
+  after 8 iterations.", the core's not-converged message, files of the last iteration with "Exit Success" in its log
+  (SU2 answered SIGTERM). Self-test 23/23.

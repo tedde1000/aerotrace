@@ -15,16 +15,19 @@ enum RealRunCheck {
     /// D-020's reference: the tracer wing's CL at α 5° (the CLI's end-to-end check allows 10 % for a fresh mesh).
     static let referenceCL = 0.2975
 
-    static func run(core: CoreBridge, workspace: URL?) async throws -> (detail: String, cl: Double?) {
+    /// Returns the run's detail, its CL for D-020's line, and the results check's outcome for its own line (P9 step e):
+    /// a colouring failure never turns `run.realSU2` red, and keeps the project as evidence.
+    static func run(core: CoreBridge, workspace: URL?, directory: URL) async throws
+        -> (detail: String, cl: Double?, results: Result<String, any Error>?) {
         func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
             if !condition { throw Failed(description: message()) }
         }
-        guard let workspace else { return ("skipped: no --workspace given", nil) }
+        guard let workspace else { return ("skipped: no --workspace given", nil, nil) }
         let wing = workspace.appendingPathComponent("Validation/runs/gmsh-dev/wing.stl")
         for file in [wing, workspace.appendingPathComponent(MeshingTools.wrapperPath),
                      workspace.appendingPathComponent(SolverTools.sourcePath)]
             where !FileManager.default.fileExists(atPath: file.path) {
-            return ("skipped: \(file.path) is missing", nil)
+            return ("skipped: \(file.path) is missing", nil, nil)
         }
         let parent = workspace.appendingPathComponent("Temporary/self-test", isDirectory: true)
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -100,14 +103,107 @@ enum RealRunCheck {
                     "cancelled run: \(stopped.record.outcome.rawValue), moved \(stopped.moved)")
         if let pid { try require(kill(pid, 0) != 0, "SU2 (PID \(pid)) still runs") }
         let answered = stopped.record.exit?.signalled == true ? "killed after the grace" : "SU2 answered SIGTERM"
+
+        // 3. P9 (e): both runs' results through the Results section's path, judged on their own line (advisor).
+        let results: Result<String, any Error>
+        do {
+            results = .success(try await Self.results(model: model, caseID: id, converged: result.record.runID,
+                                                      cancelled: stopped.record.runID, directory: directory))
+        } catch {
+            results = .failure(error)
+        }
         model.closeProject()
         // A passing check leaves nothing on the T7; a failing one keeps its project as evidence.
         var removed = "removed"
-        do { try FileManager.default.removeItem(at: project.url) } catch { removed = "not removed: \(error.localizedDescription)" }
+        if case .failure = results {
+            removed = "kept as evidence for results.realRun: \(project.url.path)"
+        } else {
+            do { try FileManager.default.removeItem(at: project.url) } catch { removed = "not removed: \(error.localizedDescription)" }
+        }
         return ("SU2 \(result.record.engine.version ?? "?"): converged in \(status.iterations) iterations, CL "
                 + String(format: "%.4f", statusCL) + String(format: " (%.1f s with Gmsh); ", seconds)
                 + "the run in the project with the core's files, no mesh.su2, temporary folder gone; a second run "
                 + "cancelled: \(answered), " + String(format: "%.1f s", stopSeconds) + " from cancel to the end, kept as "
-                + "cancelled; project \(removed)", statusCL)
+                + "cancelled; project \(removed)", statusCL, results)
+    }
+
+    /// `results.realRun` (app-results.md, section 5): the converged run opened through the app model, coloured by its
+    /// default field through the window's draw path; then the cancelled run's labels. Fact 6 checked on these runs:
+    /// wherever the provenance claims the last iteration, the run's `solver.log` holds SU2's "Exit Success".
+    static func results(model: AppModel, caseID: String, converged: String, cancelled: String,
+                        directory: URL) async throws -> String {
+        func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
+            if !condition { throw Failed(description: message()) }
+        }
+        func open(_ runID: String) async throws -> ResultsDocument {
+            await model.openResults(RunRef(caseID: caseID, runID: runID))
+            switch model.results {
+            case .loaded(let document) where document.ref.runID == runID: return document
+            case .failed(_, let why): throw Failed(description: "\(runID): \(why)")
+            default: throw Failed(description: "\(runID) did not open")
+            }
+        }
+        func exitSuccess(_ document: ResultsDocument) throws {
+            guard ResultsProvenance.claimsLastIteration(document.record) else { return }
+            let log = (try? String(contentsOf: document.folder.appendingPathComponent("solver.log"), encoding: .utf8)) ?? ""
+            try require(log.contains("Exit Success"), "\(document.ref.runID): the provenance claims the last iteration, "
+                        + "but solver.log has no \"Exit Success\"")
+        }
+
+        // The converged run.
+        let document = try await open(converged)
+        try require(model.resultsFieldID == "pressureCoefficient", "default field \(model.resultsFieldID ?? "none")")
+        try require(document.fields.map(\.id) == document.info.surfaceFields.map(\.id), "fields")
+        guard let speed = document.field("velocityMagnitude") else { throw Failed(description: "no velocityMagnitude") }
+        let finite = speed.values.filter(\.isFinite)
+        guard let low = finite.min(), let high = finite.max() else { throw Failed(description: "no velocity value") }
+        try require(Double(low) == speed.minimum && Double(high) == speed.maximum
+                    && model.resultsRange(speed) == ColorRange(lower: speed.minimum, upper: speed.maximum),
+                    "velocityMagnitude: range \(model.resultsRange(speed)), values \(low)…\(high)")
+        let infoMaximum = document.info.field("velocityMagnitude")?.range?.maximum
+        let message = document.status?.message ?? ""
+        try require(document.status?.isConverged == true && document.labels.contains { $0.text == message }
+                    && document.labels.contains { $0.text.hasPrefix("Draft mesh") }, "labels \(document.labels.map(\.text))")
+        try require(ResultsProvenance.claimsLastIteration(document.record)
+                    && document.labels.last?.text.hasPrefix("SU2 wrote these fields when it stopped") == true,
+                    "provenance \(document.labels.last?.text ?? "none")")
+        try exitSuccess(document)
+
+        guard let field = model.resultsShownField else { throw Failed(description: "no field shown") }
+        let renderer = try ViewportRenderer.makeDefault()
+        guard let geometry = renderer.fieldGeometry(document.surface), let table = renderer.colorTable(model.resultsMap),
+              let colors = renderer.fieldColors(ScalarColoring(values: field.values, range: model.resultsRange(field))) else {
+            throw Failed(description: "no GPU buffers")
+        }
+        let (w, h) = (320, 240)
+        let b = document.surface.bounds
+        let camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])),
+                                view: .isometric, aspect: Double(w) / Double(h))
+        let image = try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                             options: ViewportRenderer.Options(), marker: nil, model: false,
+                                             field: .init(geometry: geometry, colors: colors, table: table,
+                                                          shading: model.resultsShading))
+        try image.writePNG(to: directory.appendingPathComponent("results-wing-cp.png"))
+        let background = SIMD4(237, 237, 237, 255)
+        let covered = image.coveredFraction(background: background)
+        let magenta = image.count(where: ResultsCheck.isMagenta)
+        try require(covered > 0.05 && covered < 0.8 && !image.borderCovered(background: background) && magenta == 0,
+                    "the wing image: \(Int(covered * 100)) % covered, \(magenta) magenta pixels")
+
+        // The cancelled run: its own warnings reach the results state.
+        let stopped = try await open(cancelled)
+        let texts = stopped.labels.map(\.text)
+        try require(stopped.labels.first?.text.hasPrefix("Cancelled after") == true
+                    && stopped.status.map { !$0.isConverged && texts.contains($0.message) } == true,
+                    "cancelled run's labels \(texts)")
+        try exitSuccess(stopped)
+        let provenance = ResultsProvenance.claimsLastIteration(stopped.record) ? "the last iteration, Exit Success in its log"
+            : "may be earlier (SU2 was killed)"
+        return "converged run opened in " + String(format: "%.2f s", document.openSeconds)
+            + ": \(document.fields.count) wall fields, Cp shown, velocityMagnitude's range the wall's own "
+            + String(format: "(max %.2f m/s; the info's %.2f)", speed.maximum, infoMaximum ?? .nan)
+            + ", labels with the core's verdict and the draft mesh, the files of the last iteration (Exit Success in "
+            + "solver.log); results-wing-cp.png \(Int(covered * 100)) % covered; the cancelled run says "
+            + "\"\(stopped.labels.first?.text ?? "")\", not converged, files: \(provenance)"
     }
 }

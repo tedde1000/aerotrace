@@ -314,11 +314,13 @@ enum SelfTest {
             try await RealMeshCheck.run(core: core, workspace: workspace, directory: directory)
         }
         var realRunCL: Double?
+        var realRunResults: Result<String, any Error>?
         await check("run.realSU2") {
             // P8 (f): the draft wing at α 5° run by real Gmsh and real SU2 through the app model, moved into a project on
             // the T7, then a real cancel (app-solving.md, section 5). Hard checks only.
-            let (detail, cl) = try await RealRunCheck.run(core: core, workspace: workspace)
+            let (detail, cl, results) = try await RealRunCheck.run(core: core, workspace: workspace, directory: directory)
             realRunCL = cl
+            realRunResults = results
             return detail
         }
         await check("run.realSU2.clBand") {
@@ -328,6 +330,11 @@ enum SelfTest {
             try require(abs(off) <= 10, String(format: "CL %.4f is %+.1f %% from %.4f (D-020: within 10 %%)", cl, off,
                                                     RealRunCheck.referenceCL))
             return String(format: "CL %.4f, %+.1f %% from %.4f (D-020: within 10 %%)", cl, off, RealRunCheck.referenceCL)
+        }
+        await check("results.realRun") {
+            // P9 (e): the real runs' results through the Results section's path, on their own line (advisor).
+            guard let outcome = realRunResults else { return "skipped: no real run" }
+            return try outcome.get()
         }
 
         var reported: [String: String] = [:]
