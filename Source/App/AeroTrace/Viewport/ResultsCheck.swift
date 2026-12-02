@@ -443,7 +443,8 @@ enum ResultsCheck {
     /// `forces.json` read from disk and a direct call of the core's integration; the saved history against the verdict;
     /// then the project reopened by a fresh app model (a relaunch): the same rows, the run folder unchanged, no new engine
     /// run.
-    static func analysis(model: AppModel, core: CoreBridge, ref: RunRef, folder: URL) async throws -> String {
+    static func analysis(model: AppModel, core: CoreBridge, ref: RunRef, folder: URL, cancelled: RunRef,
+                         directory: URL) async throws -> String {
         await model.showAnalysis(ref)
         guard let document = model.analysis.document else { throw Failed(description: "analysis: \(model.analysis)") }
         let file = try SolverForces.parse(Data(contentsOf: folder.appendingPathComponent(RunRecord.forcesFile)))
@@ -496,9 +497,36 @@ enum ResultsCheck {
         fresh.closeProject()
         try require(listing(folder) == before.0, "the run folder changed while it was read")
         try require(listing(engineRuns) == before.1, "a new engine run folder appeared")
+        // The loader's reason (advisor, done check), on real runs: a copy of the run without its result files keeps its
+        // forces and history, and only the integration fails, with the core's message; then the cancelled run.
+        let bare = directory.appendingPathComponent("analysis-without-result-files", isDirectory: true)
+        try? FileManager.default.removeItem(at: bare)
+        try FileManager.default.createDirectory(at: bare, withIntermediateDirectories: true)
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            where name != "flow.vtu" && name != "surface_flow.vtu" {
+            try FileManager.default.copyItem(at: folder.appendingPathComponent(name), to: bare.appendingPathComponent(name))
+        }
+        let withoutFiles = try AnalysisDocument.load(ref: ref, folder: bare, core: core)
+        let failure = withoutFiles.integrationFailure ?? ""
+        try require(withoutFiles.integration == nil && failure.contains("not found"),
+                    "without result files: integration \(String(describing: withoutFiles.integration)), \(failure)")
+        try require(withoutFiles.forces == su2 && withoutFiles.history?.rows == status.iterations,
+                    "without result files: the forces or the history were lost")
+        try? FileManager.default.removeItem(at: bare)
+        await model.showAnalysis(cancelled)
+        guard let stopped = model.analysis.document, let stoppedHistory = stopped.history,
+              let stoppedStatus = stopped.status, let stoppedForces = stopped.forces else {
+            throw Failed(description: "the cancelled run's analysis: \(model.analysis)")
+        }
+        try require(stopped.labels.first?.text.hasPrefix("Cancelled after") == true
+                    && stoppedHistory.rows == stoppedStatus.iterations,
+                    "the cancelled run: labels \(stopped.labels.map(\.text)), history \(stoppedHistory.rows) rows")
+        let realChecks = "; without its result files the run kept its forces and history and only the integration failed "
+            + "(\(failure.prefix(80))…); the cancelled run: \"\(stopped.labels.first?.text ?? "")\", \(stoppedHistory.rows) history "
+            + "rows, forces from \(stoppedForces.source)"
         return "9 coefficient rows: SU2's columns equal forces.json, the core's its integration, differences up to "
             + "\(n(worst)); lift, drag and side within 2e-6 q S; CD marked not reliable; history \(history.rows) rows ending at the "
-            + "verdict's CL; reopened by a fresh model: the same rows, the folder unchanged, no engine run"
+            + "verdict's CL; reopened by a fresh model: the same rows, the folder unchanged, no engine run" + realChecks
     }
 
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the

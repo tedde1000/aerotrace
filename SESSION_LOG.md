@@ -849,3 +849,8 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   (written again); the commits redone. **DeepGuard now blocks `xctest` on the T7** (NEXT_SESSION item 20): the package
   tests cannot run; the app build and staged self-test pass (26/26 at 17:44). A run from the internal disk was refused
   by the permission check; the user decides.
+- The advisor's check before calling P11 done: the package tests retried once (17:48: still blocked); `results.realAnalysis`
+  now also checks a copy of the real run without its result files (forces and 38 history rows kept, only the
+  integration fails with "not found") and the cancelled run ("Cancelled after 8 iterations.", 8 rows, forces from
+  SU2's file); 13.4 corrected. Self-test 26/26. **P11 done headless.** The laminar and no-breakdown copies removed from
+  the internal disk's temp folder.

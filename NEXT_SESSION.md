@@ -556,7 +556,11 @@ names; the plan says what each step covers and what it needs from the user first
    coefficient, Velocity magnitude, Q-criterion: the wall then turns grey and the legend names it); Colours (Viridis,
    Grey, Rainbow (Turbo)); Range (Manual −1 and 1, ± largest, Automatic); Slice: normal to Y, slider and a typed 0,
    then normal to X at 1.5 (the wake); Streamlines on, Direction Forward; click the slice and the wall (the probe table
-   and the yellow marker), type a probe point 100, 0, 0 (outside); orbit, Fit, Top, Side. Never drawn on screen so far.
+   and the yellow marker), type a probe point 100, 0, 0 (outside); orbit, Fit, Top, Side. Then **Analysis** in the
+   sidebar: the run picker; the labels; the coefficients table (SU2's total and its pressure, friction and momentum
+   parts, the core's integration, the difference; CD marked "not reliable"); the disclosure with CFx-CFz; forces in N
+   with L/D; the reference values and notes; the convergence charts; pick the cancelled run ("Cancelled after …").
+   Never drawn on screen so far.
    **Earlier next (P10):** step (c), the point probe (12.2 item 5, 12.4, 12.5): `ProbeResult` parsed from the real outputs of
    12.1 fact 3 (inside, inside the body, beyond the domain), `ResultsVolume.probe`, the click path in wind axes (rays at
    the wall's and the slice's `raycaster`, the nearer hit; not the Geometry view's `pick`), the typed point, the table

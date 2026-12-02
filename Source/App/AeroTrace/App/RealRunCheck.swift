@@ -121,7 +121,9 @@ enum RealRunCheck {
         do {
             analysis = .success(try await ResultsCheck.analysis(model: model, core: core,
                                                                 ref: RunRef(caseID: id, runID: result.record.runID),
-                                                                folder: result.folder))
+                                                                folder: result.folder,
+                                                                cancelled: RunRef(caseID: id, runID: stopped.record.runID),
+                                                                directory: directory))
         } catch {
             analysis = .failure(error)
         }

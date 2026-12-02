@@ -592,14 +592,19 @@ plan before writing; its points are folded in (13.6)._
 Package: `SolverForces` on the real laminar output (parts differ, so a swapped column fails), on the no-breakdown
 output (parts nil, totals kept) and the integration (surface parsed); `ForcesComparison` rows and differences on the
 laminar pair; the drag marks follow the labels; the loader with fakes: `forces.json` missing → the core asked once; a
-failing integration fails only itself; overtaken loads dropped.
+failing integration fails only itself.
 Self-test on the real wing run (its own line `results.realAnalysis`): the rows the app builds compared with
 `forces.json` read from disk and with a direct call of the core's integration (coefficients within 2e-6; forces in N
 within 2e-6 q S, since they are the coefficients times q S and carry SU2's 6-decimal rounding: a relative 1e-5 failed on
 the first run, drag −28.667 N against −28.668 N); the history's rows equal the verdict's iterations and its last CL the verdict's CL. **Reopen**
 (advisor): a fresh `AppModel` (as a relaunch) opens the project and the run's analysis: the same rows; the run folder's
 names, sizes and dates unchanged; no new folder under the engines' `runs`.
-Not checked: the Analysis view on screen.
+Also in `results.realAnalysis` (advisor, done check): a copy of the real run without `flow.vtu` and `surface_flow.vtu`
+keeps its forces and history and only its integration fails, with the core's message; the cancelled run's Analysis
+shows "Cancelled after N iterations." with its history.
+Not checked: the Analysis view on screen; an overtaken analysis load being dropped (written like the Results section's,
+which is tested, but without its own test: the package tests are blocked, NEXT_SESSION item 20); the null-parts path on a
+real run (the cancelled run's forces came from SU2's file; it is tested on the CLI's real output in the package).
 
 ### 13.5 Build steps
 
@@ -644,3 +649,8 @@ after every step.
   tests could not be rerun; none of the package's sources changed after their last passing run (17:32, 212 tests). The
   app build and the staged self-test (26/26) pass. A workaround outside the T7 was refused by the session's permission
   check; the fix is the user's (a DeepGuard rule, NEXT_SESSION section 4).
+- (f) The advisor's check before calling P11 done: one more retry of the package tests (17:48: still blocked, item 20
+  stays); the loader's purpose checked on real runs in `results.realAnalysis` (a run without its result files keeps its
+  forces and 38 history rows, only the integration fails with the core's "not found"; the cancelled run: "Cancelled
+  after 8 iterations.", 8 history rows, forces from SU2's file); 13.4's untested "overtaken loads" claim moved to "not
+  checked". No package source changed after the 17:32 run. Self-test 26/26 (17:52). **P11 done headless; M6 built.**
