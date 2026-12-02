@@ -1,0 +1,266 @@
+# M6 — Results and analysis (PROMPT_PLAN steps P9-P11)
+
+_Written 2026-12-02 (session 23) before any M6 code: the specification of M6 with slice 1 (P9) in detail and slices
+2-3 (P10, P11) in outline. The advisor's amendments before writing are folded in (section 10). Progress: section 11._
+
+## 1. Inputs and scope
+
+- The prompt (P9): open a run's results and colour the wing's surface in the 3D view by any field the core offers,
+  with colour maps, a legend and a range (automatic and manual). ROADMAP M6: surface and slice colouring by any
+  field, colour maps, legends, ranges; streamlines; forces and coefficients with the pressure/viscous split,
+  convergence plots; point probe; reopen saved results without rerunning.
+- Binding: D-014 (every result carries its labels: draft mesh indicative, drag not reliable, not converged), "show only
+  what the core returns" (every colour comes from a core field on SU2's output; no app-side physics), D-017 (where a
+  streamline ends), D-020 (a fresh mesh's numbers vary), D-023 (the staged app reads the T7 workspace through its
+  DeepGuard rule; run folders live in the project there), the P8 run folder layout (`app-solving.md` 3.3-3.5).
+- Slice 1 (P9): sections 3-6. Slice 2 (P10) and slice 3 (P11): section 7.
+
+## 2. Facts checked against the real core (session 23)
+
+Captured with `Scripts/aerotrace.sh results info|surface` on the runs of `Scripts/cli-e2e.sh` (draft wing, inviscid,
+α 5°, SU2 8.6.0) and on a copy of the pinned fixture.
+
+1. `aero_results_info_json` on the converged run: 18,983 points, 91,343 cells, both files, `physics: inviscid`,
+   `freeStream` (30 m/s, 1.225 kg/m³, 288.15 K, q 551.25 Pa, pressure scale 1102.5 Pa), `surface` (6,269 points,
+   12,534 triangles, closed, one component), two issues verbatim: warning `totalPressureAboveFreeStream` ("The
+   total-pressure coefficient reaches 1.333 and exceeds 1.02 at 198 of the 18983 nodes …") and info `inviscid`. 13
+   fields, in this order: `pressure` [Pa], `pressureCoefficient`, `totalPressureCoefficient` (derived),
+   `velocityMagnitude` (derived), `velocityX/Y/Z` [m/s], `density` [kg/m^3] (on both grids); `vorticityMagnitude`,
+   `vorticityX/Y/Z` [1/s], `qCriterion` [1/s^2] (volume only, derived). Each has `label`, `unit`, `kind`, `group`,
+   `range`, `onVolume`, `onSurface`, `source` and a `definition` sentence (Cp: "SU2's Pressure_Coefficient: (p - p_inf)
+   / q_inf, with the free-stream dynamic pressure q_inf = 0.5 rho_inf V_inf^2 = 551.25 Pa.").
+2. **The info's `range` covers both grids; the surface's own differs.** `velocityMagnitude`: info 0.5697-34.08 m/s,
+   surface render mesh 0.5697-30.19 m/s. Cp is the same in both (−2.0132 to 1.1418). The automatic range of a surface
+   colouring is therefore the **surface render mesh's** `aero_field_view.minimum/maximum`, never the info's range.
+3. `aero_results_surface`: triangles; positions in **wind axes, metres** (bounds x 0…1, y −2…2, z ±0.06: the placed
+   wing, like the domain box and the kept mesh's wall), so it is drawn without a placement matrix; unit normals from
+   the core's node area vectors (zero for a wall point in no cell, `core-results.md` "Review"); outward winding for
+   closed components; one field per `onSurface` field, in the info's order, under its id; `minimum`/`maximum` over
+   finite values, **0 and 0 when a field has no finite value** (the info then says `"range": null`)
+   (`render/render_mesh.cpp`).
+4. `density` of an incompressible run is 1.225 to 1.225: a zero-width range.
+5. The pinned fixture `Source/Core/tests/data/results/wing-draft/` (md5 of its VTU `3fae126050c8d96f3cae2ec33eb628fa`,
+   checked unchanged) is real SU2 8.6.0 output of the draft wing, surface only (`files.volume: false`): 6,257 points,
+   12,510 triangles, 8 fields (the 8 surface fields above), Cp −2.08534 to 1.06528, preset `draft`, physics `inviscid`.
+   It opens in place; the self-test copies it first.
+6. **Which iteration the files hold** (`core-results.md`: nothing in them says so). SU2 writes them every
+   `OUTPUT_WRT_FREQ` iterations and once more when it stops. Checked on four CLI runs (`OUTPUT_WRT_FREQ= 250`): the three
+   converged ones (37 iterations) and the one stopped by SIGTERM after 5 each have exactly one "File Writing Summary"
+   in `solver.log`, after "All convergence criteria satisfied." or after "Interrupt signal (15) received, saving files
+   and exiting.", then "Exit Success"; the result files and `history.csv` were last modified in the same second. So **a run that
+   ended with exit code 0 and no signal** (finished, or cancelled with SU2 answering SIGTERM; `run.json`'s `exit`)
+   holds the files of its last iteration. A run killed after the grace, failed or interrupted may hold an earlier
+   iteration's files, or none (the core's open then fails with its own message).
+7. P8 fact 5 holds: a run folder without `mesh.su2` opens.
+
+## 3. Slice 1 (P9): surface colouring
+
+### 3.1 The Results section
+
+The sidebar's Results section (today a plain run list, `RunsView(title: "Results")`) becomes, top to bottom:
+1. **Run**: a picker over the open project's runs, every case's, newest first: "<case>: <date>, <outcome>, <the core's
+   state>". Only folders with a readable `run.json` (runs of this app) can be opened; others are listed under the
+   picker as "not a run of this app" by name. Default: the newest run of the project. "Show in Finder".
+2. **What the result can be trusted for**, always visible, never in a disclosure: the run's `RunLabels` lines verbatim
+   (outcome, the core's status message, draft mesh, drag), the provenance line (3.2, step 3), the core's results
+   issues verbatim (the info's `issues`, with their severity), and one line of the core's free stream
+   ("Free stream (the core): 30 m/s, 1.225 kg/m^3, 288.15 K, q 551.25 Pa; inviscid").
+3. **Field**: a picker over the core's surface fields (info order, grouped by the core's `group`), each "label
+   [unit]" ("1" shown as "no unit"); under it the core's `definition` verbatim and its source ("written by SU2" or
+   "computed by the core from SU2's values"). Default: `pressureCoefficient` when present, else the first; the choice
+   is kept when another run has the same field.
+4. **Colour map**: Cool to warm (default), Viridis, Grey (3.4). One choice for the view.
+5. **Range**: Automatic (default) or Manual, per field id, kept while the app runs (so two runs compare on one manual
+   range). Automatic shows "the surface's minimum and maximum: −2.08534 to 1.06528" (6 significant digits). Manual:
+   two number fields, From and To, read with `NumberEntry` on Return or focus loss; both finite and From < To, or a
+   line under the fields says why ("From must be below To.") and the previous range stays. A button "±
+   largest" fills Manual with −m…m, m = max(|minimum|, |maximum|) of the automatic range (advisor: no third mode).
+6. **Shading**: a toggle, off by default (advisor: lighting changes lightness, which is what Viridis and Grey encode),
+   labelled "Shading (changes the colours' lightness)".
+7. The view's buttons (Fit, Front, Side, Top, Isometric), the 3D view, and **the legend beside it** on the right
+   (SwiftUI, not an overlay on the Metal view: advisor).
+
+No runs: "No runs yet: run a case in the Simulation section." While opening: a progress line. Open failed: the core's
+message in red (the labels stay above it). The Analysis section stays the plain run list until P11.
+
+### 3.2 Opening a run
+
+1. On selection (case ID and run ID) the app model opens the run folder off the main actor through
+   `CoreAccess.resultsSurface(runDirectory:)`: `aero_results_open`, `aero_results_info_json`, `aero_results_surface`
+   copied out (positions, normals, indices, bounds; every field's values with the core's `minimum` and `maximum`), the
+   surface's render mesh kept by a `CoreSurface` for ray casts (the self-test's oracle now, the value pick in P10),
+   and the results handle **released at once** (P10 keeps one open; section 7). The copies are checked as
+   `CoreBridge.copy` checks a render mesh, and every field must hold one value per vertex.
+2. The verdict: `status.json` of the run folder (P8). When it is missing or unreadable, the core's
+   `aero_solver_status_json` on the run's `case.snapshot.json`, once at open; when that fails too, the warning line
+   "The core gave no verdict on this run: treat its results as not converged." Colours are never shown without a
+   convergence line.
+3. The provenance line (fact 6): exit code 0 and no signal → "SU2 wrote these fields when it stopped, after
+   iteration N (the core's count)."; otherwise → "These are the last result files SU2 wrote; they may be from an
+   earlier iteration than its last."
+4. Stale loads are dropped (a token, as `loadViewMeshes`); a run already shown is not opened again; the selection is
+   cleared when its case or run leaves the project (refresh) and when the project closes.
+5. Cost: `aero_results_open` reads the volume as well and computes vorticity and Q (`core-results.md`: 0.014 s for
+   tiny, 0.38 s for a million tetrahedra, warm cache); the wing's open is measured by the self-test. Copying every
+   surface field is a few hundred kilobytes for the wing (6,269 vertices × 8 fields × 4 bytes).
+
+### 3.3 The colouring (display only)
+
+- The value at a vertex is the core's. Inside a triangle the value is interpolated linearly (barycentric,
+  perspective-correct, as the core's ray cast reports weights) and **mapped per fragment** (scalars interpolated before
+  mapping: between two vertices the colours are the map's, not a blend of two colours).
+- t = clamp((v − lo) / (hi − lo), 0, 1); the colour is the map's table at t, linear between its 256 entries. With a
+  manual range, values below and above take the end colours, and the legend counts the vertices outside.
+- **Zero-width range** (lo = hi, e.g. density): every vertex with a value takes the table's middle colour; no
+  division; the legend shows one swatch, "constant 1.225 kg/m^3".
+- **No value** (NaN or ±∞ at a vertex): the app sends 0 with a flag 0 for that vertex; a fragment whose interpolated
+  flag is below 1 takes the no-value colour (magenta, in no map), so a triangle touching such a vertex is drawn as "no
+  value"; the legend shows "No value: N vertices" in magenta when N > 0. A field with no finite value at all: the whole
+  surface magenta, the legend "No finite values" (the core's 0 and 0 are never used as a range).
+- Counting finite values and vertices outside a range is display bookkeeping on the core's arrays; nothing is
+  smoothed, averaged or derived.
+
+### 3.4 Colour maps (one table function for the shader and the legend)
+
+`ColorMap.color(at: t)` gives sRGB components 0…1; `table(256)` feeds both the GPU buffer and the legend's image, so
+the legend shows exactly the surface's colours (advisor).
+- **Cool to warm** (default): Moreland's diverging map ("Diverging Color Maps for Scientific Visualization", 2009),
+  computed by the app from the paper's algorithm (interpolation in Msh between sRGB (59, 76, 192) and (180, 4, 38)
+  through a white midpoint of M = 88, with the paper's hue adjustment); its middle is the grey 0.865. ParaView's
+  default.
+- **Viridis**: the matplotlib map (CC0), here as R's `viridis(10)` control points **written from memory** (#440154,
+  #482878, #3E4A89, #31688E, #26828E, #1F9E89, #35B779, #6DCD59, #B4DE2C, #FDE725), linear in sRGB between them.
+- **Grey**: sRGB 0 to 1.
+- Tests (advisor): CIELAB lightness strictly increasing over the 256 entries for Viridis and Grey; for Cool to warm
+  rising to the middle and falling after, endpoints equal to the paper's colours within 1/255, middle 0.865 ± 0.005.
+- No rainbow map: it shows bands that are not in the data (section 9 asks the user).
+
+### 3.5 The legend (beside the view)
+
+A vertical bar drawn from the 256 table entries as an image (nearest-neighbour, sRGB); above it the field's label and
+unit; five labels from lo to hi in equal steps (4 significant digits; the exact range is in the Range row); the range
+mode ("Automatic: the surface's minimum and maximum" or "Manual"); with a manual range "N vertices below, M above
+(drawn in the end colours)"; the no-value swatch with its count; for a zero-width range one swatch and the value.
+
+### 3.6 Rendering
+
+- A field pipeline (`field_vertex`, `field_fragment`) beside the surface and line pipelines, compiled from source like
+  them: per-vertex position, normal, value and flag; uniforms lo, hi, zero width, shading on/off, the no-value colour;
+  the table as a 256-entry `float4` buffer made once per map. Unlit: the table colour exactly. Shaded: the table colour
+  × (0.45 + 0.55 |n·l|) with the view's head light, two-sided (zero normals take the light's direction, as now).
+- The results surface's buffers (positions, normals, indices; values and flags of the shown field) belong to the
+  Results view's controller and are **passed into `ViewportRenderer.draw`** as the domain box and the mesh wall are
+  (advisor): the shared renderer's model buffers (`meshes`) are neither drawn nor changed in the Results view, and the
+  window and the offscreen render use that one path.
+- Placement: identity (fact 3). The camera frames the surface's bounds; Fit, the standard views, the triad and the
+  mouse controls as in the Geometry view.
+- **The Metal layer's colour space is set to sRGB** (`MTKView.colorspace`), so the window's colours equal the legend's
+  and the PNG's on a wide-gamut display (advisor); this applies to the Geometry and Simulation views too.
+
+## 4. Package and app split
+
+- AeroModel (tested): `ResultsInfo` (the info JSON: counts, files, physics, free stream, surface summary, issues,
+  fields with every key, `range` nil for null); `ColorMap` (the three maps, `color(at:)`, `table(_:)`, Moreland's
+  Msh interpolation); `ColorRange` (automatic from the core's minimum and maximum, manual validated, zero width) and
+  `ScalarColoring` (the values and flags sent to the GPU, the counts, the legend's labels); `ResultsProvenance` (the
+  line of 3.2 step 3).
+- AeroApp: `ResultsSurface` (the info, the surface `RenderMeshData`, the fields with the core's minimum and maximum,
+  the raycaster), `RunRef`, the results state (`none`, `loading`, `loaded`, `failed(message)`), `AppModel`'s selection,
+  `openResults`, field, map, shading and per-field ranges; `CoreAccess.resultsSurface(runDirectory:)` and
+  `.solverStatus` reuse; `SurfaceRaycaster` gains `hit(origin:direction:)` with the triangle's vertices and weights.
+- App target: `CoreBridge.resultsSurface`, `CoreSurface.hit`, the field pipeline in `ViewportRenderer`, the Results
+  view's controller and `ResultsView` with the legend, `ResultsCheck` (self-test).
+
+## 5. Tests and checks
+
+Package:
+- `ResultsInfo` parses the real info JSON of fact 1 (13 fields, 8 on the surface, 2 issues) and the fixture's; a field
+  with `"range": null` parses.
+- `ColorMap`: the lightness tests of 3.4; every entry within 0…1; `table(256)` equals `color(at:)` at its entries.
+- `ColorRange` and `ScalarColoring`: automatic = the given minimum and maximum; manual refused when not finite or From
+  ≥ To, the previous range kept; zero width gives the middle colour and one legend value; NaN and ±∞ give flag 0,
+  value 0 and are counted; counts below and above a manual range; five legend labels with the exact ends.
+- `ResultsProvenance`: exit 0 unsignalled (finished, cancelled) versus killed, failed, interrupted, no exit.
+- App model with a fake core: a selection opens the run once; a second selection while the first loads drops the
+  first; the labels, the provenance line and the core's issues reach the state; a missing `status.json` uses the
+  core's status (fake), and when that fails too, the warning line; the selection clears when the run leaves the
+  project; a field's manual range is kept across a field change and another run.
+
+Self-test (staged app, headless; `build-app.sh` copies `results-*.png` to `Logs/build-app/`):
+- `results.fixtureColour` (the pinned fixture copied into DIR, opened through `CoreBridge.resultsSurface`): the fields
+  equal the info's `onSurface` fields in order; each field's automatic range equals the minimum and maximum of its
+  finite copied values (the core's surface range, not the info's). Rendered through the window's draw path, unlit,
+  Top view, 320 × 240, Cp with a **step range** (lo = m − ε, hi = m + ε, ε = 1e-6 of the range) where m is the median
+  of the oracle values over the sampled visible pixels (advisor). The oracle: a grid of rays (every 4th pixel), each
+  cast by the core with the triangle's vertices and weights, the value interpolated with them. A sample counts only
+  when its 3×3 pixel block is uniformly classified by hue (blue end versus red end; silhouette, contour and triad
+  pixels drop out; the MSAA lesson). Required: at least 300 counted samples, each class at least 20 % of them, at most
+  1 % disagreeing with the oracle. Then `velocityX` the same way: it must pass its own oracle and its class image must
+  differ from Cp's in at least 10 % of the shared samples (an unwired picker fails). The loop's time is reported.
+  PNGs `results-fixture-cp.png`, `results-fixture-vx.png`.
+- `results.noValue` (renderer, hand-built): two triangles sharing an edge, one vertex NaN: the centre of the triangle
+  touching it is magenta, the other's is not; a zero-width range draws the middle colour.
+- `results.realRun`, its own check line after `run.realSU2` (advisor), run inside `RealRunCheck` before its project
+  is removed: the converged run opened through the app model's Results path; Cp the default field; `velocityMagnitude`'s
+  automatic range equals its copied surface values' minimum and maximum (the info's range reported beside it,
+  fact 2); rendered unlit (Isometric), 5-80 % covered, nothing on the border; the labels hold the core's status
+  message and "Draft mesh"; the provenance names the last iteration. Then the cancelled run opened: its "Cancelled
+  after N iterations." and the core's not-converged message reach the results state, and the provenance line follows
+  its `exit`. PNG `results-wing-cp.png`; the time to open reported.
+- Not checkable headless: the window's draw path on screen, the controls, the legend's layout.
+
+## 6. Build steps (one commit each, `build-app.sh` green, docs at each checkpoint)
+
+- (a) This specification and the advisor's review.
+- (b) Model: `ResultsInfo`, `ColorMap`, `ColorRange`, `ScalarColoring`, `ResultsProvenance`, with tests.
+- (c) Bridge and app model: `resultsSurface`, the raycaster's hit with weights, the results state, selection, settings,
+  with tests.
+- (d) Renderer: the field pipeline, buffers passed into `draw`, the sRGB layer; `results.fixtureColour` and
+  `results.noValue`.
+- (e) `results.realRun` in `RealRunCheck`.
+- (f) The Results section: run picker, labels, field, map, range, shading, the view and the legend. The piece to hand
+  over if the window runs short (advisor).
+- (g) Documents and the advisor's check. Slice 1 is display code: no review workflow (CLAUDE.md).
+
+## 7. Slices 2 and 3 (outline; each gets its own detailed section before its code)
+
+**P10, slice 2: slices, streamlines, point probe.** A results handle stays open while a run is shown (opened once,
+serialised by a lock, released on another run, project close or quit; memory measured on the wing first). Slice: a
+plane normal to X, Y or Z with its position on a slider within the volume's bounds (or a typed origin and normal),
+`aero_results_slice`, coloured by any volume field with slice 1's colouring; the body drawn beside it in grey.
+Streamlines: the core's default seeds or a seed line the user places, direction, at most a few hundred seeds,
+coloured by any field along them; a line ends short of the boundary (D-017), said in the legend. Point probe: a click
+on a slice or a typed point, `aero_results_probe_json` (interpolated values and the nearest node's own), inside or
+outside; a click on the surface reads the value from the core's ray-cast weights. Self-test: a slice and a probe of the
+real wing run against the CLI's numbers.
+
+**P11, slice 3: forces, convergence, reopening.** The Analysis section per run: SU2's coefficients with their
+pressure, friction and momentum parts (`forces.json`) beside the core's own integration
+(`aero_results_integrate_forces_json` with the run's snapshot) and their difference, the forces in N, the notes and
+labels; the convergence plots of a saved run from `aero_solver_history_json` (P8's charts); everything read from the
+run folder, never rerun; the last run and field shown per case remembered in the project.
+
+## 8. Not in M6
+
+Animations and unsteady results, exports (images, VTK files), comparing runs side by side, isosurfaces (the core has
+them; on request), live colouring while SU2 runs (the files change under it, fact 6), a rainbow map (section 9).
+
+## 9. Questions for the user (none blocks P9)
+
+- A rainbow map (Turbo) on request? Not offered by default: it shows bands that are not in the data.
+- Remember field, map and range per case on disk (P11's proposal), or only while the app runs (slice 1)?
+
+## 10. Review (advisor)
+
+Before writing, the advisor reviewed the plan and asked for, all applied: the automatic range from the surface render
+mesh, not the info (fact 2), with `velocityMagnitude` asserted in the real run; zero-width and no-finite-value rules; a
+pixel check that can fail (the core's ray cast with weights as the oracle, the step at the median of the visible
+samples, both classes present, a grid of rays, uniform blocks by hue, a second field, a hand-built no-value mesh); the
+results surface passed into `draw`, not stored in the shared renderer; only runs with `run.json`, a convergence line
+always; the iteration claim checked before it was written (fact 6); the real-run colouring on its own line, and the
+cancelled run's labels; one table for shader and legend, an sRGB layer, the legend beside the view, unlit by default;
+no symmetric mode; colour tables from memory said and tested; this build order.
+
+## 11. Progress
+
+- (a) Specification (session 23).
