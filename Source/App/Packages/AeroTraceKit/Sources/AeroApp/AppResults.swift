@@ -13,15 +13,79 @@ public struct ResultsField: Equatable, Sendable {
     public var values: [Float]
     public var minimum: Double
     public var maximum: Double
+    /// Whether any value is finite (the core reports 0 and 0 for a field without one, never a range to use).
+    public let hasFiniteValue: Bool
 
     public init(id: String, values: [Float], minimum: Double, maximum: Double) {
         self.id = id
         self.values = values
         self.minimum = minimum
         self.maximum = maximum
+        hasFiniteValue = values.contains(where: \.isFinite)
     }
 
     public var automaticRange: ColorRange { .automatic(minimum: minimum, maximum: maximum) }
+}
+
+/// A render mesh of a run's volume (a slice, streamlines) as the core gave it, in wind axes (section 12.3).
+public final class SceneMesh: Sendable {
+    public enum Primitive: Sendable { case triangles, lines }
+
+    public let mesh: RenderMeshData
+    public let primitive: Primitive
+    /// Every field of the mesh, in the core's order, with the core's minimum and maximum.
+    public let fields: [ResultsField]
+    /// The core's ray cast on this mesh (triangles only).
+    public let raycaster: (any SurfaceRaycaster)?
+
+    public init(mesh: RenderMeshData, primitive: Primitive, fields: [ResultsField], raycaster: (any SurfaceRaycaster)?) {
+        self.mesh = mesh
+        self.primitive = primitive
+        self.fields = fields
+        self.raycaster = raycaster
+    }
+
+    public func field(_ id: String) -> ResultsField? { fields.first { $0.id == id } }
+    /// A plane that misses the volume gives an empty mesh (fact 12.1.1).
+    public var isEmpty: Bool { mesh.vertexCount == 0 || mesh.indices.isEmpty }
+}
+
+/// The core's calls on a run's volume through the handle kept while the run is shown (section 12.2, item 1). One call
+/// at a time per handle: implementations serialise.
+public protocol ResultsVolume: Sendable {
+    /// `aero_results_slice`: the plane's cut with every volume field.
+    func slice(origin: SIMD3<Double>, normal: SIMD3<Double>) throws -> SceneMesh
+}
+
+/// A slice's plane as asked for.
+public struct SliceSettings: Equatable, Sendable {
+    public var axis: SliceAxis
+    public var position: Double
+
+    public init(axis: SliceAxis, position: Double) {
+        self.axis = axis
+        self.position = position
+    }
+}
+
+public enum SliceState: Sendable {
+    case off
+    case loading(SliceSettings)
+    case loaded(SliceSettings, SceneMesh)
+    case failed(SliceSettings, String)
+
+    public var settings: SliceSettings? {
+        switch self {
+        case .off: return nil
+        case .loading(let s), .loaded(let s, _), .failed(let s, _): return s
+        }
+    }
+
+    /// The slice shown, when it has triangles.
+    public var mesh: SceneMesh? {
+        if case .loaded(_, let mesh) = self, !mesh.isEmpty { return mesh }
+        return nil
+    }
 }
 
 /// What `CoreAccess.resultsSurface` returns.
@@ -34,12 +98,16 @@ public struct ResultsSurfaceOutput: Sendable {
     public var fields: [ResultsField]
     /// The wall kept by the core for ray casts.
     public var raycaster: (any SurfaceRaycaster)?
+    /// The open results handle (P10): kept with the document when the run has a volume.
+    public var volume: (any ResultsVolume)?
 
-    public init(info: Data, surface: RenderMeshData, fields: [ResultsField], raycaster: (any SurfaceRaycaster)?) {
+    public init(info: Data, surface: RenderMeshData, fields: [ResultsField], raycaster: (any SurfaceRaycaster)?,
+                volume: (any ResultsVolume)? = nil) {
         self.info = info
         self.surface = surface
         self.fields = fields
         self.raycaster = raycaster
+        self.volume = volume
     }
 }
 
@@ -73,11 +141,14 @@ public final class ResultsDocument: Sendable {
     /// The info's surface fields, in its order, each with the core's values on the wall.
     public let fields: [ResultsField]
     public let raycaster: (any SurfaceRaycaster)?
+    /// The open handle for slices, streamlines and the probe; nil for a run without a volume (section 12.2, item 1).
+    public let volume: (any ResultsVolume)?
     /// The time the open took, in seconds.
     public let openSeconds: Double
 
     init(ref: RunRef, folder: URL, record: RunRecord, status: SolverStatus?, labels: [RunLabels.Line], info: ResultsInfo,
-         surface: RenderMeshData, fields: [ResultsField], raycaster: (any SurfaceRaycaster)?, openSeconds: Double) {
+         surface: RenderMeshData, fields: [ResultsField], raycaster: (any SurfaceRaycaster)?,
+         volume: (any ResultsVolume)?, openSeconds: Double) {
         self.ref = ref
         self.folder = folder
         self.record = record
@@ -87,6 +158,7 @@ public final class ResultsDocument: Sendable {
         self.surface = surface
         self.fields = fields
         self.raycaster = raycaster
+        self.volume = volume
         self.openSeconds = openSeconds
     }
 
@@ -128,7 +200,7 @@ public final class ResultsDocument: Sendable {
         }
         return ResultsDocument(ref: ref, folder: folder, record: record, status: status, labels: labels, info: info,
                                surface: output.surface, fields: fields, raycaster: output.raycaster,
-                               openSeconds: Date().timeIntervalSince(started))
+                               volume: info.hasVolume ? output.volume : nil, openSeconds: Date().timeIntervalSince(started))
     }
 }
 
@@ -225,6 +297,13 @@ extension AppModel {
         case .none, .loading:
             break
         }
+        // The plane stays when another run is opened (two runs compare on one slice); a run that failed has none.
+        if case .loaded = outcome, let settings = resultsSlice.settings {
+            await showSlice(settings)
+        } else if case .failed = outcome {
+            sliceToken += 1
+            resultsSlice = .off
+        }
     }
 
     /// Clears the shown run when it has left the project (called after every refresh) or the project closed.
@@ -233,7 +312,59 @@ extension AppModel {
         if project == nil || !resultsRuns.contains(where: { $0.ref == ref && $0.openable }) {
             resultsToken += 1
             results = .none
+            sliceToken += 1
+            resultsSlice = .off
         }
+    }
+
+    // MARK: slices and the scene's colouring (section 12.2, items 2-3)
+
+    /// Shows the slice for `settings`, or none (nil): made off the main actor on the shown run's kept handle; a newer
+    /// request drops an older result.
+    public func showSlice(_ settings: SliceSettings?) async {
+        sliceToken += 1
+        let token = sliceToken
+        guard let settings else {
+            resultsSlice = .off
+            return
+        }
+        guard let document = results.document else { return }
+        guard let volume = document.volume else {
+            resultsSlice = .failed(settings, "This run has no volume solution (flow.vtu), so it has no slices.")
+            return
+        }
+        resultsSlice = .loading(settings)
+        let origin = settings.axis.origin(position: settings.position, wallBounds: document.surface.bounds)
+        let normal = settings.axis.normal
+        let outcome: SliceState
+        do {
+            outcome = .loaded(settings, try await Task.detached { try volume.slice(origin: origin, normal: normal) }.value)
+        } catch {
+            outcome = .failed(settings, "The core could not make the slice: " + Self.describe(error))
+        }
+        guard token == sliceToken, results.document === document else { return }
+        resultsSlice = outcome
+    }
+
+    /// The shown objects that carry a field: "wall", "slice" (for the legend).
+    public func resultsSceneCarriers(_ id: String) -> [String] {
+        var carriers: [String] = []
+        if results.document?.field(id) != nil { carriers.append("wall") }
+        if resultsSlice.mesh?.field(id) != nil { carriers.append("slice") }
+        return carriers
+    }
+
+    /// The range the scene is coloured with (section 12.2, item 2): the manual one when set; else the wall's own minimum
+    /// and maximum while only the wall carries the field, and the union of the core's minimum and maximum over the shown
+    /// objects that carry it otherwise (it moves with the slice); nil when no shown object carries it.
+    public func resultsSceneRange(_ id: String) -> ColorRange? {
+        if let manual = resultsManualRanges[id] { return manual }
+        let fields = [results.document?.field(id), resultsSlice.mesh?.field(id)].compactMap { $0 }
+        guard !fields.isEmpty else { return nil }
+        let finite = fields.filter(\.hasFiniteValue)
+        guard let first = finite.first else { return fields[0].automaticRange }
+        return .automatic(minimum: finite.map(\.minimum).min() ?? first.minimum,
+                          maximum: finite.map(\.maximum).max() ?? first.maximum)
     }
 
     /// The field of the shown run the surface is coloured by.

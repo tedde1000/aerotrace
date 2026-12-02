@@ -234,31 +234,72 @@ extension CoreBridge {
     /// `aero_results_open`, `aero_results_info_json` and `aero_results_surface` on a run's folder: the info unparsed, the
     /// wall copied out with every field and the core's minimum and maximum of each, the wall's render mesh kept by a
     /// `CoreSurface` for ray casts; the results handle is released at once.
+    /// P10 (section 12.2, item 1): the handle is kept in a `CoreResults` for slices, streamlines and the probe; the
+    /// document drops it when the run has no volume.
     func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput {
-        var handle: OpaquePointer? = nil
-        let status = runDirectory.path.withCString { aero_results_open($0, &handle) }
-        defer { if let handle { aero_results_release(handle) } }
-        guard status == AERO_OK, let handle else { throw lastError(status) }
-        let info = try takeString { aero_results_info_json(handle, $0) }
+        var opened: OpaquePointer? = nil
+        let status = runDirectory.path.withCString { aero_results_open($0, &opened) }
+        guard status == AERO_OK, let opened else {
+            if let opened { aero_results_release(opened) }
+            throw lastError(status)
+        }
+        let results = CoreResults(handle: opened)  // owns the handle from here; no other thread has it yet
+        let info = try takeString { aero_results_info_json(results.handle, $0) }
         var mesh: OpaquePointer? = nil
-        let surfaceStatus = aero_results_surface(handle, &mesh)
+        let surfaceStatus = aero_results_surface(results.handle, &mesh)
         guard surfaceStatus == AERO_OK, let mesh else { throw lastError(surfaceStatus) }
         let surface = CoreSurface(mesh: mesh)  // owns the render mesh from here
         let data = try Self.copy(mesh, expecting: AERO_PRIMITIVE_TRIANGLES)
+        return ResultsSurfaceOutput(info: info, surface: data, fields: try Self.fields(mesh, vertexCount: data.vertexCount),
+                                    raycaster: surface, volume: results)
+    }
+
+    /// Every field of a render mesh copied out with the core's minimum and maximum; each must hold one value per vertex.
+    fileprivate static func fields(_ mesh: OpaquePointer, vertexCount: Int) throws -> [ResultsField] {
         var fields: [ResultsField] = []
         for index in 0..<aero_render_mesh_field_count(mesh) {
             var view = aero_field_view()
             let fieldStatus = aero_render_mesh_get_field(mesh, index, &view)
-            guard fieldStatus == AERO_OK, let name = view.name else { throw lastError(fieldStatus) }
-            guard Int(view.count) == data.vertexCount else {
+            guard fieldStatus == AERO_OK, let name = view.name else { throw coreError(fieldStatus) }
+            guard Int(view.count) == vertexCount else {
                 throw CoreError(status: -1, message: "field \(String(cString: name)) has \(view.count) values for "
-                                + "\(data.vertexCount) vertices")
+                                + "\(vertexCount) vertices")
             }
             let values = view.values.map { Array(UnsafeBufferPointer(start: $0, count: Int(view.count))) } ?? []
             fields.append(ResultsField(id: String(cString: name), values: values, minimum: view.minimum,
                                        maximum: view.maximum))
         }
-        return ResultsSurfaceOutput(info: info, surface: data, fields: fields, raycaster: surface)
+        return fields
+    }
+
+    /// A slice's or the streamlines' render mesh copied out (wind axes) with its fields, kept for ray casts.
+    fileprivate static func sceneMesh(_ mesh: OpaquePointer, primitive: SceneMesh.Primitive,
+                                      raycaster: (any SurfaceRaycaster)?) throws -> SceneMesh {
+        let data = try copy(mesh, expecting: primitive == .lines ? AERO_PRIMITIVE_LINES : AERO_PRIMITIVE_TRIANGLES)
+        return SceneMesh(mesh: data, primitive: primitive, fields: try fields(mesh, vertexCount: data.vertexCount),
+                         raycaster: raycaster)
+    }
+}
+
+/// An open `aero_results` (P10, app-results.md section 12.2, item 1), kept while its run is shown and released with the
+/// last reference. The core allows one thread at a time per handle, so every call takes the lock.
+final class CoreResults: ResultsVolume, @unchecked Sendable {
+    let handle: OpaquePointer
+    private let lock = NSLock()
+
+    init(handle: OpaquePointer) { self.handle = handle }
+
+    deinit { aero_results_release(handle) }
+
+    func slice(origin: SIMD3<Double>, normal: SIMD3<Double>) throws -> SceneMesh {
+        lock.lock()
+        defer { lock.unlock() }
+        let o = [origin.x, origin.y, origin.z], n = [normal.x, normal.y, normal.z]
+        var mesh: OpaquePointer? = nil
+        let status = aero_results_slice(handle, o, n, &mesh)
+        guard status == AERO_OK, let mesh else { throw coreError(status) }
+        let owner = CoreSurface(mesh: mesh)  // owns the render mesh: ray casts on the slice (the probe, P10 step c)
+        return try CoreBridge.sceneMesh(mesh, primitive: .triangles, raycaster: owner)
     }
 }
 

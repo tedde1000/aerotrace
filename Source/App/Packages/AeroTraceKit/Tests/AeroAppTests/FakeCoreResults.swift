@@ -8,8 +8,9 @@ import Foundation
 extension FakeCore {
     static let resultsInfo = #"{"points":10,"cells":20,"bounds":{"min":[0,0,0],"max":[1,1,0]},"fields":[{"id":"pressureCoefficient","label":"Pressure coefficient","unit":"1","kind":"scalar","group":"pressure","range":[-1.0,1.0],"onVolume":true,"onSurface":true,"source":"solver","definition":"Cp."},{"id":"velocityX","label":"Velocity x (wind axes)","unit":"m/s","kind":"vectorComponent","group":"velocity","range":[0.0,31.0],"onVolume":true,"onSurface":true,"source":"solver","definition":"Vx."},{"id":"qCriterion","label":"Q-criterion","unit":"1/s^2","kind":"scalar","group":"vorticity","range":[-5.0,5.0],"onVolume":true,"onSurface":false,"source":"derived","definition":"Q."}],"files":{"volume":true,"surface":true},"physics":"inviscid","freeStream":{"speed":30.0,"density":1.225,"temperature":288.15,"dynamicPressure":551.25,"pressureScale":1102.5},"surface":{"points":4,"triangles":2,"closed":false,"components":1},"issues":[{"severity":"info","code":"inviscid","message":"Inviscid (Euler) solution: no boundary layer, no friction, no separation."}]}"#
 
-    /// A folder whose name contains "broken" fails like a truncated file; "slow" waits for the gate.
-    static func results(_ runDirectory: URL, gate: Gate?) throws -> ResultsSurfaceOutput {
+    /// A folder whose name contains "broken" fails like a truncated file; "slow" waits for the gate; "surfaceonly" has
+    /// no volume (the info says so and no handle is kept).
+    static func results(_ runDirectory: URL, gate: Gate?, counter: CallCounter? = nil) throws -> ResultsSurfaceOutput {
         let name = runDirectory.lastPathComponent
         if name.contains("broken") { throw FakeCoreError(message: "format error: flow.vtu: unexpected end of file") }
         if name.contains("slow") { gate?.wait() }
@@ -18,7 +19,42 @@ extension FakeCore {
                                      bounds: [0, 1, 0, 1, 0, 0])
         let fields = [ResultsField(id: "pressureCoefficient", values: [-0.5, 0.25, 0.75, 1], minimum: -0.5, maximum: 1),
                       ResultsField(id: "velocityX", values: [10, 20, 30, .nan], minimum: 10, maximum: 30)]
-        return ResultsSurfaceOutput(info: Data(resultsInfo.utf8), surface: surface, fields: fields,
-                                    raycaster: PlaneRaycaster())
+        let surfaceOnly = name.contains("surfaceonly")
+        let info = surfaceOnly ? resultsInfo.replacingOccurrences(of: #""files":{"volume":true"#, with: #""files":{"volume":false"#)
+            : resultsInfo
+        return ResultsSurfaceOutput(info: Data(info.utf8), surface: surface, fields: fields, raycaster: PlaneRaycaster(),
+                                    volume: surfaceOnly ? nil : FakeVolume(counter: counter, gate: gate))
+    }
+}
+
+/// The kept handle of a fake run: a slice is one triangle carrying Cp and the volume-only Q; a plane beyond 100 m
+/// misses the volume (an empty mesh); a plane at x = 42 waits for the gate. Its release is counted.
+final class FakeVolume: ResultsVolume, @unchecked Sendable {
+    let counter: CallCounter?
+    let gate: Gate?
+
+    init(counter: CallCounter?, gate: Gate?) {
+        self.counter = counter
+        self.gate = gate
+    }
+
+    deinit { counter?.add("volumeReleased") }
+
+    func slice(origin: SIMD3<Double>, normal: SIMD3<Double>) throws -> SceneMesh {
+        counter?.add("slice")
+        if origin.x == 42 { gate?.wait() }
+        if origin.x > 100 || origin.y > 100 || origin.z > 100 {
+            return SceneMesh(mesh: RenderMeshData(positions: [], normals: [], indices: [], bounds: [0, 0, 0, 0, 0, 0]),
+                             primitive: .triangles,
+                             fields: [ResultsField(id: "pressureCoefficient", values: [], minimum: 0, maximum: 0),
+                                      ResultsField(id: "qCriterion", values: [], minimum: 0, maximum: 0)],
+                             raycaster: nil)
+        }
+        let mesh = RenderMeshData(positions: [0, 0, 0, 2, 0, 0, 0, 0, 2], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0],
+                                  indices: [0, 1, 2], bounds: [0, 2, 0, 0, 0, 2])
+        return SceneMesh(mesh: mesh, primitive: .triangles,
+                         fields: [ResultsField(id: "pressureCoefficient", values: [-2, 0, 3], minimum: -2, maximum: 3),
+                                  ResultsField(id: "qCriterion", values: [-5, 0, 5], minimum: -5, maximum: 5)],
+                         raycaster: PlaneRaycaster())
     }
 }

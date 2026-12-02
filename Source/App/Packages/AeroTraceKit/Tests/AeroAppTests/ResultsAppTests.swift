@@ -153,3 +153,74 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
     let none = try #require(other.results.document)
     #expect(none.status == nil && none.labels.map(\.text).contains(RunLabels.noVerdict))
 }
+
+// P10 (app-results.md, section 12): the kept handle, the slice and the scene's range.
+
+@Test @MainActor func aSliceUsesTheKeptHandleAndTheSceneRangeCoversWhatIsShown() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let counter = CallCounter()
+    let (model, id) = try await resultsProject(box, core: FakeCore(counter: counter))
+    try writeRun(model, id, "run-20261202T070000Z-0001")
+    try writeRun(model, id, "run-20261202T080000Z-0002")
+    await model.refreshProjectContent()
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T070000Z-0001"))
+    // Only the wall shown: slice 1's range; a volume-only field has no shown carrier.
+    #expect(model.resultsSceneRange("pressureCoefficient") == ColorRange(lower: -0.5, upper: 1))
+    #expect(model.resultsSceneRange("qCriterion") == nil && model.resultsSceneCarriers("qCriterion").isEmpty)
+
+    await model.showSlice(SliceSettings(axis: .y, position: 0.5))
+    let slice = try #require(model.resultsSlice.mesh)
+    #expect(counter.count("resultsSurface") == 1 && counter.count("slice") == 1 && slice.fields.count == 2)
+    // The union over the wall and the slice; a volume-only field from the slice alone; slice 1's wall range unchanged.
+    #expect(model.resultsSceneRange("pressureCoefficient") == ColorRange(lower: -2, upper: 3))
+    #expect(model.resultsSceneCarriers("pressureCoefficient") == ["wall", "slice"])
+    #expect(model.resultsSceneRange("qCriterion") == ColorRange(lower: -5, upper: 5))
+    #expect(model.resultsSceneCarriers("qCriterion") == ["slice"])
+    let wall = try #require(model.resultsShownField)
+    #expect(model.resultsRange(wall) == ColorRange(lower: -0.5, upper: 1))
+    #expect(model.setResultsManualRange("pressureCoefficient", from: -1, to: 1) == nil)
+    #expect(model.resultsSceneRange("pressureCoefficient") == ColorRange(lower: -1, upper: 1))
+
+    // A plane that misses the volume: an empty slice, which carries nothing.
+    await model.showSlice(SliceSettings(axis: .x, position: 500))
+    guard case .loaded(_, let empty) = model.resultsSlice else { Issue.record("no empty slice"); return }
+    #expect(empty.isEmpty && model.resultsSlice.mesh == nil && model.resultsSceneCarriers("qCriterion").isEmpty)
+
+    // Another run keeps the plane and slices on its own handle; the first handle is released, and the second at close.
+    await model.showSlice(SliceSettings(axis: .y, position: 0.5))
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T080000Z-0002"))
+    #expect(model.resultsSlice.settings == SliceSettings(axis: .y, position: 0.5) && model.resultsSlice.mesh != nil)
+    #expect(counter.count("resultsSurface") == 2)
+    #expect(await eventually { counter.count("volumeReleased") == 1 })
+    await model.showSlice(nil)
+    #expect(model.resultsSlice.settings == nil)
+    model.closeProject()
+    #expect(await eventually { counter.count("volumeReleased") == 2 })
+}
+
+@Test @MainActor func aNewerSliceDropsAnOlderOneAndASurfaceOnlyRunHasNoSlices() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let gate = Gate()
+    let (model, id) = try await resultsProject(box, core: FakeCore(gate: gate))
+    try writeRun(model, id, "run-20261202T070000Z-0001")
+    try writeRun(model, id, "run-20261202T060000Z-surfaceonly")
+    await model.refreshProjectContent()
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T070000Z-0001"))
+
+    let slow = Task { await model.showSlice(SliceSettings(axis: .x, position: 42)) }
+    #expect(await eventually { if case .loading = model.resultsSlice { return true } else { return false } })
+    await model.showSlice(SliceSettings(axis: .z, position: 0))
+    #expect(model.resultsSlice.settings?.axis == .z && model.resultsSlice.mesh != nil)
+    gate.open()
+    await slow.value
+    #expect(model.resultsSlice.settings?.axis == .z && model.resultsSlice.mesh != nil)
+
+    // No volume: no handle is kept, and the plane kept from the other run is refused with the reason.
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T060000Z-surfaceonly"))
+    let document = try #require(model.results.document)
+    #expect(document.volume == nil && !document.info.hasVolume)
+    guard case .failed(_, let why) = model.resultsSlice else { Issue.record("a slice on a surface-only run"); return }
+    #expect(why.contains("no volume solution"))
+}

@@ -33,7 +33,7 @@ struct FakeCore: CoreAccess {
     }
     func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput {
         counter?.add("resultsSurface")
-        return try FakeCore.results(runDirectory, gate: gate)
+        return try FakeCore.results(runDirectory, gate: gate, counter: counter)
     }
     func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveForces(runDirectory) }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {

@@ -156,6 +156,9 @@ public final class AppModel {
     public var resultsShading = false
     /// Manual ranges by field id, kept while the app runs (so two runs compare on one range).
     public internal(set) var resultsManualRanges: [String: ColorRange] = [:]
+    /// The slice of the shown run (P10, app-results.md section 12.2, item 3).
+    public internal(set) var resultsSlice: SliceState = .off
+    @ObservationIgnored var sliceToken = 0
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -369,6 +372,8 @@ public final class AppModel {
         meshWalls = [:]
         resultsToken += 1
         results = .none
+        sliceToken += 1
+        resultsSlice = .off
         project = nil
         openIssues = []
         cases = []

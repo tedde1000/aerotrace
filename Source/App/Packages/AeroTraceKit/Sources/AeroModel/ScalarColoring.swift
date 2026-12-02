@@ -94,6 +94,41 @@ public struct ScalarColoring: Equatable, Sendable {
     public var hasNoFiniteValue: Bool { noValueCount == vertexCount }
 }
 
+/// A slice's plane (`Documentation/reports/app-results.md`, section 12.2, item 3): normal to X, Y or Z, at a position
+/// along that axis, through the wall's centre in the other two.
+public enum SliceAxis: String, CaseIterable, Identifiable, Sendable {
+    case x, y, z
+
+    public var id: String { rawValue }
+    public var title: String { rawValue.uppercased() }
+    public var index: Int { self == .x ? 0 : self == .y ? 1 : 2 }
+
+    public var normal: SIMD3<Double> {
+        var n = SIMD3<Double>.zero
+        n[index] = 1
+        return n
+    }
+
+    /// The slider's range: the volume's bounds along the axis (the info's bounds).
+    public func range(boundsMin: [Double], boundsMax: [Double]) -> ClosedRange<Double>? {
+        guard boundsMin.count == 3, boundsMax.count == 3, boundsMin[index] < boundsMax[index] else { return nil }
+        return boundsMin[index]...boundsMax[index]
+    }
+
+    /// The wall's centre along the axis, from bounds laid out xmin, xmax, ymin, ymax, zmin, zmax.
+    public func start(wallBounds b: [Double]) -> Double {
+        guard b.count == 6 else { return 0 }
+        return (b[2 * index] + b[2 * index + 1]) / 2
+    }
+
+    /// The plane's origin: the wall's centre with this axis's coordinate at `position`.
+    public func origin(position: Double, wallBounds b: [Double]) -> SIMD3<Double> {
+        var o = b.count == 6 ? SIMD3((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2) : .zero
+        o[index] = position
+        return o
+    }
+}
+
 /// Which iteration a run's result files hold (section 3.2, step 3; fact 6): SU2 writes them every N iterations and once
 /// more when it stops, so a run that ended with exit code 0 and no signal holds its last iteration's files.
 public enum ResultsProvenance {

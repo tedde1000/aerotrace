@@ -81,6 +81,9 @@ public struct ResultsInfo: Equatable, Sendable {
 
     public var points: Int
     public var cells: Int
+    /// The results' bounds over both files (wind axes, metres): the volume's when there is one.
+    public var boundsMin: [Double]
+    public var boundsMax: [Double]
     public var hasVolume: Bool
     public var hasSurface: Bool
     public var physics: String
@@ -135,7 +138,9 @@ public struct ResultsInfo: Equatable, Sendable {
                          onVolume: try r.bool("onVolume"), onSurface: try r.bool("onSurface"),
                          source: try r.string("source"), definition: try r.string("definition"))
         }
+        let bounds = try root.reader("bounds")
         return ResultsInfo(points: try root.count("points"), cells: try root.count("cells"),
+                           boundsMin: try bounds.vector("min"), boundsMax: try bounds.vector("max"),
                            hasVolume: try files.bool("volume"), hasSurface: try files.bool("surface"),
                            physics: try root.string("physics"), freeStream: freeStream, surface: surface, issues: issues,
                            fields: fields)

@@ -481,3 +481,11 @@ probe is checked through the app's own click path, not the bridge.
 ### 12.8 Progress (P10)
 
 - (a) This section (session 23).
+- (b1) The kept handle and the slice in the model: `ResultsInfo` bounds, `SliceAxis`; `SceneMesh`, `ResultsVolume`,
+  `SliceSettings`/`SliceState`, `ResultsField.hasFiniteValue`; `AppModel.showSlice` (a newer request drops an older
+  one; the plane kept for another run; refused with the reason on a run without a volume), `resultsSceneRange` (the
+  wall's own range while only the wall carries the field, else the union over the shown carriers) and
+  `resultsSceneCarriers`; `CoreResults` (the handle kept with the document, a lock, released in `deinit`) and
+  `CoreBridge.resultsSurface` keeping it; `aero_results_slice` copied with its fields and kept for ray casts. 2 tests (the
+  kept handle used, union and wall-only ranges, an empty slice, the plane kept across runs, both handles released; a
+  newer slice wins, a surface-only run keeps no handle). 206 package tests, self-test 24/24.
