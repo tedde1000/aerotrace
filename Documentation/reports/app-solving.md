@@ -127,8 +127,8 @@ Labels shown with every result (D-014, as the CLI's, section 2 fact 7):
 
 Under the Solver group, a **Run** group: Run (or Cancel while it runs), the stage ("Meshing (reused the kept mesh …)",
 "Solving"), iteration of the limit, the residual drop of the target, elapsed time, and "at most N more, if it runs to
-the limit, at SU2's current pace": (limit − iteration) × `averageIterationTime`, or before the first row the meshing
-estimate's `solveSecondsPerIteration` labelled "rough estimate". Two Swift Charts: residuals (`rmsPressure`, `rmsVelocityX/Y/Z` as
+the limit, at SU2's current pace": (limit − iteration) × `averageIterationTime`, shown once SU2 has written a row (no
+estimate before it; the meshing estimate's per-iteration time is not used). Two Swift Charts: residuals (`rmsPressure`, `rmsVelocityX/Y/Z` as
 SU2 writes them, log10, against iteration) and coefficients (CL, CD, CMy, each its own small chart). At most 2,000
 points per series are drawn (every k-th row; all rows are kept). "SU2's output" disclosure with the log tail. After
 the end: outcome, the core's message, CL, CD, CMy and L/D with the labels, and the run's folder (Show in Finder).
@@ -138,7 +138,7 @@ the end: outcome, the core's message, CL, CD, CMy and L/D with the labels, and t
 
 ### 3.6 SU2 left by an earlier session (`job.json`, as Gmsh's in P6)
 
-At launch and on every refresh, `<temp>/aerotrace-app-engines/runs/*/`, skipping the run IDs this process holds: a live
+Whenever a project is open, on every refresh (so at launch once the last project reopens), `<temp>/aerotrace-app-engines/runs/*/`, skipping the run IDs this process holds: a live
 `job.json` is SU2 still running (Stop: SIGTERM, SIGKILL after the solver's grace, while the PID has its recorded start
 time); a folder is an interrupted run only when **no SU2 runs in it and its owner** (`run.json`'s app PID and start
 time) **is not alive either**, so the app's own run between its steps (no `job.json` yet or any more) is never one
@@ -248,7 +248,7 @@ runs to the limit". (h) is required. No separate review workflow for this specif
 - (f) Self-test with the real engines: `AeroTrace/App/RealRunCheck.swift`, checks `run.realSU2` (hard: converged,
   forces CL equal to the status' CL, the run in the project with the core's files and without `mesh.su2`, the temporary
   folder gone, listed with labels; then a second run cancelled while SU2 runs: kept as cancelled, no SU2 left) and
-  `run.realSU2.clBand` (D-020 on its own line). First result (2026-12-02 00:50): **SU2 8.6.0 converged in 38 iterations,
+  `run.realSU2.clBand` (D-020 on its own line). First result (2026-12-02 00:39): **SU2 8.6.0 converged in 38 iterations,
   CL 0.2997 (+0.8 % from 0.2975), 5.3 s with Gmsh; the cancel: SU2 answered SIGTERM, 0.1 s from cancel to the end.**
   `build-app.sh` prints both details. 187 package tests, self-test 20/20.
 - (g) SU2 left by an earlier session: `AeroServices/RunOrphans.swift` (`scan`: a live `job.json` is running; else an
@@ -257,7 +257,7 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   temporary copy; refused while SU2 runs); the app model's `solverOrphans` (read in every refresh, other projects' runs
   logged once), Stop (30 s grace), Move into the Project, a running orphan blocks Run; the rows in the Run group.
   4 tests. 191 package tests, self-test 20/20 (that run: CL 0.2915, −2.0 %, a fresh mesh, D-020).
-- (h) One read-only review agent (max effort, 24 tool calls, about 268k tokens, 17 minutes; window 41 % to about 48 %):
+- (h) `8a233b3`. One read-only review agent (max effort, 24 tool calls, about 268k tokens, 17 minutes):
   no high-severity defect (cancels reach every stage, the slot is always freed, no folder is deleted while it holds the
   only copy, no main-actor deadlock); one medium and four lows, all fixed: (1, medium) a run whose move failed was
   skipped by the scan (its owner is this live app) until a relaunch: now offered at once; (2) Move recorded every left
@@ -265,5 +265,11 @@ runs to the limit". (h) is required. No separate review workflow for this specif
   `finished` (true for SIGTERM-stopped runs too); (3) a failed `job.json` write let SU2 run unseen: SU2 is stopped and
   the run fails, and Move refuses a folder whose log changed in the last 30 s; (4) Remove Case left SU2 orphans of the
   case: stopped, their runs moved in first; (5) SU2 orphans were never looked at again: a 1 s watch while one runs.
-  4 new tests. 195 package tests, self-test 20/20 (CL 0.2962, −0.4 %). **P8 built and reviewed**; not yet looked at
-  on screen.
+  4 new tests. 195 package tests, self-test 20/20 (CL 0.2962, −0.4 %). Then the advisor's check before calling it done
+  found that the 30 s freshness guard refused a Move right after Stop (SU2 had just written its log), so Remove Case
+  failed: the guard now applies only to a folder without a `job.json` (a dead one proves SU2 ended); 2 tests. 197 package
+  tests, self-test 20/20 (CL 0.2882, −3.1 %; the cancel 0.2 s). The review, its fixes and the advisor's check took the
+  5-hour window from 41 % to 64 %. **P8 built and reviewed**; the Run group and its charts have been compiled, never
+  drawn on screen. The self-test now runs real SU2 on every `build-app.sh` (about 5 s): the session's decision, after
+  the P8 prompt's "end with a real run of the wing" and as the user approved for Gmsh; the user may veto it. A red
+  `run.realSU2.clBand` alone is a fresh mesh's variation (D-020): rerun.

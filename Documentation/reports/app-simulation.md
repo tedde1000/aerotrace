@@ -169,6 +169,8 @@ no `--engines`, D-027 done. The text below is the original plan.
 
 ## 6. P7 — slice 3: flow, fluid and solver panels
 
+**Superseded for P7 by `app-flow-solver.md` (session 22).** The text below is the original plan.
+
 1. **Flow**: speed (m/s), α, β (°). **Fluid**: mode from the case (`standardAtmosphere`: altitude, temperature offset;
    or custom temperature, pressure, density, viscosity); the core's normalised case (`aero_case_normalize_json`) gives
    the values in effect, shown read-only with the Reynolds number on the reference length if the core returns it
@@ -185,6 +187,9 @@ no `--engines`, D-027 done. The text below is the original plan.
    the per-group change types if it keeps them simple; tests as in P5.
 
 ## 7. P8 — slice 4: run, monitor and cancel
+
+**Superseded for P8 by `app-solving.md` (session 22)**: the run's labels follow the core's notes and D-014 as
+the CLI's; the self-test runs real SU2; SU2's own 30 s kill grace. The text below is the original plan.
 
 1. **Run button**: needs a kept mesh for the case's current mesh inputs; if there is none, Run first meshes (P6's
    path) and then solves, as one action with two stages. Auto reference values are written into the case before

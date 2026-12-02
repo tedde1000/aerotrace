@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 01:25 (session 22: **P8 built and reviewed** (steps a-h): the
+_Rewritten at every checkpoint. Last update: 2026-12-02 01:12 (session 22: **P8 done headless** (steps a-h, reviewed): the
 Run action runs real Gmsh and real SU2 from the app; next: the user's look at the Run group, then P9, see section 7)._
 
 ## 0. Read this first: usage is the schedule

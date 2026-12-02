@@ -105,3 +105,25 @@ private func runFolder(_ engines: URL, _ id: String, outcome: RunRecord.Outcome,
     #expect(record.notes == ["the project's copy"] && !FileManager.default.fileExists(atPath: temp.path))
     #expect(try RunRecord.read(in: kept).notes == ["the project's copy"])
 }
+
+@Test func aRunJustStoppedMovesAtOnceDespiteItsFreshLog() throws {
+    // Stop, then Move (or Remove Case): SU2 wrote its log at SIGTERM, but its dead job.json proves it ended (advisor, P8).
+    let root = try TemporaryDirectory()
+    defer { root.cleanUp() }
+    let engines = root.url.appendingPathComponent("engines", isDirectory: true)
+    let caseDirectory = root.url.appendingPathComponent("P/cases/c1", isDirectory: true)
+    let id = RunID.make(random: 12)
+    let folder = try runFolder(engines, id, outcome: .running, owner: deadOwner)
+    try Data("stopped by SIGTERM\n".utf8).write(to: folder.appendingPathComponent("solver.log"))
+    let ended = Process()
+    ended.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+    try ended.run()
+    ended.waitUntilExit()
+    let job = EngineJob(tool: "su2", executable: "/usr/bin/true", arguments: [], workingDirectory: folder,
+                        log: folder.appendingPathComponent("solver.log"))
+    try EngineJobRecord(job: job, pid: ended.processIdentifier, project: "/p", caseID: "c1").write(into: folder)
+    let orphan = try #require(RunOrphans.scan(engines: engines).first)
+    #expect(orphan.kind == .interrupted)
+    let record = try RunOrphans.recover(orphan, caseDirectory: caseDirectory, core: FakeSolverCore(script: ""))
+    #expect(record.outcome == .interrupted && !FileManager.default.fileExists(atPath: folder.path))
+}

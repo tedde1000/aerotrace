@@ -207,3 +207,37 @@ private func waitFor(_ seconds: Double = 5, _ condition: () -> Bool) async -> Bo
     #expect(model.alert == nil && !model.cases.contains { $0.id == second } && model.solverOrphans.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: folder.path))
 }
+
+@Test @MainActor func removeCaseStopsSU2OfAnEarlierSessionAndRemovesTheCase() async throws {
+    // Stop, then the move at once although SU2 has just written its log (advisor, P8).
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id, engines) = try await runProject(box)
+    await model.addCase(named: "Case 2")
+    let second = try #require(model.cases.first { $0.id != id }).id
+    let project = try #require(model.project)
+    let runID = RunID.make(random: 13)
+    let folder = engines.appendingPathComponent("runs/\(runID)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try RunRecord(runID: runID, caseID: second, caseName: "Case 2", project: project.url.path, meshID: "mesh-1",
+                  engine: .init(executable: "/bin/sleep"), owner: .init(pid: 999_999, processStart: 1),
+                  meshPreset: "draft", physics: "inviscid").write(into: folder)
+    try Data("iteration 5\n".utf8).write(to: folder.appendingPathComponent("solver.log"))
+    let sleeper = Process()
+    sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    sleeper.arguments = ["30"]
+    try sleeper.run()
+    defer { if sleeper.isRunning { sleeper.terminate() } }
+    let job = EngineJob(tool: "su2", executable: "/bin/sleep", arguments: ["30"], workingDirectory: folder,
+                        log: folder.appendingPathComponent("solver.log"))
+    try EngineJobRecord(job: job, pid: sleeper.processIdentifier, project: project.url.path, caseID: second)
+        .write(into: folder)
+    await model.refreshProjectContent()
+    guard case .running? = model.orphanRuns(second).first?.kind else {
+        Issue.record("the live SU2 was not found: \(model.orphanRuns(second))")
+        return
+    }
+    await model.removeCase(second)
+    #expect(model.alert == nil && !model.cases.contains { $0.id == second } && model.solverOrphans.isEmpty)
+    #expect(!sleeper.isRunning && !FileManager.default.fileExists(atPath: folder.path))
+}

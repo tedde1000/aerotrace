@@ -68,8 +68,9 @@ public enum RunOrphans {
             return kept
         }
         // Without a job.json a live SU2 cannot be seen (a crash between its start and the record): a log written in the
-        // last 30 s means it may still run (review, P8).
-        if case .interrupted = orphan.kind,
+        // last 30 s means it may still run (review, P8). A dead job.json proves SU2 has ended, so a run just stopped
+        // (Stop, Remove Case) moves at once (advisor, P8).
+        if case .interrupted = orphan.kind, EngineJobRecord.read(in: orphan.folder) == nil,
            let modified = (try? fm.attributesOfItem(atPath: orphan.folder.appendingPathComponent("solver.log").path))?[
                .modificationDate] as? Date, Date().timeIntervalSince(modified) < 30 {
             throw SolvingError("SU2 may still be writing this run: its log changed "
