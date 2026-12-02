@@ -33,6 +33,10 @@ public protocol CoreAccess: MeshingCore, SolverCore {
     /// `aero_volume_mesh_open` and `aero_volume_mesh_boundary` with the marker `wall`: a kept mesh's wall as triangles,
     /// copied out. The mesh is in metres and wind axes, like the domain box (`app-meshing.md`, section 4.5).
     func meshWall(meshFile: URL) throws -> RenderMeshData
+    /// `aero_results_open`, `aero_results_info_json` and `aero_results_surface` on a run's folder: the info unparsed,
+    /// the wall (wind axes, metres) copied out with every field and the core's minimum and maximum of each, the wall
+    /// kept by the core for ray casts; the results handle released at once (`app-results.md`, section 3.2).
+    func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput
 }
 
 /// A case's JSON with its ID, as stored in the project.

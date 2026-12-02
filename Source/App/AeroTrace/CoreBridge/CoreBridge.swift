@@ -212,7 +212,7 @@ final class CoreSurface: SurfaceRaycaster, @unchecked Sendable {
 
     deinit { aero_render_mesh_release(mesh) }
 
-    func raycast(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> Double? {
+    func hit(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> SurfaceHit? {
         lock.lock()
         defer { lock.unlock() }
         let o = [origin.x, origin.y, origin.z], d = [direction.x, direction.y, direction.z]
@@ -222,7 +222,43 @@ final class CoreSurface: SurfaceRaycaster, @unchecked Sendable {
         var weights = [0.0, 0.0, 0.0]
         let status = aero_render_mesh_raycast(mesh, o, d, &hit, &distance, &vertices, &weights)
         guard status == AERO_OK else { throw coreError(status) }
-        return hit != 0 ? distance : nil
+        guard hit != 0 else { return nil }
+        return SurfaceHit(distance: distance, vertices: SIMD3(vertices[0], vertices[1], vertices[2]),
+                          weights: SIMD3(weights[0], weights[1], weights[2]))
+    }
+}
+
+// MARK: - Results (M6, `Documentation/reports/app-results.md`, section 3.2)
+
+extension CoreBridge {
+    /// `aero_results_open`, `aero_results_info_json` and `aero_results_surface` on a run's folder: the info unparsed, the
+    /// wall copied out with every field and the core's minimum and maximum of each, the wall's render mesh kept by a
+    /// `CoreSurface` for ray casts; the results handle is released at once.
+    func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput {
+        var handle: OpaquePointer? = nil
+        let status = runDirectory.path.withCString { aero_results_open($0, &handle) }
+        defer { if let handle { aero_results_release(handle) } }
+        guard status == AERO_OK, let handle else { throw lastError(status) }
+        let info = try takeString { aero_results_info_json(handle, $0) }
+        var mesh: OpaquePointer? = nil
+        let surfaceStatus = aero_results_surface(handle, &mesh)
+        guard surfaceStatus == AERO_OK, let mesh else { throw lastError(surfaceStatus) }
+        let surface = CoreSurface(mesh: mesh)  // owns the render mesh from here
+        let data = try Self.copy(mesh, expecting: AERO_PRIMITIVE_TRIANGLES)
+        var fields: [ResultsField] = []
+        for index in 0..<aero_render_mesh_field_count(mesh) {
+            var view = aero_field_view()
+            let fieldStatus = aero_render_mesh_get_field(mesh, index, &view)
+            guard fieldStatus == AERO_OK, let name = view.name else { throw lastError(fieldStatus) }
+            guard Int(view.count) == data.vertexCount else {
+                throw CoreError(status: -1, message: "field \(String(cString: name)) has \(view.count) values for "
+                                + "\(data.vertexCount) vertices")
+            }
+            let values = view.values.map { Array(UnsafeBufferPointer(start: $0, count: Int(view.count))) } ?? []
+            fields.append(ResultsField(id: String(cString: name), values: values, minimum: view.minimum,
+                                       maximum: view.maximum))
+        }
+        return ResultsSurfaceOutput(info: info, surface: data, fields: fields, raycaster: surface)
     }
 }
 

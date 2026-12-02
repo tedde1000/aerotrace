@@ -143,6 +143,20 @@ public final class AppModel {
     /// While SU2 of an earlier session runs, the run folders are looked at again every second (review, P8).
     @ObservationIgnored var solverOrphanWatch: Task<Void, Never>?
 
+    // MARK: results state (app-results.md, section 3; the logic is in AppResults.swift)
+
+    /// The run the Results section shows, or is opening. Opened only by the Results section or an explicit call, never
+    /// by a refresh (advisor, P9).
+    public internal(set) var results: ResultsState = .none
+    @ObservationIgnored var resultsToken = 0
+    /// The field the wall is coloured by; kept when another run has it.
+    public internal(set) var resultsFieldID: String?
+    public var resultsMap: ColorMap = .coolToWarm
+    /// Off by default: lighting changes the colours' lightness, which Viridis and Grey encode (section 3.1).
+    public var resultsShading = false
+    /// Manual ranges by field id, kept while the app runs (so two runs compare on one range).
+    public internal(set) var resultsManualRanges: [String: ColorRange] = [:]
+
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
                 log: AppLog = AppLog(), appVersion: String, meshing: MeshingSetup = MeshingSetup(),
@@ -353,6 +367,8 @@ public final class AppModel {
         selectedMeshIDs = [:]
         keptMeshReports = [:]
         meshWalls = [:]
+        resultsToken += 1
+        results = .none
         project = nil
         openIssues = []
         cases = []
@@ -576,6 +592,7 @@ public final class AppModel {
         guard generation == refreshGeneration, self.project?.url == project.url else { return }
         cases = summaries
         runs = allRuns
+        reconcileResults()
         loadKeptMeshReports(project, summaries)
         refreshOrphans()
         refreshSolverOrphans()

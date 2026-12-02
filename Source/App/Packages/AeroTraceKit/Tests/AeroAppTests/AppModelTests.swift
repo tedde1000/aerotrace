@@ -14,6 +14,8 @@ struct FakeCore: CoreAccess {
     var meshReport = Fixtures.wingMeshReport
     /// What the solver job runs (`/bin/sh -c`, app-solving.md section 5).
     var solveScript = FakeSolving.success
+    /// `aero_solver_status_json` fails (app-results.md, section 5: no verdict at all).
+    var statusFails = false
     func version() -> String { "0.0.0-test" }
     func buildInfoJSON() throws -> Data { Data(#"{"version":"0.0.0-test"}"#.utf8) }
     func capabilitiesJSON() throws -> Data { Data(Fixtures.capabilitiesWithPresets.utf8) }
@@ -25,7 +27,14 @@ struct FakeCore: CoreAccess {
         try FakeCore.solvePrepare(caseJSON: caseJSON, meshFile: meshFile, runDirectory: runDirectory, script: solveScript)
     }
     func solverHistory(runDirectory: URL, fromRow: Int) throws -> Data { try FakeCore.solveHistory(runDirectory, fromRow) }
-    func solverStatus(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveStatus(runDirectory) }
+    func solverStatus(caseJSON: Data, runDirectory: URL) throws -> Data {
+        if statusFails { throw FakeCoreError(message: "io error: no history.csv") }
+        return try FakeCore.solveStatus(runDirectory)
+    }
+    func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput {
+        counter?.add("resultsSurface")
+        return try FakeCore.results(runDirectory, gate: gate)
+    }
     func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveForces(runDirectory) }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)

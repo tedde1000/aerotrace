@@ -182,10 +182,10 @@ final class Gate: @unchecked Sendable {
 
 /// Hits the file-coordinate plane x = 0 when the ray goes towards it.
 struct PlaneRaycaster: SurfaceRaycaster {
-    func raycast(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> Double? {
+    func hit(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> SurfaceHit? {
         guard direction.x != 0 else { return nil }
         let t = -origin.x / direction.x
-        return t > 0 ? t : nil
+        return t > 0 ? SurfaceHit(distance: t, vertices: SIMD3(0, 1, 2), weights: SIMD3(1, 0, 0)) : nil
     }
 }
 

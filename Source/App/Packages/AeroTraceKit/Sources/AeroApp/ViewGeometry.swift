@@ -287,10 +287,43 @@ public enum DefectKind: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The core's nearest hit along a ray (`aero_render_mesh_raycast`) on a surface it keeps.
+/// The core's nearest hit along a ray (`aero_render_mesh_raycast`): the distance along the normalised direction, the
+/// hit triangle's three vertex indices and the barycentric weights of the hit point (`app-results.md`, section 3.2).
+public struct SurfaceHit: Equatable, Sendable {
+    public var distance: Double
+    public var vertices: SIMD3<UInt32>
+    public var weights: SIMD3<Double>
+
+    public init(distance: Double, vertices: SIMD3<UInt32>, weights: SIMD3<Double>) {
+        self.distance = distance
+        self.vertices = vertices
+        self.weights = weights
+    }
+
+    /// A per-vertex value at the hit, interpolated with the core's weights; nil when a corner has no finite value or
+    /// lies outside `values`.
+    public func interpolate(_ values: [Float]) -> Double? {
+        var sum = 0.0
+        for k in 0..<3 {
+            let i = Int(vertices[k])
+            guard i < values.count, values[i].isFinite else { return nil }
+            sum += weights[k] * Double(values[i])
+        }
+        return sum
+    }
+}
+
+/// The core's nearest hit along a ray on a surface it keeps.
 public protocol SurfaceRaycaster: Sendable {
-    /// In file coordinates; the distance is along the normalised direction; nil for no hit.
-    func raycast(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> Double?
+    /// In the surface's coordinates (file coordinates for a model, wind axes for a run's wall); nil for no hit.
+    func hit(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> SurfaceHit?
+}
+
+extension SurfaceRaycaster {
+    /// The distance along the normalised direction, or nil for no hit.
+    public func raycast(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> Double? {
+        try hit(origin: origin, direction: direction)?.distance
+    }
 }
 
 /// What the view draws for one model, loaded once per file (section 3).
