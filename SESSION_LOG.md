@@ -887,3 +887,4 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   advisor reviewed the P13 specification. It closed five gaps: run settings, the convergence fact (checked in
   `su2_config.cpp` and `status.cpp`), error figures fixed in advance, Cp's source (`surface_flow.vtu`, read by P13's
   tool) and geometry and far field matched to TMR. It added checks for D-030. B is open.
+- 20:00: the user's choice: P13 continues after the weekly reset (2026-12-07 19:00 CET). Session 23 ends here at about 87 % of the 5-hour window and 90 % weekly.

@@ -552,7 +552,7 @@ Scripts/sync-t7.sh        # after each commit: mirror to the T7
 **All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
 names; the plan says what each step covers and what it needs from the user first.
 
-0. **P13 is started (2026-12-02 19:40, session 23).** The specification draft is
+0. **P13 is started (2026-12-02 19:40, session 23). It continues after the weekly usage reset on 2026-12-07 at 19:00 CET (the user's choice, 20:00).** The specification draft is
    `Documentation/reports/validation-naca0012.md`: facts from a `solve prepare` probe, no SU2 run yet. The core's
    chain cannot run the 2-D case at α ≠ 0 as it stands (Z-up wind axes, section 2 fact 5), and its wall marker differs
    from the recipe's. **The user decides B (section 3)** before any evidence run:
