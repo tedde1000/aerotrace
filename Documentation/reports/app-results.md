@@ -532,3 +532,89 @@ probe is checked through the app's own click path, not the bridge.
   (4) the streamline step now takes its median over the segments in view and prints the split (895 low, 904 high, 0
   disagree); (5) Forward streamlines checked on the real core (2,639 of 3,438 vertices). 210 package tests, self-test
   25/25 (14:35). **P10 done headless.**
+
+## 13. Slice 3 (P11): forces, convergence, reopening
+
+_Written 2026-12-02 (session 23's fork, at the user's request: "Continue now in a new fork"). The advisor reviewed the
+plan before writing; its points are folded in (13.6)._
+
+### 13.1 Facts checked against the real core (CLI)
+
+1. The converged wing run (`cli-e2e.sh`, inviscid, draft): `solve forces` (SU2's `forces_breakdown.dat` through the
+   core, source `solver`) and `results forces` (the core's own integration over the wall, source `integration`) agree
+   on all nine coefficients within 5e-7 (SU2's file rounds to 6 decimals): CL 0.281358 against 0.2813583; lift
+   620.3944 N against 620.3951 N (relative 1e-6). Reference values identical (area 4, length 1, origin (0.25, 0, 0),
+   q 551.25 Pa). The integration adds `surface` (12,534 triangles, 8.307 m², enclosed 0.3255 m³, one component, none
+   reversed). The history: 38 rows, 31 columns; its last CL equals the core's verdict (converged, 38 iterations).
+2. **Without `forces_breakdown.dat`** (removed from a copy): `solve forces` gives source `history`, the totals from the
+   last history row, the parts `null`, and the note "SU2 has not written forces_breakdown.dat, so these are the
+   coefficients of the last row of history.csv (38 iterations) and their pressure, friction and momentum parts are
+   not available." P8's `SolverForces.parse` required numbers for the parts, so such a run showed no forces: fixed in
+   step (b), and the table shows "no value", never 0.
+3. **A real laminar run** (5 iterations, not converged, the same mesh): totals and pressure parts agree within SU2's
+   rounding; the friction parts agree to about 1e-6 (CD friction 1.9e-5 against 1.9026e-5), CL's friction differs by
+   5.4e-7 (−2e-6 against −1.465e-6). The core's integration notes "The friction part integrates SU2's skin-friction
+   coefficient (tangential wall stress only) and has not been checked against a viscous run." The app shows the
+   difference and the notes and claims no agreement.
+
+### 13.2 What slice 3 builds
+
+1. **The Analysis section** (today the plain run list): a run picker of its own (the openable runs, newest first; it
+   starts at the run the Results section shows, else the newest), then for that run:
+   - the labels box (D-014, the verdict, the provenance) as in Results;
+   - **the coefficients table**: rows CL, CD, CSF, CMx, CMy, CMz (CFx, CFy, CFz in a disclosure); columns SU2's total,
+     pressure, friction and momentum parts (`forces.json`; "no value" where the core gives none), the core's
+     integration total, and the difference (core − SU2). The note "SU2's file rounds to 6 decimals" only when the
+     source is `solver`. **Drag marked inline**: when the labels say drag is not reliable, the CD row, L/D and the drag
+     force carry "not reliable" (advisor);
+   - forces in N (lift, drag, side) from both, L/D, the reference values (area, length, moment origin, q);
+   - every note of both, verbatim, labelled by source; the integration's surface summary;
+   - the convergence plots of the saved history (P8's `HistoryCharts`).
+2. **Its own small loader** (advisor: failed and interrupted runs, whose result files may be missing, need their history
+   most): `run.json`, the verdict (`status.json`, else the core's status), `forces.json` (else the core's
+   `aero_solver_forces_json` once, as the status fallback does), the validation for the labels, the history
+   (`aero_solver_history_json` from row 0) and the core's integration (`aero_results_integrate_forces_json` with the
+   run's `case.snapshot.json`, through its own open of the results), each with its own failure: a missing VTU fails the
+   integration only. Loaded only when the Analysis section shows a run; never by a refresh; dropped when overtaken.
+3. **Reopening**: everything is read from the run folder; nothing is rerun or written. View settings stay in memory
+   (D-028).
+
+### 13.3 Package and app split
+
+- AeroModel: `SolverForces` parts optional (null → nil), reference area, length and moment origin, the integration's
+  `surface`; `ForcesComparison` (the rows: SU2's total and parts, the core's total, the difference; inline drag marks).
+- AeroApp: `CoreAccess.integrateForces(runDirectory:caseJSON:)`; `AnalysisDocument` and its loader; `AppModel`'s
+  analysis state and `showAnalysis(_:)`.
+- App target: `CoreBridge.integrateForces`; `AnalysisView`; the self-test additions.
+
+### 13.4 Tests and checks
+
+Package: `SolverForces` on the real laminar output (parts differ, so a swapped column fails), on the no-breakdown
+output (parts nil, totals kept) and the integration (surface parsed); `ForcesComparison` rows and differences on the
+laminar pair; the drag marks follow the labels; the loader with fakes: `forces.json` missing → the core asked once; a
+failing integration fails only itself; overtaken loads dropped.
+Self-test on the real wing run (its own line `results.realAnalysis`): the rows the app builds compared with
+`forces.json` read from disk and with a direct call of the core's integration (coefficients within 2e-6, forces in N
+relatively within 1e-5); the history's rows equal the verdict's iterations and its last CL the verdict's CL. **Reopen**
+(advisor): a fresh `AppModel` (as a relaunch) opens the project and the run's analysis: the same rows; the run folder's
+names, sizes and dates unchanged; no new folder under the engines' `runs`.
+Not checked: the Analysis view on screen.
+
+### 13.5 Build steps
+
+- (a) This section. (b) Model. (c) Bridge, loader and app model. (d) The Analysis view. (e) The self-test lines.
+  (f) Documents and the advisor's check. M6 stays unmarked in `ROADMAP.md` until the user's look (advisor); a review
+  workflow at the end of M6 is the user's choice (CLAUDE.md allows it; weekly usage is at 80 %).
+
+### 13.6 The advisor before writing
+
+The plan holds with one change: Analysis has its own loader, not the VTU open (failed and interrupted runs need their
+history most), the integration with its own failure. Two facts checked first (13.1, 2-3). Drag marked inline. Checks
+that can fail: the laminar pair in the package (the inviscid run's friction and momentum are both 0, so a swapped column
+would pass), the app's rows against the files, forces in N relatively, the rounding note only for source `solver`. The
+reopen check with a fresh model, the folder unchanged and no new engine run. Commit the section first; record progress
+after every step.
+
+### 13.7 Progress (P11)
+
+- (a) This section (session 23's fork).
