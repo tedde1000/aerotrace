@@ -1,0 +1,206 @@
+import AeroApp
+import AeroModel
+import Foundation
+import simd
+
+/// The self-test's checks of the results colouring (`Documentation/reports/app-results.md`, section 5): real SU2
+/// output through the window's draw path without a window, judged against the core's own ray cast. Writes
+/// results-*.png into DIR.
+@MainActor
+enum ResultsCheck {
+    struct Failed: Error, CustomStringConvertible { let description: String }
+
+    static let width = 320, height = 240
+
+    /// The two ends of Cool to warm, told apart by hue (the MSAA lesson: not by exact bytes).
+    enum End { case low, high }
+
+    static func end(_ p: SIMD4<Int>) -> End? {
+        if p.z - p.x > 60 { return .low }  // (59, 76, 192)
+        if p.x - p.z > 60 { return .high }  // (180, 4, 38)
+        return nil
+    }
+
+    static func isMagenta(_ p: SIMD4<Int>) -> Bool { p.x > 200 && p.y < 80 && p.z > 200 }
+
+    /// The triad's corner, left out of every pixel test.
+    static func inTriad(_ x: Int, _ y: Int) -> Bool { x < 80 && y > height - 80 }
+
+    private static func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
+        if !condition { throw Failed(description: message()) }
+    }
+
+    private static func n(_ v: Double) -> String { v.formatted(.number.precision(.significantDigits(1...4))) }
+
+    /// `results.fixtureColour`: the pinned fixture of real SU2 output (fact 5), copied into DIR, opened through the
+    /// bridge, coloured through the window's draw path and judged pixel by pixel against the core's ray cast.
+    static func fixture(core: CoreBridge, workspace: URL?, directory: URL) throws -> String {
+        guard let workspace else { return "skipped: no --workspace given" }
+        let source = workspace.appendingPathComponent("Source/Core/tests/data/results/wing-draft", isDirectory: true)
+        let run = directory.appendingPathComponent("results-fixture", isDirectory: true)
+        try? FileManager.default.removeItem(at: run)
+        try FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
+        for name in ["case.snapshot.json", "surface_flow.vtu", "forces_breakdown.dat"] {
+            try FileManager.default.copyItem(at: source.appendingPathComponent(name), to: run.appendingPathComponent(name))
+        }
+        let opened = Date()
+        let output = try core.resultsSurface(runDirectory: run)
+        let openSeconds = Date().timeIntervalSince(opened)
+        let info = try ResultsInfo.parse(output.info)
+        try require(output.fields.map(\.id) == info.surfaceFields.map(\.id),
+                    "fields \(output.fields.map(\.id)), the info's \(info.surfaceFields.map(\.id))")
+        try require(output.surface.vertexCount == info.surface?.points
+                    && output.surface.indices.count == 3 * (info.surface?.triangles ?? -1), "the wall's counts")
+        // The automatic range is the wall's own (fact 2): the core's minimum and maximum equal the copied values'.
+        for field in output.fields {
+            let finite = field.values.filter(\.isFinite)
+            guard let low = finite.min(), let high = finite.max() else { throw Failed(description: "\(field.id) has no value") }
+            try require(Double(low) == field.minimum && Double(high) == field.maximum,
+                        "\(field.id): the core's range \(field.minimum)…\(field.maximum), the values' \(low)…\(high)")
+        }
+        guard let raycaster = output.raycaster else { throw Failed(description: "no ray caster") }
+        let renderer = try ViewportRenderer.makeDefault()
+        guard let geometry = renderer.fieldGeometry(output.surface), let table = renderer.colorTable(.coolToWarm) else {
+            throw Failed(description: "no GPU buffers for the wall")
+        }
+        let (w, h) = (width, height)
+        let b = output.surface.bounds
+        let camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .top,
+                                aspect: Double(w) / Double(h))
+
+        // The oracle (advisor): the core's ray cast through every 4th pixel's centre; one hit serves every field.
+        let castStart = Date()
+        var samples: [(x: Int, y: Int, hit: SurfaceHit)] = []
+        for y in stride(from: 2, to: h - 2, by: 4) {
+            for x in stride(from: 2, to: w - 2, by: 4) where !inTriad(x, y) {
+                let ndc = SIMD2((Double(x) + 0.5) / Double(w) * 2 - 1, 1 - (Double(y) + 0.5) / Double(h) * 2)
+                let ray = camera.ray(ndc: ndc, aspect: Double(w) / Double(h))
+                if let hit = try raycaster.hit(origin: ray.origin, direction: ray.direction) { samples.append((x, y, hit)) }
+            }
+        }
+        let castSeconds = Date().timeIntervalSince(castStart)
+
+        func render(_ field: ResultsField, _ range: ColorRange) throws -> OffscreenImage {
+            guard let colors = renderer.fieldColors(ScalarColoring(values: field.values, range: range)) else {
+                throw Failed(description: "no GPU colours for \(field.id)")
+            }
+            return try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                            options: ViewportRenderer.Options(), marker: nil, model: false,
+                                            field: .init(geometry: geometry, colors: colors, table: table, shading: false))
+        }
+        func noMagenta(_ image: OffscreenImage, _ name: String) throws {
+            let count = image.count(where: isMagenta)
+            try require(count == 0, "\(name): \(count) magenta pixels, but the fixture has no vertex without a value")
+        }
+        func field(_ id: String) throws -> ResultsField {
+            guard let field = output.fields.first(where: { $0.id == id }) else { throw Failed(description: "no \(id)") }
+            return field
+        }
+
+        // A step range at the median of the visible oracle values: every counted pixel must be on the core's side.
+        func step(_ id: String, png: String) throws -> (ends: [Int: End], line: String) {
+            let f = try field(id)
+            let values = samples.map { $0.hit.interpolate(f.values) }
+            let sorted = values.compactMap { $0 }.sorted()
+            try require(sorted.count >= 300, "\(id): only \(sorted.count) rays hit the wall")
+            let median = sorted[sorted.count / 2]
+            let epsilon = 1e-6 * (f.maximum - f.minimum)
+            let image = try render(f, ColorRange(lower: median - epsilon, upper: median + epsilon))
+            try image.writePNG(to: directory.appendingPathComponent(png))
+            try noMagenta(image, png)
+            var ends: [Int: End] = [:]
+            var low = 0, high = 0, disagree = 0
+            for (i, s) in samples.enumerated() {
+                guard let v = values[i], let e = end(image.pixel(s.x, s.y)) else { continue }
+                var uniform = true
+                for dy in -1...1 { for dx in -1...1 where end(image.pixel(s.x + dx, s.y + dy)) != e { uniform = false } }
+                guard uniform else { continue }  // silhouettes and the step's own contour
+                ends[i] = e
+                if e == .low { low += 1 } else { high += 1 }
+                if (v > median) != (e == .high) { disagree += 1 }
+            }
+            let counted = low + high
+            try require(counted >= 300, "\(id): only \(counted) samples in uniform blocks")
+            try require(Double(min(low, high)) >= 0.2 * Double(counted), "\(id): \(low) low and \(high) high samples")
+            try require(Double(disagree) <= 0.01 * Double(counted),
+                        "\(id): \(disagree) of \(counted) samples disagree with the core's ray cast")
+            return (ends, "\(id) stepped at \(n(median)): \(counted) samples, \(disagree) disagree")
+        }
+        let cp = try step("pressureCoefficient", png: "results-fixture-cp-step.png")
+        let vx = try step("velocityX", png: "results-fixture-vx-step.png")
+        let shared = cp.ends.keys.filter { vx.ends[$0] != nil }
+        let differ = shared.filter { cp.ends[$0] != vx.ends[$0] }.count
+        try require(shared.count >= 100 && Double(differ) >= 0.1 * Double(shared.count),
+                    "Cp and Vx differ at \(differ) of \(shared.count) samples: does the colouring follow the field?")
+
+        // Exact colours (advisor): Cp with the automatic range, unlit, where the 3×3 block is flat.
+        let cpField = try field("pressureCoefficient")
+        let range = cpField.automaticRange
+        let image = try render(cpField, range)
+        try image.writePNG(to: directory.appendingPathComponent("results-fixture-cp.png"))
+        try noMagenta(image, "results-fixture-cp.png")
+        let colors = ColorMap.coolToWarm.table()
+        var compared = 0, outside = 0, worst = 0.0
+        for s in samples {
+            guard let v = s.hit.interpolate(cpField.values) else { continue }
+            let centre = image.pixel(s.x, s.y)
+            var flat = true
+            for dy in -1...1 { for dx in -1...1 {
+                let d = image.pixel(s.x + dx, s.y + dy) &- centre
+                if max(abs(d.x), abs(d.y), abs(d.z)) > 8 { flat = false }
+            } }
+            guard flat else { continue }
+            let expected = ColorMap.sample(colors, at: range.coordinate(v)) * 255
+            let error = max(abs(Double(centre.x) - expected.x), abs(Double(centre.y) - expected.y),
+                            abs(Double(centre.z) - expected.z))
+            compared += 1
+            worst = max(worst, error)
+            if error > 4 { outside += 1 }
+        }
+        try require(compared >= 200, "exact colours: only \(compared) flat samples")
+        try require(Double(outside) <= 0.01 * Double(compared),
+                    "exact colours: \(outside) of \(compared) samples differ by more than 4/255 (worst \(n(worst)))")
+        return "fixture opened in " + String(format: "%.2f s", openSeconds) + ", \(output.fields.count) fields, ranges "
+            + "the wall's own; \(cp.line); \(vx.line); the class changes at \(differ) of \(shared.count) samples "
+            + "between them; exact colours at \(compared) flat samples, \(outside) beyond 4/255 (worst \(n(worst))/255); "
+            + "\(samples.count) rays in " + String(format: "%.2f s", castSeconds)
+    }
+
+    /// `results.noValue`: a hand-built wall of two triangles, one touching a vertex without a value; then a zero-width
+    /// range (section 3.3).
+    static func noValue(directory: URL) throws -> String {
+        let renderer = try ViewportRenderer.makeDefault()
+        let mesh = RenderMeshData(positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
+                                  normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], indices: [0, 1, 2, 1, 3, 2],
+                                  bounds: [0, 1, 0, 1, 0, 0])
+        guard let geometry = renderer.fieldGeometry(mesh), let table = renderer.colorTable(.coolToWarm) else {
+            throw Failed(description: "no GPU buffers")
+        }
+        let (w, h) = (width, height)
+        let camera = ViewCamera(box: PlacedBox(min: .zero, max: SIMD3(1, 1, 0)), view: .top, aspect: Double(w) / Double(h))
+        func pixel(_ p: SIMD3<Double>) throws -> SIMD2<Int> {
+            guard let q = camera.project(p, width: Double(w), height: Double(h)) else { throw Failed(description: "\(p) behind") }
+            return SIMD2(Int(q.x), Int(q.y))
+        }
+        let clean = try pixel(SIMD3(1.0 / 3, 1.0 / 3, 0)), touching = try pixel(SIMD3(2.0 / 3, 2.0 / 3, 0))
+        func render(_ coloring: ScalarColoring) throws -> OffscreenImage {
+            guard let colors = renderer.fieldColors(coloring) else { throw Failed(description: "no GPU colours") }
+            return try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                            options: ViewportRenderer.Options(), marker: nil, model: false,
+                                            field: .init(geometry: geometry, colors: colors, table: table, shading: false))
+        }
+        let image = try render(ScalarColoring(values: [0, 1, 0.5, .nan], range: .automatic(minimum: 0, maximum: 1)))
+        try image.writePNG(to: directory.appendingPathComponent("results-novalue.png"))
+        try require(!isMagenta(image.pixel(clean.x, clean.y)) && isMagenta(image.pixel(touching.x, touching.y)),
+                    "clean \(image.pixel(clean.x, clean.y)), touching \(image.pixel(touching.x, touching.y))")
+        let constant = try render(ScalarColoring(values: [2, 2, 2, 2], range: .automatic(minimum: 2, maximum: 2)))
+        let middle = ColorMap.sample(ColorMap.coolToWarm.table(), at: 0.5) * 255
+        for p in [clean, touching] {
+            let c = constant.pixel(p.x, p.y)
+            let error = max(abs(Double(c.x) - middle.x), abs(Double(c.y) - middle.y), abs(Double(c.z) - middle.z))
+            try require(error <= 4, "zero width: \(c) at \(p), the map's middle \(middle)")
+        }
+        return "the triangle touching the vertex without a value is magenta, the other is not; a zero-width range "
+            + "draws the map's middle (\(Int(middle.x.rounded())), \(Int(middle.y.rounded())), \(Int(middle.z.rounded())))"
+    }
+}

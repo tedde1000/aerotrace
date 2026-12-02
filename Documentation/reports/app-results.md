@@ -299,3 +299,21 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
   0.865, lightness up then down); Viridis and Grey strictly increasing in L*. One test fix (an exact comparison of
   Doubles). 201 package tests. Deviation from section 3.3 as first reviewed: t is computed on the CPU in Double, so the
   Float zero-width rule is not needed (3.3).
+- (c) `41a96d7` Bridge and app model: `CoreBridge.resultsSurface`, `SurfaceHit` (the core's vertices and weights;
+  `raycast` now derives from `hit`), `AeroApp/AppResults.swift` (`ResultsField`, `ResultsSurfaceOutput`, `RunRef`,
+  `ResultsDocument.open`, `ResultsState`, `ResultsRunItem`; `AppModel.openResults`, `showResults`, `reconcileResults`
+  after every refresh, field and per-field manual ranges), the state in `AppModel`. `ResultsAppTests.swift`, 3 tests
+  (opened once, labels and provenance, automatic and manual ranges kept across fields and runs, the stray folder; an
+  overtaken open dropped, a broken run's message, the run leaving the project, close; the core's status when
+  `status.json` is missing and the no-verdict warning). One compile fix (`try` inside `&&` in `#expect`). 204 package
+  tests, self-test 20/20.
+- (d) Renderer: the field pipeline (`field_vertex`/`field_fragment`: t interpolated then clamped and looked up, the
+  no-value flag below 0.999, shading 0.45 + 0.55 |n·l| when on), `FieldGeometry`, `FieldColors`, `FieldLayer` passed
+  into `draw` with `model: false`, the colour tables cached per map; the MTKView's colour space sRGB.
+  `Viewport/ResultsCheck.swift`: `results.fixtureColour` (fixture opened in 0.01 s; every field's range the wall's own;
+  Cp stepped at its visible median −0.2913: 600 counted samples, **0 disagree** with the core's ray cast; velocityX at
+  25.2: 617, 0 disagree; the class changes at 496 of 542 shared samples; **exact colours at 545 flat samples, none
+  beyond 4/255, worst 0.78/255**; no magenta; 692 rays in 0.17 s) and `results.noValue` (magenta only on the triangle
+  touching the NaN vertex; zero width draws (221, 221, 221)). Passed on the first build. `build-app.sh` copies
+  `results-*.png`; looked at: `results-fixture-cp.png` shows the suction side from above, the suction peak blue along
+  the leading edge (top), recovery towards the trailing edge. Self-test 22/22.

@@ -35,6 +35,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
         view.colorPixelFormat = ViewportFormats.color
         view.depthStencilPixelFormat = ViewportFormats.depth
         view.sampleCount = ViewportFormats.sampleCount
+        // sRGB, so the window shows the colours of the legend and the PNGs on a wide-gamut display (app-results.md, 3.6).
+        view.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.delegate = self

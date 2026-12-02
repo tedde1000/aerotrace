@@ -86,6 +86,15 @@ enum SelfTest {
             // P5: the core's domain box for the 10 m cube, checked and drawn (app-domain.md, section 5).
             try ViewportCheck.domain(core: core, directory: directory)
         }
+        await check("results.fixtureColour") {
+            // P9 (d): the pinned fixture of real SU2 output coloured through the window's draw path, judged against
+            // the core's ray cast (app-results.md, section 5).
+            try ResultsCheck.fixture(core: core, workspace: workspace, directory: directory)
+        }
+        await check("results.noValue") {
+            // P9 (d): a vertex without a value and a zero-width range, on a hand-built wall.
+            try ResultsCheck.noValue(directory: directory)
+        }
         await check("mesh.bridge") {
             // P6 (d2): the bridge's meshing calls on the real core, without Gmsh (app-meshing.md, section 4.6): the
             // estimate rides on the model check, prepare writes the inputs and a job for the work folder, the parser

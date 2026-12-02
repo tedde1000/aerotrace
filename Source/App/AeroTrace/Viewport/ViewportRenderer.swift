@@ -1,4 +1,5 @@
 import AeroApp
+import AeroModel
 import Metal
 import simd
 
@@ -98,12 +99,90 @@ final class ViewportRenderer {
     }
 
     fragment float4 line_fragment(LineOut in [[stage_in]]) { return in.color; }
+
+    // A run's wall coloured by one field (app-results.md, section 3.6): the map coordinate t is interpolated, then
+    // clamped and looked up per fragment; a fragment whose value flag is below 0.999 takes the no-value colour.
+    struct FieldUniforms { float4x4 modelViewProjection; float4 light; float4 options; float4 noValue; };
+    struct FieldOut { float4 position [[position]]; float3 normal; float t; float flag; };
+
+    vertex FieldOut field_vertex(uint vid [[vertex_id]],
+                                 const device packed_float3 *positions [[buffer(0)]],
+                                 const device packed_float3 *normals [[buffer(1)]],
+                                 constant FieldUniforms &u [[buffer(2)]],
+                                 const device float *coordinates [[buffer(3)]],
+                                 const device float *flags [[buffer(4)]]) {
+        FieldOut o;
+        o.position = u.modelViewProjection * float4(float3(positions[vid]), 1.0);
+        o.normal = float3(normals[vid]);
+        o.t = coordinates[vid];
+        o.flag = flags[vid];
+        return o;
+    }
+
+    fragment float4 field_fragment(FieldOut in [[stage_in]], constant FieldUniforms &u [[buffer(2)]],
+                                   const device float4 *table [[buffer(0)]]) {
+        float3 color;
+        if (in.flag < 0.999) {
+            color = u.noValue.rgb;
+        } else {
+            float last = u.options.y - 1.0;
+            float x = clamp(in.t, 0.0, 1.0) * last;
+            float i = min(floor(x), last - 1.0);
+            color = mix(table[int(i)].rgb, table[int(i) + 1].rgb, x - i);
+        }
+        if (u.options.x > 0.5) {
+            float len = length(in.normal);
+            float3 n = len > 1e-12 ? in.normal / len : u.light.xyz;
+            color *= u.light.w + (1.0 - u.light.w) * abs(dot(n, u.light.xyz));
+        }
+        return float4(color, 1.0);
+    }
     """
+
+    /// A run's wall on the GPU (wind axes; no placement): built once per opened run.
+    struct FieldGeometry {
+        let positions: MTLBuffer
+        let normals: MTLBuffer
+        let indices: MTLBuffer
+        let count: Int
+        let vertexCount: Int
+    }
+
+    /// One field and range as the GPU draws it: the map coordinate and the value flag per vertex.
+    struct FieldColors {
+        let coordinates: MTLBuffer
+        let flags: MTLBuffer
+        let vertexCount: Int
+    }
+
+    /// Everything the field pipeline draws; owned by the Results view's controller or the self-test and passed into
+    /// `draw`, so the shared renderer's model is never touched (app-results.md, section 3.6).
+    struct FieldLayer {
+        let geometry: FieldGeometry
+        let colors: FieldColors
+        /// `ColorMap.tableSize` entries, float4 each.
+        let table: MTLBuffer
+        let shading: Bool
+    }
+
+    private struct FieldUniforms {
+        var modelViewProjection: simd_float4x4
+        /// xyz: towards the light, w: ambient share.
+        var light: SIMD4<Float>
+        /// x: 1 for shading, y: the table's size.
+        var options: SIMD4<Float>
+        var noValue: SIMD4<Float>
+    }
+
+    /// The ambient share of the shaded field colours (section 3.6: 0.45 + 0.55 |n·l|).
+    static let fieldAmbient: Float = 0.45
 
     let device: MTLDevice
     let queue: MTLCommandQueue
     private let surfacePipeline: MTLRenderPipelineState
     private let linePipeline: MTLRenderPipelineState
+    private let fieldPipeline: MTLRenderPipelineState
+    private var tables: [ColorMap: MTLBuffer] = [:]
     private let depthWrite: MTLDepthStencilState
     private let depthReadOnly: MTLDepthStencilState
     private let onTop: MTLDepthStencilState
@@ -139,6 +218,7 @@ final class ViewportRenderer {
         }
         surfacePipeline = try pipeline("surface_vertex", "surface_fragment")
         linePipeline = try pipeline("line_vertex", "line_fragment")
+        fieldPipeline = try pipeline("field_vertex", "field_fragment")
         func depth(_ compare: MTLCompareFunction, write: Bool) throws -> MTLDepthStencilState {
             let d = MTLDepthStencilDescriptor()
             d.depthCompareFunction = compare
@@ -189,6 +269,30 @@ final class ViewportRenderer {
 
     var wireframeReady: Bool { wire != nil }
 
+    /// A run's wall for the field pipeline; nil for an empty mesh. Zero normals where the core has none.
+    func fieldGeometry(_ mesh: RenderMeshData) -> FieldGeometry? {
+        let normals = mesh.normals.count == mesh.positions.count ? mesh.normals
+            : [Float](repeating: 0, count: mesh.positions.count)
+        guard mesh.indices.count >= 3, mesh.indices.count % 3 == 0, let p = buffer(mesh.positions), let n = buffer(normals),
+              let i = buffer(mesh.indices) else { return nil }
+        return FieldGeometry(positions: p, normals: n, indices: i, count: mesh.indices.count, vertexCount: mesh.vertexCount)
+    }
+
+    /// A colouring's per-vertex data (`ScalarColoring`); nil for an empty one.
+    func fieldColors(_ coloring: ScalarColoring) -> FieldColors? {
+        guard let t = buffer(coloring.coordinates), let f = buffer(coloring.flags) else { return nil }
+        return FieldColors(coordinates: t, flags: f, vertexCount: coloring.vertexCount)
+    }
+
+    /// A map's table on the GPU, made once per map from the same function as the legend (section 3.4).
+    func colorTable(_ map: ColorMap) -> MTLBuffer? {
+        if let table = tables[map] { return table }
+        let entries = map.table().map { SIMD4<Float>(Float($0.x), Float($0.y), Float($0.z), 1) }
+        guard let table = buffer(entries) else { return nil }
+        tables[map] = table
+        return table
+    }
+
     /// GPU buffers for line segments (2 indices each); nil for an empty mesh.
     func lineBuffers(_ mesh: RenderMeshData) -> LineBuffers? {
         guard !mesh.indices.isEmpty, mesh.indices.count % 2 == 0, let p = buffer(mesh.positions),
@@ -215,12 +319,32 @@ final class ViewportRenderer {
     }
 
     /// Encodes one frame into a pass of `pixelSize` (the encoder's viewport covers the whole target).
+    /// `model: false` leaves the shared model out (the Results view); `field` is a run's coloured wall, in wind axes.
     func draw(_ encoder: MTLRenderCommandEncoder, pixelSize: SIMD2<Double>, camera: ViewCamera, placement: Placement,
-              options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil) {
+              options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil,
+              model: Bool = true, field: FieldLayer? = nil) {
         let aspect = pixelSize.x / Swift.max(pixelSize.y, 1)
         let viewProjection = camera.viewProjection(aspect: aspect)
         let mvp = Self.float(viewProjection * placement.matrix)
-        if let s = surface {
+        if let field, field.colors.vertexCount == field.geometry.vertexCount {
+            let light = simd_normalize(camera.offsetDirection + 0.6 * camera.up + 0.35 * camera.right)
+            var u = FieldUniforms(modelViewProjection: Self.float(viewProjection),
+                                  light: SIMD4(SIMD3<Float>(light), Self.fieldAmbient),
+                                  options: SIMD4(field.shading ? 1 : 0, Float(ColorMap.tableSize), 0, 0),
+                                  noValue: SIMD4(SIMD3<Float>(ColorMap.noValue), 1))
+            encoder.setRenderPipelineState(fieldPipeline)
+            encoder.setDepthStencilState(depthWrite)
+            encoder.setVertexBuffer(field.geometry.positions, offset: 0, index: 0)
+            encoder.setVertexBuffer(field.geometry.normals, offset: 0, index: 1)
+            encoder.setVertexBytes(&u, length: MemoryLayout<FieldUniforms>.stride, index: 2)
+            encoder.setVertexBuffer(field.colors.coordinates, offset: 0, index: 3)
+            encoder.setVertexBuffer(field.colors.flags, offset: 0, index: 4)
+            encoder.setFragmentBytes(&u, length: MemoryLayout<FieldUniforms>.stride, index: 2)
+            encoder.setFragmentBuffer(field.table, offset: 0, index: 0)
+            encoder.drawIndexedPrimitives(type: .triangle, indexCount: field.geometry.count, indexType: .uint32,
+                                          indexBuffer: field.geometry.indices, indexBufferOffset: 0)
+        }
+        if model, let s = surface {
             // A head light a little above and to the right of the camera, so faces at equal angles to the view
             // (an isometric cube) still differ.
             let light = simd_normalize(camera.offsetDirection + 0.6 * camera.up + 0.35 * camera.right)
@@ -238,13 +362,13 @@ final class ViewportRenderer {
             encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
         }
         encoder.setRenderPipelineState(linePipeline)
-        if options.wireframe, let s = surface, let w = wire {
+        if model, options.wireframe, let s = surface, let w = wire {
             encoder.setDepthStencilState(depthReadOnly)
             lines(encoder, positions: s.positions, colors: s.positions, perVertex: false, mvp: mvp, color: Self.wireColor)
             encoder.drawIndexedPrimitives(type: .line, indexCount: w.count, indexType: .uint32, indexBuffer: w.indices,
                                           indexBufferOffset: 0)
         }
-        if options.defects, let d = defects {
+        if model, options.defects, let d = defects {
             encoder.setDepthStencilState(onTop)
             lines(encoder, positions: d.positions, colors: d.colors, perVertex: true, mvp: mvp, color: .zero)
             encoder.drawIndexedPrimitives(type: .line, indexCount: d.count, indexType: .uint32, indexBuffer: d.indices,
@@ -300,11 +424,12 @@ final class ViewportRenderer {
 
     /// One frame without a window, through the same draw path (section 8).
     func renderImage(width: Int, height: Int, camera: ViewCamera, placement: Placement, options: Options,
-                     marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil) throws -> OffscreenImage {
+                     marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil, model: Bool = true,
+                     field: FieldLayer? = nil) throws -> OffscreenImage {
         try OffscreenTarget(device: device, width: width, height: height)
             .render(queue: queue, clear: clearColor(options)) { encoder in
                 draw(encoder, pixelSize: SIMD2(Double(width), Double(height)), camera: camera, placement: placement,
-                     options: options, marker: marker, box: box, wall: wall)
+                     options: options, marker: marker, box: box, wall: wall, model: model, field: field)
             }
     }
 
