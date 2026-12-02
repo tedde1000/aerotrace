@@ -5,7 +5,7 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-12-
 **P13 started (session 23, 2026-12-02 19:40): specification draft only.** `Documentation/reports/validation-naca0012.md`
 records what a `solve prepare` probe showed. The core accepts the 2-D mesh, but at α ≠ 0 it writes the flow along its
 Z-up axes, which a 2-D (XY) mesh ignores; its wall marker differs from the recipe's; its solvers are incompressible
-only. No SU2 run yet. Decision A is made (D-030: each angle rotates the airfoil in its own mesh); B and C come first.
+only. No SU2 run yet. Decisions A (D-030: each angle rotates the airfoil in its own mesh) and C (the advisor reviewed the specification) are made; B (TMR downloads) comes first.
 
 **Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
 `/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.

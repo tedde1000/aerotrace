@@ -883,3 +883,7 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
 - 19:50: the user's decision A for P13, "Rotate the airfoil": D-030 (each angle meshes the airfoil rotated nose-up
   about the quarter chord; the core's config unchanged at α = 0; the one-line cross-check at α = 10° kept). B (TMR
   downloads) and C (review) open.
+- 19:55: decision C by the user ("review it in the way you want to. Use Fable 5.2 as an advisor if you want."): the
+  advisor reviewed the P13 specification. It closed five gaps: run settings, the convergence fact (checked in
+  `su2_config.cpp` and `status.cpp`), error figures fixed in advance, Cp's source (`surface_flow.vtu`, read by P13's
+  tool) and geometry and far field matched to TMR. It added checks for D-030. B is open.

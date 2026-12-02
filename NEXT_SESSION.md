@@ -555,11 +555,17 @@ names; the plan says what each step covers and what it needs from the user first
 0. **P13 is started (2026-12-02 19:40, session 23).** The specification draft is
    `Documentation/reports/validation-naca0012.md`: facts from a `solve prepare` probe, no SU2 run yet. The core's
    chain cannot run the 2-D case at α ≠ 0 as it stands (Z-up wind axes, section 2 fact 5), and its wall marker differs
-   from the recipe's. **The user decides B and C (section 3)** before any evidence run:
+   from the recipe's. **The user decides B (section 3)** before any evidence run:
    - A: **decided by the user: rotate the airfoil in the mesh (D-030)**;
    - B: the download of TMR's data files (ask with names, source and sizes);
-   - C: reviewers or the advisor only.
-   After that: read TMR's pages, run the probe (section 4), then the evidence matrix.
+   - C: **decided by the user: the advisor reviews** ("review it in the way you want to"). The review was done at
+     19:55 (section 6). The review of the results at the end of P13 is decided then.
+   Next (the report's section 5):
+     1. read TMR's pages and ask B;
+     2. make the recipe tunables and run Gmsh once;
+     3. run the probe;
+     4. write the mesh levels;
+     5. run the evidence matrix.
    **Session 24 also: item 21.**
    - If the user has added the DeepGuard line, run `Scripts/build-app.sh` in the primary; 26/26 makes D-029 accepted.
      Otherwise ask the user.
