@@ -768,3 +768,19 @@ Checkpoint (00:42): 5-hour window 41 %, weekly 47 %, context 71 %. Next: (h) the
   corrected from the commits and the usage tool. 197 package tests, self-test 20/20 (CL 0.2882).
 End (01:12): 5-hour window 64 % (the review agent, its fixes and the advisor's check took 41 % to 64 %), weekly 50 %,
 context about 78 %. P8 done headless. Next: the user's look at the Run group, then P9 in a fresh session.
+
+## Session 23, 2026-12-02 07:25– CET — PROMPT_PLAN step P9: M6 specification and slice 1, surface colouring (started by session 22's parent session at the user's request, a fresh session)
+
+Start: 5-hour window 21 % (resets 11:50 CET), weekly 53 %, context 16 % of 1M; effort max (CLAUDE.md: the
+specification and code that reads solver results). Start checks: doctor clean; core 11/11; cli-e2e 19/19; build-app
+197 package tests, self-test 20/20 (`run.realSU2` converged, CL 0.2952, −0.8 %).
+- Read P9's entry, `core-results.md`, `app-viewport.md`, `app-solving.md`, the renderer, the view, the bridge, the run
+  labels and the self-test checks. Captured the real core's `results info` and `results surface` on the CLI check's
+  wing run and on a copy of the pinned fixture `wing-draft` (md5 unchanged): the info's ranges span both grids
+  (`velocityMagnitude` 34.08 m/s in the info, 30.19 on the surface); the surface is in wind axes; density is a
+  zero-width range; SU2 writes its result files once more when it stops (one "File Writing Summary" after the last
+  iteration in four runs, converged and SIGTERM-stopped, then "Exit Success").
+- The advisor before writing (automatic range from the surface mesh, a pixel check that can fail with the core's ray
+  cast as oracle, buffers passed into `draw`, unlit by default, sRGB layer, legend beside the view, no symmetric
+  mode); specification `Documentation/reports/app-results.md` (`12214e3`); the advisor's review: six edits, all applied
+  (section 10).

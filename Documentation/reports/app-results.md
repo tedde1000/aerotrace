@@ -92,14 +92,17 @@ message in red (the labels stay above it). The Analysis section stays the plain 
    and the results handle **released at once** (P10 keeps one open; section 7). The copies are checked as
    `CoreBridge.copy` checks a render mesh, and every field must hold one value per vertex.
 2. The verdict: `status.json` of the run folder (P8). When it is missing or unreadable, the core's
-   `aero_solver_status_json` on the run's `case.snapshot.json`, once at open; when that fails too, the warning line
-   "The core gave no verdict on this run: treat its results as not converged." Colours are never shown without a
-   convergence line.
-3. The provenance line (fact 6): exit code 0 and no signal → "SU2 wrote these fields when it stopped, after
-   iteration N (the core's count)."; otherwise → "These are the last result files SU2 wrote; they may be from an
+   `aero_solver_status_json` on the run's `case.snapshot.json`, once at open, and the label lines are built again
+   through `RunLabels.make` with that status (one path for the convergence line, advisor). When there is no status at
+   all, `RunLabels.make` itself adds the warning "The core gave no verdict on this run: treat its results as not
+   converged." (so the Runs list says it too). Colours are never shown without a convergence line.
+3. The provenance line (fact 6): exit code 0 and no signal → "SU2 wrote these fields when it stopped, after N
+   iterations (the core's count)."; otherwise → "These are the last result files SU2 wrote; they may be from an
    earlier iteration than its last."
 4. Stale loads are dropped (a token, as `loadViewMeshes`); a run already shown is not opened again; the selection is
-   cleared when its case or run leaves the project (refresh) and when the project closes.
+   cleared when its case or run leaves the project (refresh) and when the project closes. A run is opened only by the
+   Results view or an explicit call, never by `refreshProjectContent` (advisor: every finished run would otherwise
+   read its volume in the background).
 5. Cost: `aero_results_open` reads the volume as well and computes vorticity and Q (`core-results.md`: 0.014 s for
    tiny, 0.38 s for a million tetrahedra, warm cache); the wing's open is measured by the self-test. Copying every
    surface field is a few hundred kilobytes for the wing (6,269 vertices × 8 fields × 4 bytes).
@@ -111,12 +114,16 @@ message in red (the labels stay above it). The Analysis section stays the plain 
   mapping: between two vertices the colours are the map's, not a blend of two colours).
 - t = clamp((v − lo) / (hi − lo), 0, 1); the colour is the map's table at t, linear between its 256 entries. With a
   manual range, values below and above take the end colours, and the legend counts the vertices outside.
-- **Zero-width range** (lo = hi, e.g. density): every vertex with a value takes the table's middle colour; no
-  division; the legend shows one swatch, "constant 1.225 kg/m^3".
+- **Zero-width range**, judged at the GPU's precision (advisor): lo and hi are converted to Float first, and the range
+  has zero width when Float(hi) ≤ Float(lo) (density 1.225 to 1.225; a manual 101325 to 101325.001 Pa, which passes
+  From < To in Double, is refused as "narrower than the display can resolve"). An automatic zero-width range draws
+  every vertex with a value in the table's middle colour, without a division; the legend shows one swatch, "constant
+  1.225 kg/m^3". The shader gets lo and 1/(hi − lo), both Float, computed on the CPU.
 - **No value** (NaN or ±∞ at a vertex): the app sends 0 with a flag 0 for that vertex; a fragment whose interpolated
-  flag is below 1 takes the no-value colour (magenta, in no map), so a triangle touching such a vertex is drawn as "no
-  value"; the legend shows "No value: N vertices" in magenta when N > 0. A field with no finite value at all: the whole
-  surface magenta, the legend "No finite values" (the core's 0 and 0 are never used as a range).
+  flag is below 0.999 (just under 1, so rounding never marks a valid triangle) takes the no-value colour (magenta, in no
+  map), so a triangle touching such a vertex is drawn as "no value"; the legend shows "No value: N vertices" in magenta
+  when N > 0. A field with no finite value at all: the whole surface magenta, the legend "No finite values" (the core's
+  0 and 0 are never used as a range).
 - Counting finite values and vertices outside a range is display bookkeeping on the core's arrays; nothing is
   smoothed, averaged or derived.
 
@@ -177,10 +184,12 @@ Package:
 - `ResultsInfo` parses the real info JSON of fact 1 (13 fields, 8 on the surface, 2 issues) and the fixture's; a field
   with `"range": null` parses.
 - `ColorMap`: the lightness tests of 3.4; every entry within 0…1; `table(256)` equals `color(at:)` at its entries.
-- `ColorRange` and `ScalarColoring`: automatic = the given minimum and maximum; manual refused when not finite or From
-  ≥ To, the previous range kept; zero width gives the middle colour and one legend value; NaN and ±∞ give flag 0,
-  value 0 and are counted; counts below and above a manual range; five legend labels with the exact ends.
+- `ColorRange` and `ScalarColoring`: automatic = the given minimum and maximum; manual refused when not finite, when
+  From ≥ To, and when Float(To) ≤ Float(From) (101325 to 101325.001), the previous range kept; zero width gives the
+  middle colour and one legend value; NaN and ±∞ give flag 0, value 0 and are counted; counts below and above a manual
+  range; five legend labels with the exact ends.
 - `ResultsProvenance`: exit 0 unsignalled (finished, cancelled) versus killed, failed, interrupted, no exit.
+- `RunLabels.make` without a status adds the no-verdict warning.
 - App model with a fake core: a selection opens the run once; a second selection while the first loads drops the
   first; the labels, the provenance line and the core's issues reach the state; a missing `status.json` uses the
   core's status (fake), and when that fails too, the warning line; the selection clears when the run leaves the
@@ -196,17 +205,24 @@ Self-test (staged app, headless; `build-app.sh` copies `results-*.png` to `Logs/
   when its 3×3 pixel block is uniformly classified by hue (blue end versus red end; silhouette, contour and triad
   pixels drop out; the MSAA lesson). Required: at least 300 counted samples, each class at least 20 % of them, at most
   1 % disagreeing with the oracle. Then `velocityX` the same way: it must pass its own oracle and its class image must
-  differ from Cp's in at least 10 % of the shared samples (an unwired picker fails). The loop's time is reported.
-  PNGs `results-fixture-cp.png`, `results-fixture-vx.png`.
+  differ from Cp's in at least 10 % of the shared samples (an unwired picker fails). **Exact colours** (advisor: the
+  step range proves order and vertex association, not the table, its interpolation or lo/hi): Cp with the automatic
+  range, unlit; at grid samples where the oracle values of the pixel and its four neighbours differ by less than 1 %
+  of the range, the pixel equals `ColorMap.color(at: t)` of the oracle value within 4/255 per channel; at least 200
+  such samples, at most 1 % outside. **No magenta pixel** in any fixture render (the fixture has no NaN). The loop's
+  time is reported. PNGs `results-fixture-cp.png`, `results-fixture-vx.png`.
 - `results.noValue` (renderer, hand-built): two triangles sharing an edge, one vertex NaN: the centre of the triangle
   touching it is magenta, the other's is not; a zero-width range draws the middle colour.
-- `results.realRun`, its own check line after `run.realSU2` (advisor), run inside `RealRunCheck` before its project
-  is removed: the converged run opened through the app model's Results path; Cp the default field; `velocityMagnitude`'s
-  automatic range equals its copied surface values' minimum and maximum (the info's range reported beside it,
-  fact 2); rendered unlit (Isometric), 5-80 % covered, nothing on the border; the labels hold the core's status
-  message and "Draft mesh"; the provenance names the last iteration. Then the cancelled run opened: its "Cancelled
-  after N iterations." and the core's not-converged message reach the results state, and the provenance line follows
-  its `exit`. PNG `results-wing-cp.png`; the time to open reported.
+- `results.realRun`, **its own check line** after `run.realSU2` (advisor): `RealRunCheck` runs it before its project is
+  removed and returns its outcome as a value, so a colouring failure cannot turn `run.realSU2` red; a failed results
+  check keeps the project as evidence. The converged run opened through the app model's Results path; Cp the default
+  field; `velocityMagnitude`'s automatic range equals its copied surface values' minimum and maximum (the info's range
+  reported beside it, fact 2); rendered unlit (Isometric), 5-80 % covered, nothing on the border, no magenta; the
+  labels hold the core's status message and "Draft mesh". Then the cancelled run opened: its "Cancelled after N
+  iterations." and the core's not-converged message reach the results state. **Fact 6 checked on the app's own runs**
+  (advisor: the rule alone would check itself): wherever the provenance line claims the last iteration, that run's
+  `solver.log` must hold SU2's "Exit Success", for the converged and the cancelled run. PNG `results-wing-cp.png`; the
+  time to open reported.
 - Not checkable headless: the window's draw path on screen, the controls, the legend's layout.
 
 ## 6. Build steps (one commit each, `build-app.sh` green, docs at each checkpoint)
@@ -261,6 +277,15 @@ always; the iteration claim checked before it was written (fact 6); the real-run
 cancelled run's labels; one table for shader and legend, an sRGB layer, the legend beside the view, unlit by default;
 no symmetric mode; colour tables from memory said and tested; this build order.
 
+The written specification, reviewed by the advisor (session 23): it holds; six edits, all applied: (1) the no-value
+flag judged just under 1, and no magenta pixel allowed in any fixture render; (2) an exact-colour check with the
+automatic range (the step range alone does not test the table, its interpolation or lo/hi); (3) zero width judged
+after the conversion to Float (a manual range finer than Float spacing would divide by zero on the GPU); (4) fact 6
+checked on the app's own runs ("Exit Success" in `solver.log` wherever the line claims the last iteration), the line
+worded with the core's count; (5) `results.realRun` returned as its own value, a failure keeping the project, and runs
+opened only by the Results view; (6) the fallback verdict through `RunLabels.make`, which adds the no-verdict warning
+itself. If the Msh tests are not green quickly, check the hue adjustment's sign first.
+
 ## 11. Progress
 
-- (a) Specification (session 23).
+- (a) Specification `12214e3`; the advisor's review applied (session 23).
