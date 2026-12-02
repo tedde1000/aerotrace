@@ -50,7 +50,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | P8 ✅ | Claude | M5 slice 4: run, monitor (residuals, coefficients, log), cancel. Done 2026-12-02 (session 22, `app-solving.md`, about 53 % / 7 %; a real SU2 run in the self-test) | 30-40 % / 4-5 % | Mon 23 evening |
 | P9 ✅ | Claude | M6 specification and slice 1: open results, surface colouring, colour maps, legend. Done 2026-12-02 (session 23, `app-results.md`, about 37 % / 5 %; headless, not drawn on screen yet) | 30-35 % / 4 % | Tue 24 |
 | P10 ✅ | Claude | M6 slice 2: slices, streamlines, point probe. Done 2026-12-02 (session 23, in P9's conversation at the user's request, `app-results.md` section 12; about 20 % / 2 % over two windows; headless, not drawn on screen yet) | 25-35 % / 4 % | Wed 25 |
-| P11 | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results | 25-30 % / 4 % | Wed 25-Thu 26 |
+| P11 ✅ | Claude | M6 slice 3: forces with pressure/viscous split, convergence plots, reopen results. Done 2026-12-02 (session 23's fork, `app-results.md` section 13; headless, not drawn on screen; package tests blocked by DeepGuard after a crash, NEXT_SESSION item 20) | 25-30 % / 4 % | Wed 25-Thu 26 |
 | P12 | YOU | The whole workflow on the wing: import, domain, mesh, run, results | none | after P11 |
 | P13 | Claude | M7 validation 1: NACA 0012 2-D RANS-SA against NASA TMR | 30-40 % + compute | Thu 26-Fri 27 |
 | P14 | Claude | M7 validation 2: flat plate vs Blasius, wing mesh and far-field studies, VALIDATION.md | 30-40 % + compute | Fri 27-Sat 28 |

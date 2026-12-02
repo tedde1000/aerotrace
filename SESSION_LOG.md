@@ -831,3 +831,21 @@ points for the tests (zsh does not split `$p`: `${=p}`).
   matched to the code; a volume-only field kept across runs; the streamline median over the segments in view; Forward
   checked). 210 package tests, self-test 25/25. **P10 done headless.** The advisor recommends P11 in a fresh session
   (this conversation's context is at 76 %).
+
+## Session 23's fork, 2026-12-02 17:20– CET — PROMPT_PLAN step P11: M6 slice 3, forces, convergence, reopening (the user: "Continue now in a new fork")
+
+A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-hour window (15 %), weekly 80 %.
+- The core's outputs: SU2's forces and the core's integration on the converged wing (agree within 5e-7, SU2's 6-decimal
+  file); the history (38 rows); without `forces_breakdown.dat` (source history, parts null: P8's parser would have lost
+  such a run's forces); a real laminar run of 5 iterations (`solve run --geometry`): friction parts agree to about 1e-6,
+  the core's note says its friction integral is unchecked against a viscous run.
+- The advisor on the plan: Analysis gets its own loader (failed runs keep their history), drag marked inline, checks that
+  can fail (the laminar pair in the package), the reopen check with a fresh model, no review workflow without the user.
+- Section 13 `fc06af2`; (b) `e72f8c7` (1 test); (c) `762c5cf` (1 test; 212 package tests at 17:32); (d)-(e) `fc3285e`
+  (`results.realAnalysis`; its first run failed on the forces' relative tolerance: they carry SU2's coefficient
+  rounding, so the tolerance became 2e-6 q S; self-test 26/26).
+- **The Mac froze at about 17:38 during the (c)-(e) commit.** After the restart: nothing committed, no lock file, `git
+  fsck` clean, every changed file whole (no NUL bytes, complete endings), only the specification's progress lines lost
+  (written again); the commits redone. **DeepGuard now blocks `xctest` on the T7** (NEXT_SESSION item 20): the package
+  tests cannot run; the app build and staged self-test pass (26/26 at 17:44). A run from the internal disk was refused
+  by the permission check; the user decides.

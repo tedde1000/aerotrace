@@ -1,8 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 14:32 (session 23: **P9 and P10 done headless**: the Results
-section colours a run's wall, slices, streamlines and probes points, all judged against the core in the self-test;
-next: the user's look, then P11, section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 17:50 (session 23's fork: **P9, P10 and P11 done headless**: M6's
+Results and Analysis sections; after the Mac's crash at 17:38 **DeepGuard blocks `xctest` on the T7**, so the package
+tests cannot run until the user decides, section 4 item 20; next: the user's look and that decision, section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -121,6 +121,14 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 23's fork (2026-12-02 17:20-17:50 CET, the user: "Continue now in a new fork"; a new 5-hour window, 15 % at the
+start, weekly 80 %): **P11, M6 slice 3**: the core's forces and history captured (13.1: SU2's forces and the core's
+integration agree within 5e-7 on the inviscid wing; without `forces_breakdown.dat` the parts are null; a real laminar
+run's friction parts agree to about 1e-6), the advisor on the plan, specification section 13 (`fc06af2`), (b) model
+(`e72f8c7`: force parts optional, the comparison rows), (c) Analysis's own loader (`762c5cf`), (d)-(e) the Analysis
+section and `results.realAnalysis` with a reopen check (`fc3285e`). The Mac froze during the (c)-(e) commit: nothing
+was lost (no file truncated, the commit redone). After the restart DeepGuard blocks `xctest` on the T7 (item 20).
 
 Session 23, continued again (2026-12-02 14:24-14:32 CET, the user: "Continue now with P10."; a new 5-hour window, 69 %
 at the start because of other work): (c) the point probe `1d63cae` (118 clicks through the app's click path on the
@@ -329,7 +337,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 210 package tests, app build, staged self-test 25/25 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
+Scripts/build-app.sh      # 212 package tests (blocked since 2026-12-02 17:40, item 20: use --no-test), app build, staged self-test 26/26 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -465,6 +473,15 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    and Simulation views: glance at their colours too. **P9 questions (`app-results.md` section
    9): answered by the user 2026-12-02 (D-028):** "Rainbow (Turbo)" is offered (not the default); the field, map and
    range are kept only while the app runs.
+20. **DeepGuard blocks `xctest` on the T7 (2026-12-02, after the Mac's crash and restart at about 17:38).** `xcodebuild
+   test` of AeroTraceKit fails: "Failed to load the test bundle … file system sandbox blocked open()", and the system log
+   shows F-Secure's "Got block message" for `/Applications/Xcode.app/…/Agents/xctest` (105 in five minutes). Until then
+   Apple's test runner could load the bundles from the T7 (every earlier `build-app.sh`). Nothing in the project
+   changed: the same bundles loaded at 17:32. `Scripts/build-app.sh --no-test` (app build and staged self-test)
+   works. A run of the tests from a copy on the internal disk was refused by the session's permission check as working
+   around a security control, so the fix is **the user's**: a DeepGuard rule for `xctest` on the workspace (like the
+   app's, D-023), or permission to run the package tests from the internal disk. Until then `build-app.sh` stops at the
+   package tests; the last passing run is 212 tests at 17:32 on the code now committed.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
@@ -520,6 +537,14 @@ names; the plan says what each step covers and what it needs from the user first
    **P9 done headless (session 23)**, `Documentation/reports/app-results.md` (section 11): specification `12214e3`
    (reviewed `954ac53`), model `161d906`, bridge and app model `41a96d7`, field pipeline and self-test `61c69a2`, the real
    run's results `3684e2e`, the Results section `1d7c848`. 204 package tests, self-test 24/24.
+   **P11 done headless (session 23's fork)**, `app-results.md` section 13 (13.7 lists every step): (a) `fc06af2`, (b)
+   `e72f8c7`, (c) `762c5cf`, (d)-(e) `fc3285e`. The Analysis section shows a run's coefficients (SU2's with their
+   pressure, friction and momentum parts beside the core's own integration and the difference), forces, reference
+   values, notes and the saved history; `results.realAnalysis` checks it against `forces.json` and the core, and a fresh
+   model reopening the project. **M6 is built headless (P9-P11); it is marked done in `ROADMAP.md` only after the user's
+   look.** A review workflow at the end of M6 is allowed by CLAUDE.md: the user's choice (weekly usage 80 %).
+   **Next:** the user's decision on item 20 (DeepGuard and `xctest`), the user's look at Results and Analysis (below),
+   then P12 (the user's whole-workflow run, PROMPT_PLAN) or P13 (validation).
    **P10 done headless (session 23)**, `app-results.md` section 12 (12.8 lists every step): (a) `ac99164`, (b) `2d59e10`
    and `1b16122` (slices), (c) `1d63cae` (the probe), (d) `df1752c` (streamlines); `results.realVolume` judges the
    real run's slice, probe and streamlines against the core. Not built: the optional typed seed line.

@@ -57,9 +57,9 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 ### M6 — Results and analysis ⬜
 - ✅ Surface and slice colouring by any available field, colour maps, legends, ranges (built and tested headless in P9 and P10, `reports/app-results.md`; not yet looked at on screen)
 - ✅ Streamlines (P10, headless; the core's default seeds)
-- ⬜ Forces and coefficients with pressure / viscous split, convergence plots
+- ✅ Forces and coefficients with pressure / viscous split, convergence plots (P11, headless: SU2's beside the core's own integration)
 - ✅ Point probe (P10, headless)
-- ⬜ Reopen saved results without rerunning
+- ✅ Reopen saved results without rerunning (P11, headless: a fresh model reads the run folder unchanged)
 
 ### M7 — Validation ⬜
 - ⬜ NACA 0012, 2-D RANS-SA vs NASA Turbulence Modeling Resource (CL, CD, Cp)

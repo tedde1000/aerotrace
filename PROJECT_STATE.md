@@ -1,6 +1,14 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 14:32 CET (session 23: P9 and P10 done headless; the user's look and P11 next)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 17:50 CET (session 23's fork: P9-P11 done headless, M6 built; DeepGuard blocks `xctest` on the T7 since the Mac's crash, NEXT_SESSION item 20)._
+
+**P11, M6 slice 3 (session 23's fork): built and tested headless; not drawn on screen.** `app-results.md` section 13:
+the Analysis section reads a run from its folder (its own loader, so failed runs keep their history): SU2's
+coefficients with their pressure, friction and momentum parts beside the core's own integration and the difference
+(drag marked "not reliable" inline), forces, reference values, every note and the saved history's charts; nothing is
+rerun. `results.realAnalysis` checks the app's rows against `forces.json` and a direct integration (within 4.4e-7) and a
+fresh model reopening the project. **Package tests blocked since the crash** (DeepGuard and `xctest`): the user's
+decision.
 
 **P10, M6 slice 2 (session 23): built and tested headless; not drawn on screen.** `Documentation/reports/app-results.md`
 section 12: the results handle kept with the shown run (`CoreResults`, a lock, released with its document); slices
@@ -304,6 +312,8 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-02 (session 23's fork, P11 at 17:44): app build and staged self-test 26/26; package tests 212 at 17:32, blocked by
+DeepGuard (`xctest` on the T7) since the Mac's crash at about 17:38.
 2026-12-02 (session 23, P10 done at 14:31): 210 package tests (79 services, 60 model, 71 app), self-test 25/25, no warnings.
 2026-12-02 (session 23, P10 at 08:34): 207 package tests (79 services, 59 model, 69 app), self-test 25/25, no warnings.
 2026-12-02 (session 23): start checks clean (doctor, core 11/11, cli-e2e 19/19, 197 package tests, self-test 20/20);
