@@ -209,12 +209,20 @@ Self-test (staged app, headless; `build-app.sh` copies `results-*.png` to `Logs/
   1 % disagreeing with the oracle. Then `velocityX` the same way: it must pass its own oracle and its class image must
   differ from Cp's in at least 10 % of the shared samples (an unwired picker fails). **Exact colours** (advisor: the
   step range proves order and vertex association, not the table, its interpolation or lo/hi): Cp with the automatic
-  range, unlit; at grid samples where the oracle values of the pixel and its four neighbours differ by less than 1 %
-  of the range, the pixel equals `ColorMap.color(at: t)` of the oracle value within 4/255 per channel; at least 200
-  such samples, at most 1 % outside. **No magenta pixel** in any fixture render (the fixture has no NaN). The loop's
-  time is reported. PNGs `results-fixture-cp.png`, `results-fixture-vx.png`.
+  range, unlit; at grid samples whose 3×3 pixel block is flat (every pixel within 8/255 of the centre; as built in (d),
+  instead of the first draft's neighbouring oracle values, which would cost four more rays per sample), the pixel
+  equals the table's colour at the oracle value's t (`ColorMap.sample`) within 4/255 per channel; at least 200 such
+  samples, at most 1 % outside. The flatness rule only selects where to compare and cannot make a wrong picture pass:
+  wrong colours fail the comparison, and a noisy picture leaves fewer than 200 flat samples. **Shading** (advisor, at
+  the done check): the same samples rendered shaded must stay between the ambient share (0.45) of the table's colour
+  and the colour itself (4/255 slack), and at least 20 % of them must be darker than unlit by more than 4/255. **No
+  magenta pixel** in any fixture render (the fixture has no NaN). The loop's time is reported. PNGs
+  `results-fixture-cp.png`, `results-fixture-cp-step.png`, `results-fixture-vx-step.png`,
+  `results-fixture-cp-shaded.png`.
 - `results.noValue` (renderer, hand-built): two triangles sharing an edge, one vertex NaN: the centre of the triangle
-  touching it is magenta, the other's is not; a zero-width range draws the middle colour.
+  touching it is magenta, the other's is not; a zero-width range draws the middle colour. PNG `results-novalue.png`.
+- `results.legendImage` (added in (f)): the legend's bar image, drawn back into an sRGB bitmap, equals the GPU's table
+  within 1/255 for every map, the upper end at the top.
 - `results.realRun`, **its own check line** after `run.realSU2` (advisor): `RealRunCheck` runs it before its project is
   removed and returns its outcome as a value, so a colouring failure cannot turn `run.realSU2` red; a failed results
   check keeps the project as evidence. The converged run opened through the app model's Results path; Cp the default
@@ -225,7 +233,10 @@ Self-test (staged app, headless; `build-app.sh` copies `results-*.png` to `Logs/
   (advisor: the rule alone would check itself): wherever the provenance line claims the last iteration, that run's
   `solver.log` must hold SU2's "Exit Success", for the converged and the cancelled run. PNG `results-wing-cp.png`; the
   time to open reported.
-- Not checkable headless: the window's draw path on screen, the controls, the legend's layout.
+- Not checkable headless, so not seen by any check: the window's own draw path (`updateResults`, the first draw, a
+  redraw after a resize), the controls and the Manual fields' focus behaviour, the legend's layout, whether the label
+  box needs scrolling to show every line, and the sRGB layer on screen, which also applies to the Geometry and
+  Simulation views now.
 
 ## 6. Build steps (one commit each, `build-app.sh` green, docs at each checkpoint)
 
@@ -334,3 +345,7 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
   and without a value). `results.legendImage` reads the bar back for every map (within 1/255, upper end at the top).
   The Analysis section stays the run list (P11). 204 package tests, self-test 24/24 (08:03, full `build-app.sh`, no
   warnings). **Slice 1 built and tested headless; not drawn on screen yet** (the user's look, `NEXT_SESSION.md`).
+- (g) The advisor's check before calling P9 done: two gaps, both closed: the shaded branch had never run (now checked
+  in `results.fixtureColour`: 545 of 545 flat samples darker than unlit, none outside the ambient share of the colour;
+  `results-fixture-cp-shaded.png` looked at), and section 5 described an earlier draft of the checks (corrected above).
+  Self-test 24/24. **P9 done headless.**

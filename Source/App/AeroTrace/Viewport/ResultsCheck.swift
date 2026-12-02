@@ -81,13 +81,13 @@ enum ResultsCheck {
         }
         let castSeconds = Date().timeIntervalSince(castStart)
 
-        func render(_ field: ResultsField, _ range: ColorRange) throws -> OffscreenImage {
+        func render(_ field: ResultsField, _ range: ColorRange, shading: Bool = false) throws -> OffscreenImage {
             guard let colors = renderer.fieldColors(ScalarColoring(values: field.values, range: range)) else {
                 throw Failed(description: "no GPU colours for \(field.id)")
             }
             return try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
                                             options: ViewportRenderer.Options(), marker: nil, model: false,
-                                            field: .init(geometry: geometry, colors: colors, table: table, shading: false))
+                                            field: .init(geometry: geometry, colors: colors, table: table, shading: shading))
         }
         func noMagenta(_ image: OffscreenImage, _ name: String) throws {
             let count = image.count(where: isMagenta)
@@ -142,6 +142,7 @@ enum ResultsCheck {
         try noMagenta(image, "results-fixture-cp.png")
         let colors = ColorMap.coolToWarm.table()
         var compared = 0, outside = 0, worst = 0.0
+        var flatSamples: [(x: Int, y: Int, expected: SIMD3<Double>)] = []
         for s in samples {
             guard let v = s.hit.interpolate(cpField.values) else { continue }
             let centre = image.pixel(s.x, s.y)
@@ -157,13 +158,35 @@ enum ResultsCheck {
             compared += 1
             worst = max(worst, error)
             if error > 4 { outside += 1 }
+            flatSamples.append((s.x, s.y, expected))
         }
         try require(compared >= 200, "exact colours: only \(compared) flat samples")
         try require(Double(outside) <= 0.01 * Double(compared),
                     "exact colours: \(outside) of \(compared) samples differ by more than 4/255 (worst \(n(worst)))")
+
+        // Shading (advisor): the same samples shaded are never brighter than the map's colour, never below the ambient
+        // share of it, and visibly darker at a clear share of them (the toggle does something).
+        let shaded = try render(cpField, range, shading: true)
+        try shaded.writePNG(to: directory.appendingPathComponent("results-fixture-cp-shaded.png"))
+        try noMagenta(shaded, "results-fixture-cp-shaded.png")
+        var darker = 0, shadedOutside = 0
+        let ambient = Double(ViewportRenderer.fieldAmbient)
+        for s in flatSamples {
+            let p = shaded.pixel(s.x, s.y), unlit = image.pixel(s.x, s.y)
+            let got = SIMD3(Double(p.x), Double(p.y), Double(p.z))
+            if (0..<3).contains(where: { got[$0] > s.expected[$0] + 4 || got[$0] < ambient * s.expected[$0] - 4 }) {
+                shadedOutside += 1
+            }
+            if (0..<3).contains(where: { Double(unlit[$0] - p[$0]) > 4 }) { darker += 1 }
+        }
+        try require(Double(shadedOutside) <= 0.01 * Double(flatSamples.count),
+                    "shading: \(shadedOutside) of \(flatSamples.count) samples outside the ambient share…the map's colour")
+        try require(Double(darker) >= 0.2 * Double(flatSamples.count),
+                    "shading: only \(darker) of \(flatSamples.count) samples darker than unlit")
         return "fixture opened in " + String(format: "%.2f s", openSeconds) + ", \(output.fields.count) fields, ranges "
             + "the wall's own; \(cp.line); \(vx.line); the class changes at \(differ) of \(shared.count) samples "
             + "between them; exact colours at \(compared) flat samples, \(outside) beyond 4/255 (worst \(n(worst))/255); "
+            + "shaded: \(darker) of \(flatSamples.count) darker, \(shadedOutside) outside the ambient share…the colour; "
             + "\(samples.count) rays in " + String(format: "%.2f s", castSeconds)
     }
 
