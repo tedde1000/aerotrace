@@ -58,6 +58,17 @@ final class FakeVolume: ResultsVolume, @unchecked Sendable {
                          raycaster: FixedRaycaster(distance: 1))
     }
 
+    /// Two segments carrying Cp (−3 … 4) and Q; the options must be the direction only. Counted.
+    func streamlines(optionsJSON: String?) throws -> SceneMesh {
+        counter?.add("streamlines " + (optionsJSON ?? "null"))
+        let mesh = RenderMeshData(positions: [-1, 0, 0, 0, 0, 0, 1, 0, 0], normals: [], indices: [0, 1, 1, 2],
+                                  bounds: [-1, 1, 0, 0, 0, 0])
+        return SceneMesh(mesh: mesh, primitive: .lines,
+                         fields: [ResultsField(id: "pressureCoefficient", values: [-3, 0, 4], minimum: -3, maximum: 4),
+                                  ResultsField(id: "qCriterion", values: [1, 2, 3], minimum: 1, maximum: 3)],
+                         raycaster: nil)
+    }
+
     /// Inside within 100 m of the origin: Cp = x and Q = 2x there; beyond, not inside, the nearest node still given.
     func probe(point: SIMD3<Double>) throws -> Data {
         counter?.add("probe")

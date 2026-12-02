@@ -509,3 +509,12 @@ probe is checked through the app's own click path, not the bridge.
   distance). Self-test, in `results.realSlice`'s line: **118 clicks through the app model's click path on the real
   slice: the probe's Cp equals the slice oracle's within 1.3e-6 (7e-7 of the range)**; a click on the wing probed the
   wall's point (inside). 209 package tests, self-test 25/25 (14:27). The probe row never used by hand.
+- (d) Streamlines: `StreamlineSettings` (the core's default seeds; the options carry the direction only),
+  `StreamlineState`, `AppModel.showStreamlines` (off the main actor on the kept handle; a newer request wins; kept for
+  another run; refused without a volume), the scene's range and carriers include the lines; 1 test; `CoreResults
+  .streamlines`; the lines drawn through the field pipeline as `.line`, unshaded; the clip box covers the slice and
+  the lines; `StreamlineRow` (on/off, direction) and the D-017 note under the view. The self-test line is now
+  `results.realVolume` (slice, probe and streamlines): the real run's default streamlines rendered alone, velocity
+  magnitude stepped at its median: **1,827 segment midpoints, 1 disagrees** (at most 5 % allowed);
+  `results-wing-streamlines.png` looked at (Top view: lines bending round the tips, the wing faster above). 210 package
+  tests, self-test 25/25 (14:30). The typed seed line (optional) is not built. The streamline row never used by hand.

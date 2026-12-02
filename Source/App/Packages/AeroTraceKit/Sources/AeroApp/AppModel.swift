@@ -162,6 +162,9 @@ public final class AppModel {
     /// The point probe of the shown run (section 12.2, item 5).
     public internal(set) var resultsProbe: ProbeState = .none
     @ObservationIgnored var probeToken = 0
+    /// The streamlines of the shown run (section 12.2, item 6).
+    public internal(set) var resultsStreamlines: StreamlineState = .off
+    @ObservationIgnored var streamlineToken = 0
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -379,6 +382,8 @@ public final class AppModel {
         resultsSlice = .off
         probeToken += 1
         resultsProbe = .none
+        streamlineToken += 1
+        resultsStreamlines = .off
         project = nil
         openIssues = []
         cases = []

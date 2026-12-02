@@ -251,3 +251,27 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
     model.closeProject()
     #expect(model.resultsProbe.point == nil)
 }
+
+@Test @MainActor func streamlinesUseTheCoresDefaultSeedsJoinTheRangeAndFollowAnotherRun() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let counter = CallCounter()
+    let (model, id) = try await resultsProject(box, core: FakeCore(counter: counter))
+    try writeRun(model, id, "run-20261202T070000Z-0001")
+    try writeRun(model, id, "run-20261202T080000Z-0002")
+    try writeRun(model, id, "run-20261202T060000Z-surfaceonly")
+    await model.refreshProjectContent()
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T070000Z-0001"))
+    await model.showStreamlines(StreamlineSettings(direction: .forward))
+    let lines = try #require(model.resultsStreamlines.mesh)
+    #expect(lines.primitive == .lines && counter.count(#"streamlines {"direction":"forward"}"#) == 1)
+    #expect(model.resultsSceneRange("pressureCoefficient") == ColorRange(lower: -3, upper: 4))
+    #expect(model.resultsSceneCarriers("pressureCoefficient") == ["wall", "streamlines"])
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T080000Z-0002"))
+    #expect(model.resultsStreamlines.mesh != nil && counter.count(#"streamlines {"direction":"forward"}"#) == 2)
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T060000Z-surfaceonly"))
+    guard case .failed(_, let why) = model.resultsStreamlines else { Issue.record("streamlines without a volume"); return }
+    #expect(why.contains("no volume solution"))
+    await model.showStreamlines(nil)
+    #expect(model.resultsStreamlines.settings == nil)
+}

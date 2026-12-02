@@ -343,8 +343,9 @@ enum SelfTest {
             guard let outcome = realRunResults else { return "skipped: no real run" }
             return try outcome.get()
         }
-        await check("results.realSlice") {
-            // P10 (b): the real run's slice through the app model, judged against the core's ray cast on the slice.
+        await check("results.realVolume") {
+            // P10 (b)-(d): the real run's slice (against the core's ray cast on it), the probe through the app's click
+            // path (against the slice) and the streamlines (segment colours by hue), through the app model.
             guard let outcome = realRunSlice else { return "skipped: no real run's results" }
             return try outcome.get()
         }

@@ -115,6 +115,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
     }
     private var wallObject: SceneObject?
     private var sliceObject: SceneObject?
+    private var linesObject: SceneObject?
 
     /// The layer of one object: coloured by the scene's field when it carries it, else the uniform model colour,
     /// shaded (section 12.2, item 2).
@@ -139,8 +140,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
 
     /// A new run frames its wall (wind axes, no placement); the slice adds its own layer and widens the clip planes; a
     /// new field or range sends new per-vertex data only.
-    func updateResults(document: ResultsDocument, fieldID: String, range: ColorRange?, slice: SceneMesh?, map: ColorMap,
-                       shading: Bool, marker: SIMD3<Double>?) {
+    func updateResults(document: ResultsDocument, fieldID: String, range: ColorRange?, slice: SceneMesh?,
+                       streamlines: SceneMesh?, map: ColorMap, shading: Bool, marker: SIMD3<Double>?) {
         guard let renderer else { return }
         drawsModel = false
         self.marker = marker
@@ -156,17 +157,31 @@ final class ViewportController: NSObject, MTKViewDelegate {
             if sliceObject?.id != ObjectIdentifier(slice) {
                 sliceObject = SceneObject(id: ObjectIdentifier(slice), geometry: renderer.fieldGeometry(slice.mesh))
             }
-            let b = slice.mesh.bounds
-            clipBox = b.count == 6 ? PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])) : nil
         } else {
             sliceObject = nil
-            clipBox = nil
         }
+        if let streamlines {
+            if linesObject?.id != ObjectIdentifier(streamlines) {
+                linesObject = SceneObject(id: ObjectIdentifier(streamlines),
+                                          geometry: renderer.fieldGeometry(streamlines.mesh, lines: true))
+            }
+        } else {
+            linesObject = nil
+        }
+        // The clip planes cover the slice and the lines (they reach the domain's boundaries).
+        var reach: PlacedBox?
+        for b in [slice?.mesh.bounds, streamlines?.mesh.bounds].compactMap({ $0 }) where b.count == 6 {
+            let box = PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5]))
+            reach = reach.map { PlacedBox(min: simd_min($0.min, box.min), max: simd_max($0.max, box.max)) } ?? box
+        }
+        clipBox = reach
         var layers: [ViewportRenderer.FieldLayer] = []
         if let wall = wallObject, let l = layer(wall, field: document.field(fieldID), range: range, map: map,
                                                   shading: shading, renderer: renderer) { layers.append(l) }
         if let object = sliceObject, let l = layer(object, field: slice?.field(fieldID), range: range, map: map,
                                                       shading: shading, renderer: renderer) { layers.append(l) }
+        if let object = linesObject, let l = layer(object, field: streamlines?.field(fieldID), range: range, map: map,
+                                                      shading: false, renderer: renderer) { layers.append(l) }
         fieldLayers = layers
         redraw()
     }

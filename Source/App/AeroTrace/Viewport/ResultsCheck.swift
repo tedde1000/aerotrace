@@ -310,6 +310,67 @@ enum ResultsCheck {
             + "(\(n(worst / span)) of the range); a click on the wing probed the wall's point (inside: \(wall.result.inside))"
     }
 
+    /// The streamlines (section 12.4): the core's default seeds of the real run rendered alone and unlit with a step range
+    /// at the median of the line vertices' velocity magnitude; at segment midpoints whose two ends lie on one side of the
+    /// median by more than 0.1 % of the range, the pixel's hue class must match (lines are one pixel wide and cross).
+    static func streamlines(document: ResultsDocument, lines: SceneMesh, directory: URL) throws -> String {
+        guard let field = lines.field("velocityMagnitude"), let wallField = document.field("velocityMagnitude") else {
+            throw Failed(description: "no velocity magnitude on the streamlines")
+        }
+        let renderer = try ViewportRenderer.makeDefault()
+        guard let geometry = renderer.fieldGeometry(lines.mesh, lines: true), let wallGeometry = renderer.fieldGeometry(document.surface),
+              let table = renderer.colorTable(.coolToWarm) else { throw Failed(description: "no GPU buffers") }
+        let (w, h) = (width, height)
+        let b = document.surface.bounds, s = lines.mesh.bounds
+        var camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .top,
+                                aspect: Double(w) / Double(h))
+        camera.clipBox = PlacedBox(min: SIMD3(s[0], s[2], s[4]), max: SIMD3(s[1], s[3], s[5]))
+        let sorted = field.values.filter(\.isFinite).map(Double.init).sorted()
+        try require(sorted.count >= 100, "only \(sorted.count) line vertices")
+        let median = sorted[sorted.count / 2], span = field.maximum - field.minimum
+        func render(_ layers: [ViewportRenderer.FieldLayer]) throws -> OffscreenImage {
+            try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                     options: ViewportRenderer.Options(), marker: nil, model: false, fields: layers)
+        }
+        guard let colors = renderer.fieldColors(ScalarColoring(values: field.values,
+                                                               range: ColorRange(lower: median - 1e-6 * span,
+                                                                                 upper: median + 1e-6 * span))) else {
+            throw Failed(description: "no GPU colours")
+        }
+        let image = try render([.init(geometry: geometry, colors: colors, table: table, shading: false)])
+        try image.writePNG(to: directory.appendingPathComponent("results-wing-streamlines-step.png"))
+        try require(image.count(where: isMagenta) == 0, "magenta on the streamlines")
+        let p = lines.mesh.positions, idx = lines.mesh.indices
+        var low = 0, high = 0, disagree = 0
+        for k in stride(from: 0, to: idx.count, by: 2) {
+            let a = Int(idx[k]), c = Int(idx[k + 1])
+            let va = Double(field.values[a]), vc = Double(field.values[c])
+            guard va.isFinite, vc.isFinite, (va - median) * (vc - median) > 0,
+                  min(abs(va - median), abs(vc - median)) > 1e-3 * span else { continue }
+            let mid = SIMD3((Double(p[3 * a]) + Double(p[3 * c])) / 2, (Double(p[3 * a + 1]) + Double(p[3 * c + 1])) / 2,
+                            (Double(p[3 * a + 2]) + Double(p[3 * c + 2])) / 2)
+            guard let q = camera.project(mid, width: Double(w), height: Double(h)), q.x >= 0, q.y >= 0, q.x < Double(w),
+                  q.y < Double(h), !inTriad(Int(q.x), Int(q.y)), let e = end(image.pixel(Int(q.x), Int(q.y))) else { continue }
+            if e == .low { low += 1 } else { high += 1 }
+            if (va > median) != (e == .high) { disagree += 1 }
+        }
+        let counted = low + high
+        try require(counted >= 100 && min(low, high) >= counted / 10,
+                    "streamlines: \(low) low and \(high) high segment midpoints")
+        try require(Double(disagree) <= 0.05 * Double(counted), "streamlines: \(disagree) of \(counted) disagree")
+        // The wall and the lines on one range, for looking at.
+        let union = ColorRange.automatic(minimum: min(field.minimum, wallField.minimum), maximum: max(field.maximum, wallField.maximum))
+        guard let lineColors = renderer.fieldColors(ScalarColoring(values: field.values, range: union)),
+              let wallColors = renderer.fieldColors(ScalarColoring(values: wallField.values, range: union)) else {
+            throw Failed(description: "no GPU colours")
+        }
+        try render([.init(geometry: wallGeometry, colors: wallColors, table: table, shading: true),
+                    .init(geometry: geometry, colors: lineColors, table: table, shading: false)])
+            .writePNG(to: directory.appendingPathComponent("results-wing-streamlines.png"))
+        return "streamlines: \(lines.mesh.vertexCount) vertices, velocity magnitude stepped at \(n(median)): \(counted) "
+            + "segment midpoints, \(disagree) disagree; results-wing-streamlines.png"
+    }
+
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the
     /// upper end at the top, for every map (section 3.5; advisor: one table for shader and legend).
     static func legendImage() throws -> String {

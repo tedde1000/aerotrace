@@ -89,19 +89,25 @@ private struct ResultsDocumentView: View {
         if let id = model.resultsFieldID, let described = document.info.field(id) {
             controls(described)
             SliceRow(document: document)
+            StreamlineRow(document: document)
             ProbeRow(document: document)
             let range = model.resultsSceneRange(id)
             let slice = model.resultsSlice.mesh
+            let lines = model.resultsStreamlines.mesh
             HStack(alignment: .top, spacing: 10) {
                 ZStack {
                     Rectangle().fill(.background.secondary)
-                    viewport(id, range: range, slice: slice)
+                    viewport(id, range: range, slice: slice, lines: lines)
                 }
                 .frame(minHeight: 220, idealHeight: 380)
                 ResultsLegend(described: described, range: range, manual: model.resultsRangeIsManual(id), map: model.resultsMap,
-                              colorings: colorings(id, range: range, slice: slice), carriers: model.resultsSceneCarriers(id),
-                              uncarried: uncarried(id, slice: slice))
+                              colorings: colorings(id, range: range, objects: [slice, lines]),
+                              carriers: model.resultsSceneCarriers(id), uncarried: uncarried(id, slice: slice, lines: lines))
                     .frame(width: 150)
+            }
+            if lines != nil {
+                Text("Streamlines end at their last point inside the volume, up to half a cell short of the boundary (D-017).")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Text("Drag to orbit, shift-drag to pan, scroll or pinch to zoom.").font(.caption).foregroundStyle(.secondary)
         } else {
@@ -111,16 +117,18 @@ private struct ResultsDocumentView: View {
     }
 
     /// The colourings of the shown objects that carry the field, for the legend's counts.
-    private func colorings(_ id: String, range: ColorRange?, slice: SceneMesh?) -> [ScalarColoring] {
+    private func colorings(_ id: String, range: ColorRange?, objects: [SceneMesh?]) -> [ScalarColoring] {
         guard let range else { return [] }
-        return [document.field(id), slice?.field(id)].compactMap { $0 }.map { ScalarColoring(values: $0.values, range: range) }
+        return ([document.field(id)] + objects.map { $0?.field(id) }).compactMap { $0 }
+            .map { ScalarColoring(values: $0.values, range: range) }
     }
 
     /// The shown objects drawn in the model colour because they do not carry the field.
-    private func uncarried(_ id: String, slice: SceneMesh?) -> [String] {
+    private func uncarried(_ id: String, slice: SceneMesh?, lines: SceneMesh?) -> [String] {
         var names: [String] = []
         if document.field(id) == nil { names.append("Wall") }
         if let slice, slice.field(id) == nil { names.append("Slice") }
+        if let lines, lines.field(id) == nil { names.append("Streamlines") }
         return names
     }
 
@@ -189,14 +197,14 @@ private struct ResultsDocumentView: View {
         return result
     }
 
-    @ViewBuilder private func viewport(_ id: String, range: ColorRange?, slice: SceneMesh?) -> some View {
+    @ViewBuilder private func viewport(_ id: String, range: ColorRange?, slice: SceneMesh?, lines: SceneMesh?) -> some View {
         switch ViewportRenderer.shared {
         case .failure(let error):
             Label("The 3D view needs Metal: \(error.localizedDescription)", systemImage: "xmark.octagon")
                 .foregroundStyle(.red).padding()
         case .success:
             ResultsRepresentable(controller: controller, document: document, fieldID: id, range: range, slice: slice,
-                                 map: model.resultsMap, shading: model.resultsShading, marker: model.resultsProbe.point) {
+                                 lines: lines, map: model.resultsMap, shading: model.resultsShading, marker: model.resultsProbe.point) {
                 origin, direction in Task { await model.probeResultsRay(origin: origin, direction: direction) }
             }
         }
@@ -209,6 +217,7 @@ private struct ResultsRepresentable: NSViewRepresentable {
     let fieldID: String
     let range: ColorRange?
     let slice: SceneMesh?
+    let lines: SceneMesh?
     let map: ColorMap
     let shading: Bool
     let marker: SIMD3<Double>?
@@ -219,8 +228,42 @@ private struct ResultsRepresentable: NSViewRepresentable {
 
     func updateNSView(_ view: ViewportMTKView, context: Context) {
         controller.onPick = onPick
-        controller.updateResults(document: document, fieldID: fieldID, range: range, slice: slice, map: map,
-                                 shading: shading, marker: marker)
+        controller.updateResults(document: document, fieldID: fieldID, range: range, slice: slice, streamlines: lines,
+                                 map: map, shading: shading, marker: marker)
+    }
+}
+
+/// Streamlines (section 12.2, item 6): the core's default seeds (40 on a line a quarter body length upstream of the
+/// wall), in a direction; hidden with the reason for a run without a volume.
+private struct StreamlineRow: View {
+    @Environment(AppModel.self) private var model
+    let document: ResultsDocument
+
+    var body: some View {
+        if document.volume != nil {
+            let settings = model.resultsStreamlines.settings
+            HStack(spacing: 8) {
+                Toggle("Streamlines (the core's 40 seeds upstream of the wall)", isOn: Binding(get: { settings != nil }, set: { on in
+                    Task { await model.showStreamlines(on ? StreamlineSettings() : nil) }
+                }))
+                .toggleStyle(.checkbox)
+                if let settings {
+                    Picker("Direction", selection: Binding(get: { settings.direction }, set: { direction in
+                        Task { await model.showStreamlines(StreamlineSettings(direction: direction)) }
+                    })) {
+                        ForEach(StreamlineSettings.Direction.allCases) { d in Text(d.title).tag(d) }
+                    }
+                    .fixedSize()
+                }
+                Spacer()
+            }
+            .font(.callout)
+            switch model.resultsStreamlines {
+            case .loading: ProgressView().controlSize(.small)
+            case .failed(_, let why): Text(why).font(.caption).foregroundStyle(.red)
+            default: EmptyView()
+            }
+        }
     }
 }
 

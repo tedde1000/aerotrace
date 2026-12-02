@@ -302,6 +302,21 @@ final class CoreResults: ResultsVolume, @unchecked Sendable {
         return try CoreBridge.sceneMesh(mesh, primitive: .triangles, raycaster: owner)
     }
 
+    func streamlines(optionsJSON: String?) throws -> SceneMesh {
+        lock.lock()
+        defer { lock.unlock() }
+        var mesh: OpaquePointer? = nil
+        let status: aero_status
+        if let optionsJSON {
+            status = optionsJSON.withCString { aero_results_streamlines(handle, $0, &mesh) }
+        } else {
+            status = aero_results_streamlines(handle, nil, &mesh)
+        }
+        guard status == AERO_OK, let mesh else { throw coreError(status) }
+        defer { aero_render_mesh_release(mesh) }
+        return try CoreBridge.sceneMesh(mesh, primitive: .lines, raycaster: nil)
+    }
+
     func probe(point: SIMD3<Double>) throws -> Data {
         lock.lock()
         defer { lock.unlock() }

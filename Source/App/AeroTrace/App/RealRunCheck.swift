@@ -121,7 +121,7 @@ enum RealRunCheck {
         if case .failure = results {
             removed = "kept as evidence for results.realRun: \(project.url.path)"
         } else if case .failure? = slice {
-            removed = "kept as evidence for results.realSlice: \(project.url.path)"
+            removed = "kept as evidence for results.realVolume: \(project.url.path)"
         } else {
             do { try FileManager.default.removeItem(at: project.url) } catch { removed = "not removed: \(error.localizedDescription)" }
         }
@@ -195,7 +195,7 @@ enum RealRunCheck {
         try require(covered > 0.05 && covered < 0.8 && !image.borderCovered(background: background) && magenta == 0,
                     "the wing image: \(Int(covered * 100)) % covered, \(magenta) magenta pixels")
 
-        // P10 (b): the slice y = 0 through the app model on this run's kept handle, on its own line (results.realSlice).
+        // P10 (b)-(d): the slice y = 0, the probe and the streamlines on this run's kept handle (results.realVolume).
         let sliceOutcome: Result<String, any Error>
         do {
             await model.showSlice(SliceSettings(axis: .y, position: 0))
@@ -204,7 +204,13 @@ enum RealRunCheck {
             }
             let sliceDetail = try ResultsCheck.slice(document: document, slice: mesh, directory: directory)
             let probeDetail = try await ResultsCheck.probeThroughClicks(model: model, document: document, slice: mesh)
-            sliceOutcome = .success(sliceDetail + "; " + probeDetail)
+            await model.showStreamlines(StreamlineSettings())
+            guard let lines = model.resultsStreamlines.mesh else {
+                throw Failed(description: "no streamlines: \(String(describing: model.resultsStreamlines))")
+            }
+            let linesDetail = try ResultsCheck.streamlines(document: document, lines: lines, directory: directory)
+            await model.showStreamlines(nil)
+            sliceOutcome = .success(sliceDetail + "; " + probeDetail + "; " + linesDetail)
         } catch {
             sliceOutcome = .failure(error)
         }

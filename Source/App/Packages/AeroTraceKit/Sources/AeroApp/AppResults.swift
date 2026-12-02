@@ -58,6 +58,43 @@ public protocol ResultsVolume: Sendable {
     func slice(origin: SIMD3<Double>, normal: SIMD3<Double>) throws -> SceneMesh
     /// `aero_results_probe_json` at a point (wind axes), unparsed.
     func probe(point: SIMD3<Double>) throws -> Data
+    /// `aero_results_streamlines` with `options_json` (nil: the core's default seeds and direction): line segments.
+    func streamlines(optionsJSON: String?) throws -> SceneMesh
+}
+
+/// Streamlines as asked for (section 12.2, item 6): the core's default seeds, in a direction.
+public struct StreamlineSettings: Equatable, Sendable {
+    public enum Direction: String, CaseIterable, Identifiable, Sendable {
+        case both, forward, backward
+        public var id: String { rawValue }
+        public var title: String { rawValue.capitalized }
+    }
+
+    public var direction: Direction
+
+    public init(direction: Direction = .both) { self.direction = direction }
+
+    /// The core's options: only the direction; the seeds stay the core's default (advisor: one definition of it).
+    public var optionsJSON: String { #"{"direction":"\#(direction.rawValue)"}"# }
+}
+
+public enum StreamlineState: Sendable {
+    case off
+    case loading(StreamlineSettings)
+    case loaded(StreamlineSettings, SceneMesh)
+    case failed(StreamlineSettings, String)
+
+    public var settings: StreamlineSettings? {
+        switch self {
+        case .off: return nil
+        case .loading(let s), .loaded(let s, _), .failed(let s, _): return s
+        }
+    }
+
+    public var mesh: SceneMesh? {
+        if case .loaded(_, let mesh) = self, !mesh.isEmpty { return mesh }
+        return nil
+    }
 }
 
 /// What the probe shows (section 12.2, item 5): the point, where it came from, the core's probe, and at a wall click
@@ -337,6 +374,12 @@ extension AppModel {
             sliceToken += 1
             resultsSlice = .off
         }
+        if case .loaded = outcome, let settings = resultsStreamlines.settings {
+            await showStreamlines(settings)
+        } else if case .failed = outcome {
+            streamlineToken += 1
+            resultsStreamlines = .off
+        }
     }
 
     /// Clears the shown run when it has left the project (called after every refresh) or the project closed.
@@ -349,7 +392,35 @@ extension AppModel {
             resultsSlice = .off
             probeToken += 1
             resultsProbe = .none
+            streamlineToken += 1
+            resultsStreamlines = .off
         }
+    }
+
+    /// Shows the core's streamlines for `settings`, or none (nil): off the main actor on the kept handle; a newer
+    /// request drops an older result (section 12.2, item 6).
+    public func showStreamlines(_ settings: StreamlineSettings?) async {
+        streamlineToken += 1
+        let token = streamlineToken
+        guard let settings else {
+            resultsStreamlines = .off
+            return
+        }
+        guard let document = results.document else { return }
+        guard let volume = document.volume else {
+            resultsStreamlines = .failed(settings, "This run has no volume solution (flow.vtu), so it has no streamlines.")
+            return
+        }
+        resultsStreamlines = .loading(settings)
+        let options = settings.optionsJSON
+        let outcome: StreamlineState
+        do {
+            outcome = .loaded(settings, try await Task.detached { try volume.streamlines(optionsJSON: options) }.value)
+        } catch {
+            outcome = .failed(settings, "The core could not trace the streamlines: " + Self.describe(error))
+        }
+        guard token == streamlineToken, results.document === document else { return }
+        resultsStreamlines = outcome
     }
 
     // MARK: the point probe (section 12.2, item 5)
@@ -434,6 +505,7 @@ extension AppModel {
         var carriers: [String] = []
         if results.document?.field(id) != nil { carriers.append("wall") }
         if resultsSlice.mesh?.field(id) != nil { carriers.append("slice") }
+        if resultsStreamlines.mesh?.field(id) != nil { carriers.append("streamlines") }
         return carriers
     }
 
@@ -442,7 +514,8 @@ extension AppModel {
     /// objects that carry it otherwise (it moves with the slice); nil when no shown object carries it.
     public func resultsSceneRange(_ id: String) -> ColorRange? {
         if let manual = resultsManualRanges[id] { return manual }
-        let fields = [results.document?.field(id), resultsSlice.mesh?.field(id)].compactMap { $0 }
+        let fields = [results.document?.field(id), resultsSlice.mesh?.field(id), resultsStreamlines.mesh?.field(id)]
+            .compactMap { $0 }
         guard !fields.isEmpty else { return nil }
         let finite = fields.filter(\.hasFiniteValue)
         guard let first = finite.first else { return fields[0].automaticRange }
