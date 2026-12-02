@@ -1,6 +1,14 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 17:50 CET (session 23's fork: P9-P11 done headless, M6 built; DeepGuard blocks `xctest` on the T7 since the Mac's crash, NEXT_SESSION item 20)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 19:20 CET (session 23: the primary workspace moved to `/Users/theodor/Documents/aerotrace`, D-029 provisional; the T7 copy is a mirror; the staged app waits for the user's DeepGuard rule, NEXT_SESSION item 21)._
+
+**Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
+`/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.
+- **Passes in the primary:** the core (11/11, configured afresh with the primary's own toolchain venv), the CLI
+  end-to-end test (19/19), the package tests in place (212) and the app build.
+- **Blocked by DeepGuard:** the staged app cannot use files there (self-test 20/22; `mesh.realGmsh` and `run.realSU2`
+  fail), and `graphify update .` is killed. The user's DeepGuard line (NEXT_SESSION item 21) ends both. Until then real
+  runs in the app use the T7 copy.
 
 **P11, M6 slice 3 (session 23's fork): built and tested headless; not drawn on screen.** `app-results.md` section 13:
 the Analysis section reads a run from its folder (its own loader, so failed runs keep their history): SU2's
@@ -108,8 +116,8 @@ domain box in the 3D view. Not looked at on the Mac.
 | OS | macOS 27.2.1, arm64 |
 | Xcode | 27.2 at `/Applications/Xcode.app`, Swift 6.4.2, Apple clang 21.0.0 |
 | Python | system 3.9.6 (Apple-signed `/usr/bin/python3`) |
-| Internal disk | ~13 GB free: treat as full |
-| Samsung T7 | APFS, ~115 GB free; workspace and repository at `/Volumes/Samsung T7 SSD/aerotrace`; build alias `~/T7/aerotrace` |
+| Internal disk | ~18 GB free (2026-12-02, after the 4.6 GB copy); holds the primary workspace `/Users/theodor/Documents/aerotrace` (D-029) |
+| Samsung T7 | APFS, ~92 GB free; the mirror at `/Volumes/Samsung T7 SSD/aerotrace` (`Scripts/sync-t7.sh`); the alias `~/T7/aerotrace` still points there |
 | Code-signing identities | none (`security find-identity` reports 0) |
 
 ## Toolchain on the T7

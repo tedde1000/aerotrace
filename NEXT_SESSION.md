@@ -1,8 +1,9 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 17:50 (session 23's fork: **P9, P10 and P11 done headless**: M6's
-Results and Analysis sections; after the Mac's crash at 17:38 **DeepGuard blocks `xctest` on the T7**, so the package
-tests cannot run until the user decides, section 4 item 20; next: the user's look and that decision, section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 19:20 (session 23: **the primary workspace is now
+`/Users/theodor/Documents/aerotrace`** (D-029, provisional); the T7 copy is a mirror kept by `Scripts/sync-t7.sh`.
+In the primary the package tests run in place (212 pass) and the core and CLI pass. The staged app and graph updates
+wait for the user's DeepGuard line, section 4 item 21. Before that: P9, P10 and P11 done headless (M6). Next: section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -473,6 +474,21 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    and Simulation views: glance at their colours too. **P9 questions (`app-results.md` section
    9): answered by the user 2026-12-02 (D-028):** "Rainbow (Turbo)" is offered (not the default); the field, map and
    range are kept only while the app runs.
+21. **DeepGuard and the primary workspace (D-029, 2026-12-02 19:00): waits for the user's rule.**
+   - **What is blocked.** In `~/Documents/aerotrace` DeepGuard stops the staged app removing files (operation 2 on
+     `.aerotrace-access`), so the app cannot use the workspace or projects in it. `Scripts/build-app.sh` gives 20/22
+     with 4 skipped: `mesh.realGmsh` and `run.realSU2` fail, and the real-run results checks are skipped. graphify's
+     Python is stopped too: `graphify update .` exits 137 (operation 16).
+   - **The user's fix**, the same rule as the T7's (D-023) for the new folder. In "F-Secure DeepGuard Configuration":
+     policy Allow; application `/private/var/folders/4x/jm8rhmgs4nv82tthz4xn3vkc0000gn/T/aerotrace-app/AeroTrace.app/`;
+     path prefix `/Users/theodor/Documents/aerotrace/`; read, write, create. In the rule file's form:
+     `allow prefix "/Users/theodor/Documents/aerotrace/" "/private/var/folders/4x/jm8rhmgs4nv82tthz4xn3vkc0000gn/T/aerotrace-app/AeroTrace.app/" rwc "" "" "0"`
+     Sessions never edit F-Secure's files.
+   - **The check afterwards.** Run `Scripts/build-app.sh`; 26/26 makes D-029 accepted. Gmsh or SU2 writing into a
+     project under `/Users/` may show a further block:
+     `/usr/bin/log show --last 10m --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`.
+   - **graphify.** The right rule is not known (operation 16 is on its own interpreter); `graphify query` works.
+   - **Until then,** the user's look at the app and real runs in it use projects in the T7 copy.
 20. **DeepGuard blocks `xctest` on the T7 (2026-12-02, after the Mac's crash and restart at about 17:38).** `xcodebuild
    test` of AeroTraceKit fails: "Failed to load the test bundle … file system sandbox blocked open()", and the system log
    shows F-Secure's "Got block message" for `/Applications/Xcode.app/…/Agents/xctest` (105 in five minutes). Until then
@@ -495,6 +511,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    workspace (like the app's rule). The next session first runs `Scripts/build-app.sh` in full: the three "Test run with
    … passed" lines (212 tests) close this item; if it still fails, read the blocks with
    `/usr/bin/log show --last 10m --style compact --predicate 'process == "fscxfenced"' | grep "Got block"`.
+   **Update 19:10 (D-029).** In the primary `~/Documents/aerotrace`, `xctest` is not blocked: `Scripts/build-app.sh`
+   runs the package tests in place (212 pass), so the temp-copy command is not needed there. Line 3 of the user's rule
+   file is an `xctest` rule for the T7 prefix, stamped 17:55. Whether it works on the T7 was not checked: the T7 is a
+   mirror now.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the
@@ -519,10 +539,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 ## 6. Commands to run first
 
 ```bash
-cd "/Volumes/Samsung T7 SSD/aerotrace"
+cd ~/Documents/aerotrace  # the primary (D-029); the T7 copy is only a mirror
 git status && git log --oneline -8
 Scripts/build-core.sh
 Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
+Scripts/build-app.sh      # package tests, app, staged self-test (20/22 until item 21's rule)
+Scripts/sync-t7.sh        # after each commit: mirror to the T7
 ```
 
 ## 7. Exact next task
@@ -530,6 +552,15 @@ Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
 **All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
 names; the plan says what each step covers and what it needs from the user first.
 
+0. **Session 24 first: item 21.**
+   - If the user has added the DeepGuard line, run `Scripts/build-app.sh` in the primary; 26/26 makes D-029 accepted.
+     Otherwise ask the user.
+   - Then come the user's look at Results and Analysis (P12) and P13, validation (max effort), in a fresh session in
+     `~/Documents/aerotrace`.
+   - Weekly usage was 87 % at 19:00 on 2026-12-02 (it resets 2026-12-07 at 19:00 CET), so P13 needs the user's go-ahead
+     for when it starts.
+   - Follow-ups: `Scripts/build-su2.sh` and `Scripts/workflows/core-modules.workflow.js` still name `~/T7/aerotrace`.
+     The PreToolUse hook leaves `.gfy-*.tmp` files in `graphify-out/cache/hook_sessions/`.
 1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
    evidence directory: Gmsh gives a new mesh on every run (V-2), and the pinned fixture

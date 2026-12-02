@@ -505,3 +505,52 @@ range and shading of the Results view are kept only while the app runs; they are
 
 **Consequence.** Turbo is not uniform in lightness (bright middle, dark ends), so it is never the default. P11 does not
 store view settings.
+
+## D-029 — The primary workspace is on the internal disk; the T7 keeps a mirror (amends D-007)
+*2026-12-02 · Provisional: decided by the user (session 23), confirmed when `Scripts/build-app.sh` passes 26/26 in the
+primary. The user: "nu ändrar vi den mappen som är på internminnet är primära" and "det kommer alltid finnas en kopia på
+T7 som jag vill att du redigerar efter du har gjort ändringar".*
+
+**Decision.** The workspace and git repository is `/Users/theodor/Documents/aerotrace` (the user's full copy, 4.6 GB,
+identical to the T7 at commit `8d174ce`). Its path has no spaces, so `Scripts/env.sh` makes it its own
+`$AEROTRACE_NOSPACE_ROOT`. Editing, builds, tests, meshing and simulations happen there. `/Volumes/Samsung T7 SSD/aerotrace`
+stays as a mirror, updated after commits by `Scripts/sync-t7.sh`:
+- `develop` is fast-forwarded (and `main` when possible), with graphify's post-merge hook skipped;
+- the data git ignores in `Projects`, `Simulations`, `Results`, `Meshes`, `Exports`, `Geometry`, `Validation` and
+  `Logs` is copied, newer over older, never deleting on the T7;
+- it refuses when the T7 copy is off `develop` or has changes of its own.
+
+Nothing is worked on in the T7 copy.
+
+**Why.** The user's choice: the internal disk is faster for builds and simulations, and since the 2026-12-02 restart
+DeepGuard blocks `xctest` on the T7 (NEXT_SESSION item 20).
+
+**Measured in the primary (2026-12-02, 18:00-19:10).**
+- **Toolchain.** The venv's entry points (`cmake`, `ctest`, `cpack`, `ccmake`, `pip`, `activate`) ran the T7's Python.
+  They were rewritten to the primary, and `Build/core` was configured afresh: 11/11 core tests, the CLI's end-to-end test 19/19,
+  no T7 path left in `Build/core`. Installed VTK, Gmsh and SU2 name no T7 path (grep, `otool -L`). VTK's own build trees (`Build/vtk`,
+  `Build/vtk-smoke`) still do; they matter only for rebuilding VTK.
+- **Package tests.** They run in place: 212 pass (79 + 61 + 72), so `xctest` is not blocked here. On the first run
+  after the cold rebuild, `cancelWhileSU2RunsMovesTheRunAsCancelled` and
+  `anEngineThatIgnoresSIGTERMIsKilledAfterTheGrace` timed out: no history row within 5 s, and the stopped engine had
+  to be killed, so its script had not started. No DeepGuard block was logged, and two reruns passed in 0.2-0.4 s. Not
+  explained.
+- **The app.** It builds; its staged self-test gives 20/22 with 4 skipped. DeepGuard (process: the staged AeroTrace,
+  operation 2) stops it removing `.aerotrace-access` in `/Users/theodor/Documents/aerotrace/` and in
+  `Temporary/self-test/`. So `mesh.realGmsh` and `run.realSU2` fail, and the real-run results checks are skipped. The
+  user's rule (D-023, line 1 of `/Users/Shared/F-Secure XFENCE/local.xfence.rc`) allows the staged app under the T7
+  prefix only.
+- **graphify.** `graphify update .` is killed (exit 137; DeepGuard operation 16 on its uv Python 3.12.14);
+  `graphify query` works. The PreToolUse hook leaves `.gfy-*.tmp` files in `graphify-out/cache/hook_sessions/`
+  (removal blocked, operation 2).
+
+**Consequence.**
+- **The app and graph updates wait for the user.** Until the user allows the staged app under
+  `/Users/theodor/Documents/aerotrace/`, the app's real runs and the user's look at the app use projects in the T7 copy,
+  and the self-test stays red in the primary. Changing DeepGuard is the user's action (D-023). Graph updates
+  (CLAUDE.md, graphify) cannot be made in the primary until DeepGuard lets graphify's Python write there.
+- **Disk space.** D-007's "nothing large on the internal disk" still holds outside the workspace. The internal disk
+  had about 19 GB free after the copy.
+- **Old T7 references.** `~/T7/aerotrace` still resolves to the T7 copy. `Scripts/build-su2.sh` and
+  `Scripts/workflows/core-modules.workflow.js` still name it.
+- **D-018 and D-021 are unchanged.** The CLI and the app still run from staged copies.

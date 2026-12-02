@@ -53,21 +53,24 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
 
 ## Hard rules
 
-- **T7 first.** The internal disk has ~12 GB free. Sources, tools, dependencies,
-  builds, caches, simulations and logs all live under this workspace on the
-  Samsung T7. Never install large things to the internal disk (no `brew install`
-  of big formulae, no default DerivedData, no default pip cache). Source
-  `Scripts/env.sh` before build commands; it redirects caches.
-- **Paths contain spaces.** The real path is `/Volumes/Samsung T7 SSD/aerotrace`.
-  Build tools use the space-free alias `~/T7/aerotrace` (`$AEROTRACE_NOSPACE_ROOT`).
-  Always quote paths.
+- **The primary is on the internal disk; the T7 is a mirror (D-029, provisional).**
+  - **Where to work.** The workspace is `/Users/theodor/Documents/aerotrace`. Edit, build, test, mesh and simulate
+    there.
+  - **After each commit,** run `Scripts/sync-t7.sh`. It updates the copy at `/Volumes/Samsung T7 SSD/aerotrace`. Never
+    work in that copy.
+  - **Nothing large outside the workspace.** Everything stays inside it: no `brew install` of big formulae, no default
+    DerivedData, no default pip cache. Source `Scripts/env.sh` before build commands; it redirects caches.
+  - **Free space.** The internal disk had about 19 GB free after the copy; `Scripts/doctor.sh` shows it.
+  - **What waits for the user's DeepGuard rules** (NEXT_SESSION item 21): the staged app cannot use this folder, so the
+    self-test is 20/22 here, and `graphify update .` is killed. Until then, real runs in the app use the T7 copy.
+- **Quote paths.** The T7 copy's path contains spaces.
 - **No fabricated physics.** Every number and colour shown as a result must come
   from the solver output or from a documented calculation on it. Unconverged,
   under-resolved or inviscid results are labelled as such. Unsupported options
   are not shown in the UI.
 - **Checkpoint continuously.** After every meaningful step: update
   `PROJECT_STATE.md`, append to `SESSION_LOG.md`, rewrite `NEXT_SESSION.md`,
-  commit on `develop`. Never discard unfinished work to get a clean tree.
+  commit on `develop`, then run `Scripts/sync-t7.sh`. Never discard unfinished work to get a clean tree.
 - **Decisions are recorded.** Do not reverse anything in
   `Documentation/DECISIONS.md` without adding a new entry explaining why.
 - **Never touch the user's other data on the T7** (`3d models/`, photo libraries,

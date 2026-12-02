@@ -858,3 +858,14 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   next session reruns `Scripts/build-app.sh` in full first.
 - 18:02: F-Secure's rule dialogs were greyed out, so the user allowed the package tests from a temporary internal-disk
   copy, all data staying on the T7: 212 passed in 28 s; the copy deleted; the command in NEXT_SESSION item 20.
+- **19:20, the primary moved to the internal disk (the user's decision; D-029, provisional).** The user copied the
+  workspace to `/Users/theodor/Documents/aerotrace` (4.6 GB, identical at `8d174ce`). It is now the primary; the T7 copy
+  is a mirror (`Scripts/sync-t7.sh`: fast-forward with graphify's hook skipped, ignored data copied, nothing deleted).
+- **Builds and tests in the primary.**
+  - The toolchain venv's wrappers ran the T7's Python; they were rewritten and `Build/core` configured afresh. Core
+    11/11, CLI end-to-end 19/19.
+  - Package tests in place: 212. On the first run two solver-cancel tests timed out (5 s, engine not started); not
+    reproduced twice.
+  - App built.
+- **What DeepGuard stops in the primary.** It stops the staged app removing files there (self-test 20/22) and kills
+  `graphify update .` (exit 137). The user's rule line is in NEXT_SESSION item 21.
