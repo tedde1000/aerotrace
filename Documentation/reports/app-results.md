@@ -618,3 +618,7 @@ after every step.
 ### 13.7 Progress (P11)
 
 - (a) This section (session 23's fork).
+- (b) Model: `SolverForces` parts optional (null → nil: a run without `forces_breakdown.dat` kept its forces only after
+  this), reference area, length and moment origin, the integration's `Surface`; `ForcesComparison` (rows in the fixed
+  order, SU2's parts, the core's total, the difference, CD marked when drag is not reliable). 1 test on the real
+  laminar pair and the no-breakdown output. 211 package tests, self-test 25/25.

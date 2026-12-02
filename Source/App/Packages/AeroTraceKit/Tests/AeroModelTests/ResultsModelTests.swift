@@ -150,3 +150,34 @@ private func simdDistance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { ((
     #expect(try ProbeResult.parse(Data(ResultsReal.probeBeyond.utf8)).nearestDistance.map { $0 > 50 } == true)
     #expect(throws: CoreReportError.self) { try ProbeResult.parse(Data(#"{"inside":true}"#.utf8)) }
 }
+
+// P11 (app-results.md, section 13): forces with and without their parts, the core's integration, the comparison rows.
+
+@Test func forcesWithTheirPartsWithoutThemAndTheCoresIntegration() throws {
+    let su2 = try SolverForces.parse(Data(ResultsReal.laminarSU2.utf8))
+    #expect(su2.source == "solver" && su2.notes.isEmpty && su2.surface == nil)
+    #expect(su2.referenceArea == 4 && su2.referenceLength == 1 && su2.momentOrigin == [0.25, 0, 0])
+    let cd = try #require(su2.coefficients["cd"])
+    #expect(cd.total == 0.123405 && cd.pressure == 0.123386 && cd.friction == 1.9e-05 && cd.momentum == 0)
+    let core = try SolverForces.parse(Data(ResultsReal.laminarCore.utf8))
+    #expect(core.source == "integration" && core.surface?.triangles == 12534 && core.surface?.components == 1)
+    #expect(core.notes.first?.hasPrefix("The friction part integrates SU2's skin-friction coefficient") == true)
+    // Without forces_breakdown.dat: the totals from the history, the parts nil (never 0), the core's note first.
+    let history = try SolverForces.parse(Data(ResultsReal.forcesWithoutBreakdown.utf8))
+    #expect(history.source == "history" && history.coefficients["cl"]?.total == 0.281358334)
+    #expect(history.coefficients["cl"]?.pressure == nil && history.coefficients["cl"]?.friction == nil)
+    #expect(history.notes.first?.hasPrefix("SU2 has not written forces_breakdown.dat") == true)
+
+    // The rows: SU2's parts in their own columns (the laminar parts differ, so a swap fails), the core's total, the
+    // difference, CD marked when drag is not reliable.
+    let comparison = ForcesComparison(solver: su2, core: core, dragReliable: false)
+    #expect(comparison.rows.map(\.id) == ForcesComparison.order)
+    let row = try #require(comparison.rows.first { $0.id == "cd" })
+    #expect(row.solver?.pressure == 0.123386 && row.solver?.friction == 1.9e-05 && row.dragMarked)
+    #expect(row.core.map { abs($0 - 0.123404828) < 1e-9 } == true)
+    #expect(row.difference.map { abs($0 - (0.123404828 - 0.123405)) < 1e-9 } == true)
+    #expect(comparison.rows.filter(\.dragMarked).map(\.id) == ["cd"])
+    #expect(ForcesComparison(solver: su2, core: core, dragReliable: true).rows.allSatisfy { !$0.dragMarked })
+    let alone = ForcesComparison(solver: history, core: nil, dragReliable: false)
+    #expect(alone.rows.first?.core == nil && alone.rows.first?.difference == nil && alone.rows.first?.solver?.friction == nil)
+}

@@ -98,11 +98,22 @@ public struct SolverStatus: Equatable, Sendable {
 
 /// `aero_solver_forces_json`: coefficients with their parts, forces, reference values and the core's notes (fact 4).
 public struct SolverForces: Equatable, Sendable {
+    /// A coefficient and its parts; the parts are nil when the core has none (source `history`, app-results.md 13.1).
     public struct Parts: Equatable, Sendable {
         public var total: Double
-        public var pressure: Double
-        public var friction: Double
-        public var momentum: Double
+        public var pressure: Double?
+        public var friction: Double?
+        public var momentum: Double?
+    }
+
+    /// The wall the core integrated over (`aero_results_integrate_forces_json`'s "surface").
+    public struct Surface: Equatable, Sendable {
+        public var triangles: Int
+        public var area: Double
+        public var enclosedVolume: Double?
+        public var components: Int
+        public var componentsReversed: Int
+        public var orientationReversed: Bool
     }
 
     public var coefficients: [String: Parts]
@@ -111,8 +122,13 @@ public struct SolverForces: Equatable, Sendable {
     public var side: Double
     public var liftToDrag: Double?
     public var dynamicPressure: Double
+    public var referenceArea: Double? = nil
+    public var referenceLength: Double? = nil
+    public var momentOrigin: [Double]? = nil
+    /// "solver" (SU2's forces_breakdown.dat), "history" (the last history row) or "integration" (the core's own).
     public var source: String
     public var notes: [String]
+    public var surface: Surface? = nil
 
     public static func parse(_ data: Data) throws -> SolverForces {
         let report = "solver forces"
@@ -123,8 +139,10 @@ public struct SolverForces: Equatable, Sendable {
         var coefficients: [String: Parts] = [:]
         for key in object.keys {
             let c = try ReportReader(object[key], report: report, prefix: "coefficients.\(key).")
-            coefficients[key] = Parts(total: try c.number("total"), pressure: try c.number("pressure"),
-                                      friction: try c.number("friction"), momentum: try c.number("momentum"))
+            coefficients[key] = Parts(total: try c.number("total"),
+                                      pressure: try optionalNumber(c.value("pressure"), "coefficients.\(key).pressure", report: report),
+                                      friction: try optionalNumber(c.value("friction"), "coefficients.\(key).friction", report: report),
+                                      momentum: try optionalNumber(c.value("momentum"), "coefficients.\(key).momentum", report: report))
         }
         let forces = try ReportReader(root.value("forces"), report: report, prefix: "forces.")
         let reference = try ReportReader(root.value("reference"), report: report, prefix: "reference.")
@@ -132,11 +150,21 @@ public struct SolverForces: Equatable, Sendable {
         if case .array(let items)? = root.value("notes") {
             notes = items.compactMap { if case .string(let text) = $0 { return text } else { return nil } }
         }
+        var surface: Surface?
+        if case .object? = root.value("surface") {
+            let r = try root.reader("surface")
+            surface = Surface(triangles: try r.count("triangles"), area: try r.number("area"),
+                              enclosedVolume: try r.numberOrNull("enclosedVolume"), components: try r.count("components"),
+                              componentsReversed: try r.count("componentsReversed"),
+                              orientationReversed: try r.bool("orientationReversed"))
+        }
         return SolverForces(coefficients: coefficients, lift: try forces.number("lift"), drag: try forces.number("drag"),
                             side: try forces.number("side"),
                             liftToDrag: try optionalNumber(root.value("liftToDrag"), "liftToDrag", report: report),
-                            dynamicPressure: try reference.number("dynamicPressure"), source: try root.string("source"),
-                            notes: notes)
+                            dynamicPressure: try reference.number("dynamicPressure"),
+                            referenceArea: try reference.number("area"), referenceLength: try reference.number("length"),
+                            momentOrigin: try reference.vector("momentOrigin"), source: try root.string("source"),
+                            notes: notes, surface: surface)
     }
 
     public func total(_ name: String) -> Double? { coefficients[name]?.total }
@@ -328,5 +356,53 @@ public struct RunLabels: Equatable, Sendable {
         for issue in underResolved { lines.append(Line(severity: "warning", text: issue.message)) }
         for note in forces?.notes ?? [] { lines.append(Line(severity: "info", text: note)) }
         return RunLabels(lines: lines, indicative: draft, dragReliable: reasons.isEmpty)
+    }
+}
+
+/// The Analysis section's coefficients table (`app-results.md`, section 13.2): SU2's coefficients with their parts beside
+/// the core's own integration and the difference (core − SU2). Display bookkeeping on the two reports; no agreement is
+/// claimed (13.1, fact 3).
+public struct ForcesComparison: Equatable, Sendable {
+    public struct Row: Equatable, Sendable, Identifiable {
+        public var id: String
+        public var title: String
+        public var solver: SolverForces.Parts?
+        public var core: Double?
+        /// D-014: CD carries "not reliable" when the run's labels say drag is not reliable.
+        public var dragMarked: Bool
+
+        public var difference: Double? {
+            guard let core, let total = solver?.total else { return nil }
+            return core - total
+        }
+    }
+
+    public static let order = ["cl", "cd", "csf", "cmx", "cmy", "cmz", "cfx", "cfy", "cfz"]
+    /// The force coefficients along the mesh axes, shown in a disclosure.
+    public static let axisForces: Set<String> = ["cfx", "cfy", "cfz"]
+
+    public static func title(_ id: String) -> String {
+        switch id {
+        case "cl": return "CL"
+        case "cd": return "CD"
+        case "csf": return "CSF (side force)"
+        case "cmx": return "CMx"
+        case "cmy": return "CMy"
+        case "cmz": return "CMz"
+        case "cfx": return "CFx"
+        case "cfy": return "CFy"
+        case "cfz": return "CFz"
+        default: return id
+        }
+    }
+
+    public var rows: [Row]
+
+    public init(solver: SolverForces?, core: SolverForces?, dragReliable: Bool) {
+        let ids = Self.order.filter { solver?.coefficients[$0] != nil || core?.coefficients[$0] != nil }
+        rows = ids.map { id in
+            Row(id: id, title: Self.title(id), solver: solver?.coefficients[id], core: core?.coefficients[id]?.total,
+                dragMarked: id == "cd" && !dragReliable)
+        }
     }
 }
