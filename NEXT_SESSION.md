@@ -449,8 +449,8 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    scrolling to show every line; does Manual range take typed numbers on Return and on leaving the field; the layout
    at 820 × 572. The view's layer is sRGB now (`9c27ec4` and earlier `61c69a2`), which also applies to the Geometry
    and Simulation views: glance at their colours too. **P9 questions (`app-results.md` section
-   9; defaults apply, none blocks P10):** a rainbow map (Turbo) on request (default: not offered); remember the field,
-   map and range per case on disk (P11) or only while the app runs (the default now).
+   9): answered by the user 2026-12-02 (D-028):** "Rainbow (Turbo)" is offered (not the default); the field, map and
+   range are kept only while the app runs.
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and
    `aCaseWrittenWithAFailedManifestOffersSaveAgain` at `newProject` (then an index-out-of-range crash); the next two
    runs passed. Next time keep `Logs/build-app/kit-test.log` and capture the alert text; check free space on the

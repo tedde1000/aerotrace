@@ -801,3 +801,7 @@ screen. Next: the advisor's check before calling it done; then the user's look; 
   samples darker than unlit, none outside the ambient share; `results-fixture-cp-shaded.png` looked at) and section 5 of
   the specification described an earlier draft of the checks (corrected). Self-test 24/24. **P9 done headless.**
 End (08:15): 5-hour window about 62 %, weekly 58 %. Next: the user's look at the Results section; P10 in a fresh session.
+- The user's answers (08:20): "Make a rainbow map avaliable sure, while the app runs for 2" (D-028): "Rainbow (Turbo)"
+  added (polynomial approximation, coefficients from memory, checked by a shape test and a sample at 11 points that
+  matches Turbo's look); `Documentation/THIRD_PARTY_LICENSES.md` started; view settings stay in memory. Then "Now do
+  the next step": P10 started in a fresh session (the project's rule: one P-step per fresh session).

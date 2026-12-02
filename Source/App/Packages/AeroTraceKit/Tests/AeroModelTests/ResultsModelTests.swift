@@ -65,6 +65,16 @@ import Testing
         let l = map.table().map(ColorMap.lightness)
         #expect(zip(l.dropLast(), l.dropFirst()).allSatisfy { $0 < $1 }, "\(map)")
     }
+    // Turbo (the user's request, D-028), coefficients from memory: its shape is checked instead of its numbers: dark at
+    // both ends, bright in the middle, and blue, then green, then red as the largest channel.
+    let turbo = ColorMap.turbo
+    #expect(ColorMap.lightness(turbo.color(at: 0)) < 30 && ColorMap.lightness(turbo.color(at: 1)) < 45)
+    #expect((turbo.table().map(ColorMap.lightness).max() ?? 0) > 85)
+    func largest(_ t: Double) -> Int {
+        let c = turbo.color(at: t)
+        return c.x >= c.y && c.x >= c.z ? 0 : c.y >= c.z ? 1 : 2
+    }
+    #expect(largest(0.15) == 2 && largest(0.45) == 1 && largest(0.85) == 0 && turbo.title == "Rainbow (Turbo)")
 }
 
 @Test func rangesAndTheColouringOfTheCoresValues() throws {

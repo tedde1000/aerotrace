@@ -494,3 +494,14 @@ P6 decision 2).
 
 **Consequence.** Switching a case between auto and manual reference values meshes again once per mode; α, β and speed
 still share one mesh (D-022's correction).
+
+## D-028 — Results colour maps and view settings (the user's answers to P9's questions)
+*2026-12-02 · Decided by the user (session 23, "Make a rainbow map avaliable sure, while the app runs for 2");
+`Documentation/reports/app-results.md` sections 3.4 and 9.*
+
+**Decision.** The Results section offers a rainbow map, Google's Turbo ("Rainbow (Turbo)", Apache-2.0, listed in
+`Documentation/THIRD_PARTY_LICENSES.md`), beside Cool to warm (the default), Viridis and Grey. The field, colour map,
+range and shading of the Results view are kept only while the app runs; they are not saved in the project.
+
+**Consequence.** Turbo is not uniform in lightness (bright middle, dark ends), so it is never the default. P11 does not
+store view settings.

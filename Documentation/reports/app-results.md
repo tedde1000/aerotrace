@@ -140,9 +140,13 @@ the legend shows exactly the surface's colours (advisor).
 - **Viridis**: the matplotlib map (CC0), here as R's `viridis(10)` control points **written from memory** (#440154,
   #482878, #3E4A89, #31688E, #26828E, #1F9E89, #35B779, #6DCD59, #B4DE2C, #FDE725), linear in sRGB between them.
 - **Grey**: sRGB 0 to 1.
+- **Rainbow (Turbo)** (the user's answer to section 9, 2026-12-02; D-028): Google's Turbo (Mikhailov 2019,
+  Apache-2.0) by its published polynomial approximation (Ruofei Du), coefficients written from memory and clamped to
+  0…1; bright in the middle and dark at both ends, so it is offered, never the default. Its test checks the shape: dark
+  ends, a bright middle, blue then green then red as the largest channel.
 - Tests (advisor): CIELAB lightness strictly increasing over the 256 entries for Viridis and Grey; for Cool to warm
   rising to the middle and falling after, endpoints equal to the paper's colours within 1/255, middle 0.865 ± 0.005.
-- No rainbow map: it shows bands that are not in the data (section 9 asks the user).
+- A rainbow map shows bands that are not in the data; Turbo is offered at the user's request, not as the default.
 
 ### 3.5 The legend (beside the view)
 
@@ -267,17 +271,19 @@ real wing run against the CLI's numbers.
 pressure, friction and momentum parts (`forces.json`) beside the core's own integration
 (`aero_results_integrate_forces_json` with the run's snapshot) and their difference, the forces in N, the notes and
 labels; the convergence plots of a saved run from `aero_solver_history_json` (P8's charts); everything read from the
-run folder, never rerun; the last run and field shown per case remembered in the project.
+run folder, never rerun. View settings (field, map, range) are kept only while the app runs (the user, D-028).
 
 ## 8. Not in M6
 
 Animations and unsteady results, exports (images, VTK files), comparing runs side by side, isosurfaces (the core has
-them; on request), live colouring while SU2 runs (the files change under it, fact 6), a rainbow map (section 9).
+them; on request), live colouring while SU2 runs (the files change under it, fact 6), view settings saved on disk
+(D-028).
 
-## 9. Questions for the user (none blocks P9)
+## 9. Questions for the user (answered 2026-12-02, D-028)
 
-- A rainbow map (Turbo) on request? Not offered by default: it shows bands that are not in the data.
-- Remember field, map and range per case on disk (P11's proposal), or only while the app runs (slice 1)?
+- A rainbow map (Turbo)? **Yes, available** ("Rainbow (Turbo)", not the default).
+- Remember field, map and range per case on disk, or only while the app runs? **Only while the app runs** (as slice 1
+  does); P11 does not save them.
 
 ## 10. Review (advisor)
 
@@ -349,3 +355,6 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
   in `results.fixtureColour`: 545 of 545 flat samples darker than unlit, none outside the ambient share of the colour;
   `results-fixture-cp-shaded.png` looked at), and section 5 described an earlier draft of the checks (corrected above).
   Self-test 24/24. **P9 done headless.**
+- (h) The user's answers (2026-12-02, D-028): "Rainbow (Turbo)" added to `ColorMap` (shape test; the legend, the GPU
+  table and `results.legendImage` take every map), `Documentation/THIRD_PARTY_LICENSES.md` started with the colour
+  maps' sources and Turbo's Apache-2.0 notice; view settings stay in memory only.

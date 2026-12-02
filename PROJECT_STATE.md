@@ -5,7 +5,7 @@ _Authoritative current state. Updated at every checkpoint. Last update: 2026-12-
 **P9, M6 specification and slice 1 (session 23): specified, reviewed by the advisor, built and tested headless; not looked
 at on screen.** `Documentation/reports/app-results.md` (M6 for P9-P11, slice 1 in detail): the Results section opens a
 run of the project through the core and colours its wall in the 3D view by any field the core reads from SU2's files,
-with Cool to warm (Moreland), Viridis or Grey, an automatic range (the wall's own minimum and maximum, never the info's)
+with Cool to warm (Moreland), Viridis, Grey or Rainbow (Turbo, the user's request, D-028), an automatic range (the wall's own minimum and maximum, never the info's)
 or a manual one per field, a legend beside the view from the same table as the GPU, and the run's D-014 labels, the
 core's verdict, which iteration the files hold and the core's results issues always visible. The self-test judges the
 colouring pixel by pixel against the core's own ray cast on the pinned real SU2 fixture (0 of 600 samples disagree,

@@ -9,6 +9,10 @@ public enum ColorMap: String, CaseIterable, Identifiable, Sendable {
     /// The matplotlib map (CC0) through R's `viridis(10)` control points, written from memory (section 3.4).
     case viridis
     case grey
+    /// Google's Turbo rainbow (Mikhailov, 2019; Apache-2.0) by its published polynomial approximation (Ruofei Du),
+    /// written from memory; offered at the user's request (2026-12-02, D-028). Bright in the middle and dark at both
+    /// ends, so not uniform in lightness: never the default.
+    case turbo
 
     public var id: String { rawValue }
 
@@ -17,6 +21,7 @@ public enum ColorMap: String, CaseIterable, Identifiable, Sendable {
         case .coolToWarm: return "Cool to warm"
         case .viridis: return "Viridis"
         case .grey: return "Grey"
+        case .turbo: return "Rainbow (Turbo)"
         }
     }
 
@@ -40,6 +45,14 @@ public enum ColorMap: String, CaseIterable, Identifiable, Sendable {
             return points[i] * (1 - f) + points[i + 1] * f
         case .grey:
             return SIMD3(repeating: t)
+        case .turbo:
+            // Copyright 2019 Google LLC, SPDX-License-Identifier: Apache-2.0 (Documentation/THIRD_PARTY_LICENSES.md).
+            let p = SIMD4(1, t, t * t, t * t * t), q = SIMD2(t * t * t * t, t * t * t * t * t)
+            func channel(_ a: SIMD4<Double>, _ b: SIMD2<Double>) -> Double { (a * p).sum() + (b * q).sum() }
+            return SIMD3(channel(SIMD4(0.13572138, 4.61539260, -42.66032258, 132.13108234), SIMD2(-152.94239396, 59.28637943)),
+                         channel(SIMD4(0.09140261, 2.19418839, 4.84296658, -14.18503333), SIMD2(4.27729857, 2.82956604)),
+                         channel(SIMD4(0.10667330, 12.64194608, -60.58204836, 110.36276771), SIMD2(-89.90310912, 27.34824973)))
+                .clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 1))
         }
     }
 
