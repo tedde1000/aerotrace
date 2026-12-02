@@ -290,6 +290,7 @@ public struct RunLabels: Equatable, Sendable {
     }
 
     public var lines: [Line]
+    public static let noVerdict = "The core gave no verdict on this run: treat its results as not converged."
     /// D-014: draft meshes give indicative results.
     public var indicative: Bool
     public var dragReliable: Bool
@@ -310,6 +311,9 @@ public struct RunLabels: Equatable, Sendable {
         }
         if let status {
             lines.append(Line(severity: status.isConverged ? "info" : "warning", text: status.message))
+        } else {
+            // No convergence line without a verdict (app-results.md, section 3.2, step 2).
+            lines.append(Line(severity: "warning", text: noVerdict))
         }
         let draft = record.meshPreset == "draft"
         if draft { lines.append(Line(severity: "warning", text: "Draft mesh: the results are indicative only.")) }

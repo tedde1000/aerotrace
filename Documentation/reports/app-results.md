@@ -114,11 +114,13 @@ message in red (the labels stay above it). The Analysis section stays the plain 
   mapping: between two vertices the colours are the map's, not a blend of two colours).
 - t = clamp((v − lo) / (hi − lo), 0, 1); the colour is the map's table at t, linear between its 256 entries. With a
   manual range, values below and above take the end colours, and the legend counts the vertices outside.
-- **Zero-width range**, judged at the GPU's precision (advisor): lo and hi are converted to Float first, and the range
-  has zero width when Float(hi) ≤ Float(lo) (density 1.225 to 1.225; a manual 101325 to 101325.001 Pa, which passes
-  From < To in Double, is refused as "narrower than the display can resolve"). An automatic zero-width range draws
-  every vertex with a value in the table's middle colour, without a division; the legend shows one swatch, "constant
-  1.225 kg/m^3". The shader gets lo and 1/(hi − lo), both Float, computed on the CPU.
+- **The GPU never divides** (the advisor's point on Float precision, resolved in step (b)): the app computes each
+  vertex's map coordinate t = (v − lo) / (hi − lo) in Double, unclamped, and sends t as Float; the fragment
+  interpolates t and clamps it. A manual range finer than Float spacing (101325 to 101325.001 Pa) is therefore a valid
+  range; the core's Float values then fall on its ends or outside, which is what they hold.
+- **Zero-width range** (hi ≤ lo, only automatic: density 1.225 to 1.225, or a field without finite values): t = 0.5
+  for every vertex with a value, the table's middle colour, no division; the legend shows one swatch, "constant
+  1.225 kg/m^3".
 - **No value** (NaN or ±∞ at a vertex): the app sends 0 with a flag 0 for that vertex; a fragment whose interpolated
   flag is below 0.999 (just under 1, so rounding never marks a valid triangle) takes the no-value colour (magenta, in no
   map), so a triangle touching such a vertex is drawn as "no value"; the legend shows "No value: N vertices" in magenta
@@ -184,10 +186,10 @@ Package:
 - `ResultsInfo` parses the real info JSON of fact 1 (13 fields, 8 on the surface, 2 issues) and the fixture's; a field
   with `"range": null` parses.
 - `ColorMap`: the lightness tests of 3.4; every entry within 0…1; `table(256)` equals `color(at:)` at its entries.
-- `ColorRange` and `ScalarColoring`: automatic = the given minimum and maximum; manual refused when not finite, when
-  From ≥ To, and when Float(To) ≤ Float(From) (101325 to 101325.001), the previous range kept; zero width gives the
-  middle colour and one legend value; NaN and ±∞ give flag 0, value 0 and are counted; counts below and above a manual
-  range; five legend labels with the exact ends.
+- `ColorRange` and `ScalarColoring`: automatic = the given minimum and maximum; manual refused when not finite or
+  From ≥ To, the previous range kept; 101325 to 101325.001 is a range (t in Double); zero width gives t = 0.5 and one
+  legend value; NaN and ±∞ give flag 0, value 0 and are counted; counts below and above a manual range; five legend
+  labels with the exact ends.
 - `ResultsProvenance`: exit 0 unsignalled (finished, cancelled) versus killed, failed, interrupted, no exit.
 - `RunLabels.make` without a status adds the no-verdict warning.
 - App model with a fake core: a selection opens the run once; a second selection while the first loads drops the
@@ -289,3 +291,11 @@ itself. If the Msh tests are not green quickly, check the hue adjustment's sign 
 ## 11. Progress
 
 - (a) Specification `12214e3`; the advisor's review applied (session 23).
+- (b) Model: `AeroModel/ResultsInfo.swift` (`ResultsInfo`, `ValueRange`), `ColorMap.swift` (Cool to warm by Moreland's
+  algorithm, Viridis, Grey; one table function; `sample` is the shader's rule), `ScalarColoring.swift` (`ColorRange`,
+  `ScalarColoring` with t computed in Double, `ResultsProvenance`); `RunLabels.make` adds the no-verdict warning when
+  there is no status. `ResultsModelTests.swift`, 4 tests on the real info JSON of both runs (`ResultsFixtures.swift`,
+  generated from the CLI's output): the Moreland map passed its acceptance tests at once (ends within 1/255, middle
+  0.865, lightness up then down); Viridis and Grey strictly increasing in L*. One test fix (an exact comparison of
+  Doubles). 201 package tests. Deviation from section 3.3 as first reviewed: t is computed on the CPU in Double, so the
+  Float zero-width rule is not needed (3.3).
