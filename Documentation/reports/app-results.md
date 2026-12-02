@@ -654,3 +654,5 @@ after every step.
   forces and 38 history rows, only the integration fails with the core's "not found"; the cancelled run: "Cancelled
   after 8 iterations.", 8 history rows, forces from SU2's file); 13.4's untested "overtaken loads" claim moved to "not
   checked". No package source changed after the 17:32 run. Self-test 26/26 (17:52). **P11 done headless; M6 built.**
+- 18:02: with the user's leave, the package tests ran from a temporary copy on the internal disk (DeepGuard still blocks
+  `xctest` on the T7; the rule dialog was greyed out): **212 passed** on the committed code; the copy deleted.

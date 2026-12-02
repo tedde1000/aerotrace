@@ -856,3 +856,5 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   the internal disk's temp folder.
 - The user's decision (17:55): "I'll add a DeepGuard rule" for `xctest` (NEXT_SESSION item 20, with the exact path); the
   next session reruns `Scripts/build-app.sh` in full first.
+- 18:02: F-Secure's rule dialogs were greyed out, so the user allowed the package tests from a temporary internal-disk
+  copy, all data staying on the T7: 212 passed in 28 s; the copy deleted; the command in NEXT_SESSION item 20.

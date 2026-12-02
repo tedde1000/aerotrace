@@ -337,7 +337,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 212 package tests (blocked since 2026-12-02 17:40, item 20: use --no-test), app build, staged self-test 26/26 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
+Scripts/build-app.sh      # 212 package tests (blocked on the T7 since 2026-12-02 17:40: run them from the internal disk, item 20, then --no-test), app build, staged self-test 26/26 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -482,7 +482,15 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    around a security control, so the fix is **the user's**: a DeepGuard rule for `xctest` on the workspace (like the
    app's, D-023), or permission to run the package tests from the internal disk. Until then `build-app.sh` stops at the
    package tests; the last passing run is 212 tests at 17:32 on the code now committed.
-   **Decided by the user (2026-12-02 17:55): they add a DeepGuard rule** for the program DeepGuard names in its blocks,
+   **Update 18:02: the rule could not be made** (F-Secure's New Rule and Edit dialogs were greyed out after the
+   restart). **The user then allowed running the package tests from a temporary copy on the internal disk, all data
+   staying on the T7** ("kör testerna från internminnet … all data behåll den på T7"): 212 tests passed (79 + 61 + 72,
+   28 s); the copy (sources and build products, under 1 GB) was deleted at once and the log kept in
+   `Logs/build-app/kit-test.log`. Until DeepGuard accepts a rule, run the package tests so, then `Scripts/build-app.sh
+   --no-test` for the app and the self-test:
+   `T="$(getconf DARWIN_USER_TEMP_DIR)aerotrace-kit-test"; rm -rf "$T"; mkdir -p "$T"; rsync -a --exclude .build --exclude .swiftpm Source/App/Packages/AeroTraceKit/ "$T/AeroTraceKit/"; (cd "$T/AeroTraceKit" && xcodebuild -scheme AeroTraceKit-Package -destination 'platform=macOS,arch=arm64' -derivedDataPath "$T/dd" test > "$T/kit-test.log" 2>&1); cp "$T/kit-test.log" Logs/build-app/kit-test.log; rm -rf "$T"`
+   (a script for it, or `build-app.sh` doing it when `xctest` is blocked, is a possible follow-up).
+   Earlier: **decided by the user (2026-12-02 17:55): they add a DeepGuard rule** for the program DeepGuard names in its blocks,
    `/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Xcode/Agents/xctest`, on the
    workspace (like the app's rule). The next session first runs `Scripts/build-app.sh` in full: the three "Test run with
    … passed" lines (212 tests) close this item; if it still fails, read the blocks with
