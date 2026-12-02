@@ -445,8 +445,10 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    have been compiled and tested headless, never drawn on screen.
    **P9 (session 23), to look at:** the Results section (sidebar) has been compiled and judged headless (pixels against
    the core's ray cast; `Logs/build-app/results-*.png`), never drawn on screen: does the view draw at once and after a
-   resize; do the legend's colours match the wall; are the labels above the view readable; does Manual range take
-   typed numbers on Return and on leaving the field; the layout at 820 × 572. **P9 questions (`app-results.md` section
+   resize; do the legend's colours match the wall; are the labels above the view readable, or does their box need
+   scrolling to show every line; does Manual range take typed numbers on Return and on leaving the field; the layout
+   at 820 × 572. The view's layer is sRGB now (`9c27ec4` and earlier `61c69a2`), which also applies to the Geometry
+   and Simulation views: glance at their colours too. **P9 questions (`app-results.md` section
    9; defaults apply, none blocks P10):** a rainbow map (Turbo) on request (default: not offered); remember the field,
    map and range per case on disk (P11) or only while the app runs (the default now).
 19. **Flaky package tests (session 17):** one `build-app.sh` run failed `reopenLastFollowsTheSetting` and

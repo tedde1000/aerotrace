@@ -797,3 +797,7 @@ specification and code that reads solver results). Start checks: doctor clean; c
 - (f) `1d7c848` the Results section with the legend beside the view; `results.legendImage`. Self-test 24/24.
 Checkpoint (08:05): 5-hour window 58 %, weekly 58 %, context 57 % of 1M. P9 slice 1 done headless, never drawn on
 screen. Next: the advisor's check before calling it done; then the user's look; P10 in a fresh session.
+- `9c27ec4` the advisor's check before calling P9 done: the shaded branch had never run (now checked: 545 of 545 flat
+  samples darker than unlit, none outside the ambient share; `results-fixture-cp-shaded.png` looked at) and section 5 of
+  the specification described an earlier draft of the checks (corrected). Self-test 24/24. **P9 done headless.**
+End (08:15): 5-hour window about 62 %, weekly 58 %. Next: the user's look at the Results section; P10 in a fresh session.
