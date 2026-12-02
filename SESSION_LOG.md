@@ -815,3 +815,15 @@ End (08:15): 5-hour window about 62 %, weekly 58 %. Next: the user's look at the
   box (1 test), "Colour by", the slice row, `results.realSlice` (0 of 4,030 samples disagree). 207 package tests,
   self-test 25/25.
 Checkpoint (08:35): 5-hour window 82 %, weekly 62 %, context 71 %. Stopped new work before the 90 % line; next P10 (c).
+
+## Session 23, continued again, 2026-12-02 14:24– CET — P10 steps (c)-(e) (the user: "Continue now with P10.")
+
+A new 5-hour window (69 % at the start: other work had used it), weekly 73 %. The core's probe JSON captured at three
+points for the tests (zsh does not split `$p`: `${=p}`).
+- (c) `1d63cae` the point probe: `ProbeResult`, `probeResultsRay` (the nearer of the wall's and the slice's hits, in
+  wind axes; a wall click adds the wall's own value), `probeResults(at:)`, `CoreResults.probe`, `ProbeRow`; 2 tests;
+  the self-test drove 118 clicks through the app's click path on the real slice: the probe's Cp equals the slice's within
+  1.3e-6. 209 package tests, self-test 25/25. 5-hour window 69 % to 72 %.
+- (d) `df1752c` streamlines: the core's default seeds with a direction, the lines through the field pipeline, the clip
+  box over slice and lines, the D-017 note; 1 test; `results.realVolume` (renamed from `results.realSlice`): 1 of 1,827
+  segment midpoints disagrees. 210 package tests, self-test 25/25. 72 % to 75 %.

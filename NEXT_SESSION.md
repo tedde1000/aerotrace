@@ -1,8 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 08:35 (session 23: **P9 done headless**; **P10 in progress**:
-specification `app-results.md` section 12 and step (b), slices, built and tested headless; next: P10 steps (c) probe,
-(d) streamlines, (e) docs and the advisor, section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-02 14:32 (session 23: **P9 and P10 done headless**: the Results
+section colours a run's wall, slices, streamlines and probes points, all judged against the core in the self-test;
+next: the user's look, then P11, section 7)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -121,6 +121,11 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+Session 23, continued again (2026-12-02 14:24-14:32 CET, the user: "Continue now with P10."; a new 5-hour window, 69 %
+at the start because of other work): (c) the point probe `1d63cae` (118 clicks through the app's click path on the
+real slice match the slice's Cp within 1.3e-6), (d) streamlines `df1752c` (1 of 1,827 segment midpoints disagrees by
+hue). 210 package tests, self-test 25/25. **P10 done headless** after the advisor's check (`app-results.md` 12.8).
 
 Session 23, continued (2026-12-02 08:20-08:35 CET, the user: "Make a rainbow map avaliable sure, while the app runs for
 2" and "Start it here. Use and follow graphify to save usage while not cheating out on work"): "Rainbow (Turbo)" added
@@ -324,7 +329,7 @@ Sessions 6–8: `solver`, `volmesh`, `domain` + `meshing` (`core-solver.md`, `co
 ```bash
 cd "/Volumes/Samsung T7 SSD/aerotrace" && Scripts/build-core.sh   # 100% tests passed out of 11
 Scripts/doctor.sh         # drive, space, toolchain, built pieces (read-only)
-Scripts/build-app.sh      # 207 package tests, app build, staged self-test 25/25 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
+Scripts/build-app.sh      # 210 package tests, app build, staged self-test 25/25 (real Gmsh ~1 s; real SU2 run + cancel ~5 s), Logs/build-app/viewport-*.png and results-*.png
 Scripts/run-app.sh        # opens the staged app (a window: only when someone is at the Mac)
 ```
 - Gmsh: `/usr/bin/python3 -I MeshingTools/gmsh-run.py <script.geo> -nt 8 -log <log> -`
@@ -515,9 +520,19 @@ names; the plan says what each step covers and what it needs from the user first
    **P9 done headless (session 23)**, `Documentation/reports/app-results.md` (section 11): specification `12214e3`
    (reviewed `954ac53`), model `161d906`, bridge and app model `41a96d7`, field pipeline and self-test `61c69a2`, the real
    run's results `3684e2e`, the Results section `1d7c848`. 204 package tests, self-test 24/24.
-   **P10 in progress (session 23)**, `app-results.md` section 12 (12.8 lists what is built): (a) `ac99164`, (b) `2d59e10`
-   and `1b16122` (the kept handle, slices, "Colour by" over every field, the slice row, `results.realSlice`).
-   **Next (P10):** step (c), the point probe (12.2 item 5, 12.4, 12.5): `ProbeResult` parsed from the real outputs of
+   **P10 done headless (session 23)**, `app-results.md` section 12 (12.8 lists every step): (a) `ac99164`, (b) `2d59e10`
+   and `1b16122` (slices), (c) `1d63cae` (the probe), (d) `df1752c` (streamlines); `results.realVolume` judges the
+   real run's slice, probe and streamlines against the core. Not built: the optional typed seed line.
+   **Next:** the user's look at the Results section (below), then **P11** (M6 slice 3: forces with the
+   pressure/friction split beside the core's own integration, convergence plots of saved runs; view settings stay in
+   memory, D-028) in a fresh session: its detailed section in `app-results.md` first, reviewed by the advisor.
+   **What to look at (P9 and P10):** `Scripts/run-app.sh`, a project with a run (or import
+   `Validation/runs/gmsh-dev/wing.stl`, α 5°, Run), Results in the sidebar: the labels; Colour by (Pressure
+   coefficient, Velocity magnitude, Q-criterion: the wall then turns grey and the legend names it); Colours (Viridis,
+   Grey, Rainbow (Turbo)); Range (Manual −1 and 1, ± largest, Automatic); Slice: normal to Y, slider and a typed 0,
+   then normal to X at 1.5 (the wake); Streamlines on, Direction Forward; click the slice and the wall (the probe table
+   and the yellow marker), type a probe point 100, 0, 0 (outside); orbit, Fit, Top, Side. Never drawn on screen so far.
+   **Earlier next (P10):** step (c), the point probe (12.2 item 5, 12.4, 12.5): `ProbeResult` parsed from the real outputs of
    12.1 fact 3 (inside, inside the body, beyond the domain), `ResultsVolume.probe`, the click path in wind axes (rays at
    the wall's and the slice's `raycaster`, the nearer hit; not the Geometry view's `pick`), the typed point, the table
    and the marker; the self-test drives the click path at pixels of the real slice and compares the shown value with
