@@ -52,6 +52,17 @@ enum ResultsCheck {
                     "fields \(output.fields.map(\.id)), the info's \(info.surfaceFields.map(\.id))")
         try require(output.surface.vertexCount == info.surface?.points
                     && output.surface.indices.count == 3 * (info.surface?.triangles ?? -1), "the wall's counts")
+        // Surface only (section 12.4): the info says so, and the handle refuses a slice with the core's reason.
+        try require(!info.hasVolume && output.volume != nil, "the fixture's files.volume or handle")
+        do {
+            _ = try output.volume?.slice(origin: .zero, normal: SIMD3(0, 1, 0))
+            throw Failed(description: "a slice on the surface-only fixture was not refused")
+        } catch let failed as Failed {
+            throw failed
+        } catch {
+            let why = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+            try require(why.contains("no volume solution"), "the fixture's slice refused with: \(why)")
+        }
         // The automatic range is the wall's own (fact 2): the core's minimum and maximum equal the copied values'.
         for field in output.fields {
             let finite = field.values.filter(\.isFinite)
@@ -325,8 +336,21 @@ enum ResultsCheck {
         var camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .top,
                                 aspect: Double(w) / Double(h))
         camera.clipBox = PlacedBox(min: SIMD3(s[0], s[2], s[4]), max: SIMD3(s[1], s[3], s[5]))
-        let sorted = field.values.filter(\.isFinite).map(Double.init).sorted()
-        try require(sorted.count >= 100, "only \(sorted.count) line vertices")
+        // The segments in view, then the step at the median of their midpoints' values (advisor: as the slice check
+        // takes its median over the visible samples).
+        let p = lines.mesh.positions, idx = lines.mesh.indices
+        var inView: [(va: Double, vc: Double, x: Int, y: Int)] = []
+        for k in stride(from: 0, to: idx.count, by: 2) {
+            let a = Int(idx[k]), c = Int(idx[k + 1])
+            let va = Double(field.values[a]), vc = Double(field.values[c])
+            let mid = SIMD3((Double(p[3 * a]) + Double(p[3 * c])) / 2, (Double(p[3 * a + 1]) + Double(p[3 * c + 1])) / 2,
+                            (Double(p[3 * a + 2]) + Double(p[3 * c + 2])) / 2)
+            guard va.isFinite, vc.isFinite, let q = camera.project(mid, width: Double(w), height: Double(h)), q.x >= 0,
+                  q.y >= 0, q.x < Double(w), q.y < Double(h), !inTriad(Int(q.x), Int(q.y)) else { continue }
+            inView.append((va, vc, Int(q.x), Int(q.y)))
+        }
+        let sorted = inView.map { ($0.va + $0.vc) / 2 }.sorted()
+        try require(sorted.count >= 100, "only \(sorted.count) streamline segments in view")
         let median = sorted[sorted.count / 2], span = field.maximum - field.minimum
         func render(_ layers: [ViewportRenderer.FieldLayer]) throws -> OffscreenImage {
             try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
@@ -340,19 +364,12 @@ enum ResultsCheck {
         let image = try render([.init(geometry: geometry, colors: colors, table: table, shading: false)])
         try image.writePNG(to: directory.appendingPathComponent("results-wing-streamlines-step.png"))
         try require(image.count(where: isMagenta) == 0, "magenta on the streamlines")
-        let p = lines.mesh.positions, idx = lines.mesh.indices
         var low = 0, high = 0, disagree = 0
-        for k in stride(from: 0, to: idx.count, by: 2) {
-            let a = Int(idx[k]), c = Int(idx[k + 1])
-            let va = Double(field.values[a]), vc = Double(field.values[c])
-            guard va.isFinite, vc.isFinite, (va - median) * (vc - median) > 0,
-                  min(abs(va - median), abs(vc - median)) > 1e-3 * span else { continue }
-            let mid = SIMD3((Double(p[3 * a]) + Double(p[3 * c])) / 2, (Double(p[3 * a + 1]) + Double(p[3 * c + 1])) / 2,
-                            (Double(p[3 * a + 2]) + Double(p[3 * c + 2])) / 2)
-            guard let q = camera.project(mid, width: Double(w), height: Double(h)), q.x >= 0, q.y >= 0, q.x < Double(w),
-                  q.y < Double(h), !inTriad(Int(q.x), Int(q.y)), let e = end(image.pixel(Int(q.x), Int(q.y))) else { continue }
+        for s in inView {
+            guard (s.va - median) * (s.vc - median) > 0, min(abs(s.va - median), abs(s.vc - median)) > 1e-3 * span,
+                  let e = end(image.pixel(s.x, s.y)) else { continue }
             if e == .low { low += 1 } else { high += 1 }
-            if (va > median) != (e == .high) { disagree += 1 }
+            if (s.va > median) != (e == .high) { disagree += 1 }
         }
         let counted = low + high
         try require(counted >= 100 && min(low, high) >= counted / 10,
@@ -368,7 +385,57 @@ enum ResultsCheck {
                     .init(geometry: geometry, colors: lineColors, table: table, shading: false)])
             .writePNG(to: directory.appendingPathComponent("results-wing-streamlines.png"))
         return "streamlines: \(lines.mesh.vertexCount) vertices, velocity magnitude stepped at \(n(median)): \(counted) "
-            + "segment midpoints, \(disagree) disagree; results-wing-streamlines.png"
+            + "segment midpoints (\(low) low, \(high) high), \(disagree) disagree; results-wing-streamlines.png"
+    }
+
+    /// The uniform path (advisor, P10 done check): the wall drawn as an object that does not carry the field (Q-criterion
+    /// is volume only) beside the slice coloured by it; the wall's flat pixels lie between the ambient share and the
+    /// model colour, and nothing is magenta.
+    static func uniform(document: ResultsDocument, slice: SceneMesh, directory: URL) throws -> String {
+        guard let q = slice.field("qCriterion"), document.field("qCriterion") == nil, let wallCaster = document.raycaster else {
+            throw Failed(description: "Q-criterion is not volume-only here")
+        }
+        let renderer = try ViewportRenderer.makeDefault()
+        guard let wallGeometry = renderer.fieldGeometry(document.surface), let sliceGeometry = renderer.fieldGeometry(slice.mesh),
+              let table = renderer.colorTable(.coolToWarm), let grey = renderer.uniformTable(),
+              let greyColors = renderer.uniformColors(vertexCount: wallGeometry.vertexCount),
+              let qColors = renderer.fieldColors(ScalarColoring(values: q.values, range: q.automaticRange)) else {
+            throw Failed(description: "no GPU buffers")
+        }
+        let (w, h) = (width, height)
+        let b = document.surface.bounds, s = slice.mesh.bounds
+        var camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .top,
+                                aspect: Double(w) / Double(h))
+        camera.clipBox = PlacedBox(min: SIMD3(s[0], s[2], s[4]), max: SIMD3(s[1], s[3], s[5]))
+        let image = try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                             options: ViewportRenderer.Options(), marker: nil, model: false,
+                                             fields: [.init(geometry: wallGeometry, colors: greyColors, table: grey, shading: true),
+                                                      .init(geometry: sliceGeometry, colors: qColors, table: table, shading: false)])
+        try image.writePNG(to: directory.appendingPathComponent("results-wing-uniform.png"))
+        try require(image.count(where: isMagenta) == 0, "the uniform wall: magenta pixels")
+        let c = ViewportRenderer.surfaceColor, model = SIMD3(Double(c.x), Double(c.y), Double(c.z)) * 255
+        let ambient = Double(ViewportRenderer.fieldAmbient)
+        var checked = 0, outside = 0
+        for y in stride(from: 2, to: h - 2, by: 4) {
+            for x in stride(from: 2, to: w - 2, by: 4) where !inTriad(x, y) {
+                let r = camera.ray(ndc: SIMD2((Double(x) + 0.5) / Double(w) * 2 - 1, 1 - (Double(y) + 0.5) / Double(h) * 2),
+                                   aspect: Double(w) / Double(h))
+                guard try wallCaster.hit(origin: r.origin, direction: r.direction) != nil else { continue }
+                let centre = image.pixel(x, y)
+                var flat = true
+                for dy in -1...1 { for dx in -1...1 {
+                    let d = image.pixel(x + dx, y + dy) &- centre
+                    if max(abs(d.x), abs(d.y), abs(d.z)) > 8 { flat = false }
+                } }
+                guard flat else { continue }
+                checked += 1
+                let got = SIMD3(Double(centre.x), Double(centre.y), Double(centre.z))
+                if (0..<3).contains(where: { got[$0] > model[$0] + 4 || got[$0] < ambient * model[$0] - 4 }) { outside += 1 }
+            }
+        }
+        try require(checked >= 200 && Double(outside) <= 0.01 * Double(checked),
+                    "the uniform wall: \(outside) of \(checked) flat pixels outside the ambient share…the model colour")
+        return "the wall without Q-criterion drawn in the model colour, shaded: \(checked) flat pixels, \(outside) outside"
     }
 
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the

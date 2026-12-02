@@ -827,3 +827,7 @@ points for the tests (zsh does not split `$p`: `${=p}`).
 - (d) `df1752c` streamlines: the core's default seeds with a direction, the lines through the field pipeline, the clip
   box over slice and lines, the D-017 note; 1 test; `results.realVolume` (renamed from `results.realSlice`): 1 of 1,827
   segment midpoints disagrees. 210 package tests, self-test 25/25. 72 % to 75 %.
+- (e) the advisor's check before calling P10 done: five points, all closed (the uniform path drawn and checked; 12.4
+  matched to the code; a volume-only field kept across runs; the streamline median over the segments in view; Forward
+  checked). 210 package tests, self-test 25/25. **P10 done headless.** The advisor recommends P11 in a fresh session
+  (this conversation's context is at 76 %).

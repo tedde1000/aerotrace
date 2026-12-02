@@ -189,8 +189,10 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
 
     // Another run keeps the plane and slices on its own handle; the first handle is released, and the second at close.
     await model.showSlice(SliceSettings(axis: .y, position: 0.5))
+    model.selectResultsField("qCriterion")
     await model.openResults(RunRef(caseID: id, runID: "run-20261202T080000Z-0002"))
     #expect(model.resultsSlice.settings == SliceSettings(axis: .y, position: 0.5) && model.resultsSlice.mesh != nil)
+    #expect(model.resultsFieldID == "qCriterion")  // a volume-only field is kept across runs
     #expect(counter.count("resultsSurface") == 2)
     #expect(await eventually { counter.count("volumeReleased") == 1 })
     await model.showSlice(nil)

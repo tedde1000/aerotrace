@@ -356,7 +356,8 @@ extension AppModel {
         results = outcome
         switch outcome {
         case .loaded(let document):
-            if resultsFieldID.flatMap(document.field) == nil { resultsFieldID = document.defaultFieldID }
+            // Any field the run reports stays chosen, a volume-only one too (advisor, P10).
+            if resultsFieldID.flatMap(document.info.field) == nil { resultsFieldID = document.defaultFieldID }
             log.log(.info, "results", "\(ref.caseID)/\(ref.runID) opened: \(document.surface.vertexCount) wall vertices, "
                     + "\(document.fields.count) fields, " + String(format: "%.2f s", document.openSeconds))
         case .failed(_, let why):

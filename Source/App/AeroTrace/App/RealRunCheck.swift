@@ -209,8 +209,15 @@ enum RealRunCheck {
                 throw Failed(description: "no streamlines: \(String(describing: model.resultsStreamlines))")
             }
             let linesDetail = try ResultsCheck.streamlines(document: document, lines: lines, directory: directory)
+            await model.showStreamlines(StreamlineSettings(direction: .forward))
+            guard let forward = model.resultsStreamlines.mesh, forward.mesh.vertexCount > 0,
+                  forward.mesh.vertexCount < lines.mesh.vertexCount else {
+                throw Failed(description: "forward streamlines: \(String(describing: model.resultsStreamlines))")
+            }
             await model.showStreamlines(nil)
-            sliceOutcome = .success(sliceDetail + "; " + probeDetail + "; " + linesDetail)
+            let uniformDetail = try ResultsCheck.uniform(document: document, slice: mesh, directory: directory)
+            sliceOutcome = .success(sliceDetail + "; " + probeDetail + "; " + linesDetail + "; forward only: "
+                                    + "\(forward.mesh.vertexCount) of \(lines.mesh.vertexCount) vertices; " + uniformDetail)
         } catch {
             sliceOutcome = .failure(error)
         }

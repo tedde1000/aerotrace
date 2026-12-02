@@ -436,8 +436,8 @@ points are folded in (12.7)._
 
 Package: `ProbeResult` on the real outputs of fact 3 (inside, inside the body, beyond the domain); `SliceAxis`; the app
 model with a fake volume: a slice uses the kept handle (no second open), a newer slice drops an older one, a missed
-plane says so, a recolour makes no new slice; the range is the wall's own with only the wall shown and the union with
-a slice; the counts over the shown objects; a probe through the click path takes the nearer of the wall's and the
+plane says so; the range is the wall's own with only the wall shown and the union with a slice or streamlines; a
+volume-only field stays chosen across runs; a probe through the click path takes the nearer of the wall's and the
 slice's hits; a surface-only run has no volume tools; the handle is released with its document.
 
 Self-test on the real wing run (its own line, as `results.realRun`):
@@ -452,7 +452,14 @@ Self-test on the real wing run (its own line, as `results.realRun`):
 - **Streamlines** (default seeds) rendered **alone**, unlit, with a step range at the median of the line vertices'
   values: at segment midpoints whose two ends lie on one side of the median by more than 0.1 % of the range, the pixel's
   hue class matches (at least 100 counted, at most 5 % disagreeing: lines are one pixel wide and cross).
-- The fixture (surface only): no volume handle; its volume calls refused with the core's message.
+- The fixture (surface only, in `results.fixtureColour`): the info says no volume, and the bridge's handle refuses a
+  slice with the core's "no volume solution" (the document dropping that handle is checked with the fake).
+- The uniform path (advisor, at the done check): the wall drawn without Q-criterion (volume only) beside the slice
+  coloured by it, from the Top view: the wall's flat pixels between the ambient share and the model colour, no magenta.
+  Forward streamlines: fewer vertices than both directions, more than none.
+- Not checked: every Results control on screen (the slice slider and typed position, the streamline toggle and
+  direction, the probe fields and table), the legend's counts over the shown objects (computed in the view), and the
+  controller's choice of which layer is drawn uniform.
 
 ### 12.5 Build steps (vertical, advisor; one commit each with `build-app.sh` green)
 
@@ -518,3 +525,10 @@ probe is checked through the app's own click path, not the bridge.
   magnitude stepped at its median: **1,827 segment midpoints, 1 disagrees** (at most 5 % allowed);
   `results-wing-streamlines.png` looked at (Top view: lines bending round the tips, the wing faster above). 210 package
   tests, self-test 25/25 (14:30). The typed seed line (optional) is not built. The streamline row never used by hand.
+- (e) The advisor's check before calling P10 done: five points, all closed: (1) the uniform (grey) path had never been
+  drawn: now in `results.realVolume` (624 flat wall pixels, none outside); (2) 12.4 described checks that were not built
+  (the surface-only bullet: now in `results.fixtureColour`; the legend's counts: moved to "not checked"); (3) a
+  volume-only field fell back to Cp on a run switch: `openResults` now keeps any field the run reports (one assertion);
+  (4) the streamline step now takes its median over the segments in view and prints the split (895 low, 904 high, 0
+  disagree); (5) Forward streamlines checked on the real core (2,639 of 3,438 vertices). 210 package tests, self-test
+  25/25 (14:35). **P10 done headless.**
