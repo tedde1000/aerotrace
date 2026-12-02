@@ -880,3 +880,6 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   - Re 6 million comes through a manual viscosity.
 
   Decisions A-C are the user's. Usage at the end: 5-hour window about 83 %, weekly 89 %.
+- 19:50: the user's decision A for P13, "Rotate the airfoil": D-030 (each angle meshes the airfoil rotated nose-up
+  about the quarter chord; the core's config unchanged at α = 0; the one-line cross-check at α = 10° kept). B (TMR
+  downloads) and C (review) open.

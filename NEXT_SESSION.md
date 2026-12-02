@@ -555,8 +555,8 @@ names; the plan says what each step covers and what it needs from the user first
 0. **P13 is started (2026-12-02 19:40, session 23).** The specification draft is
    `Documentation/reports/validation-naca0012.md`: facts from a `solve prepare` probe, no SU2 run yet. The core's
    chain cannot run the 2-D case at α ≠ 0 as it stands (Z-up wind axes, section 2 fact 5), and its wall marker differs
-   from the recipe's. **The user decides A-C (section 3)** before any evidence run:
-   - A: how α ≠ 0 runs (proposal: rotate the airfoil in the mesh);
+   from the recipe's. **The user decides B and C (section 3)** before any evidence run:
+   - A: **decided by the user: rotate the airfoil in the mesh (D-030)**;
    - B: the download of TMR's data files (ask with names, source and sizes);
    - C: reviewers or the advisor only.
    After that: read TMR's pages, run the probe (section 4), then the evidence matrix.

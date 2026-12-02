@@ -558,3 +558,25 @@ DeepGuard blocks `xctest` on the T7 (NEXT_SESSION item 20).
   mounted. `Validation/tools/smoke_solver.py` hard-codes `R = "/Users/theodor/T7/aerotrace"` and writes its evidence
   there; fix it before P13 runs it.
 - **D-018 and D-021 are unchanged.** The CLI and the app still run from staged copies.
+
+## D-030 — P13 runs angles of attack by rotating the airfoil in the 2-D mesh (the user's decision A)
+*2026-12-02 · Decided by the user (session 23, "Rotate the airfoil"); `Documentation/reports/validation-naca0012.md`
+section 3.*
+
+**Decision.** For P13's NACA 0012 2-D case each angle of attack gets its own mesh. The recipe
+`Validation/tracer/naca0012_2d.geo` rotates the airfoil nose-up by α about the quarter chord (0.25 c, 0) before
+meshing; with X downstream and Y up, that is clockwise in the XY plane. The core's SU2 configuration is then used
+unchanged at α = 0. The coefficients are SU2's own: at AOA 0, drag lies along X and lift along Y. Cp is compared
+against x/c in the airfoil's own axes. The cross-check proposed with the specification stays: one mesh at α = 10°
+with the core's configuration changed in one line (`INC_VELOCITY_INIT` in XY). It measures the mesh-per-angle
+confound and is labelled a cross-check.
+
+**Why.** The core's configuration is validated byte for byte, and its Z-up wind axes need no change for P13 (the
+specification's fact 5). TMR instead rotates the freestream on one grid; the cross-check measures that difference. A
+circular far field is unchanged by the rotation, and the quarter-chord moment reference stays in place.
+
+**Consequence.**
+- The recipe gets two tunables: the angle (default 0) and the wall's marker name (default `airfoil`; P13 passes
+  `wall`). The defaults keep earlier evidence matching its recipe.
+- Each angle's mesh is its own evidence file.
+- The core gets no 2-D support in P13; option (c) stays open.

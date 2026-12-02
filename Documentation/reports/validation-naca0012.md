@@ -61,6 +61,10 @@ The probe ran the core's own preparation on the earlier development mesh (`Valid
 
 Proposal: (a), with (b) once at α = 10° as a cross-check that measures the confound.
 
+**Decided 2026-12-02 by the user: (a), "Rotate the airfoil" (D-030).** The airfoil is rotated nose-up by α about the
+quarter chord (0.25 c, 0), so the moment reference stays in place. With X downstream and Y up, that is clockwise in
+the XY plane. The (b) cross-check at α = 10° stays in the plan as proposed, labelled a cross-check.
+
 **B. Reference data.** Reading TMR's pages is allowed. Downloading its data files needs the user's yes, asked once
 with file names, source and sizes: the SA results, and the experimental CL and CD and Cp it lists. The files are kept
 in the repo with their URL and date.
@@ -89,3 +93,4 @@ The user decides: reviewers in a later window, or the advisor only.
 
 - 2026-12-02 19:40 (session 23): facts 1-7 from a `solve prepare` probe; nothing run in SU2; this draft unreviewed;
   decisions A-C open. The probe's temp folder was removed.
+- 2026-12-02 19:50: decision A made by the user, (a) (D-030). B and C open.
