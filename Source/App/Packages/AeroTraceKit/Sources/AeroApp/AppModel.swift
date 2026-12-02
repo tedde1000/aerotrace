@@ -159,6 +159,9 @@ public final class AppModel {
     /// The slice of the shown run (P10, app-results.md section 12.2, item 3).
     public internal(set) var resultsSlice: SliceState = .off
     @ObservationIgnored var sliceToken = 0
+    /// The point probe of the shown run (section 12.2, item 5).
+    public internal(set) var resultsProbe: ProbeState = .none
+    @ObservationIgnored var probeToken = 0
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -374,6 +377,8 @@ public final class AppModel {
         results = .none
         sliceToken += 1
         resultsSlice = .off
+        probeToken += 1
+        resultsProbe = .none
         project = nil
         openIssues = []
         cases = []

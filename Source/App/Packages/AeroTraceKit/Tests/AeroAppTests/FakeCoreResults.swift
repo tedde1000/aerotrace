@@ -55,6 +55,22 @@ final class FakeVolume: ResultsVolume, @unchecked Sendable {
         return SceneMesh(mesh: mesh, primitive: .triangles,
                          fields: [ResultsField(id: "pressureCoefficient", values: [-2, 0, 3], minimum: -2, maximum: 3),
                                   ResultsField(id: "qCriterion", values: [-5, 0, 5], minimum: -5, maximum: 5)],
-                         raycaster: PlaneRaycaster())
+                         raycaster: FixedRaycaster(distance: 1))
+    }
+
+    /// Inside within 100 m of the origin: Cp = x and Q = 2x there; beyond, not inside, the nearest node still given.
+    func probe(point: SIMD3<Double>) throws -> Data {
+        counter?.add("probe")
+        let node = #""nearestNode":{"distance":0.1,"index":7,"position":[\#(point.x),\#(point.y),\#(point.z)],"values":{"pressureCoefficient":0.5}}"#
+        if abs(point.x) > 100 { return Data(#"{"inside":false,"values":{},"interpolated":false,\#(node)}"#.utf8) }
+        return Data(#"{"inside":true,"values":{"pressureCoefficient":\#(point.x),"qCriterion":\#(2 * point.x)},"interpolated":true,\#(node)}"#.utf8)
+    }
+}
+
+/// A hit a fixed distance along any ray (the fake slice), on its first triangle's second corner.
+struct FixedRaycaster: SurfaceRaycaster {
+    let distance: Double
+    func hit(origin: SIMD3<Double>, direction: SIMD3<Double>) throws -> SurfaceHit? {
+        SurfaceHit(distance: distance, vertices: SIMD3(0, 1, 2), weights: SIMD3(0, 1, 0))
     }
 }

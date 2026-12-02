@@ -140,10 +140,10 @@ final class ViewportController: NSObject, MTKViewDelegate {
     /// A new run frames its wall (wind axes, no placement); the slice adds its own layer and widens the clip planes; a
     /// new field or range sends new per-vertex data only.
     func updateResults(document: ResultsDocument, fieldID: String, range: ColorRange?, slice: SceneMesh?, map: ColorMap,
-                       shading: Bool) {
+                       shading: Bool, marker: SIMD3<Double>?) {
         guard let renderer else { return }
         drawsModel = false
-        onPick = nil
+        self.marker = marker
         let id = ObjectIdentifier(document)
         if wallObject?.id != id {
             wallObject = SceneObject(id: id, geometry: renderer.fieldGeometry(document.surface))
@@ -238,7 +238,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
               let commands = renderer.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
-                      options: options, marker: drawsModel ? marker : nil, box: boxBuffers, wall: wallBuffers,
+                      options: options, marker: marker, box: boxBuffers, wall: wallBuffers,
                       model: drawsModel, fields: fieldLayers)
         encoder.endEncoding()
         commands.present(drawable)

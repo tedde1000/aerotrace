@@ -1,6 +1,7 @@
 import AeroModel
 import AeroServices
 import Foundation
+import simd
 
 // The Results section's model (`Documentation/reports/app-results.md`, sections 3.1-3.3; P9 step c): a run of the open
 // project opened through the core, the labels that say what it can be trusted for (D-014), the field, colour map and
@@ -55,6 +56,35 @@ public final class SceneMesh: Sendable {
 public protocol ResultsVolume: Sendable {
     /// `aero_results_slice`: the plane's cut with every volume field.
     func slice(origin: SIMD3<Double>, normal: SIMD3<Double>) throws -> SceneMesh
+    /// `aero_results_probe_json` at a point (wind axes), unparsed.
+    func probe(point: SIMD3<Double>) throws -> Data
+}
+
+/// What the probe shows (section 12.2, item 5): the point, where it came from, the core's probe, and at a wall click
+/// the wall's own value of the scene's field from the core's ray-cast weights.
+public struct ProbeOutcome: Equatable, Sendable {
+    public enum Source: String, Sendable { case wall, slice, typed }
+
+    public var point: SIMD3<Double>
+    public var source: Source
+    public var result: ProbeResult
+    public var wallValue: Double?
+    public var wallFieldID: String?
+}
+
+public enum ProbeState: Sendable {
+    case none
+    case loading(SIMD3<Double>)
+    case loaded(ProbeOutcome)
+    case failed(String)
+
+    public var point: SIMD3<Double>? {
+        switch self {
+        case .loading(let p): return p
+        case .loaded(let o): return o.point
+        case .none, .failed: return nil
+        }
+    }
 }
 
 /// A slice's plane as asked for.
@@ -297,7 +327,10 @@ extension AppModel {
         case .none, .loading:
             break
         }
-        // The plane stays when another run is opened (two runs compare on one slice); a run that failed has none.
+        // A probe belongs to its run. The plane stays when another run is opened (two runs compare on one slice); a run
+        // that failed has none.
+        probeToken += 1
+        resultsProbe = .none
         if case .loaded = outcome, let settings = resultsSlice.settings {
             await showSlice(settings)
         } else if case .failed = outcome {
@@ -314,7 +347,57 @@ extension AppModel {
             results = .none
             sliceToken += 1
             resultsSlice = .off
+            probeToken += 1
+            resultsProbe = .none
         }
+    }
+
+    // MARK: the point probe (section 12.2, item 5)
+
+    /// A click: the camera's ray in wind axes (results need no placement) at the wall and the slice with the core's ray
+    /// cast on each; the nearer hit is probed. Not the Geometry view's `pick`.
+    public func probeResultsRay(origin: SIMD3<Double>, direction: SIMD3<Double>) async {
+        guard let document = results.document, simd_length(direction) > 0 else { return }
+        let d = simd_normalize(direction)
+        let wall = document.raycaster, slice = resultsSlice.mesh?.raycaster
+        let hits = await Task.detached { () -> (SurfaceHit?, SurfaceHit?) in
+            ((try? wall?.hit(origin: origin, direction: d)) ?? nil, (try? slice?.hit(origin: origin, direction: d)) ?? nil)
+        }.value
+        guard results.document === document else { return }
+        let wallHit = hits.0, sliceHit = hits.1
+        if let s = sliceHit, wallHit.map({ s.distance < $0.distance }) ?? true {
+            await probeResults(at: origin + d * s.distance, source: .slice)
+        } else if let w = wallHit {
+            let id = resultsFieldID
+            await probeResults(at: origin + d * w.distance, source: .wall,
+                               wallValue: id.flatMap(document.field).flatMap { w.interpolate($0.values) }, wallFieldID: id)
+        } else {
+            probeToken += 1
+            resultsProbe = .failed("No wall or slice under the pointer.")
+        }
+    }
+
+    /// Probes a point (wind axes) on the shown run's kept handle, off the main actor; a newer probe drops an older one.
+    public func probeResults(at point: SIMD3<Double>, source: ProbeOutcome.Source = .typed, wallValue: Double? = nil,
+                             wallFieldID: String? = nil) async {
+        probeToken += 1
+        let token = probeToken
+        guard let document = results.document else { return }
+        guard let volume = document.volume else {
+            resultsProbe = .failed("This run has no volume solution (flow.vtu), so it cannot be probed.")
+            return
+        }
+        resultsProbe = .loading(point)
+        let outcome: ProbeState
+        do {
+            let data = try await Task.detached { try volume.probe(point: point) }.value
+            outcome = .loaded(ProbeOutcome(point: point, source: source, result: try ProbeResult.parse(data),
+                                           wallValue: wallValue, wallFieldID: wallFieldID))
+        } catch {
+            outcome = .failed("The core could not probe the point: " + Self.describe(error))
+        }
+        guard token == probeToken, results.document === document else { return }
+        resultsProbe = outcome
     }
 
     // MARK: slices and the scene's colouring (section 12.2, items 2-3)

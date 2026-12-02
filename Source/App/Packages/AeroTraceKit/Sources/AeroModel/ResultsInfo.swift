@@ -146,3 +146,44 @@ public struct ResultsInfo: Equatable, Sendable {
                            fields: fields)
     }
 }
+
+/// `aero_results_probe_json` (`app-results.md`, section 12.1, fact 3): every volume field interpolated at a point that
+/// lies in the flow volume, and the nearest mesh node's own values in any case.
+public struct ProbeResult: Equatable, Sendable {
+    public var inside: Bool
+    public var interpolated: Bool
+    /// By field id; NaN where the core wrote null.
+    public var values: [String: Double]
+    public var nearestDistance: Double?
+    public var nearestIndex: Int?
+    public var nearestPosition: [Double]?
+    public var nearestValues: [String: Double]
+
+    public static func parse(_ data: Data) throws -> ProbeResult {
+        let report = "probe"
+        let root = try ReportReader(data: data, report: report)
+        func values(_ value: JSONValue?, _ path: String) throws -> [String: Double] {
+            guard case .object(let object)? = value else { return [:] }
+            var result: [String: Double] = [:]
+            for (key, item) in object {
+                switch item {
+                case .number(let n): result[key] = n
+                case .null: result[key] = .nan
+                default: throw CoreReportError(report: report, detail: "\"\(path).\(key)\" is not a number or null")
+                }
+            }
+            return result
+        }
+        var probe = ProbeResult(inside: try root.bool("inside"), interpolated: try root.bool("interpolated"),
+                                values: try values(root.value("values"), "values"), nearestDistance: nil,
+                                nearestIndex: nil, nearestPosition: nil, nearestValues: [:])
+        if case .object? = root.value("nearestNode") {
+            let node = try root.reader("nearestNode")
+            probe.nearestDistance = try node.number("distance")
+            probe.nearestIndex = try node.count("index")
+            probe.nearestPosition = try node.vector("position")
+            probe.nearestValues = try values(node.value("values"), "nearestNode.values")
+        }
+        return probe
+    }
+}

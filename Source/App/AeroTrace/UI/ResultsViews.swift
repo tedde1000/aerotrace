@@ -89,6 +89,7 @@ private struct ResultsDocumentView: View {
         if let id = model.resultsFieldID, let described = document.info.field(id) {
             controls(described)
             SliceRow(document: document)
+            ProbeRow(document: document)
             let range = model.resultsSceneRange(id)
             let slice = model.resultsSlice.mesh
             HStack(alignment: .top, spacing: 10) {
@@ -195,7 +196,9 @@ private struct ResultsDocumentView: View {
                 .foregroundStyle(.red).padding()
         case .success:
             ResultsRepresentable(controller: controller, document: document, fieldID: id, range: range, slice: slice,
-                                 map: model.resultsMap, shading: model.resultsShading)
+                                 map: model.resultsMap, shading: model.resultsShading, marker: model.resultsProbe.point) {
+                origin, direction in Task { await model.probeResultsRay(origin: origin, direction: direction) }
+            }
         }
     }
 }
@@ -208,12 +211,88 @@ private struct ResultsRepresentable: NSViewRepresentable {
     let slice: SceneMesh?
     let map: ColorMap
     let shading: Bool
+    let marker: SIMD3<Double>?
+    /// A click (no drag): the camera's ray in wind axes, for the probe.
+    let onPick: (SIMD3<Double>, SIMD3<Double>) -> Void
 
     func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
 
     func updateNSView(_ view: ViewportMTKView, context: Context) {
+        controller.onPick = onPick
         controller.updateResults(document: document, fieldID: fieldID, range: range, slice: slice, map: map,
-                                 shading: shading)
+                                 shading: shading, marker: marker)
+    }
+}
+
+/// The point probe (section 12.2, item 5): a typed point or a click on the wall or the slice; the core's values there.
+private struct ProbeRow: View {
+    @Environment(AppModel.self) private var model
+    let document: ResultsDocument
+    @State private var x = ""
+    @State private var y = ""
+    @State private var z = ""
+
+    var body: some View {
+        if document.volume != nil {
+            HStack(spacing: 6) {
+                Text("Probe").foregroundStyle(.secondary)
+                TextField("X", text: $x).frame(width: 64)
+                TextField("Y", text: $y).frame(width: 64)
+                TextField("Z", text: $z).frame(width: 64)
+                Text("m").foregroundStyle(.secondary)
+                Button("Probe") {
+                    guard let px = NumberEntry.parse(x), let py = NumberEntry.parse(y), let pz = NumberEntry.parse(z) else { return }
+                    Task { await model.probeResults(at: SIMD3(px, py, pz)) }
+                }
+                Text("or click the wall or the slice").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .font(.callout)
+            result
+        }
+    }
+
+    @ViewBuilder private var result: some View {
+        switch model.resultsProbe {
+        case .none: EmptyView()
+        case .loading: ProgressView().controlSize(.small)
+        case .failed(let why): Text(why).font(.caption).foregroundStyle(.red)
+        case .loaded(let o):
+            let p = o.point
+            Text("Point \(Fmt.number(p.x)), \(Fmt.number(p.y)), \(Fmt.number(p.z)) m (wind axes), on the \(o.source.rawValue)")
+                .font(.caption)
+            if let value = o.wallValue, let id = o.wallFieldID, let f = document.info.field(id) {
+                Text("The wall's \(f.label) there: \(Fmt.number(value)) \(f.unitText) (the surface file, the core's ray-cast weights)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !o.result.inside {
+                Text("The point is not in the flow volume (inside the body or beyond the domain)"
+                     + (o.result.nearestDistance.map { "; the nearest mesh node is \(Fmt.number($0)) m away and its own values are shown" } ?? "") + ".")
+                    .font(.caption).foregroundStyle(.orange)
+            } else if let d = o.result.nearestDistance {
+                Text("Interpolated in the containing cell; the nearest mesh node is \(Fmt.number(d)) m away.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ScrollView {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+                    GridRow {
+                        Text("Field").bold()
+                        Text(o.result.inside ? "At the point" : "").bold()
+                        Text("Nearest node").bold()
+                    }
+                    ForEach(document.info.fields.filter(\.onVolume)) { f in
+                        GridRow {
+                            Text("\(f.label) [\(f.unitText)]")
+                            Text(o.result.values[f.id].map(Fmt.number) ?? "")
+                            Text(o.result.nearestValues[f.id].map(Fmt.number) ?? "").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .font(.caption.monospacedDigit())
+                .textSelection(.enabled)
+            }
+            .frame(maxHeight: 150)
+        }
     }
 }
 

@@ -301,6 +301,17 @@ final class CoreResults: ResultsVolume, @unchecked Sendable {
         let owner = CoreSurface(mesh: mesh)  // owns the render mesh: ray casts on the slice (the probe, P10 step c)
         return try CoreBridge.sceneMesh(mesh, primitive: .triangles, raycaster: owner)
     }
+
+    func probe(point: SIMD3<Double>) throws -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        let p = [point.x, point.y, point.z]
+        var out: UnsafeMutablePointer<CChar>? = nil
+        let status = aero_results_probe_json(handle, p, &out)
+        defer { if let out { aero_string_free(out) } }
+        guard status == AERO_OK, let out else { throw coreError(status) }
+        return Data(String(cString: out).utf8)
+    }
 }
 
 // MARK: - Domain, meshing and solver (M5; first used by the engine probe, `Documentation/reports/app-simulation.md`)

@@ -224,3 +224,30 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
     guard case .failed(_, let why) = model.resultsSlice else { Issue.record("a slice on a surface-only run"); return }
     #expect(why.contains("no volume solution"))
 }
+
+@Test @MainActor func aClickProbesTheNearerOfWallAndSliceAndATypedPointIsProbedToo() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let (model, id) = try await resultsProject(box)
+    try writeRun(model, id, "run-20261202T070000Z-0001")
+    await model.refreshProjectContent()
+    await model.openResults(RunRef(caseID: id, runID: "run-20261202T070000Z-0001"))
+    // Only the wall (the fake's plane x = 0): the probe there, and the wall's own Cp from the ray cast's weights.
+    await model.probeResultsRay(origin: SIMD3(-5, 0.2, 0.2), direction: SIMD3(1, 0, 0))
+    guard case .loaded(let wall) = model.resultsProbe else { Issue.record("no wall probe: \(model.resultsProbe)"); return }
+    #expect(wall.source == .wall && wall.point == SIMD3(0, 0.2, 0.2) && wall.wallValue == -0.5)
+    #expect(wall.wallFieldID == "pressureCoefficient" && wall.result.inside && wall.result.values["pressureCoefficient"] == 0)
+    // With a slice 1 m along the ray, the nearer hit wins; the direction is normalised first.
+    await model.showSlice(SliceSettings(axis: .y, position: 0.5))
+    await model.probeResultsRay(origin: SIMD3(-5, 0.2, 0.2), direction: SIMD3(2, 0, 0))
+    guard case .loaded(let slice) = model.resultsProbe else { Issue.record("no slice probe"); return }
+    #expect(slice.source == .slice && slice.point == SIMD3(-4, 0.2, 0.2) && slice.wallValue == nil)
+    #expect(slice.result.values["qCriterion"] == -8)
+    // A typed point beyond the volume: not inside, nothing interpolated, the nearest node still given.
+    await model.probeResults(at: SIMD3(500, 0, 0))
+    guard case .loaded(let beyond) = model.resultsProbe else { Issue.record("no typed probe"); return }
+    #expect(beyond.source == .typed && !beyond.result.inside && beyond.result.values.isEmpty)
+    #expect(beyond.result.nearestDistance == 0.1)
+    model.closeProject()
+    #expect(model.resultsProbe.point == nil)
+}

@@ -500,3 +500,12 @@ probe is checked through the app's own click path, not the bridge.
   at the visible median: **4,030 samples, 0 disagree** with the core's ray cast on the slice (4,265 rays in 0.07 s);
   `results-wing-slice.png` (wall and slice on one range, looked at: suction above the leading edge, stagnation at the
   nose). 207 package tests, self-test 25/25. Not drawn on screen; the slice controls never used by hand.
+- (c) The point probe: `ProbeResult` (AeroModel) parsed from the real outputs of 12.1 fact 3 (1 test); `ResultsVolume.probe`,
+  `ProbeOutcome`/`ProbeState`; `AppModel.probeResultsRay` (the camera's ray in wind axes at the wall's and the slice's
+  ray casters, the nearer hit; at a wall click the wall's own value of the scene's field from the core's weights) and
+  `probeResults(at:)` (a typed point; a newer probe wins; cleared with its run); 1 test; `CoreResults.probe`; the view's
+  click sets the probe and a marker; `ProbeRow` (typed X, Y, Z and Probe; the point, its source, the wall's value, and a
+  table of every volume field at the point and at the nearest node, or "not in the flow volume" with the node's
+  distance). Self-test, in `results.realSlice`'s line: **118 clicks through the app model's click path on the real
+  slice: the probe's Cp equals the slice oracle's within 1.3e-6 (7e-7 of the range)**; a click on the wing probed the
+  wall's point (inside). 209 package tests, self-test 25/25 (14:27). The probe row never used by hand.

@@ -262,6 +262,54 @@ enum ResultsCheck {
             + String(format: "%.2f s", castSeconds) + "; results-wing-slice.png (wall and slice on one range)"
     }
 
+    /// The probe through the app model's click path (section 12.4): at pixels of the slice's camera where the wall is not
+    /// hit, the probe's interpolated Cp equals the slice oracle's there (both linear in the same tetrahedron of the draft
+    /// mesh) within 1e-3 of the range; a click on the wing probes the wall's point and shows the wall's own value.
+    static func probeThroughClicks(model: AppModel, document: ResultsDocument, slice: SceneMesh) async throws -> String {
+        guard let sliceCaster = slice.raycaster, let wallCaster = document.raycaster, let field = slice.field("pressureCoefficient"),
+              let wallField = model.resultsFieldID.flatMap(document.field) else { throw Failed(description: "no ray casters") }
+        let (w, h) = (width, height)
+        let b = document.surface.bounds, s = slice.mesh.bounds
+        var camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .side,
+                                aspect: Double(w) / Double(h))
+        camera.clipBox = PlacedBox(min: SIMD3(s[0], s[2], s[4]), max: SIMD3(s[1], s[3], s[5]))
+        func ray(_ x: Int, _ y: Int) -> (origin: SIMD3<Double>, direction: SIMD3<Double>) {
+            camera.ray(ndc: SIMD2((Double(x) + 0.5) / Double(w) * 2 - 1, 1 - (Double(y) + 0.5) / Double(h) * 2),
+                       aspect: Double(w) / Double(h))
+        }
+        let span = field.maximum - field.minimum
+        var compared = 0, worst = 0.0
+        for y in stride(from: 6, to: h - 6, by: 24) {
+            for x in stride(from: 6, to: w - 6, by: 24) where !inTriad(x, y) {
+                let r = ray(x, y)
+                guard try wallCaster.hit(origin: r.origin, direction: r.direction) == nil,
+                      let hit = try sliceCaster.hit(origin: r.origin, direction: r.direction),
+                      let oracle = hit.interpolate(field.values) else { continue }
+                await model.probeResultsRay(origin: r.origin, direction: r.direction)
+                guard case .loaded(let o) = model.resultsProbe, o.source == .slice else {
+                    throw Failed(description: "pixel (\(x), \(y)): \(model.resultsProbe)")
+                }
+                guard o.result.inside, let value = o.result.values["pressureCoefficient"] else {
+                    throw Failed(description: "pixel (\(x), \(y)): the slice's point is not inside the volume")
+                }
+                worst = max(worst, abs(value - oracle))
+                compared += 1
+            }
+        }
+        try require(compared >= 20 && worst <= 1e-3 * span,
+                    "probe through clicks: \(compared) compared, worst \(worst) against the range \(span)")
+        let centre = ray(w / 2, h / 2)
+        guard let wallHit = try wallCaster.hit(origin: centre.origin, direction: centre.direction),
+              let expected = wallHit.interpolate(wallField.values) else { throw Failed(description: "the centre misses the wing") }
+        await model.probeResultsRay(origin: centre.origin, direction: centre.direction)
+        guard case .loaded(let wall) = model.resultsProbe, wall.source == .wall, let shown = wall.wallValue,
+              abs(shown - expected) <= 1e-9 * max(1, abs(expected)) else {
+            throw Failed(description: "the click on the wing: \(model.resultsProbe)")
+        }
+        return "the probe through \(compared) clicks on the slice equals the slice's Cp within \(n(worst)) "
+            + "(\(n(worst / span)) of the range); a click on the wing probed the wall's point (inside: \(wall.result.inside))"
+    }
+
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the
     /// upper end at the top, for every map (section 3.5; advisor: one table for shader and legend).
     static func legendImage() throws -> String {

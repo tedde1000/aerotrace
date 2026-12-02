@@ -202,7 +202,9 @@ enum RealRunCheck {
             guard let mesh = model.resultsSlice.mesh else {
                 throw Failed(description: "no slice: \(String(describing: model.resultsSlice))")
             }
-            sliceOutcome = .success(try ResultsCheck.slice(document: document, slice: mesh, directory: directory))
+            let sliceDetail = try ResultsCheck.slice(document: document, slice: mesh, directory: directory)
+            let probeDetail = try await ResultsCheck.probeThroughClicks(model: model, document: document, slice: mesh)
+            sliceOutcome = .success(sliceDetail + "; " + probeDetail)
         } catch {
             sliceOutcome = .failure(error)
         }

@@ -136,3 +136,17 @@ import Testing
 }
 
 private func simdDistance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { ((a - b) * (a - b)).sum().squareRoot() }
+
+@Test func theCoresProbeInTheWakeInsideTheBodyAndBeyondTheDomain() throws {
+    let wake = try ProbeResult.parse(Data(ResultsReal.probeWake.utf8))
+    #expect(wake.inside && wake.interpolated && wake.values.count == 13)
+    #expect(wake.values["pressureCoefficient"].map { abs($0 + 0.034961) < 1e-6 } == true)
+    #expect(wake.nearestDistance.map { abs($0 - 0.0973499) < 1e-6 } == true && wake.nearestValues.count == 13)
+    #expect(wake.nearestPosition?.count == 3 && wake.nearestIndex != nil)
+    for text in [ResultsReal.probeInsideBody, ResultsReal.probeBeyond] {
+        let out = try ProbeResult.parse(Data(text.utf8))
+        #expect(!out.inside && !out.interpolated && out.values.isEmpty && out.nearestDistance != nil)
+    }
+    #expect(try ProbeResult.parse(Data(ResultsReal.probeBeyond.utf8)).nearestDistance.map { $0 > 50 } == true)
+    #expect(throws: CoreReportError.self) { try ProbeResult.parse(Data(#"{"inside":true}"#.utf8)) }
+}
