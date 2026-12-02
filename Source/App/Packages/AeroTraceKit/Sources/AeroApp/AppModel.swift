@@ -165,6 +165,9 @@ public final class AppModel {
     /// The streamlines of the shown run (section 12.2, item 6).
     public internal(set) var resultsStreamlines: StreamlineState = .off
     @ObservationIgnored var streamlineToken = 0
+    /// The run the Analysis section shows (P11, app-results.md section 13; the logic is in AppAnalysis.swift).
+    public internal(set) var analysis: AnalysisState = .none
+    @ObservationIgnored var analysisToken = 0
 
     public init(core: CoreAccess, registry: SettingsRegistry, backend: KeyValueBackend,
                 projectStore: ProjectStore = ProjectStore(), monitor: StorageMonitor = StorageMonitor(),
@@ -384,6 +387,8 @@ public final class AppModel {
         resultsProbe = .none
         streamlineToken += 1
         resultsStreamlines = .off
+        analysisToken += 1
+        analysis = .none
         project = nil
         openIssues = []
         cases = []
@@ -608,6 +613,7 @@ public final class AppModel {
         cases = summaries
         runs = allRuns
         reconcileResults()
+        reconcileAnalysis()
         loadKeptMeshReports(project, summaries)
         refreshOrphans()
         refreshSolverOrphans()

@@ -37,6 +37,9 @@ public protocol CoreAccess: MeshingCore, SolverCore {
     /// the wall (wind axes, metres) copied out with every field and the core's minimum and maximum of each, the wall
     /// kept by the core for ray casts; the results handle released at once (`app-results.md`, section 3.2).
     func resultsSurface(runDirectory: URL) throws -> ResultsSurfaceOutput
+    /// `aero_results_integrate_forces_json` with a case (the run's snapshot) on its own open of the run's results,
+    /// released at once (`app-results.md`, section 13.2): unparsed.
+    func integrateForces(runDirectory: URL, caseJSON: Data) throws -> Data
 }
 
 /// A case's JSON with its ID, as stored in the project.

@@ -277,3 +277,41 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
     await model.showStreamlines(nil)
     #expect(model.resultsStreamlines.settings == nil)
 }
+
+// P11 (app-results.md, section 13): the Analysis section's own loader.
+
+@Test @MainActor func theAnalysisReadsTheRunFolderAndAsksTheCoreOnlyWhereAFileIsMissing() async throws {
+    let box = try Sandbox()
+    defer { box.cleanUp() }
+    let counter = CallCounter()
+    let (model, id) = try await resultsProject(box, core: FakeCore(counter: counter))
+    let withForces = try writeRun(model, id, "run-20261202T070000Z-0001")
+    try Data(#"{"coefficients":{"cl":{"total":0.3,"pressure":0.29,"friction":0.01,"momentum":0.0},"cd":{"total":0.02,"pressure":null,"friction":null,"momentum":null}},"forces":{"lift":1.0,"drag":0.1,"side":0.0},"liftToDrag":15.0,"reference":{"area":1.0,"length":1.0,"momentOrigin":[0,0,0],"dynamicPressure":551.25},"source":"solver","notes":[]}"#.utf8)
+        .write(to: withForces.appendingPathComponent(RunRecord.forcesFile))
+    try Data("0,0.29\n1,0.3\n2,0.3\n".utf8).write(to: withForces.appendingPathComponent("history.txt"))
+    let noForces = try writeRun(model, id, "run-20261202T080000Z-0002")
+    try Data().write(to: noForces.appendingPathComponent("done"))  // the fake core's forces need it
+    try writeRun(model, id, "run-20261202T060000Z-broken")
+    await model.refreshProjectContent()
+    #expect(model.analysis.ref == nil && counter.count("integrateForces") == 0)  // a refresh loads nothing
+
+    await model.showAnalysis(RunRef(caseID: id, runID: "run-20261202T070000Z-0001"))
+    let first = try #require(model.analysis.document)
+    #expect(first.forces?.source == "solver" && counter.count("solverForces") == 0 && first.history?.rows == 3)
+    #expect(first.integration?.source == "integration" && first.integrationFailure == nil)
+    #expect(first.labels.map(\.text).contains("converged after 3 iterations") && !first.dragReliable)
+    let cl = try #require(first.comparison.rows.first { $0.id == "cl" })
+    #expect(cl.solver?.friction == 0.01 && cl.core == 0.31 && cl.difference.map { abs($0 - 0.01) < 1e-12 } == true)
+    #expect(first.comparison.rows.first { $0.id == "cd" }?.solver?.pressure == nil)  // null stays "no value"
+    // forces.json missing: the core is asked once.
+    await model.showAnalysis(RunRef(caseID: id, runID: "run-20261202T080000Z-0002"))
+    #expect(model.analysis.document?.forces?.coefficients["cl"]?.total == 0.3 && counter.count("solverForces") == 1)
+    // A broken result file fails only the integration.
+    await model.showAnalysis(RunRef(caseID: id, runID: "run-20261202T060000Z-broken"))
+    let broken = try #require(model.analysis.document)
+    #expect(broken.integration == nil && broken.integrationFailure?.contains("no result files") == true)
+    #expect(broken.history != nil && broken.labels.isEmpty == false)
+    #expect(model.analysisDefaultRun?.runID == "run-20261202T060000Z-broken")
+    model.closeProject()
+    #expect(model.analysis.ref == nil)
+}

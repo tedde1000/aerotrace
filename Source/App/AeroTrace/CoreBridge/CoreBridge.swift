@@ -254,6 +254,16 @@ extension CoreBridge {
                                     raycaster: surface, volume: results)
     }
 
+    /// P11 (section 13.2, item 2): its own open, so a missing or broken VTU fails only the integration.
+    func integrateForces(runDirectory: URL, caseJSON: Data) throws -> Data {
+        var handle: OpaquePointer? = nil
+        let status = runDirectory.path.withCString { aero_results_open($0, &handle) }
+        defer { if let handle { aero_results_release(handle) } }
+        guard status == AERO_OK, let handle else { throw lastError(status) }
+        let text = try caseText(caseJSON)
+        return try text.withCString { input in try takeString { aero_results_integrate_forces_json(handle, input, $0) } }
+    }
+
     /// Every field of a render mesh copied out with the core's minimum and maximum; each must hold one value per vertex.
     fileprivate static func fields(_ mesh: OpaquePointer, vertexCount: Int) throws -> [ResultsField] {
         var fields: [ResultsField] = []

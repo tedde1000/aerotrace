@@ -35,7 +35,18 @@ struct FakeCore: CoreAccess {
         counter?.add("resultsSurface")
         return try FakeCore.results(runDirectory, gate: gate, counter: counter)
     }
-    func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data { try FakeCore.solveForces(runDirectory) }
+    func solverForces(caseJSON: Data, runDirectory: URL) throws -> Data {
+        counter?.add("solverForces")
+        return try FakeCore.solveForces(runDirectory)
+    }
+    /// P11: a folder whose name contains "broken" fails like a missing VTU; otherwise CL 0.31 from "the core".
+    func integrateForces(runDirectory: URL, caseJSON: Data) throws -> Data {
+        counter?.add("integrateForces")
+        if runDirectory.lastPathComponent.contains("broken") {
+            throw FakeCoreError(message: "not found: the run has no result files")
+        }
+        return Data(#"{"coefficients":{"cl":{"total":0.31,"pressure":0.31,"friction":0.0,"momentum":0.0},"cd":{"total":0.02,"pressure":0.019,"friction":0.001,"momentum":0.0}},"forces":{"lift":1.0,"drag":0.1,"side":0.0},"liftToDrag":15.5,"reference":{"area":1.0,"length":1.0,"momentOrigin":[0,0,0],"dynamicPressure":551.25},"source":"integration","notes":[],"surface":{"triangles":2,"area":1.0,"enclosedVolume":null,"components":1,"componentsReversed":0,"orientationReversed":false}}"#.utf8)
+    }
     func checkGeometry(file: URL, cases: [CaseJSON]) throws -> GeometryCoreOutput {
         try FakeCore.check(file: file, cases: cases)
     }
