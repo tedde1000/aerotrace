@@ -116,7 +116,7 @@ domain box in the 3D view. Not looked at on the Mac.
 | OS | macOS 27.2.1, arm64 |
 | Xcode | 27.2 at `/Applications/Xcode.app`, Swift 6.4.2, Apple clang 21.0.0 |
 | Python | system 3.9.6 (Apple-signed `/usr/bin/python3`) |
-| Internal disk | ~18 GB free (2026-12-02, after the 4.6 GB copy); holds the primary workspace `/Users/theodor/Documents/aerotrace` (D-029) |
+| Internal disk | ~17 GB free (2026-12-02, after the 4.6 GB copy and the rebuilds); holds the primary workspace `/Users/theodor/Documents/aerotrace` (D-029) |
 | Samsung T7 | APFS, ~92 GB free; the mirror at `/Volumes/Samsung T7 SSD/aerotrace` (`Scripts/sync-t7.sh`); the alias `~/T7/aerotrace` still points there |
 | Code-signing identities | none (`security find-identity` reports 0) |
 

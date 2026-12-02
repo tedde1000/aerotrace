@@ -550,7 +550,11 @@ DeepGuard blocks `xctest` on the T7 (NEXT_SESSION item 20).
   and the self-test stays red in the primary. Changing DeepGuard is the user's action (D-023). Graph updates
   (CLAUDE.md, graphify) cannot be made in the primary until DeepGuard lets graphify's Python write there.
 - **Disk space.** D-007's "nothing large on the internal disk" still holds outside the workspace. The internal disk
-  had about 19 GB free after the copy.
+  had about 17 GB free after the copy and the rebuilds.
 - **Old T7 references.** `~/T7/aerotrace` still resolves to the T7 copy. `Scripts/build-su2.sh` and
   `Scripts/workflows/core-modules.workflow.js` still name it.
+- **Still on the T7 outside the workspace.** Xcode's own settings (the user's) put its compilation cache, default
+  DerivedData and archives in `/Volumes/Samsung T7 SSD/Xcode/`, and the app build uses that cache while the T7 is
+  mounted. `Validation/tools/smoke_solver.py` hard-codes `R = "/Users/theodor/T7/aerotrace"` and writes its evidence
+  there; fix it before P13 runs it.
 - **D-018 and D-021 are unchanged.** The CLI and the app still run from staged copies.

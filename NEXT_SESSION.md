@@ -559,7 +559,11 @@ names; the plan says what each step covers and what it needs from the user first
      `~/Documents/aerotrace`.
    - Weekly usage was 87 % at 19:00 on 2026-12-02 (it resets 2026-12-07 at 19:00 CET), so P13 needs the user's go-ahead
      for when it starts.
+   - **Before P13 runs anything:** `Validation/tools/smoke_solver.py` line 16 hard-codes `R = "/Users/theodor/T7/aerotrace"`
+     and writes its evidence into the T7 copy. Point it at the primary (D-029).
    - Follow-ups: `Scripts/build-su2.sh` and `Scripts/workflows/core-modules.workflow.js` still name `~/T7/aerotrace`.
+     `PROMPT_PLAN.md`, `ROADMAP.md` and `ARCHITECTURE.md` still describe the T7 as the workspace (D-029 overrides
+     them). Xcode's own settings keep its compilation cache on the T7.
      The PreToolUse hook leaves `.gfy-*.tmp` files in `graphify-out/cache/hook_sessions/`.
 1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW

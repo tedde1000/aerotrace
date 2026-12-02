@@ -60,7 +60,7 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
     work in that copy.
   - **Nothing large outside the workspace.** Everything stays inside it: no `brew install` of big formulae, no default
     DerivedData, no default pip cache. Source `Scripts/env.sh` before build commands; it redirects caches.
-  - **Free space.** The internal disk had about 19 GB free after the copy; `Scripts/doctor.sh` shows it.
+  - **Free space.** The internal disk had about 17 GB free on 2026-12-02; `Scripts/doctor.sh` shows it ("internal disk free").
   - **What waits for the user's DeepGuard rules** (NEXT_SESSION item 21): the staged app cannot use this folder, so the
     self-test is 20/22 here, and `graphify update .` is killed. Until then, real runs in the app use the T7 copy.
 - **Quote paths.** The T7 copy's path contains spaces.

@@ -19,7 +19,15 @@ have() { if [ -e "$2" ]; then line "$1" "ok ($2)"; else line "$1" "MISSING: $2";
 echo "== drive and space"
 line "workspace" "$AEROTRACE_ROOT"
 line "build alias" "$AEROTRACE_NOSPACE_ROOT"
-line "T7 free" "$(df -h "$AEROTRACE_ROOT" | awk 'NR==2 {print $4}')"
+line "workspace disk free" "$(df -h "$AEROTRACE_ROOT" | awk 'NR==2 {print $4}')"
+T7_MIRROR="${AEROTRACE_T7_MIRROR:-/Volumes/Samsung T7 SSD/aerotrace}"
+if [ "$(cd "$T7_MIRROR" 2>/dev/null && pwd -P)" = "$(cd "$AEROTRACE_ROOT" && pwd -P)" ]; then
+  line "T7 mirror" "this is the T7 copy: work in the primary, ~/Documents/aerotrace (D-029)"
+elif [ -d "$T7_MIRROR/.git" ]; then
+  line "T7 mirror" "$T7_MIRROR at $(git -C "$T7_MIRROR" rev-parse --short HEAD 2>/dev/null), $(df -h "$T7_MIRROR" | awk 'NR==2 {print $4}') free"
+else
+  line "T7 mirror" "not connected (Scripts/sync-t7.sh mirrors after commits)"
+fi
 line "internal disk free" "$(df -h / | awk 'NR==2 {print $4}') (treat as full below ~10G)"
 
 echo "== repository"
@@ -45,7 +53,7 @@ have "staged app" "$STAGE"
 
 echo "== file access (D-023)"
 if pgrep -x fscxfenced >/dev/null 2>&1; then
-  line "DeepGuard" "running: locally built programs may not use the T7 (rule for the staged app only)"
+  line "DeepGuard" "running: the staged app has a rule for the T7 prefix only; the primary needs the user's (NEXT_SESSION item 21)"
 else
   line "DeepGuard" "not running"
 fi
