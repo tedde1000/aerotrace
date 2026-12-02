@@ -185,11 +185,20 @@ public struct ViewCamera: Equatable, Sendable {
         distance = Swift.min(Swift.max(distance * factor, sceneRadius * Self.closest), sceneRadius * Self.farthest)
     }
 
-    /// Near and far planes around the bounding sphere as seen from the eye.
+    /// Display only: a box the clip planes must also cover while the view frames the model (a slice or streamlines
+    /// reach the domain's boundaries; app-results.md, section 12.2, item 4).
+    public var clipBox: PlacedBox? = nil
+
+    /// Near and far planes around the bounding sphere (and the clip box) as seen from the eye.
     public var clipPlanes: (near: Double, far: Double) {
         let d = simd_distance(eye, sceneCenter)
-        let far = d + sceneRadius * 1.05
-        return (Swift.max(d - sceneRadius * 1.05, far * 1e-4), far)
+        var far = d + sceneRadius * 1.05, nearest = d - sceneRadius * 1.05
+        if let box = clipBox {
+            let e = simd_distance(eye, box.center)
+            far = Swift.max(far, e + box.radius * 1.05)
+            nearest = Swift.min(nearest, e - box.radius * 1.05)
+        }
+        return (Swift.max(nearest, far * 1e-4), far)
     }
 
     /// World to view space (right-handed, the camera looks along −z).

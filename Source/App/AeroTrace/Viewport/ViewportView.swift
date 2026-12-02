@@ -93,42 +93,81 @@ final class ViewportController: NSObject, MTKViewDelegate {
     // passed into `draw`; the shared renderer's model is neither drawn nor changed.
 
     private var drawsModel = true
-    private var fieldLayer: ViewportRenderer.FieldLayer?
-    private var fieldGeometry: ViewportRenderer.FieldGeometry?
-    private var resultsDocument: ObjectIdentifier?
-    private struct ColoringKey: Equatable {
-        var document: ObjectIdentifier
-        var field: String
-        var range: ColorRange
-    }
-    private var coloringKey: ColoringKey?
+    private var fieldLayers: [ViewportRenderer.FieldLayer] = []
+    private var clipBox: PlacedBox?
 
-    /// A new run frames its wall (wind axes, no placement); a new field or range sends new per-vertex data only.
-    func updateResults(document: ResultsDocument, field: ResultsField, range: ColorRange, map: ColorMap, shading: Bool) {
+    /// One object of the results scene (the wall, a slice): its GPU geometry, built once per object, and its colours,
+    /// built again only when the field, the range or whether it carries the field changes.
+    private final class SceneObject {
+        let id: ObjectIdentifier
+        let geometry: ViewportRenderer.FieldGeometry?
+        var key: ColoringKey?
+        var colors: ViewportRenderer.FieldColors?
+        init(id: ObjectIdentifier, geometry: ViewportRenderer.FieldGeometry?) {
+            self.id = id
+            self.geometry = geometry
+        }
+    }
+    private struct ColoringKey: Equatable {
+        var field: String
+        var range: ColorRange?
+        var carried: Bool
+    }
+    private var wallObject: SceneObject?
+    private var sliceObject: SceneObject?
+
+    /// The layer of one object: coloured by the scene's field when it carries it, else the uniform model colour,
+    /// shaded (section 12.2, item 2).
+    private func layer(_ object: SceneObject, field: ResultsField?, range: ColorRange?, map: ColorMap, shading: Bool,
+                       renderer: ViewportRenderer) -> ViewportRenderer.FieldLayer? {
+        guard let geometry = object.geometry else { return nil }
+        let carried = field != nil && range != nil
+        let key = ColoringKey(field: field?.id ?? "", range: range, carried: carried)
+        if key != object.key {
+            object.key = key
+            if let field, let range {
+                object.colors = renderer.fieldColors(ScalarColoring(values: field.values, range: range))
+            } else {
+                object.colors = renderer.uniformColors(vertexCount: geometry.vertexCount)
+            }
+        }
+        guard let colors = object.colors, let table = carried ? renderer.colorTable(map) : renderer.uniformTable() else {
+            return nil
+        }
+        return .init(geometry: geometry, colors: colors, table: table, shading: carried ? shading : true)
+    }
+
+    /// A new run frames its wall (wind axes, no placement); the slice adds its own layer and widens the clip planes; a
+    /// new field or range sends new per-vertex data only.
+    func updateResults(document: ResultsDocument, fieldID: String, range: ColorRange?, slice: SceneMesh?, map: ColorMap,
+                       shading: Bool) {
         guard let renderer else { return }
         drawsModel = false
         onPick = nil
         let id = ObjectIdentifier(document)
-        if resultsDocument != id {
-            resultsDocument = id
-            fieldGeometry = renderer.fieldGeometry(document.surface)
-            coloringKey = nil
+        if wallObject?.id != id {
+            wallObject = SceneObject(id: id, geometry: renderer.fieldGeometry(document.surface))
             let b = document.surface.bounds
             box = b.count == 6 ? PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])) : nil
             placement = .identity
             needsFit = true
         }
-        var colors = fieldLayer?.colors
-        let key = ColoringKey(document: id, field: field.id, range: range)
-        if key != coloringKey {
-            coloringKey = key
-            colors = renderer.fieldColors(ScalarColoring(values: field.values, range: range))
-        }
-        if let geometry = fieldGeometry, let colors, let table = renderer.colorTable(map) {
-            fieldLayer = .init(geometry: geometry, colors: colors, table: table, shading: shading)
+        if let slice {
+            if sliceObject?.id != ObjectIdentifier(slice) {
+                sliceObject = SceneObject(id: ObjectIdentifier(slice), geometry: renderer.fieldGeometry(slice.mesh))
+            }
+            let b = slice.mesh.bounds
+            clipBox = b.count == 6 ? PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])) : nil
         } else {
-            fieldLayer = nil
+            sliceObject = nil
+            clipBox = nil
         }
+        var layers: [ViewportRenderer.FieldLayer] = []
+        if let wall = wallObject, let l = layer(wall, field: document.field(fieldID), range: range, map: map,
+                                                  shading: shading, renderer: renderer) { layers.append(l) }
+        if let object = sliceObject, let l = layer(object, field: slice?.field(fieldID), range: range, map: map,
+                                                      shading: shading, renderer: renderer) { layers.append(l) }
+        fieldLayers = layers
         redraw()
     }
 
@@ -186,6 +225,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
             camera?.refit(box: box, aspect: aspect)
         }
         needsFit = false
+        camera?.clipBox = clipBox
         guard let camera else { return }
         options.scale = view.bounds.width > 0 ? size.width / view.bounds.width : 1
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -199,7 +239,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
                       options: options, marker: drawsModel ? marker : nil, box: boxBuffers, wall: wallBuffers,
-                      model: drawsModel, field: fieldLayer)
+                      model: drawsModel, fields: fieldLayers)
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()

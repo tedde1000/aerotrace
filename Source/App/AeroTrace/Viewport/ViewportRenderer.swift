@@ -146,6 +146,8 @@ final class ViewportRenderer {
         let indices: MTLBuffer
         let count: Int
         let vertexCount: Int
+        /// Triangles (the wall, a slice) or lines (streamlines, P10 step d; drawn unshaded: they have no normals).
+        let primitive: MTLPrimitiveType
     }
 
     /// One field and range as the GPU draws it: the map coordinate and the value flag per vertex.
@@ -183,6 +185,7 @@ final class ViewportRenderer {
     private let linePipeline: MTLRenderPipelineState
     private let fieldPipeline: MTLRenderPipelineState
     private var tables: [ColorMap: MTLBuffer] = [:]
+    private var uniform: MTLBuffer?
     private let depthWrite: MTLDepthStencilState
     private let depthReadOnly: MTLDepthStencilState
     private let onTop: MTLDepthStencilState
@@ -269,13 +272,31 @@ final class ViewportRenderer {
 
     var wireframeReady: Bool { wire != nil }
 
-    /// A run's wall for the field pipeline; nil for an empty mesh. Zero normals where the core has none.
-    func fieldGeometry(_ mesh: RenderMeshData) -> FieldGeometry? {
+    /// A run's wall, slice or streamlines for the field pipeline; nil for an empty mesh. Zero normals where the core has
+    /// none (lines carry none).
+    func fieldGeometry(_ mesh: RenderMeshData, lines: Bool = false) -> FieldGeometry? {
         let normals = mesh.normals.count == mesh.positions.count ? mesh.normals
             : [Float](repeating: 0, count: mesh.positions.count)
-        guard mesh.indices.count >= 3, mesh.indices.count % 3 == 0, let p = buffer(mesh.positions), let n = buffer(normals),
-              let i = buffer(mesh.indices) else { return nil }
-        return FieldGeometry(positions: p, normals: n, indices: i, count: mesh.indices.count, vertexCount: mesh.vertexCount)
+        let per = lines ? 2 : 3
+        guard mesh.indices.count >= per, mesh.indices.count % per == 0, let p = buffer(mesh.positions),
+              let n = buffer(normals), let i = buffer(mesh.indices) else { return nil }
+        return FieldGeometry(positions: p, normals: n, indices: i, count: mesh.indices.count, vertexCount: mesh.vertexCount,
+                             primitive: lines ? .line : .triangle)
+    }
+
+    /// An object that does not carry the scene's field (section 12.2, item 2): the model colour in every table entry,
+    /// a value at every vertex, drawn shaded: never the no-value colour, never a value of the Grey map.
+    func uniformTable() -> MTLBuffer? {
+        if let table = uniform { return table }
+        let colour = Self.surfaceColor
+        uniform = buffer([SIMD4<Float>](repeating: colour, count: ColorMap.tableSize))
+        return uniform
+    }
+
+    func uniformColors(vertexCount: Int) -> FieldColors? {
+        guard let t = buffer([Float](repeating: 0, count: vertexCount)),
+              let f = buffer([Float](repeating: 1, count: vertexCount)) else { return nil }
+        return FieldColors(coordinates: t, flags: f, vertexCount: vertexCount)
     }
 
     /// A colouring's per-vertex data (`ScalarColoring`); nil for an empty one.
@@ -319,18 +340,20 @@ final class ViewportRenderer {
     }
 
     /// Encodes one frame into a pass of `pixelSize` (the encoder's viewport covers the whole target).
-    /// `model: false` leaves the shared model out (the Results view); `field` is a run's coloured wall, in wind axes.
+    /// `model: false` leaves the shared model out (the Results view); `fields` are a run's wall, slice and streamlines,
+    /// in wind axes.
     func draw(_ encoder: MTLRenderCommandEncoder, pixelSize: SIMD2<Double>, camera: ViewCamera, placement: Placement,
               options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil,
-              model: Bool = true, field: FieldLayer? = nil) {
+              model: Bool = true, fields: [FieldLayer] = []) {
         let aspect = pixelSize.x / Swift.max(pixelSize.y, 1)
         let viewProjection = camera.viewProjection(aspect: aspect)
         let mvp = Self.float(viewProjection * placement.matrix)
-        if let field, field.colors.vertexCount == field.geometry.vertexCount {
+        for field in fields where field.colors.vertexCount == field.geometry.vertexCount {
             let light = simd_normalize(camera.offsetDirection + 0.6 * camera.up + 0.35 * camera.right)
+            let shaded = field.shading && field.geometry.primitive == .triangle
             var u = FieldUniforms(modelViewProjection: Self.float(viewProjection),
                                   light: SIMD4(SIMD3<Float>(light), Self.fieldAmbient),
-                                  options: SIMD4(field.shading ? 1 : 0, Float(ColorMap.tableSize), 0, 0),
+                                  options: SIMD4(shaded ? 1 : 0, Float(ColorMap.tableSize), 0, 0),
                                   noValue: SIMD4(SIMD3<Float>(ColorMap.noValue), 1))
             encoder.setRenderPipelineState(fieldPipeline)
             encoder.setDepthStencilState(depthWrite)
@@ -341,8 +364,8 @@ final class ViewportRenderer {
             encoder.setVertexBuffer(field.colors.flags, offset: 0, index: 4)
             encoder.setFragmentBytes(&u, length: MemoryLayout<FieldUniforms>.stride, index: 2)
             encoder.setFragmentBuffer(field.table, offset: 0, index: 0)
-            encoder.drawIndexedPrimitives(type: .triangle, indexCount: field.geometry.count, indexType: .uint32,
-                                          indexBuffer: field.geometry.indices, indexBufferOffset: 0)
+            encoder.drawIndexedPrimitives(type: field.geometry.primitive, indexCount: field.geometry.count,
+                                          indexType: .uint32, indexBuffer: field.geometry.indices, indexBufferOffset: 0)
         }
         if model, let s = surface {
             // A head light a little above and to the right of the camera, so faces at equal angles to the view
@@ -425,11 +448,11 @@ final class ViewportRenderer {
     /// One frame without a window, through the same draw path (section 8).
     func renderImage(width: Int, height: Int, camera: ViewCamera, placement: Placement, options: Options,
                      marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil, model: Bool = true,
-                     field: FieldLayer? = nil) throws -> OffscreenImage {
+                     fields: [FieldLayer] = []) throws -> OffscreenImage {
         try OffscreenTarget(device: device, width: width, height: height)
             .render(queue: queue, clear: clearColor(options)) { encoder in
                 draw(encoder, pixelSize: SIMD2(Double(width), Double(height)), camera: camera, placement: placement,
-                     options: options, marker: marker, box: box, wall: wall, model: model, field: field)
+                     options: options, marker: marker, box: box, wall: wall, model: model, fields: fields)
             }
     }
 

@@ -489,3 +489,14 @@ probe is checked through the app's own click path, not the bridge.
   `CoreBridge.resultsSurface` keeping it; `aero_results_slice` copied with its fields and kept for ray casts. 2 tests (the
   kept handle used, union and wall-only ranges, an empty slice, the plane kept across runs, both handles released; a
   newer slice wins, a surface-only run keeps no handle). 206 package tests, self-test 24/24.
+- (b2) The slice drawn: `ViewCamera.clipBox` (the clip planes cover the slice while Fit frames the wall; 1 test), the
+  renderer draws several field layers in one pass (`fields:`), `FieldGeometry` carries its primitive (lines unshaded),
+  a uniform layer (the model colour, shaded) for an object without the field; the view's controller makes a layer per
+  object (wall, slice) and the clip box; `ResultsView`: "Colour by" over every field the core reports, the slice row
+  (Off / normal to X, Y or Z, a slider over the volume's bounds, a typed position; hidden with the reason without a
+  volume; "The plane misses the flow volume."), the range and legend from the scene (counts over every carrier, "it
+  moves with the slice", the uncarried objects named). Self-test `results.realSlice` (its own line; a failure keeps the
+  project): the converged wing run's slice y = 0 through `AppModel.showSlice`, rendered alone and unlit with Cp stepped
+  at the visible median: **4,030 samples, 0 disagree** with the core's ray cast on the slice (4,265 rays in 0.07 s);
+  `results-wing-slice.png` (wall and slice on one range, looked at: suction above the leading edge, stagnation at the
+  nose). 207 package tests, self-test 25/25. Not drawn on screen; the slice controls never used by hand.

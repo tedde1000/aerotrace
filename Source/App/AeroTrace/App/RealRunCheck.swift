@@ -18,16 +18,16 @@ enum RealRunCheck {
     /// Returns the run's detail, its CL for D-020's line, and the results check's outcome for its own line (P9 step e):
     /// a colouring failure never turns `run.realSU2` red, and keeps the project as evidence.
     static func run(core: CoreBridge, workspace: URL?, directory: URL) async throws
-        -> (detail: String, cl: Double?, results: Result<String, any Error>?) {
+        -> (detail: String, cl: Double?, results: Result<String, any Error>?, slice: Result<String, any Error>?) {
         func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
             if !condition { throw Failed(description: message()) }
         }
-        guard let workspace else { return ("skipped: no --workspace given", nil, nil) }
+        guard let workspace else { return ("skipped: no --workspace given", nil, nil, nil) }
         let wing = workspace.appendingPathComponent("Validation/runs/gmsh-dev/wing.stl")
         for file in [wing, workspace.appendingPathComponent(MeshingTools.wrapperPath),
                      workspace.appendingPathComponent(SolverTools.sourcePath)]
             where !FileManager.default.fileExists(atPath: file.path) {
-            return ("skipped: \(file.path) is missing", nil, nil)
+            return ("skipped: \(file.path) is missing", nil, nil, nil)
         }
         let parent = workspace.appendingPathComponent("Temporary/self-test", isDirectory: true)
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -106,9 +106,12 @@ enum RealRunCheck {
 
         // 3. P9 (e): both runs' results through the Results section's path, judged on their own line (advisor).
         let results: Result<String, any Error>
+        var slice: Result<String, any Error>?
         do {
-            results = .success(try await Self.results(model: model, caseID: id, converged: result.record.runID,
-                                                      cancelled: stopped.record.runID, directory: directory))
+            let (detail, sliceOutcome) = try await Self.results(model: model, caseID: id, converged: result.record.runID,
+                                                                cancelled: stopped.record.runID, directory: directory)
+            results = .success(detail)
+            slice = sliceOutcome
         } catch {
             results = .failure(error)
         }
@@ -117,6 +120,8 @@ enum RealRunCheck {
         var removed = "removed"
         if case .failure = results {
             removed = "kept as evidence for results.realRun: \(project.url.path)"
+        } else if case .failure? = slice {
+            removed = "kept as evidence for results.realSlice: \(project.url.path)"
         } else {
             do { try FileManager.default.removeItem(at: project.url) } catch { removed = "not removed: \(error.localizedDescription)" }
         }
@@ -124,14 +129,14 @@ enum RealRunCheck {
                 + String(format: "%.4f", statusCL) + String(format: " (%.1f s with Gmsh); ", seconds)
                 + "the run in the project with the core's files, no mesh.su2, temporary folder gone; a second run "
                 + "cancelled: \(answered), " + String(format: "%.1f s", stopSeconds) + " from cancel to the end, kept as "
-                + "cancelled; project \(removed)", statusCL, results)
+                + "cancelled; project \(removed)", statusCL, results, slice)
     }
 
     /// `results.realRun` (app-results.md, section 5): the converged run opened through the app model, coloured by its
     /// default field through the window's draw path; then the cancelled run's labels. Fact 6 checked on these runs:
     /// wherever the provenance claims the last iteration, the run's `solver.log` holds SU2's "Exit Success".
     static func results(model: AppModel, caseID: String, converged: String, cancelled: String,
-                        directory: URL) async throws -> String {
+                        directory: URL) async throws -> (String, Result<String, any Error>) {
         func require(_ condition: Bool, _ message: @autoclosure () -> String) throws {
             if !condition { throw Failed(description: message()) }
         }
@@ -181,14 +186,27 @@ enum RealRunCheck {
                                 view: .isometric, aspect: Double(w) / Double(h))
         let image = try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
                                              options: ViewportRenderer.Options(), marker: nil, model: false,
-                                             field: .init(geometry: geometry, colors: colors, table: table,
-                                                          shading: model.resultsShading))
+                                             fields: [.init(geometry: geometry, colors: colors, table: table,
+                                                          shading: model.resultsShading)])
         try image.writePNG(to: directory.appendingPathComponent("results-wing-cp.png"))
         let background = SIMD4(237, 237, 237, 255)
         let covered = image.coveredFraction(background: background)
         let magenta = image.count(where: ResultsCheck.isMagenta)
         try require(covered > 0.05 && covered < 0.8 && !image.borderCovered(background: background) && magenta == 0,
                     "the wing image: \(Int(covered * 100)) % covered, \(magenta) magenta pixels")
+
+        // P10 (b): the slice y = 0 through the app model on this run's kept handle, on its own line (results.realSlice).
+        let sliceOutcome: Result<String, any Error>
+        do {
+            await model.showSlice(SliceSettings(axis: .y, position: 0))
+            guard let mesh = model.resultsSlice.mesh else {
+                throw Failed(description: "no slice: \(String(describing: model.resultsSlice))")
+            }
+            sliceOutcome = .success(try ResultsCheck.slice(document: document, slice: mesh, directory: directory))
+        } catch {
+            sliceOutcome = .failure(error)
+        }
+        await model.showSlice(nil)
 
         // The cancelled run: its own warnings reach the results state.
         let stopped = try await open(cancelled)
@@ -199,11 +217,11 @@ enum RealRunCheck {
         try exitSuccess(stopped)
         let provenance = ResultsProvenance.claimsLastIteration(stopped.record) ? "the last iteration, Exit Success in its log"
             : "may be earlier (SU2 was killed)"
-        return "converged run opened in " + String(format: "%.2f s", document.openSeconds)
+        return ("converged run opened in " + String(format: "%.2f s", document.openSeconds)
             + ": \(document.fields.count) wall fields, Cp shown, velocityMagnitude's range the wall's own "
             + String(format: "(max %.2f m/s; the info's %.2f)", speed.maximum, infoMaximum ?? .nan)
             + ", labels with the core's verdict and the draft mesh, the files of the last iteration (Exit Success in "
             + "solver.log); results-wing-cp.png \(Int(covered * 100)) % covered; the cancelled run says "
-            + "\"\(stopped.labels.first?.text ?? "")\", not converged, files: \(provenance)"
+            + "\"\(stopped.labels.first?.text ?? "")\", not converged, files: \(provenance)", sliceOutcome)
     }
 }

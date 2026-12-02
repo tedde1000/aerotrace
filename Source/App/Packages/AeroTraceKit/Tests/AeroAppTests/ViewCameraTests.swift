@@ -118,3 +118,15 @@ private func near(_ a: SIMD3<Double>, _ b: SIMD3<Double>, _ tolerance: Double = 
     #expect(Placement(columnMajor: [Double.nan] + Array(repeating: 0, count: 15)) == nil)
     #expect(Placement(columnMajor: Array(repeating: 0, count: 16))?.isInvertible == false)
 }
+
+@Test func theClipPlanesCoverTheClipBoxWhileTheViewFramesTheModel() {
+    let wall = PlacedBox(min: SIMD3(0, -2, -0.06), max: SIMD3(1, 2, 0.06))
+    var camera = ViewCamera(box: wall, view: .side, aspect: 4.0 / 3.0)
+    let framed = camera.distance
+    camera.clipBox = PlacedBox(min: SIMD3(-20, -22, -20), max: SIMD3(41, 22, 20))
+    let (near, far) = camera.clipPlanes
+    #expect(camera.distance == framed && near > 0 && near < far)
+    for x in [-20.0, 41.0] { for y in [-22.0, 22.0] { for z in [-20.0, 20.0] {
+        #expect(simd_distance(camera.eye, SIMD3(x, y, z)) <= far)
+    } } }
+}

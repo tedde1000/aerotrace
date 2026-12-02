@@ -87,7 +87,7 @@ enum ResultsCheck {
             }
             return try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
                                             options: ViewportRenderer.Options(), marker: nil, model: false,
-                                            field: .init(geometry: geometry, colors: colors, table: table, shading: shading))
+                                            fields: [.init(geometry: geometry, colors: colors, table: table, shading: shading)])
         }
         func noMagenta(_ image: OffscreenImage, _ name: String) throws {
             let count = image.count(where: isMagenta)
@@ -190,6 +190,78 @@ enum ResultsCheck {
             + "\(samples.count) rays in " + String(format: "%.2f s", castSeconds)
     }
 
+    /// `results.realSlice` (P10 step b): the slice y = 0 of the real wing run made through the app model, rendered alone
+    /// and unlit with a step range at the median of the oracle values (the core's ray cast on the slice through a grid
+    /// of pixels; samples within 0.1 % of the range from the median skipped); then the wall and the slice together on
+    /// one range, for looking at (section 12.4).
+    static func slice(document: ResultsDocument, slice: SceneMesh, directory: URL) throws -> String {
+        guard let raycaster = slice.raycaster, let field = slice.field("pressureCoefficient"),
+              let wallField = document.field("pressureCoefficient") else { throw Failed(description: "no Cp on the slice") }
+        let renderer = try ViewportRenderer.makeDefault()
+        guard let geometry = renderer.fieldGeometry(slice.mesh), let wallGeometry = renderer.fieldGeometry(document.surface),
+              let table = renderer.colorTable(.coolToWarm) else { throw Failed(description: "no GPU buffers") }
+        let (w, h) = (width, height)
+        let b = document.surface.bounds, s = slice.mesh.bounds
+        var camera = ViewCamera(box: PlacedBox(min: SIMD3(b[0], b[2], b[4]), max: SIMD3(b[1], b[3], b[5])), view: .side,
+                                aspect: Double(w) / Double(h))
+        camera.clipBox = PlacedBox(min: SIMD3(s[0], s[2], s[4]), max: SIMD3(s[1], s[3], s[5]))
+        let castStart = Date()
+        var samples: [(x: Int, y: Int, value: Double)] = []
+        for y in stride(from: 2, to: h - 2, by: 4) {
+            for x in stride(from: 2, to: w - 2, by: 4) where !inTriad(x, y) {
+                let ndc = SIMD2((Double(x) + 0.5) / Double(w) * 2 - 1, 1 - (Double(y) + 0.5) / Double(h) * 2)
+                let ray = camera.ray(ndc: ndc, aspect: Double(w) / Double(h))
+                if let hit = try raycaster.hit(origin: ray.origin, direction: ray.direction),
+                   let v = hit.interpolate(field.values) { samples.append((x, y, v)) }
+            }
+        }
+        let castSeconds = Date().timeIntervalSince(castStart)
+        let sorted = samples.map(\.value).sorted()
+        try require(sorted.count >= 300, "only \(sorted.count) rays hit the slice")
+        let median = sorted[sorted.count / 2], span = field.maximum - field.minimum
+        func render(_ layers: [ViewportRenderer.FieldLayer]) throws -> OffscreenImage {
+            try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
+                                     options: ViewportRenderer.Options(), marker: nil, model: false, fields: layers)
+        }
+        guard let stepColors = renderer.fieldColors(ScalarColoring(values: field.values,
+                                                                   range: ColorRange(lower: median - 1e-6 * span,
+                                                                                     upper: median + 1e-6 * span))) else {
+            throw Failed(description: "no GPU colours")
+        }
+        let image = try render([.init(geometry: geometry, colors: stepColors, table: table, shading: false)])
+        try image.writePNG(to: directory.appendingPathComponent("results-wing-slice-step.png"))
+        let magenta = image.count(where: isMagenta)
+        try require(magenta == 0, "the slice: \(magenta) magenta pixels")
+        var low = 0, high = 0, disagree = 0
+        for sample in samples where abs(sample.value - median) > 1e-3 * span {
+            guard let e = end(image.pixel(sample.x, sample.y)) else { continue }
+            var uniform = true
+            for dy in -1...1 { for dx in -1...1 where end(image.pixel(sample.x + dx, sample.y + dy)) != e { uniform = false } }
+            guard uniform else { continue }
+            if e == .low { low += 1 } else { high += 1 }
+            if (sample.value > median) != (e == .high) { disagree += 1 }
+        }
+        let counted = low + high
+        try require(counted >= 300, "the slice: only \(counted) samples in uniform blocks")
+        try require(Double(min(low, high)) >= 0.2 * Double(counted), "the slice: \(low) low and \(high) high samples")
+        try require(Double(disagree) <= 0.01 * Double(counted),
+                    "the slice: \(disagree) of \(counted) samples disagree with the core's ray cast")
+
+        // The wall and the slice on one range (the union, as the view does), for looking at.
+        let union = ColorRange.automatic(minimum: min(field.minimum, wallField.minimum),
+                                         maximum: max(field.maximum, wallField.maximum))
+        guard let sliceColors = renderer.fieldColors(ScalarColoring(values: field.values, range: union)),
+              let wallColors = renderer.fieldColors(ScalarColoring(values: wallField.values, range: union)) else {
+            throw Failed(description: "no GPU colours")
+        }
+        let scene = try render([.init(geometry: wallGeometry, colors: wallColors, table: table, shading: false),
+                                .init(geometry: geometry, colors: sliceColors, table: table, shading: false)])
+        try scene.writePNG(to: directory.appendingPathComponent("results-wing-slice.png"))
+        return "slice y = 0: \(slice.mesh.vertexCount) vertices, \(slice.fields.count) fields; Cp stepped at "
+            + "\(n(median)): \(counted) samples, \(disagree) disagree with the core's ray cast on the slice; \(samples.count) rays in "
+            + String(format: "%.2f s", castSeconds) + "; results-wing-slice.png (wall and slice on one range)"
+    }
+
     /// `results.legendImage`: the legend's bar, drawn back into an sRGB bitmap, holds the GPU table's colours with the
     /// upper end at the top, for every map (section 3.5; advisor: one table for shader and legend).
     static func legendImage() throws -> String {
@@ -235,7 +307,7 @@ enum ResultsCheck {
             guard let colors = renderer.fieldColors(coloring) else { throw Failed(description: "no GPU colours") }
             return try renderer.renderImage(width: w, height: h, camera: camera, placement: .identity,
                                             options: ViewportRenderer.Options(), marker: nil, model: false,
-                                            field: .init(geometry: geometry, colors: colors, table: table, shading: false))
+                                            fields: [.init(geometry: geometry, colors: colors, table: table, shading: false)])
         }
         let image = try render(ScalarColoring(values: [0, 1, 0.5, .nan], range: .automatic(minimum: 0, maximum: 1)))
         try image.writePNG(to: directory.appendingPathComponent("results-novalue.png"))

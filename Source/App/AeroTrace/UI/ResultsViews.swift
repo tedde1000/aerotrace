@@ -78,7 +78,7 @@ struct ResultsView: View {
     }
 }
 
-/// One opened run: its labels, the controls, the view and the legend.
+/// One opened run: its labels, the controls, the view and the legend (sections 3.1 and 12.2).
 private struct ResultsDocumentView: View {
     @Environment(AppModel.self) private var model
     let document: ResultsDocument
@@ -86,23 +86,41 @@ private struct ResultsDocumentView: View {
 
     var body: some View {
         trust
-        if let field = model.resultsShownField, let described = document.info.field(field.id) {
-            controls(field, described)
+        if let id = model.resultsFieldID, let described = document.info.field(id) {
+            controls(described)
+            SliceRow(document: document)
+            let range = model.resultsSceneRange(id)
+            let slice = model.resultsSlice.mesh
             HStack(alignment: .top, spacing: 10) {
                 ZStack {
                     Rectangle().fill(.background.secondary)
-                    viewport(field)
+                    viewport(id, range: range, slice: slice)
                 }
                 .frame(minHeight: 220, idealHeight: 380)
-                ResultsLegend(field: field, described: described, range: model.resultsRange(field),
-                              manual: model.resultsRangeIsManual(field.id), map: model.resultsMap)
+                ResultsLegend(described: described, range: range, manual: model.resultsRangeIsManual(id), map: model.resultsMap,
+                              colorings: colorings(id, range: range, slice: slice), carriers: model.resultsSceneCarriers(id),
+                              uncarried: uncarried(id, slice: slice))
                     .frame(width: 150)
             }
             Text("Drag to orbit, shift-drag to pan, scroll or pinch to zoom.").font(.caption).foregroundStyle(.secondary)
         } else {
-            Text("The core reports no field on this run's wall.").foregroundStyle(.secondary)
+            Text("The core reports no field on this run.").foregroundStyle(.secondary)
             Spacer()
         }
+    }
+
+    /// The colourings of the shown objects that carry the field, for the legend's counts.
+    private func colorings(_ id: String, range: ColorRange?, slice: SceneMesh?) -> [ScalarColoring] {
+        guard let range else { return [] }
+        return [document.field(id), slice?.field(id)].compactMap { $0 }.map { ScalarColoring(values: $0.values, range: range) }
+    }
+
+    /// The shown objects drawn in the model colour because they do not carry the field.
+    private func uncarried(_ id: String, slice: SceneMesh?) -> [String] {
+        var names: [String] = []
+        if document.field(id) == nil { names.append("Wall") }
+        if let slice, slice.field(id) == nil { names.append("Slice") }
+        return names
     }
 
     /// What the result can be trusted for: always visible (section 3.1, item 2).
@@ -130,10 +148,10 @@ private struct ResultsDocumentView: View {
         .frame(maxHeight: 120)
     }
 
-    @ViewBuilder private func controls(_ field: ResultsField, _ described: ResultsInfo.Field) -> some View {
+    @ViewBuilder private func controls(_ described: ResultsInfo.Field) -> some View {
         @Bindable var model = model
         HStack(spacing: 12) {
-            Picker("Field", selection: Binding(get: { field.id }, set: { model.selectResultsField($0) })) {
+            Picker("Colour by", selection: Binding(get: { described.id }, set: { model.selectResultsField($0) })) {
                 ForEach(groups, id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.fields) { f in Text("\(f.label) [\(f.unitText)]").tag(f.id) }
@@ -150,7 +168,8 @@ private struct ResultsDocumentView: View {
         }
         Text("\(described.definition) Values \(described.sourceText).").font(.caption).foregroundStyle(.secondary)
             .lineLimit(2).textSelection(.enabled)
-        RangeRow(field: field)
+        RangeRow(fieldID: described.id, automatic: model.resultsRangeIsManual(described.id) ? nil
+                 : model.resultsSceneRange(described.id))
         HStack(spacing: 8) {
             Button("Fit") { controller.fit() }
             ForEach(ViewCamera.StandardView.allCases) { view in Button(view.title) { controller.show(view) } }
@@ -159,23 +178,24 @@ private struct ResultsDocumentView: View {
         .controlSize(.small)
     }
 
+    /// Every field the core reports (the wall's and the volume's), grouped (section 12.2, item 2).
     private var groups: [(title: String, fields: [ResultsInfo.Field])] {
         var result: [(title: String, fields: [ResultsInfo.Field])] = []
-        for f in document.info.surfaceFields {
+        for f in document.info.fields {
             if let i = result.firstIndex(where: { $0.title == f.groupTitle }) { result[i].fields.append(f) }
             else { result.append((f.groupTitle, [f])) }
         }
         return result
     }
 
-    @ViewBuilder private func viewport(_ field: ResultsField) -> some View {
+    @ViewBuilder private func viewport(_ id: String, range: ColorRange?, slice: SceneMesh?) -> some View {
         switch ViewportRenderer.shared {
         case .failure(let error):
             Label("The 3D view needs Metal: \(error.localizedDescription)", systemImage: "xmark.octagon")
                 .foregroundStyle(.red).padding()
         case .success:
-            ResultsRepresentable(controller: controller, document: document, field: field,
-                                 range: model.resultsRange(field), map: model.resultsMap, shading: model.resultsShading)
+            ResultsRepresentable(controller: controller, document: document, fieldID: id, range: range, slice: slice,
+                                 map: model.resultsMap, shading: model.resultsShading)
         }
     }
 }
@@ -183,36 +203,94 @@ private struct ResultsDocumentView: View {
 private struct ResultsRepresentable: NSViewRepresentable {
     let controller: ViewportController
     let document: ResultsDocument
-    let field: ResultsField
-    let range: ColorRange
+    let fieldID: String
+    let range: ColorRange?
+    let slice: SceneMesh?
     let map: ColorMap
     let shading: Bool
 
     func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
 
     func updateNSView(_ view: ViewportMTKView, context: Context) {
-        controller.updateResults(document: document, field: field, range: range, map: map, shading: shading)
+        controller.updateResults(document: document, fieldID: fieldID, range: range, slice: slice, map: map,
+                                 shading: shading)
     }
 }
 
-/// Automatic (the wall's minimum and maximum) or manual, per field (section 3.1, item 5).
+/// The slice (section 12.2, item 3): off, or a plane normal to X, Y or Z at a position on a slider over the volume's
+/// bounds or typed; hidden with a reason for a run without a volume.
+private struct SliceRow: View {
+    @Environment(AppModel.self) private var model
+    let document: ResultsDocument
+    @State private var position = 0.0
+    @State private var typed = ""
+
+    var body: some View {
+        if document.volume == nil {
+            Text("This run has no volume solution (flow.vtu), so it has no slices.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            let settings = model.resultsSlice.settings
+            HStack(spacing: 8) {
+                Picker("Slice", selection: Binding(get: { settings?.axis }, set: { axis in
+                    guard let axis else { Task { await model.showSlice(nil) }; return }
+                    position = axis.start(wallBounds: document.surface.bounds)
+                    Task { await model.showSlice(SliceSettings(axis: axis, position: position)) }
+                })) {
+                    Text("Off").tag(SliceAxis?.none)
+                    ForEach(SliceAxis.allCases) { axis in Text("Normal to \(axis.title)").tag(Optional(axis)) }
+                }
+                .fixedSize()
+                if let settings, let range = settings.axis.range(boundsMin: document.info.boundsMin,
+                                                                 boundsMax: document.info.boundsMax) {
+                    Slider(value: $position, in: range, onEditingChanged: { editing in
+                        if !editing { Task { await model.showSlice(SliceSettings(axis: settings.axis, position: position)) } }
+                    })
+                    .frame(minWidth: 120)
+                    TextField("Position (m)", text: $typed).frame(width: 80).onSubmit {
+                        if let value = NumberEntry.parse(typed), range.contains(value) {
+                            position = value
+                            Task { await model.showSlice(SliceSettings(axis: settings.axis, position: value)) }
+                        } else {
+                            typed = NumberEntry.format(position)
+                        }
+                    }
+                    Text("m").foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .font(.callout)
+            .onAppear { if let s = settings { position = s.position; typed = NumberEntry.format(s.position) } }
+            .onChange(of: settings) { _, s in if let s { position = s.position; typed = NumberEntry.format(s.position) } }
+            switch model.resultsSlice {
+            case .loading: ProgressView().controlSize(.small)
+            case .failed(_, let why): Text(why).font(.caption).foregroundStyle(.red)
+            case .loaded(_, let mesh) where mesh.isEmpty:
+                Text("The plane misses the flow volume.").font(.caption).foregroundStyle(.secondary)
+            default: EmptyView()
+            }
+        }
+    }
+}
+
+/// Automatic (the core's minimum and maximum over the shown objects that carry the field) or manual, per field.
 private struct RangeRow: View {
     @Environment(AppModel.self) private var model
-    let field: ResultsField
+    let fieldID: String
+    /// The automatic range, when it is in effect.
+    let automatic: ColorRange?
     @State private var from = ""
     @State private var to = ""
     @State private var refusal: String?
     @FocusState private var focused: Bool
 
     var body: some View {
-        let automatic = field.automaticRange
-        let manual = model.resultsRangeIsManual(field.id)
+        let manual = model.resultsRangeIsManual(fieldID)
         HStack(spacing: 8) {
             Picker("Range", selection: Binding(get: { manual }, set: { wantsManual in
-                if wantsManual {
-                    refusal = model.setResultsManualRange(field.id, from: automatic.lower, to: automatic.upper)
+                if wantsManual, let current = model.resultsSceneRange(fieldID) {
+                    refusal = model.setResultsManualRange(fieldID, from: current.lower, to: current.upper)
                 } else {
-                    model.setResultsAutomaticRange(field.id)
+                    model.setResultsAutomaticRange(fieldID)
                     refusal = nil
                 }
             })) {
@@ -225,53 +303,62 @@ private struct RangeRow: View {
                 TextField("From", text: $from).frame(width: 90).focused($focused).onSubmit(apply)
                 TextField("To", text: $to).frame(width: 90).focused($focused).onSubmit(apply)
                 Button("± largest") {
-                    if let symmetric = ColorRange.symmetric(around: automatic) {
-                        refusal = model.setResultsManualRange(field.id, from: symmetric.lower, to: symmetric.upper)
+                    model.setResultsAutomaticRange(fieldID)
+                    if let auto = model.resultsSceneRange(fieldID), let symmetric = ColorRange.symmetric(around: auto) {
+                        refusal = model.setResultsManualRange(fieldID, from: symmetric.lower, to: symmetric.upper)
                     }
                 }
-                .disabled(ColorRange.symmetric(around: automatic) == nil)
-            } else {
-                Text("The wall's minimum and maximum: \(Fmt.number(automatic.lower)) to \(Fmt.number(automatic.upper))")
+            } else if let automatic {
+                Text("Minimum and maximum shown: \(Fmt.number(automatic.lower)) to \(Fmt.number(automatic.upper))")
                     .foregroundStyle(.secondary)
             }
             Spacer()
         }
         .font(.callout)
         .onAppear(perform: show)
-        .onChange(of: field.id) { _, _ in refusal = nil; show() }
-        .onChange(of: model.resultsRange(field)) { _, _ in show() }
+        .onChange(of: fieldID) { _, _ in refusal = nil; show() }
+        .onChange(of: model.resultsSceneRange(fieldID)) { _, _ in show() }
         .onChange(of: focused) { _, isFocused in if !isFocused, manual { apply() } }
         if let refusal { Text(refusal).font(.caption).foregroundStyle(.red) }
     }
 
     private func show() {
-        let range = model.resultsRange(field)
+        guard let range = model.resultsSceneRange(fieldID) else { return }
         from = NumberEntry.format(range.lower)
         to = NumberEntry.format(range.upper)
     }
 
     private func apply() {
-        refusal = model.setResultsManualRange(field.id, from: NumberEntry.parse(from), to: NumberEntry.parse(to))
+        refusal = model.setResultsManualRange(fieldID, from: NumberEntry.parse(from), to: NumberEntry.parse(to))
         if refusal == nil { show() }
     }
 }
 
 /// The legend beside the view (section 3.5): the bar drawn from the map's table, the same function as the GPU's.
 struct ResultsLegend: View {
-    let field: ResultsField
     let described: ResultsInfo.Field
-    let range: ColorRange
+    /// The scene's range; nil when no shown object carries the field.
+    let range: ColorRange?
     let manual: Bool
     let map: ColorMap
+    /// One colouring per shown object that carries the field (the counts cover them all, section 12.2, item 2).
+    let colorings: [ScalarColoring]
+    /// "wall", "slice": the shown objects that carry the field.
+    let carriers: [String]
+    /// The shown objects drawn in the model colour because they do not carry it.
+    let uncarried: [String]
 
     private static let barHeight = 200.0
 
     var body: some View {
-        let coloring = ScalarColoring(values: field.values, range: range)
+        let noValue = colorings.reduce(0) { $0 + $1.noValueCount }
+        let below = colorings.reduce(0) { $0 + $1.belowCount }, above = colorings.reduce(0) { $0 + $1.aboveCount }
+        let none = !colorings.isEmpty && colorings.allSatisfy(\.hasNoFiniteValue)
         VStack(alignment: .leading, spacing: 6) {
             Text(described.label).font(.caption.bold()).lineLimit(3)
             Text(described.unitText).font(.caption).foregroundStyle(.secondary)
-            if coloring.hasNoFiniteValue {
+            if let range, !colorings.isEmpty {
+            if none {
                 swatch(ColorMap.noValue, "No finite values")
             } else if range.isZeroWidth {
                 swatch(map.color(at: 0.5), "constant \(Fmt.number(range.lower)) \(described.unitText)")
@@ -288,15 +375,22 @@ struct ResultsLegend: View {
                     }
                     .frame(height: Self.barHeight, alignment: .topLeading)
                 }
-                Text(manual ? "Manual range" : "Automatic: the wall's minimum and maximum")
+                Text(manual ? "Manual range" : carriers == ["wall"] ? "Automatic: the wall's minimum and maximum"
+                     : "Automatic: minimum and maximum over the " + carriers.joined(separator: " and ")
+                        + " (it moves with the slice)")
                     .font(.caption).foregroundStyle(.secondary)
-                if manual, coloring.belowCount + coloring.aboveCount > 0 {
-                    Text("\(coloring.belowCount) vertices below, \(coloring.aboveCount) above (drawn in the end colours)")
+                if manual, below + above > 0 {
+                    Text("\(below) vertices below, \(above) above (drawn in the end colours)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if coloring.noValueCount > 0, !coloring.hasNoFiniteValue {
-                swatch(ColorMap.noValue, "No value: \(coloring.noValueCount) vertices")
+            if noValue > 0, !none {
+                swatch(ColorMap.noValue, "No value: \(noValue) vertices")
+            }
+            }
+            ForEach(uncarried, id: \.self) { name in
+                swatch(SIMD3<Double>(Double(ViewportRenderer.surfaceColor.x), Double(ViewportRenderer.surfaceColor.y),
+                                     Double(ViewportRenderer.surfaceColor.z)), "\(name): no \(described.label)")
             }
         }
     }
