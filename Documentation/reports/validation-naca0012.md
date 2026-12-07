@@ -200,7 +200,16 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     Compressibility explains about a quarter of the mid-chord Cp difference, and less near the trailing edge.
   - **D1, no limiter.** It diverged within 17 iterations. Its first iteration moved CL to 1.0529 and CD to 0.010458,
     both toward CFL3D; that is a hint, not a result.
-  - **D2, Venkatakrishnan with coefficient 1.0** instead of the default 0.05. Running.
+  - **D2, Venkatakrishnan with coefficient 1.0** instead of the default 0.05, 12,000 iterations.
+    - **Result:** CL 1.06534, CD 0.012623, of which pressure 0.006367 and friction 0.006255.
+    - **Against CFL3D:** CD +3.1 counts (+2.5 %, pressure drag now near CFL3D's 0.00612), CL -2.3 %. The default gave
+      -42 counts and -4.6 % on the same mesh.
+    - **Its convergence**, stated as it is: the absolute pressure residual fell from 10^-6.5 at the restart to 10^-8.06
+      and stayed there (L2's own run reached 10^-11.9). CL still drifted 6.4e-5 over the last 1,000 iterations and CD
+      3e-6. By P13's criterion it would not count as converged, which it doesn't need to as a diagnostic.
+    - **What it suggests.** On this mesh, most of the drag gap and about half of the lift gap come from the default
+      limiter coefficient. Changing the core's default is a decision for the user, outside P13. The evidence matrix
+      stays on the core's unchanged config.
   - **Hypothesis under test.** The app's default limiter (Venkatakrishnan, coefficient 0.05) clips smooth extrema,
     which lowers the suction and the circulation and so the pressure drag. Per the advisor, this is recorded as a
     possible cause, not a finding.
