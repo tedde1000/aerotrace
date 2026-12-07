@@ -1,6 +1,6 @@
 # P13 — NACA 0012, 2-D RANS-SA, against the NASA Turbulence Modeling Resource
 
-_Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A, B and C made. TMR's facts
+_Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A (amended by D-031), B and C made. TMR's facts
 read on 2026-12-07 (section 2, facts 9-14). No evidence run yet._
 
 ## 1. The task
@@ -102,6 +102,13 @@ matches them except for NASA's header and footer; the data files came from that 
 - One cross-check at α = 10° uses one mesh with the core's config changed in one line (`INC_VELOCITY_INIT` written in
   XY). It measures the confound of one mesh per angle (TMR rotates the freestream on one grid).
 - Not chosen: 2-D support in the core. It stays open for later.
+
+**Amended 2026-12-07 by the user: "Yes, use (b)" (D-031).**
+- **The main result** is now the variant TMR uses and the app computes: one unrotated mesh per level, with the free
+  stream turned by α (the cross-check's one-line change, `INC_VELOCITY_INIT` in XY).
+- **Why.** In 3-D the app keeps the body fixed and turns the flow (checked on today's code). The two variants differ by
+  far more than the mesh error (section 5).
+- **What stays.** The (a) runs remain as a documented comparison.
 
 **B. Reference data. Decided 2026-12-07 by the user: "Yes, all six".** CFL3D's SA CL/CD, Cp and Cf files, Ladson's
 forces, Gregory & O'Reilly's Cp and Ladson et al.'s Cp: 95.6 KB, kept byte for byte in
@@ -260,7 +267,8 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
 
 ### 4.4 Evidence
 - **Where.** A new directory `Validation/runs/p13-naca0012-<date>/`, never `gmsh-dev`.
-- **Matrix.**
+- **Matrix** (since D-031: variant (b) is the main result; (a) is kept as a comparison at L1 and L2 at 10° and L2 at 15°;
+  0° is shared):
   - α = 0, 10 and 15° on L2, with 15° last;
   - the mesh study, L1, L2 and L3, at α = 10°;
   - the decision A cross-check at α = 10°. For it, SU2's log shows which angle and force axes the incompressible

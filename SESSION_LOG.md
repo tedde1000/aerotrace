@@ -911,3 +911,10 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   an extrapolated-drift limit, name it honestly, verify the status call, fix the iterations beforehand, and disclose
   that unconverged comparisons were seen.
 - **Fixed-CFL probes** (10 and 25, default limiter, L1 at 10°) are running.
+- **The cross-check (b)** (airfoil fixed, flow turned) on L2 at 10° gave CL 1.0743 and CD 0.01259; (a) gave 1.0411 and
+  0.00814. Checked on today's code: `mesh prepare` at α 0° and 10° gives identical mesher inputs, so the app works like
+  (b).
+- **Limiter diagnostics** (restarts, not evidence): with no limiter the run diverges; with coefficient 1.0 on the same L2
+  mesh, CL is 1.0653 and CD 0.01262.
+- **The user chose (b)** ("Yes, use (b)"): D-031 amends D-030. L3 in (a) was stopped at 12,402 iterations. The (b) runs
+  started under the run rule (target 14, the cap decides). The report now selects by variant and clears stale plots.

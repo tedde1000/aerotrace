@@ -580,3 +580,35 @@ circular far field is unchanged by the rotation, and the quarter-chord moment re
   `wall`). The defaults keep earlier evidence matching its recipe.
 - Each angle's mesh is its own evidence file.
 - The core gets no 2-D support in P13; option (c) stays open.
+
+## D-031 — P13's main result turns the flow on a fixed airfoil, as the app does (amends D-030)
+*2026-12-07 · Decided by the user (session 23, "Yes, use (b)"); `Documentation/reports/validation-naca0012.md`
+section 5.*
+
+**Decision.** P13's main matrix uses variant (b):
+- one unrotated mesh per level;
+- the free stream turned by α;
+- the core's config with one line changed: `INC_VELOCITY_INIT` written in XY instead of the core's Z-up XZ, which is
+  only the 2-D form of the velocity the core writes in 3-D.
+
+D-030's variant (a), the airfoil rotated in its own mesh with the config unchanged at α 0, is kept as a documented
+comparison (L1 and L2 at 10°, L2 at 15°). It is not the result. 0° is the same in both. L3 in (a) was stopped
+unconverged at 12,402 iterations (CL 1.0615) and kept as a record, not evidence.
+
+**Why.**
+- **The app turns the flow.** Checked on today's code, `mesh prepare` of the tracer wing at α 0° and 10° gives a
+  byte-identical `surface.stl` and `domain.geo`: the app keeps the body fixed and turns the free stream (D-020's
+  corrected consequence). Only (b) measures what the app computes.
+- **The variants differ by far more than the mesh error.**
+  - On L2 at 10° with the default numerics, (a) gave CL 1.0411 and CD 0.00814, and (b) CL 1.0743 and CD 0.01259.
+  - The likely cause is SU2's limiter acting on the Cartesian velocity components one by one, which depends on the
+    frame. That is a hypothesis under test: the rigid-rotation diagnostic.
+  - (b) being nearer CFL3D is not the reason.
+
+**Consequence.**
+- **Runs.** (b) is run at L1, L2 and L3 at 10° and at L2 at 15°. L2 at 10° is rerun, because the first (b) run missed
+  P13's span test. New runs use residual target 14, so the cap decides.
+- **The report** selects its matrix by variant.
+- **Outside P13, to raise with the user:**
+  - the default limiter coefficient, which costs pressure drag even at 0°;
+  - a body pitched through its placement would behave like (a).

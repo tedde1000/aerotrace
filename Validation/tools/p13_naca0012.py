@@ -3,7 +3,7 @@
 
 Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-030).
 
-  p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--cfl X] [--cfl-fixed] [--crosscheck]
+  p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--cfl X] [--cfl-fixed] [--target ORDERS, default 14] [--crosscheck]
   p13_naca0012.py report
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
@@ -59,7 +59,7 @@ def sha256(path):
     return h.hexdigest()
 
 # ----------------------------------------------------------------------------------------------------------- run
-def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False):
+def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False, target=14.0):
     out = EVIDENCE / name
     if out.exists():
         sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
@@ -98,7 +98,8 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     case["name"] = f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg" + (" (cross-check)" if crosscheck else "")
     case["solver"]["physics"] = "ransSA"
     case["solver"]["iterations"] = iterations
-    case["solver"]["convergence"]["residualReduction"] = 8.0
+    # Run rule of 2026-12-07 (specification section 5): new runs use an unreachable target, so the cap decides.
+    case["solver"]["convergence"]["residualReduction"] = target
     if limiter:
         case["solver"]["numerics"]["limiter"] = limiter
     if cfl is not None:
@@ -160,7 +161,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
     (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
                                                "iterations_limit": iterations, "limiter": limiter or "default",
-                                               "cfl": case["solver"]["numerics"]["cfl"],
+                                               "residual_target": target, "cfl": case["solver"]["numerics"]["cfl"],
                                                "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
                                               indent=2) + "\n")
     (out / "status.json").write_text(status.stdout if status.stdout.strip() else json.dumps({"error": status.stderr}))
@@ -396,12 +397,27 @@ def report():
                                     "dcd_counts": (r["cd"] - cd_e) * 1e4 if cd_e is not None else None}
         r["_cp"] = w
         runs.append(r)
-    study = [r for r in runs if r["alpha"] == 10 and not r["crosscheck"]]
-    by = {r["level"]: r for r in study}
-    ms = {}
-    if any(not by[k]["converged"] for k in ("L1", "L2", "L3") if k in by):
-        ms = {"void": "a level at 10 deg is NOT converged, so the mesh study gives no figure"}
-    elif all(k in by for k in ("L1", "L2", "L3")):
+    # D-031: the main matrix is variant (b), the airfoil fixed and the flow turned (the cross-check runs); D-030's (a),
+    # the airfoil rotated in its mesh, is the comparison. 0 deg is the same in both.
+    for r in runs:
+        r["variant"] = "shared" if r["alpha"] == 0 else ("b" if r["crosscheck"] else "a")
+    def pick(var, level, alpha):
+        """The converged run of a variant, level and angle (the latest if several), else the latest unconverged one."""
+        c = [r for r in runs if r["variant"] in (var, "shared") and r["level"] == level and r["alpha"] == alpha]
+        conv = [r for r in c if r["converged"]]
+        return (conv or c or [None])[-1]
+    studies = {}
+    for var in ("b", "a"):
+        by = {k: pick(var, k, 10.0) for k in ("L1", "L2", "L3")}
+        unconv = [k for k, v in by.items() if v is not None and not v["converged"]]
+        missing = [k for k, v in by.items() if v is None]
+        if unconv:
+            studies[var] = {"void": f"{', '.join(unconv)} at 10 deg NOT converged, so the mesh study gives no figure"}
+            continue
+        if missing:
+            studies[var] = {"void": f"{', '.join(missing)} at 10 deg not run" + (" (L3 stopped by D-031)" if var == "a" else "")}
+            continue
+        ms = {"runs": {k: v["name"] for k, v in by.items()}}
         for q in ("cl", "cd"):
             f1, f2, f3 = by["L1"][q], by["L2"][q], by["L3"][q]
             mono = (f1 - f2) * (f2 - f3) > 0
@@ -411,18 +427,23 @@ def report():
                 entry["order"] = p
                 entry["richardson"] = f3 + (f3 - f2) / (1.5 ** p - 1) if p > 0 else None
             ms[q] = entry
-    xc = [r for r in runs if r["crosscheck"]]
-    cross = {}
-    if xc and "L2" in by and xc[0]["converged"] and by["L2"]["converged"]:
-        cross = {"dcl": xc[0]["cl"] - by["L2"]["cl"], "dcd_counts": (xc[0]["cd"] - by["L2"]["cd"]) * 1e4,
-                 "su2_axes": xc[0]["cl_axes"]}
-    doc = {"runs": [{k: v for k, v in r.items() if k != "_cp"} for r in runs], "mesh_study_alpha10": ms, "crosscheck": cross}
+        studies[var] = ms
+    cross = []
+    for level, alpha in (("L1", 10.0), ("L2", 10.0), ("L2", 15.0)):
+        a_, b_ = pick("a", level, alpha), pick("b", level, alpha)
+        if a_ and b_ and a_["converged"] and b_["converged"]:
+            cross.append({"level": level, "alpha": alpha, "a": a_["name"], "b": b_["name"], "dcl": b_["cl"] - a_["cl"],
+                          "dcd_counts": (b_["cd"] - a_["cd"]) * 1e4, "b_su2_axes": b_["cl_axes"]})
+    doc = {"runs": [{k: v for k, v in r.items() if k != "_cp"} for r in runs], "main_variant": "b (D-031)",
+           "mesh_study_alpha10": studies, "b_minus_a": cross}
     (EVIDENCE / "report.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
     write_markdown(doc, EVIDENCE / "report.md")
     plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson)
     # The evidence folder is git-ignored (mirrored to the T7 as data); the report and plots are also kept tracked.
     pub = ROOT / "Documentation/reports/validation-naca0012"
     pub.mkdir(exist_ok=True)
+    for old in pub.glob("*.svg"):
+        old.unlink()
     for f in ["report.md", "report.json"] + [p.name for p in EVIDENCE.glob("*.svg")]:
         shutil.copy2(EVIDENCE / f, pub / f)
     print(f"p13: report for {len(runs)} run(s) in {EVIDENCE} (copied to {pub.relative_to(ROOT)})")
@@ -449,7 +470,7 @@ def write_markdown(doc, path):
         verdict = (("converged" if r["converged"] else "NOT converged") +
                    f" (worst residual {fmt(pc.get('band_worst_relrms_p'), 3)}; core: {r['verdict']}; "
                    f"core with default targets: {r['verdict_default_targets'] or '-'})")
-        L.append(f"| {r['name']} | {r['level']} | {r['alpha']}{' (b)' if r['crosscheck'] else ''} | {r['cells']} | {r['iterations']}/{r['limit']} | "
+        L.append(f"| {r['name']} | {r['level']} | {r['alpha']} ({r['variant']}) | {r['cells']} | {r['iterations']}/{r['limit']} | "
                  f"{fmt(r['relrms_p'], 3)} | {verdict} | "
                  f"{r['cl']:.5f} | {r['cd']:.5f} | {fmt(v.get('dcl'), 3)} | {fmt(v.get('dcd_counts'), 3)} | "
                  f"{fmt(band.get('cl'))}, {fmt(band.get('cd'))} |")
@@ -464,16 +485,22 @@ def write_markdown(doc, path):
                  f"{fmt(s['cp_max'], 4)} / {fmt(r.get('cp_max_cfl3d'), 4)} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
                  f"{fmt(c.get('upper', {}).get('rms'), 3)} | {fmt(c.get('lower', {}).get('rms'), 3)} | "
                  f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {fmt(r.get('cp_vs_gregory_upper', {}).get('rms'), 3)} |")
-    ms = doc["mesh_study_alpha10"]
-    if "void" in ms:
-        L += ["", f"Mesh study at α = 10°: void, {ms['void']}."]
-    elif ms:
-        L += ["", "Mesh study at α = 10° (refinement 1.5 per level):", "", "| | L1 | L2 | L3 | spread | monotone | order | Richardson |", "|---|---|---|---|---|---|---|---|"]
-        for q, e in ms.items():
-            L.append(f"| {q.upper()} | {e['L1']:.5f} | {e['L2']:.5f} | {e['L3']:.5f} | {e['spread']:.2g} | {e['monotone']} | {fmt(e.get('order'), 3)} | {fmt(e.get('richardson'), 5)} |")
-    if doc["crosscheck"]:
-        x = doc["crosscheck"]
-        L += ["", f"Cross-check (b) minus (a) at α = 10° on L2: ΔCL {x['dcl']:.2g}, ΔCD {x['dcd_counts']:.2g} counts; SU2's CL in (b) is {x['su2_axes']}."]
+    L += ["", "Variants (D-031): (b) the airfoil fixed and the flow turned, as the app computes, is the main result; (a) the",
+          "airfoil rotated in its own mesh (D-030) is the comparison; 0° is shared."]
+    for var, label in (("b", "main, (b)"), ("a", "comparison, (a)")):
+        ms = doc["mesh_study_alpha10"].get(var, {})
+        if "void" in ms:
+            L += ["", f"Mesh study at α = 10°, {label}: void, {ms['void']}."]
+        elif ms:
+            L += ["", f"Mesh study at α = 10°, {label} (refinement 1.5 per level; runs {ms['runs']}):", "",
+                  "| | L1 | L2 | L3 | spread | monotone | order | Richardson |", "|---|---|---|---|---|---|---|---|"]
+            for q in ("cl", "cd"):
+                e = ms[q]
+                L.append(f"| {q.upper()} | {e['L1']:.5f} | {e['L2']:.5f} | {e['L3']:.5f} | {e['spread']:.2g} | {e['monotone']} | {fmt(e.get('order'), 3)} | {fmt(e.get('richardson'), 5)} |")
+    if doc["b_minus_a"]:
+        L += ["", "(b) minus (a), converged pairs:", "", "| Level | α | ΔCL | ΔCD (counts) | SU2's CL in (b) |", "|---|---|---|---|---|"]
+        for x in doc["b_minus_a"]:
+            L.append(f"| {x['level']} | {x['alpha']} | {x['dcl']:.4f} | {x['dcd_counts']:.1f} | {x['b_su2_axes']} |")
     path.write_text("\n".join(L) + "\n")
 
 def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
@@ -504,9 +531,14 @@ def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
     path.write_text("\n".join(out) + "\n")
 
 def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
+    # The main variant (b) on L2 (D-031): per angle the latest converged run; 0 deg is shared.
+    for old in EVIDENCE.glob("*.svg"):   # no stale plot of a run that no longer qualifies
+        old.unlink()
+    main = {}
     for r in runs:
-        if r["crosscheck"] or r["level"] != "L2" or not r["converged"]:
-            continue
+        if r["variant"] in ("b", "shared") and r["level"] == "L2" and r["converged"]:
+            main[int(round(r["alpha"]))] = r
+    for r in main.values():
         ka = int(round(r["alpha"]))
         w = r["_cp"]
         series = [("AEROTRACE (SU2, L2), upper", w["upper"], "#d62728", "line"), ("AEROTRACE, lower", w["lower"], "#ff9896", "line")]
@@ -515,7 +547,7 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
         if ka in cp_greg:
             series.append(("Gregory & O'Reilly (Re 2.88M)", cp_greg[ka], "#2ca02c", "dots"))
         svg(EVIDENCE / f"cp-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cp", "x/c", "Cp", series, invert_y=True, xr=(0, 1))
-    l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in runs if r["level"] == "L2" and not r["crosscheck"] and r["converged"])
+    l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in main.values())
     if l2:
         exp = ladson.get("80 grit", [])
         svg(EVIDENCE / "cl-alpha.svg", "NACA 0012: CL against alpha", "alpha (deg)", "CL",
@@ -537,7 +569,7 @@ def main(argv):
         if lev not in ("L1", "L2", "L3") or alpha is None:
             sys.exit(__doc__)
         run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts,
-            float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts)
+            float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts, float(opt("--target", "14")))
     elif argv[:1] == ["report"]:
         report()
     else:

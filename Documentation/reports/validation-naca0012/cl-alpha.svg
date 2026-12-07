@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" font-family="Helvetica,Arial" font-size="12">
+<rect width="640" height="420" fill="white"/>
+<text x="320.0" y="20" text-anchor="middle" font-size="14">NACA 0012: CL against alpha</text>
+<rect x="70" y="40" width="550" height="330" fill="none" stroke="#444"/>
+<text x="70.0" y="386" text-anchor="middle">-4.04</text>
+<text x="64" y="374.0" text-anchor="end">-0.442</text>
+<text x="180.0" y="386" text-anchor="middle">0.584</text>
+<text x="64" y="308.0" text-anchor="end">-0.031</text>
+<text x="290.0" y="386" text-anchor="middle">5.21</text>
+<text x="64" y="242.0" text-anchor="end">0.38</text>
+<text x="400.0" y="386" text-anchor="middle">9.83</text>
+<text x="64" y="176.0" text-anchor="end">0.79</text>
+<text x="510.0" y="386" text-anchor="middle">14.5</text>
+<text x="64" y="110.0" text-anchor="end">1.2</text>
+<text x="620.0" y="386" text-anchor="middle">19.1</text>
+<text x="64" y="44.0" text-anchor="end">1.61</text>
+<text x="320.0" y="408" text-anchor="middle">alpha (deg)</text>
+<text x="16" y="210.0" text-anchor="middle" transform="rotate(-90 16 210.0)">CL</text>
+<circle cx="166.1" cy="299.0" r="2.5" fill="none" stroke="#d62728"/>
+<text x="612" y="56" text-anchor="end" fill="#d62728">AEROTRACE (SU2, L2)</text>
+<circle cx="166.1" cy="299.0" r="2.5" fill="none" stroke="#1f77b4"/>
+<circle cx="404.0" cy="123.7" r="2.5" fill="none" stroke="#1f77b4"/>
+<circle cx="522.9" cy="50.5" r="2.5" fill="none" stroke="#1f77b4"/>
+<text x="612" y="70" text-anchor="end" fill="#1f77b4">CFL3D SA</text>
+<circle cx="70.0" cy="370.0" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="115.2" cy="337.3" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="164.9" cy="301.0" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="214.9" cy="264.9" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="262.2" cy="229.6" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="311.0" cy="193.8" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="363.6" cy="156.4" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="406.9" cy="126.9" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="430.9" cy="111.2" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="454.4" cy="96.4" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="477.3" cy="82.8" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="504.4" cy="68.1" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="529.1" cy="55.9" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="553.9" cy="46.1" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="573.6" cy="40.0" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="594.8" cy="138.8" r="2.5" fill="none" stroke="#2ca02c"/>
+<circle cx="620.0" cy="116.5" r="2.5" fill="none" stroke="#2ca02c"/>
+<text x="612" y="84" text-anchor="end" fill="#2ca02c">Ladson, 80 grit</text>
+</svg>

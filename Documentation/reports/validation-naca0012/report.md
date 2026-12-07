@@ -2,7 +2,10 @@
 
 | Run | Level | α | Cells | Iter. | relrms[P] | P13 convergence (section 4.2) | CL | CD | ΔCL vs CFL3D | ΔCD vs CFL3D (counts) | In 7-code range (CL, CD) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| L1-a10 | L1 | 10.0 | 64678 | 30000/30000 | -6.29 | converged (worst residual -4.66; core: maxIterations; core with default targets: converged) | 1.02350 | 0.00833 | -0.0674 | -39.8 | False, False |
+| L1-a10 | L1 | 10.0 (a) | 64678 | 30000/30000 | -6.29 | converged (worst residual -4.66; core: maxIterations; core with default targets: converged) | 1.02350 | 0.00833 | -0.0674 | -39.8 | False, False |
+| L2-a0 | L2 | 0.0 (shared) | 144220 | 15888/30000 | -8 | converged (worst residual -7.51; core: converged; core with default targets: converged) | -0.00001 | 0.00761 | 1.56e-06 | -5.79 | -, False |
+| L2-a10 | L2 | 10.0 (a) | 144136 | 20478/30000 | -8 | converged (worst residual -7.84; core: converged; core with default targets: -) | 1.04114 | 0.00814 | -0.0498 | -41.7 | False, False |
+| L2-a10-xcheck | L2 | 10.0 (b) | 144220 | 20311/30000 | -8 | NOT converged (worst residual -7.84; core: converged; core with default targets: converged) | 1.07434 | 0.01259 | - | - | -, - |
 
 Error figures are given for converged runs only. Cp self-check (integral and stagnation), y+, and Cp against CFL3D
 (x/c ≤ 0.99) and Gregory & O'Reilly:
@@ -10,3 +13,13 @@ Error figures are given for converged runs only. Cp self-check (integral and sta
 | Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |
 |---|---|---|---|---|---|---|---|---|
 | L1-a10 | pass (integral ok, stagnation ok) | 1.004 / 1.005 | 4.55 | 1.46 | 0.121 | 0.0318 | -5.435 / -5.664 | 0.138 |
+| L2-a0 | pass (integral ok, stagnation ok) | 1.003 / 1.006 | 1.32 | 0.963 | 0.00461 | 0.00468 | -0.4132 / -0.4135 | 0.0645 |
+| L2-a10 | pass (integral ok, stagnation ok) | 1.003 / 1.005 | 3.03 | 0.982 | 0.0766 | 0.0157 | -5.51 / -5.664 | 0.137 |
+| L2-a10-xcheck | pass (integral ok, stagnation ok) | 1.005 / 1.005 | 3.04 | 0.981 | - | - | - / - | - |
+
+Variants (D-031): (b) the airfoil fixed and the flow turned, as the app computes, is the main result; (a) the
+airfoil rotated in its own mesh (D-030) is the comparison; 0° is shared.
+
+Mesh study at α = 10°, main, (b): void, L2 at 10 deg NOT converged, so the mesh study gives no figure.
+
+Mesh study at α = 10°, comparison, (a): void, L3 at 10 deg not run (L3 stopped by D-031).

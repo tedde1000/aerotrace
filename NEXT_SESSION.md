@@ -562,17 +562,17 @@ names; the plan says what each step covers and what it needs from the user first
      - The driver `Validation/tools/p13_naca0012.py` (`run`, `report`).
      - The probe: SU2 runs from the primary. The core refuses 2-D output in `solve forces` and `results`, so P13 reads
        SU2's own files.
-   - **Blocker being worked: convergence.**
-     - With the app's numerics (Venkatakrishnan limiter, adaptive CFL) the pressure residual stalls at about 5-6
-       orders on L1 at 10°.
-     - Without a limiter every run diverges (CFL 1-10).
-     - Probes with a fixed CFL (10 and 25, default limiter) are next. If one reaches 8 orders, it becomes the numerics
-       difference.
-     - Otherwise the convergence rule changes, following the advisor's list (specification section 5): measure the
-       drop over a stalled band, set the extrapolated-drift limit, name it honestly, verify `solve status --case`, fix
-       the iterations per level beforehand.
-   - **Order.** L1 then L2 at 10°, judged on iterative convergence. L3, 0°, 15° and the cross-check wait until L2
-     passes.
+   - **Convergence, solved.** Fixed CFL 10 plus P13's iterative-convergence rule (specification 4.2: band, drift,
+     extrapolated drift). The run rule: a run that misses the span test is rerun, and new runs use target 14 so the
+     cap decides.
+   - **D-031 (the user, "Yes, use (b)").** The main matrix is (b), the airfoil fixed and the flow turned, as the app
+     computes. (a) is kept as a comparison.
+   - **Converged so far:** (a) L1 and L2 at 10°, and L2 at 0° (shared).
+   - **Running:** (b) L1, L2 (rerun) and L3 at 10°; (b) L2 at 15°; (a) L2 at 15°. Two diagnostics also run: the
+     weaker limiter at 0° and the rigid-rotation test.
+   - **Then:** `p13_naca0012.py report`, V-7 in VALIDATION.md, and the review of the results (CLAUDE.md).
+   - **Outside P13, for the user.** The default limiter coefficient costs pressure drag: on L2 at 10° the coefficient
+     1.0 gave CD +2.5 % against the default's -34 %. A body pitched through its placement behaves like (a).
    - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` is git-ignored and mirrored to the T7 as data. Its
      `attempts/` holds the three diverged no-limiter runs. Running work is in
      `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/`, with one folder per attempt.
