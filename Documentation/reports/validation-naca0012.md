@@ -1,7 +1,7 @@
 # P13 — NACA 0012, 2-D RANS-SA, against the NASA Turbulence Modeling Resource
 
 _Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A (amended by D-031), B and C made. TMR's facts
-read on 2026-12-07 (section 2, facts 9-14). No evidence run yet._
+read on 2026-12-07 (section 2, facts 9-14). Evidence runs since 2026-12-07 (sections 4.2 and 5)._
 
 ## 1. The task
 
@@ -299,9 +299,14 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **The stagnation check** (advisor, 2026-12-07). The integral check cannot see a constant offset in Cp, because it
     cancels round the contour, so the wall's maximum Cp must also be 1 ± 0.02 (incompressible stagnation). CFL3D's
     maximum is shown beside it; compressibility at M 0.15 should put it near 1 + M²/4 = 1.0056.
-- **Verdict gate.** A run counts only if the core's `solve status` says `"state": "converged"`. A run that is not
-  converged is shown as "NOT converged" with its numbers and gets no error figure. If any level at 10° is not
-  converged, the mesh study is void. The tool applies this rule itself.
+- **Verdict gate.** A run counts only if it is converged. A run that is not converged is shown as "NOT converged"
+  with its numbers and gets no error figure. If any level at 10° is not converged, the mesh study is void. The tool
+  applies this rule itself.
+  - *Consistency fix, 2026-12-07 (session 23, before any (b) run with target 14 was judged).* "Converged" means P13's
+    iterative-convergence criterion (4.2), which the tool applies (`p13_criterion`). This line first named the core's
+    `"state": "converged"`. That was overtaken by 4.2's rule change, and with the run rule's target 14 the core says
+    `maxIterations` for every new run. The core's two verdicts (with the run's targets and with the app's default
+    targets) are shown beside P13's per run.
 - **Where the report lives.** The evidence folder is git-ignored (`.gitignore`: `/Validation/runs/`), so it is
   mirrored to the T7 but not versioned. The report and plots are therefore also copied to the tracked
   `Documentation/reports/validation-naca0012/`, and V-7's numbers go into VALIDATION.md as text.

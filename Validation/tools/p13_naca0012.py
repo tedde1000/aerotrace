@@ -280,6 +280,25 @@ def split_surfaces(rows):
     mean = lambda h: sum(c for x, c in h if 0.05 < x < 0.5) / max(1, sum(1 for x, c in h if 0.05 < x < 0.5))
     return (a, b) if mean(a) <= mean(b) else (b, a)
 
+def tmr_half_thickness(x):
+    """TMR's NACA 0012 (specification fact 10), sharp trailing edge at chord 1."""
+    return 0.594689181 * (0.298222773 * math.sqrt(max(x, 0.0)) - 0.127125232 * x - 0.357907906 * x ** 2
+                          + 0.291984971 * x ** 3 - 0.105174606 * x ** 4)
+
+def cfl3d_pressure(upper, lower, alpha):
+    """CFL3D's pressure force from its Cp round TMR's airfoil, as wall_cp integrates ours (midpoint rule,
+    CF = -sum Cp n ds on a counter-clockwise loop: upper from the trailing edge to the nose, then lower back),
+    turned into wind axes by alpha (TMR turns the free stream on one grid). Returns (CL, CD) of pressure."""
+    loop = ([(x, tmr_half_thickness(x), c) for x, c in sorted(upper, reverse=True)] +
+            [(x, -tmr_half_thickness(x), c) for x, c in sorted(lower)])
+    fx = fy = 0.0
+    for (x0, y0, c0), (x1, y1, c1) in zip(loop, loop[1:]):
+        c = 0.5 * (c0 + c1)
+        fx -= c * (y1 - y0)
+        fy += c * (x1 - x0)
+    a = math.radians(alpha)
+    return -fx * math.sin(a) + fy * math.cos(a), fx * math.cos(a) + fy * math.sin(a)
+
 def cp_compare(ours, ref, xmax=0.99):
     d = [interp(ours, x) - c for x, c in ref if x <= xmax and interp(ours, x) is not None]
     return {"n": len(d), "rms": math.sqrt(sum(v * v for v in d) / len(d)) if d else None,
@@ -320,6 +339,14 @@ def report():
     band = {10: {"cl": (1.0891, 1.1000), "cd": (0.01225, 0.01245)}, 15: {"cl": (1.5446, 1.5642), "cd": (0.02073, 0.02159)},
             0: {"cl": None, "cd": (0.00812, 0.00830)}}   # TMR's seven codes (specification fact 12)
     cp_cfl3d = {int(t.split("=")[1]): split_surfaces(r) for t, r in zones(REF / "n0012cp_cfl3d_sa.dat").items()}
+    # CFL3D's pressure part, from its own Cp round TMR's airfoil (a documented calculation); its friction part is the
+    # total minus that. CL from its Cp must reproduce its total CL (the friction part of lift is small).
+    cfl3d_parts = {}
+    for ka, (up, lo) in cp_cfl3d.items():
+        if ka in cfl3d:
+            clp, cdp = cfl3d_pressure(up, lo, ka)
+            cfl3d_parts[ka] = {"cl_from_cp": clp, "cl_total": cfl3d[ka]["cl"], "cd_pressure": cdp,
+                               "cd_friction": cfl3d[ka]["cd"] - cdp, "cd_total": cfl3d[ka]["cd"]}
     cp_greg = {int(t.split("=")[1]): sorted((r[0], r[1]) for r in rows) for t, rows in zones(REF / "CP_Gregory_expdata.dat").items()}
     ladson = {t: sorted(rows) for t, rows in zones(REF / "CLCD_Ladson_expdata.dat").items()}
     runs = []
@@ -327,6 +354,7 @@ def report():
         meta = json.loads((d / "run.json").read_text())
         mesh = json.loads((d / "mesh.json").read_text())
         status = json.loads((d / "status.json").read_text() or "{}")
+        target = json.loads((d / "case.json").read_text())["solver"]["convergence"]["residualReduction"]
         hist = read_history(d / "history.csv")
         last = hist[-1]
         win = hist[-100:]
@@ -336,7 +364,7 @@ def report():
         cl_rot, cl_xy = -last["CFx"] * math.sin(a) + last["CFy"] * math.cos(a), last["CFy"]
         r = {"name": d.name, "level": meta["level"], "alpha": alpha, "crosscheck": meta["crosscheck"],
              "cells": mesh.get("NELEM"), "mesh_sha256": mesh.get("sha256"), "gmsh": mesh.get("gmsh"),
-             "iterations": int(last["Inner_Iter"]) + 1, "limit": meta["iterations_limit"],
+             "iterations": int(last["Inner_Iter"]) + 1, "limit": meta["iterations_limit"], "residual_target": target,
              "relrms_p": last.get("relrms[P]"), "su2_ok": meta.get("su2_exit_success"), "seconds": meta.get("seconds"),
              "core_residual_drop": status.get("residualDrop") if isinstance(status, dict) else None,
              "cl": last["CL"], "cd": last["CD"], "cmz": last.get("CMz"),
@@ -380,6 +408,7 @@ def report():
                              "dcl_pct": 100 * (r["cl"] - ref["cl"]) / ref["cl"] if ka else None,
                              "dcd_pct": 100 * (r["cd"] - ref["cd"]) / ref["cd"]}
             bb = band[ka]
+            r["band"] = bb
             r["in_band"] = {"cl": (bb["cl"][0] <= r["cl"] <= bb["cl"][1]) if bb["cl"] else None,
                             "cd": bb["cd"][0] <= r["cd"] <= bb["cd"][1]}
         if ka in cp_cfl3d:
@@ -435,7 +464,7 @@ def report():
             cross.append({"level": level, "alpha": alpha, "a": a_["name"], "b": b_["name"], "dcl": b_["cl"] - a_["cl"],
                           "dcd_counts": (b_["cd"] - a_["cd"]) * 1e4, "b_su2_axes": b_["cl_axes"]})
     doc = {"runs": [{k: v for k, v in r.items() if k != "_cp"} for r in runs], "main_variant": "b (D-031)",
-           "mesh_study_alpha10": studies, "b_minus_a": cross}
+           "mesh_study_alpha10": studies, "b_minus_a": cross, "cfl3d_parts": cfl3d_parts}
     (EVIDENCE / "report.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
     write_markdown(doc, EVIDENCE / "report.md")
     plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson)
