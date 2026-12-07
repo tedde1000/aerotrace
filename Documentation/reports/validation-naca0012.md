@@ -178,6 +178,32 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **SU2 still stops on the 8-order target or the cap**, so the cap decides how long a stalled run lasts. The caps are
     fixed now, before running: 30,000 for L1 and L2 at 0° and 10° and for the cross-check, 40,000 at 15°, 60,000 for
     L3.
+- **Order, and one deviation.**
+  - L1 at 10° passed P13's criterion: worst residual -4.66; CL span 1.9e-6, CD 5.7e-7; no extrapolated drift. The core
+    with the default targets called it "converged" too.
+  - L3 at 10° (up to 60,000 iterations, about 6 hours) was started while L2 at 10° was still running (14,640
+    iterations, residual -6.91 and falling, CL settling near 1.041). That is against the advisor's order to wait for
+    L2's verdict, chosen to save wall time. If L2 shows a problem, L3 is stopped.
+  - 0°, 15° and the cross-check wait for L2.
+- **L2 at 10° converged** at iteration 20,478: the residual reached the original 8-order target, so the core's own
+  verdict is "converged", and P13's criterion passes.
+  - CL 1.041140 and CD 0.0081439, of which pressure 0.00196 and friction 0.00618.
+  - y+ peaks at 3.0 and averages 0.98.
+  - Against CFL3D: CL -4.6 % and CD -41.7 counts. Friction matches (0.00618 against 0.00619); pressure drag is 32 % of
+    CFL3D's.
+  - 0°, 15° and the cross-check then started on L2.
+- **Diagnostics** (NOT evidence; both restarted from L2's converged solution on the same mesh, the config changed only
+  in the lines stated):
+  - **Where the gap is.** Integrated by region on TMR's airfoil, our Cp is weaker than CFL3D's along the whole chord on
+    both surfaces: about 0.03-0.05 less suction above and 0.01-0.03 less pressure below. The trailing edge recovers less
+    too (0.155 against 0.178 at x/c 0.995). The largest drag difference is mid-chord on the upper surface (-0.0032).
+    Compressibility explains about a quarter of the mid-chord Cp difference, and less near the trailing edge.
+  - **D1, no limiter.** It diverged within 17 iterations. Its first iteration moved CL to 1.0529 and CD to 0.010458,
+    both toward CFL3D; that is a hint, not a result.
+  - **D2, Venkatakrishnan with coefficient 1.0** instead of the default 0.05. Running.
+  - **Hypothesis under test.** The app's default limiter (Venkatakrishnan, coefficient 0.05) clips smooth extrema,
+    which lowers the suction and the circulation and so the pressure drag. Per the advisor, this is recorded as a
+    possible cause, not a finding.
 - **If a run does not converge,** the first change is `limiter: none` (a case option). It is recorded per run as a
   difference from the defaults.
 
