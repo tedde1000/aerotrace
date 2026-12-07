@@ -132,7 +132,7 @@ output for unit tests (`Source/Core/tests/data/su2-tiny/`). Not a result.
 
 | ID | Case | Reference | Status |
 |---|---|---|---|
-| V-2 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource (CL, CD, Cp, Cf) | ⬜ mesh recipe exists (`naca0012_2d.geo`), not run |
+| V-7 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource 2DN00 (CL, CD, Cp; Cf optional) | 🚧 P13 in progress: `Documentation/reports/validation-naca0012.md` (was planned as V-2, which the finished repeatability case already uses) |
 | V-3 | Laminar flat plate | Blasius skin friction | ⬜ |
 | V-4 | Wing of V-1 with leading-edge refinement and a larger far field | V-1, lifting-surface theory | ⬜ |
 | V-5 | Wing of V-1, RANS-SA without prism layers | to quantify how wrong viscous drag is on tetrahedra | ⬜ config exists, not run |

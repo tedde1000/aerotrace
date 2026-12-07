@@ -151,7 +151,33 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
 - **Kept at the app's defaults:** the coefficient test (1e-5 over 100) and the numerics (FDS, MUSCL, Venkatakrishnan,
   CFL 10 adaptive).
 - **Iteration limit.** A run that ends at the limit is NOT converged and is reported so. Its numbers are not used for
-  error figures.
+  error figures. *Replaced 2026-12-07 by the convergence rule below.*
+- **Convergence rule, changed 2026-12-07** (the spec change the advisor required, recorded before any converged run was
+  compared with TMR).
+  - **Why.** L1 at 10° with fixed CFL 10 ran to its 30,000-iteration limit. Its relative pressure residual fell
+    steadily to -5.97 by 8,000 iterations, then stalled in a band between -4.7 and -6.3. Meanwhile CL has stayed at
+    1.02350 to the fifth decimal since iteration 19,000: over the last 100 iterations CL changed by 1.8e-6 and CD by
+    5.7e-7. The 8-order target can therefore never be met on these meshes, although the coefficients converge.
+  - **The reason is the residual histories alone.** Unconverged comparisons with CFL3D had been seen earlier (see the
+    disclosure in section 5).
+  - **P13's iterative-convergence criterion** applies the app's default thresholds. It is not the core's verdict on
+    the run, because no single case both produces such a run and passes it. A run is converged for P13 when all of
+    these hold:
+    1. the worst relative pressure residual over its last 1,000 iterations is at or below -4 (the app's default drop
+       of 4 orders, measured over the band, not the last row);
+    2. over its last 1,000 iterations CL varies by at most 1e-5 and CD by at most 1e-6;
+    3. the remaining drift extrapolated from consecutive 1,000-iteration windows is at most 1e-4 in CL and 1e-5
+       (0.1 count) in CD. A ratio of 1 or more fails, unless the last window's change is below 1e-7.
+  - **Why those limits.** They lie about 50 times below the differences the study must resolve: the seven codes span
+    about 0.011 in CL and 2 counts in CD at 10°.
+  - **Kept beside it** in the report:
+    - the core's own verdict with the run's targets (`status.json`);
+    - the core's verdict with the app's default targets (`status-default.json`, from `solve status --case` with a
+      4-order target). Checked on L1: the core calls that run "converged" (drop 6.29 orders; CL change 1.85e-6, CD
+      5.66e-7 over 100 iterations).
+  - **SU2 still stops on the 8-order target or the cap**, so the cap decides how long a stalled run lasts. The caps are
+    fixed now, before running: 30,000 for L1 and L2 at 0° and 10° and for the cross-check, 40,000 at 15°, 60,000 for
+    L3.
 - **If a run does not converge,** the first change is `limiter: none` (a case option). It is recorded per run as a
   difference from the defaults.
 

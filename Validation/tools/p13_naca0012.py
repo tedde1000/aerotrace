@@ -148,8 +148,15 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     how["seconds"] = round(time.time() - t0, 1)
     how["su2_exit_success"] = "Exit Success (SU2_CFD)" in (rundir / "solver.log").read_text(errors="replace")
     status = sh([CLI, "solve", "status", rundir, "--case", work / "case.json"])
+    # The core's verdict with the app's default targets (4 orders), kept beside P13's own criterion (section 4.2).
+    dflt = json.loads((work / "case.json").read_text())
+    dflt["solver"]["convergence"]["residualReduction"] = 4.0
+    (work / "case-default-targets.json").write_text(json.dumps(dflt, indent=2) + "\n")
+    status_default = sh([CLI, "solve", "status", rundir, "--case", work / "case-default-targets.json"])
 
     out.mkdir(parents=True)
+    (out / "status-default.json").write_text(status_default.stdout if status_default.stdout.strip()
+                                             else json.dumps({"error": status_default.stderr}))
     (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
     (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
                                                "iterations_limit": iterations, "limiter": limiter or "default",
@@ -157,7 +164,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                                                "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
                                               indent=2) + "\n")
     (out / "status.json").write_text(status.stdout if status.stdout.strip() else json.dumps({"error": status.stderr}))
-    for f in ["case.json", "derived.json", "gmsh.log", "solve-run.log", "job.json", "mesh.su2"]:
+    for f in ["case.json", "case-default-targets.json", "derived.json", "gmsh.log", "solve-run.log", "job.json", "mesh.su2"]:
         if (work / f).exists():
             shutil.copy2(work / f, out / f)
     for f in ["config.cfg", "config.core.cfg", "solver.log", "history.csv", "forces_breakdown.dat", "surface_flow.vtu",
@@ -277,6 +284,35 @@ def cp_compare(ours, ref, xmax=0.99):
     return {"n": len(d), "rms": math.sqrt(sum(v * v for v in d) / len(d)) if d else None,
             "max_abs": max((abs(v) for v in d), default=None)}
 
+def p13_criterion(hist, n=1000):
+    """P13's iterative-convergence criterion (specification 4.2, 2026-12-07), from SU2's own history:
+    1. the worst relrms[P] over the last n iterations is <= -4 (the app's default drop, over the band);
+    2. CL varies by <= 1e-5 and CD by <= 1e-6 over the last n iterations;
+    3. the remaining drift extrapolated from consecutive n-iteration windows is <= 1e-4 (CL) and 1e-5 (CD)."""
+    out = {"window": n, "pass": False}
+    if len(hist) < 3 * n:
+        out["reason"] = f"fewer than {3 * n} iterations"
+        return out
+    w2, w1, w0 = hist[-n:], hist[-2 * n:-n], hist[-3 * n:-2 * n]
+    out["band_worst_relrms_p"] = max(h["relrms[P]"] for h in w2)
+    ok = out["band_worst_relrms_p"] <= -4.0
+    for q, span_lim, rem_lim in (("CL", 1e-5, 1e-4), ("CD", 1e-6, 1e-5)):
+        span = max(h[q] for h in w2) - min(h[q] for h in w2)
+        m0, m1, m2 = (sum(h[q] for h in w) / n for w in (w0, w1, w2))
+        d_prev, d_last = abs(m1 - m0), abs(m2 - m1)
+        if d_last < 1e-7:
+            remaining = 0.0
+        elif d_prev > 0 and d_last / d_prev < 1:
+            ratio = d_last / d_prev
+            remaining = d_last * ratio / (1 - ratio)
+        else:
+            remaining = math.inf
+        out[q] = {"span": span, "last_window_change": d_last, "remaining_extrapolated": remaining,
+                  "pass": span <= span_lim and remaining <= rem_lim}
+        ok = ok and out[q]["pass"]
+    out["pass"] = ok
+    return out
+
 # ------------------------------------------------------------------------------------------------------- report
 def report():
     cfl3d = {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")}
@@ -308,9 +344,12 @@ def report():
              "cl_axes_check": {"CL": last["CL"], "turned_by_alpha": cl_rot, "plain_y": cl_xy}}
         bd = read_breakdown(d / "forces_breakdown.dat")
         r["breakdown"] = bd
-        # Section 4.2: only a run the core calls converged gives error figures.
-        r["converged"] = isinstance(status, dict) and status.get("state") == "converged"
+        # Section 4.2 (rule of 2026-12-07): only a run P13's iterative-convergence criterion accepts gives error figures.
+        r["p13_convergence"] = p13_criterion(hist)
+        r["converged"] = r["p13_convergence"]["pass"]
         r["verdict"] = status.get("state") if isinstance(status, dict) else "unknown"
+        sd = d / "status-default.json"
+        r["verdict_default_targets"] = (json.loads(sd.read_text()).get("state") if sd.exists() else None)
         r["cl_axes"] = ("turned by AOA" if abs(last["CL"] - cl_rot) < 1e-9 else
                         "plain Y" if abs(last["CL"] - cl_xy) < 1e-9 else "neither")
         w = wall_cp(d, 0.0 if meta["crosscheck"] else alpha)
@@ -401,12 +440,15 @@ def fmt(v, n=5):
 
 def write_markdown(doc, path):
     L = ["# P13 evidence report (generated by Validation/tools/p13_naca0012.py)", "",
-         "| Run | Level | α | Cells | Iter. | relrms[P] | Core's verdict | CL | CD | ΔCL vs CFL3D | ΔCD vs CFL3D (counts) | In 7-code range (CL, CD) |",
+         "| Run | Level | α | Cells | Iter. | relrms[P] | P13 convergence (section 4.2) | CL | CD | ΔCL vs CFL3D | ΔCD vs CFL3D (counts) | In 7-code range (CL, CD) |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in doc["runs"]:
         v = r.get("vs_cfl3d", {})
         band = r.get("in_band", {})
-        verdict = "converged" if r["converged"] else f"NOT converged ({r['verdict']})"
+        pc = r["p13_convergence"]
+        verdict = (("converged" if r["converged"] else "NOT converged") +
+                   f" (worst residual {fmt(pc.get('band_worst_relrms_p'), 3)}; core: {r['verdict']}; "
+                   f"core with default targets: {r['verdict_default_targets'] or '-'})")
         L.append(f"| {r['name']} | {r['level']} | {r['alpha']}{' (b)' if r['crosscheck'] else ''} | {r['cells']} | {r['iterations']}/{r['limit']} | "
                  f"{fmt(r['relrms_p'], 3)} | {verdict} | "
                  f"{r['cl']:.5f} | {r['cd']:.5f} | {fmt(v.get('dcl'), 3)} | {fmt(v.get('dcd_counts'), 3)} | "

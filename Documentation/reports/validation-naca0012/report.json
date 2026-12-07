@@ -1,0 +1,142 @@
+{
+  "runs": [
+    {
+      "name": "L1-a10",
+      "level": "L1",
+      "alpha": 10.0,
+      "crosscheck": false,
+      "cells": 64678,
+      "mesh_sha256": "5ffa3c065359743af4e461259bcd6065b1ff3031383393a38d21fe5bd20e61d7",
+      "gmsh": "4.15.2",
+      "iterations": 30000,
+      "limit": 30000,
+      "relrms_p": -6.287127042,
+      "su2_ok": true,
+      "seconds": 1925.0,
+      "core_residual_drop": 6.287127042,
+      "cl": 1.023496526,
+      "cd": 0.008333406638,
+      "cmz": -0.01778438896,
+      "cl_window": 1.8459999999720367e-06,
+      "cd_window": 5.662079999996239e-07,
+      "cl_axes_check": {
+        "CL": 1.023496526,
+        "turned_by_alpha": 1.0065002331094148,
+        "plain_y": 1.023496526
+      },
+      "breakdown": {
+        "CL": {
+          "total": 1.023497,
+          "pressure": 1.023307,
+          "friction": 0.00019
+        },
+        "CD": {
+          "total": 0.008333,
+          "pressure": 0.002279,
+          "friction": 0.006055
+        },
+        "CMz": {
+          "total": -0.017784,
+          "pressure": -0.017535,
+          "friction": -0.000249
+        },
+        "CFx": {
+          "total": 0.008333,
+          "pressure": 0.002279,
+          "friction": 0.006055
+        },
+        "CFy": {
+          "total": 1.023497,
+          "pressure": 1.023307,
+          "friction": 0.00019
+        }
+      },
+      "p13_convergence": {
+        "window": 1000,
+        "pass": true,
+        "band_worst_relrms_p": -4.659223854,
+        "CL": {
+          "span": 1.8840000000075463e-06,
+          "last_window_change": 2.338699944814948e-08,
+          "remaining_extrapolated": 0.0,
+          "pass": true
+        },
+        "CD": {
+          "span": 5.728529999995263e-07,
+          "last_window_change": 1.308220996809606e-09,
+          "remaining_extrapolated": 0.0,
+          "pass": true
+        }
+      },
+      "converged": true,
+      "verdict": "maxIterations",
+      "verdict_default_targets": "converged",
+      "cl_axes": "plain Y",
+      "cp_selfcheck": {
+        "cl_pressure_from_cp": 1.0233066160751922,
+        "cl_pressure_su2": 1.023307,
+        "cd_pressure_from_cp": 0.002278854759798339,
+        "cd_pressure_su2": 0.002279,
+        "integral_pass": true,
+        "cp_max": 1.0042446851730347,
+        "stagnation_pass": true,
+        "pass": true
+      },
+      "yplus_max": 4.552615165710449,
+      "yplus_mean": 1.4583103948619944,
+      "wall_points": 338,
+      "cp_max_cfl3d": 1.0052,
+      "vs_cfl3d": {
+        "dcl": -0.06741814120000011,
+        "dcd_counts": -39.77138109,
+        "dcl_pct": -6.179964687159182,
+        "dcd_pct": -32.306759698584436
+      },
+      "in_band": {
+        "cl": false,
+        "cd": false
+      },
+      "cp_vs_cfl3d": {
+        "upper": {
+          "n": 248,
+          "rms": 0.12087523478204971,
+          "max_abs": 0.2922482927162977
+        },
+        "lower": {
+          "n": 235,
+          "rms": 0.03182995245971823,
+          "max_abs": 0.10147436273085075
+        },
+        "cp_min_ours": -5.4354681968688965,
+        "cp_min_cfl3d": -5.6638
+      },
+      "cp_vs_gregory_upper": {
+        "n": 23,
+        "rms": 0.13809171143120327,
+        "max_abs": 0.37135287112435833
+      },
+      "vs_ladson": {
+        "80 grit": {
+          "cl": 1.0586076923076924,
+          "cd": 0.011910439560439561,
+          "dcl": -0.0351111663076924,
+          "dcd_counts": -35.77032922439561
+        },
+        "120 grit": {
+          "cl": 1.0672326732673267,
+          "cd": 0.01166089108910891,
+          "dcl": -0.043736147267326775,
+          "dcd_counts": -33.27484451108911
+        },
+        "180 grit": {
+          "cl": 1.0626416267942584,
+          "cd": 0.011494976076555025,
+          "dcl": -0.03914510079425848,
+          "dcd_counts": -31.615694385550253
+        }
+      }
+    }
+  ],
+  "mesh_study_alpha10": {},
+  "crosscheck": {}
+}
