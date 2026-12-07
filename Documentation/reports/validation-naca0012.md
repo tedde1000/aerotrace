@@ -185,6 +185,18 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **SU2 still stops on the 8-order target or the cap**, so the cap decides how long a stalled run lasts. The caps are
     fixed now, before running: 30,000 for L1 and L2 at 0° and 10° and for the cross-check, 40,000 at 15°, 60,000 for
     L3.
+  - **The cap at 15° amended to 60,000, 2026-12-07 23:07** (session 23; decided by the session that leads P13, at this
+    session's question). P13's criterion is unchanged. Recorded before any 15° number was compared with CFL3D.
+    - **Why: the iterative decay alone.** (a) at L2 15° shrinks its CL change only about 0.54× per 5,000 iterations
+      (CL 1.39706, 1.43514, 1.44471, 1.44984 at 5,000-20,000). That projects a last-1,000 span of about 9e-5 at
+      40,000 against the 1e-5 limit; passing needs about 55,000-60,000.
+    - **How.** The (b) run in flight, `L2-a15-b`, keeps its 40,000 cap and is judged as it ends. If it misses, 15°
+      (b) is rerun as a new run (new name, cap 60,000, target 14), never extended or rescued. The (a) run at 15° is
+      reported as it ends; a rerun of it is optional.
+    - **Disclosure.** Before this change only unconverged 15° values of (a) had been seen: `L2-a15` at 16,514
+      iterations (CL 1.44655, CD 0.017162; the leading session) and, in this session's monitoring, its history to
+      24,734 iterations (CL 1.452579, CD 0.0166595). This session compared none of them with CFL3D and had seen no
+      15° value of (b); the leading session reports none compared.
 - **Order, and one deviation.**
   - L1 at 10° passed P13's criterion: worst residual -4.66; CL span 1.9e-6, CD 5.7e-7; no extrapolated drift. The core
     with the default targets called it "converged" too.
