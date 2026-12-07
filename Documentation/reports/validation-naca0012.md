@@ -224,6 +224,27 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **So decision A's main matrix (a) does not represent how the app computes.** Whether (b) should become P13's main
     result revisits the user's decision A (D-030) and is put to the user once (b) has converged.
   - L1 at 10° in (b) was started to give (b) a second mesh level for that decision.
+  - **Checked on today's code.** `mesh prepare` of the tracer wing at α 0° and 10° gives a byte-identical `surface.stl`
+    and `domain.geo`; only `mesh-inputs.json`, which embeds the case, differs. The 3-D app keeps the body fixed and
+    turns the free stream.
+  - **The L2 cross-check finished.** The core says converged: 8 orders at iteration 20,311. SU2 turned its forces by
+    AOA, so CL and CD are wind-axis values, and its Cp self-check passes in that frame (Cp max 1.0051).
+    - CL 1.07434 and CD 0.012588, of which pressure 0.006415 and friction 0.006173.
+    - **P13's criterion fails it narrowly.** CL varied 1.24e-5 over the last 1,000 iterations, against the 1e-5 limit;
+      the extrapolated remaining drift is 2.8e-5, which passes. SU2 stopped on the 8-order residual while CL still
+      crept about 1.2e-5 per 1,000 iterations.
+    - So it gets no error figures. Its iterative uncertainty, about 3e-5 in CL, is still a thousand times below the
+      0.033 between (a) and (b).
+- **Run rule, recorded 2026-12-07 before the in-flight runs end.**
+  - A run that SU2 stops at 8 orders but that misses P13's span test is rerun, never rescued by changing the criterion.
+  - Every new run sets `residualReduction` 14, unreachable, so the iteration cap decides. Its coefficients then settle
+    for the whole cap before they are judged.
+  - In flight with the 8-order target: L3 (a), L2 at 15° (a) and L1 at 10° (b). They are judged as they end.
+- **The frame-versus-mesh test** (advisor; diagnostic, not evidence). (a) and (b) differ in mesh instance as well as in
+  orientation. The L1 cross-check's unrotated mesh is rigidly rotated by 10° nose-up about the quarter chord, node by
+  node, and run with the core's unchanged config at α 0.
+  - A result like (a) means the scheme depends on the frame.
+  - A result like (b) means the separately meshed rotated airfoil is at fault.
   - **Hypothesis under test.** The app's default limiter (Venkatakrishnan, coefficient 0.05) clips smooth extrema,
     which lowers the suction and the circulation and so the pressure drag. Per the advisor, this is recorded as a
     possible cause, not a finding.
