@@ -1,0 +1,466 @@
+#!/usr/bin/python3 -I
+"""P13: NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case.
+
+Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-030).
+
+  p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--crosscheck]
+  p13_naca0012.py report
+
+run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
+        rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
+        runs SU2 through the CLI (`aerotrace.sh solve run`), asks the core for its verdict (`solve status`) and
+        copies the evidence into Validation/runs/p13-naca0012-2026-12-07/NAME/. It never overwrites evidence.
+        --crosscheck: one unrotated mesh and the core's config with one line changed (INC_VELOCITY_INIT in XY);
+        SU2 is started from the job `solve prepare` prints.
+report  Reads SU2's own output in every evidence folder (history.csv, forces_breakdown.dat, surface_flow.vtu; the
+        core's results module does not read 2-D runs), compares with the TMR files in
+        Validation/reference/tmr-2dn00/ and writes report.json, report.md and SVG plots there. Nothing is edited.
+
+Standard library only; run with Apple's /usr/bin/python3.
+"""
+import array, bisect, json, math, os, re, shutil, struct, subprocess, sys, time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CLI = ROOT / "Scripts/aerotrace.sh"
+GMSH = ROOT / "MeshingTools/gmsh-run.py"
+RECIPE = ROOT / "Validation/tracer/naca0012_2d.geo"
+REF = ROOT / "Validation/reference/tmr-2dn00"
+EVIDENCE = ROOT / "Validation/runs/p13-naca0012-2026-12-07"
+TEMP = Path(subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True).stdout.strip()) / "aerotrace-p13"
+
+# Flow (specification facts 3 and 9): M 0.15 at 288.15 K, Re 6 million on a 1 m chord through a manual viscosity.
+T0, P0, RHO = 288.15, 101325.0, 1.225
+SPEED = 0.15 * math.sqrt(1.4 * 287.05 * T0)
+MU = RHO * SPEED * 1.0 / 6.0e6
+XQ = 0.25  # rotation centre and moment reference (quarter chord)
+
+def level(name):
+    """Section 4.1: every spacing divided by 1.5 per level; the growth ratio keeps 1.5x the layers per level."""
+    f = {"L1": 1.5, "L2": 1.0, "L3": 1 / 1.5}[name]
+    return {"lc_af": 0.005 * f, "lc_edge": 0.001 * f, "lc_far": 10 * f, "bl_first": 4e-6 * f,
+            "bl_ratio": 1.15 ** f, "fan_n": round(9 / f), "bl_thick": 0.02, "npts": 200,
+            "profile": 1, "r_far": 500}
+
+def sh(args, log=None, cwd=None, env=None):
+    """Runs a command with Scripts/env.sh sourced; returns the exit code (output to `log` when given)."""
+    cmd = ["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT)] + [str(a) for a in args]
+    if log is None:
+        return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    with open(log, "w") as out:
+        return subprocess.run(cmd, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT).returncode
+
+def sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+# ----------------------------------------------------------------------------------------------------------- run
+def run(name, lev, alpha, iterations, limiter, crosscheck):
+    out = EVIDENCE / name
+    if out.exists():
+        sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
+    work = TEMP / name
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    params = level(lev)
+    mesh_alpha = 0.0 if crosscheck else alpha
+    gargs = [GMSH, RECIPE]
+    for k, v in params.items():
+        gargs += ["-setnumber", k, repr(v)]
+    gargs += ["-setnumber", "alpha_deg", repr(mesh_alpha), "-setstring", "wall_name", "wall",
+              "-setstring", "out_dir", f"{work}/", "-setstring", "out_base", "mesh", "-nt", "4",
+              "-log", work / "gmsh.log", "-"]
+    t0 = time.time()
+    if sh(["/usr/bin/python3", "-I"] + gargs, log=work / "gmsh.out") != 0:
+        sys.exit(f"p13: Gmsh failed (see {work}/gmsh.log)")
+    head = {}
+    with open(work / "mesh.su2") as f:
+        for line in f:
+            m = re.match(r"(NDIME|NELEM|NPOIN|NMARK)=\s*(\d+)", line)
+            if m:
+                head[m.group(1)] = int(m.group(2))
+            if line.startswith("MARKER_TAG="):
+                head.setdefault("markers", []).append(line.split("=", 1)[1].strip())
+    version = re.search(r"\[Gmsh ([0-9.]+)", (work / "gmsh.log").read_text())
+    mesh = {"level": lev, "alpha_deg": mesh_alpha, "params": params, "wall_name": "wall", "recipe": str(RECIPE.relative_to(ROOT)),
+            "recipe_sha256": sha256(RECIPE), "sha256": sha256(work / "mesh.su2"), "gmsh": version.group(1) if version else None,
+            "seconds": round(time.time() - t0, 1), **head}
+    if head.get("NDIME") != 2 or head.get("markers") != ["wall", "farfield"]:
+        sys.exit(f"p13: unexpected mesh header {head}")
+
+    default = sh([CLI, "case", "default"])
+    case = json.loads(default.stdout)
+    case["name"] = f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg" + (" (cross-check)" if crosscheck else "")
+    case["solver"]["physics"] = "ransSA"
+    case["solver"]["iterations"] = iterations
+    case["solver"]["convergence"]["residualReduction"] = 8.0
+    if limiter:
+        case["solver"]["numerics"]["limiter"] = limiter
+    case["fluid"].update({"mode": "manual", "temperature": T0, "pressure": P0, "density": RHO, "dynamicViscosity": MU})
+    case["flow"].update({"speed": SPEED, "alphaDeg": alpha if crosscheck else 0.0, "betaDeg": 0.0})
+    case["reference"].update({"mode": "manual", "length": 1.0, "area": 1.0, "momentOrigin": [XQ, 0.0, 0.0]})
+    (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
+    valid = sh([CLI, "case", "validate", work / "case.json"])
+    if valid.returncode != 0:
+        sys.exit(f"p13: the core refuses the case: {valid.stdout}{valid.stderr}")
+    (work / "derived.json").write_text(sh([CLI, "case", "derived", work / "case.json"]).stdout)
+
+    rundir = work / "run"
+    t0 = time.time()
+    if not crosscheck:
+        code = sh([CLI, "solve", "run", "--case", work / "case.json", "--mesh", work / "mesh.su2", "--dir", rundir],
+                  log=work / "solve-run.log")
+        how = {"cli": "solve run", "exit": code}
+    else:
+        prep = sh([CLI, "solve", "prepare", "--case", work / "case.json", "--mesh", work / "mesh.su2", "--dir", rundir])
+        if prep.returncode != 0:
+            sys.exit(f"p13: solve prepare failed: {prep.stdout}{prep.stderr}")
+        job = json.loads(prep.stdout)
+        (work / "job.json").write_text(prep.stdout)
+        cfg = rundir / "config.cfg"
+        shutil.copy2(cfg, rundir / "config.core.cfg")
+        lines = cfg.read_text().splitlines(keepends=True)
+        a = math.radians(alpha)
+        hits = [i for i, l in enumerate(lines) if l.startswith("INC_VELOCITY_INIT=")]
+        if len(hits) != 1:
+            sys.exit("p13: INC_VELOCITY_INIT not found exactly once")
+        lines[hits[0]] = f"INC_VELOCITY_INIT= ( {SPEED * math.cos(a)!r}, {SPEED * math.sin(a)!r}, 0 )\n"
+        cfg.write_text("".join(lines))
+        old = (rundir / "config.core.cfg").read_text().splitlines()
+        changed = [i for i, (x, y) in enumerate(zip(old, cfg.read_text().splitlines())) if x != y]
+        if changed != [hits[0]] or len(old) != len(lines):
+            sys.exit(f"p13: the cross-check changed more than one line: {changed}")
+        env = dict(os.environ, **job.get("environment", {}))
+        exe = job.get("executable") or job.get("program")
+        argv = [exe] + job.get("arguments", [])
+        with open(Path(job["workingDirectory"]) / job.get("log", "solver.log"), "w") as logf:
+            code = subprocess.run(argv, cwd=job["workingDirectory"], env=env, stdout=logf, stderr=subprocess.STDOUT).returncode
+        how = {"cli": "solve prepare + SU2 from its job, one config line changed", "exit": code, "changed_line": lines[hits[0]].strip()}
+    how["seconds"] = round(time.time() - t0, 1)
+    how["su2_exit_success"] = "Exit Success (SU2_CFD)" in (rundir / "solver.log").read_text(errors="replace")
+    status = sh([CLI, "solve", "status", rundir, "--case", work / "case.json"])
+
+    out.mkdir(parents=True)
+    (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
+    (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
+                                               "iterations_limit": iterations, "limiter": limiter or "default", **how},
+                                              indent=2) + "\n")
+    (out / "status.json").write_text(status.stdout if status.stdout.strip() else json.dumps({"error": status.stderr}))
+    for f in ["case.json", "derived.json", "gmsh.log", "solve-run.log", "job.json", "mesh.su2"]:
+        if (work / f).exists():
+            shutil.copy2(work / f, out / f)
+    for f in ["config.cfg", "config.core.cfg", "solver.log", "history.csv", "forces_breakdown.dat", "surface_flow.vtu",
+              "case.snapshot.json", "run-inputs.json"]:
+        if (rundir / f).exists():
+            shutil.copy2(rundir / f, out / f)
+    print(f"p13: {name}: SU2 {'ok' if how['su2_exit_success'] else 'FAILED'} in {how['seconds']} s; evidence in {out}")
+
+# -------------------------------------------------------------------------------------------------------- readers
+def read_history(path):
+    rows = list(csv_rows(path))
+    return rows
+
+def csv_rows(path):
+    with open(path) as f:
+        names = [h.strip().strip('"') for h in f.readline().split(",")]
+        for line in f:
+            vals = line.split(",")
+            if len(vals) >= len(names):
+                yield {n: float(v) for n, v in zip(names, vals)}
+
+def read_breakdown(path):
+    """The first 'Total CL:' etc. lines: total and pressure/friction parts (SU2 prints 6 decimals)."""
+    out = {}
+    for line in open(path):
+        m = re.match(r"Total (CL|CD|CMz|CFx|CFy):\s*(\S+) \| Pressure \([^)]*\):\s*(\S+) \| Friction \([^)]*\):\s*(\S+)", line)
+        if m and m.group(1) not in out:
+            out[m.group(1)] = {"total": float(m.group(2)), "pressure": float(m.group(3)), "friction": float(m.group(4))}
+    return out
+
+def read_vtu(path):
+    """SU2's binary appended VTU (raw encoding): points, line connectivity and point data by name."""
+    data = open(path, "rb").read()
+    start = data.index(b"<AppendedData")
+    header = data[:start].decode("utf-8", "replace")
+    enc = re.search(rb'<AppendedData encoding="(\w+)">\s*_', data)
+    if enc.group(1) != b"raw" or 'byte_order="LittleEndian"' not in header:
+        raise ValueError("unsupported VTU encoding")
+    base = enc.end()
+    hfmt, hsize = ("<Q", 8) if 'header_type="UInt64"' in header else ("<I", 4)
+    types = {"Float32": "f", "Float64": "d", "Int32": "i", "Int64": "q", "UInt8": "B", "Int8": "b"}
+    def block(section):
+        m = re.search(rf"<{section}>(.*?)</{section}>", header, re.S)
+        found = {}
+        for dm in re.finditer(r"<DataArray([^>]*)>", m.group(1) if m else ""):
+            attrs = dict(re.findall(r'(\w+)=\s*"([^"]*)"', dm.group(1)))
+            off = int(attrs["offset"])
+            n = struct.unpack_from(hfmt, data, base + off)[0]
+            arr = array.array(types[attrs["type"]])
+            arr.frombytes(data[base + off + hsize: base + off + hsize + n])
+            found[attrs.get("Name", "")] = (arr, int(attrs.get("NumberOfComponents", "1")))
+        return found
+    pts = block("Points")[""][0]
+    cells = block("Cells")
+    fields = block("PointData")
+    xy = [(pts[3 * i], pts[3 * i + 1]) for i in range(len(pts) // 3)]
+    return xy, cells, fields
+
+def to_airfoil_axes(x, y, alpha):
+    """Undoes the recipe's nose-up rotation (D-030): counter-clockwise by alpha about the quarter chord."""
+    a = math.radians(alpha)
+    return XQ + (x - XQ) * math.cos(a) - y * math.sin(a), (x - XQ) * math.sin(a) + y * math.cos(a)
+
+def wall_cp(run_dir, alpha):
+    xy, cells, fields = read_vtu(run_dir / "surface_flow.vtu")
+    cp = fields["Pressure_Coefficient"][0]
+    conn = cells["connectivity"][0]
+    segs = [(conn[2 * i], conn[2 * i + 1]) for i in range(len(conn) // 2)]
+    # Pressure force from the Cp line (self-check, section 4.5): CF = -sum Cp_mid * n_out * ds, n_out for a CCW loop.
+    area2 = sum(xy[i][0] * xy[j][1] - xy[j][0] * xy[i][1] for i, j in segs)
+    sign = 1.0 if area2 > 0 else -1.0
+    fx = fy = 0.0
+    for i, j in segs:
+        tx, ty = xy[j][0] - xy[i][0], xy[j][1] - xy[i][1]
+        c = 0.5 * (cp[i] + cp[j])
+        fx -= c * sign * ty
+        fy -= c * sign * -tx
+    upper, lower = [], []
+    for (x, y), c in zip(xy, cp):
+        xa, ya = to_airfoil_axes(x, y, alpha)
+        (upper if ya >= 0 else lower).append((xa, c))
+    yplus = fields.get("Y_Plus", (None,))[0]
+    return {"upper": sorted(upper), "lower": sorted(lower), "cfx_pressure": fx, "cfy_pressure": fy,
+            "yplus_max": max(yplus) if yplus else None, "yplus_mean": sum(yplus) / len(yplus) if yplus else None,
+            "points": len(xy), "fields": sorted(fields)}
+
+def zones(path):
+    """TMR's Tecplot-like files: {zone title: [rows of floats]}."""
+    out, cur = {}, None
+    for line in open(path):
+        s = line.strip()
+        m = re.match(r'zone, t="([^"]*)"', s, re.I)
+        if m:
+            cur = m.group(1); out[cur] = []
+        elif cur is not None and s and not s.startswith("#") and not s.lower().startswith("variables"):
+            out[cur].append([float(v) for v in s.split()])
+    return out
+
+def interp(curve, x):
+    xs = [p[0] for p in curve]
+    i = bisect.bisect_left(xs, x)
+    if i <= 0 or i >= len(xs):
+        return None
+    (x0, y0), (x1, y1) = curve[i - 1], curve[i]
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0) if x1 != x0 else y0
+
+def split_surfaces(rows):
+    """A TMR Cp zone runs from the trailing edge round the leading edge and back: two halves, upper = lower Cp
+    over 0.05 < x < 0.5 (any half at alpha = 0, which is symmetric)."""
+    k = min(range(len(rows)), key=lambda i: rows[i][0])
+    a, b = sorted((r[0], r[1]) for r in rows[:k + 1]), sorted((r[0], r[1]) for r in rows[k:])
+    mean = lambda h: sum(c for x, c in h if 0.05 < x < 0.5) / max(1, sum(1 for x, c in h if 0.05 < x < 0.5))
+    return (a, b) if mean(a) <= mean(b) else (b, a)
+
+def cp_compare(ours, ref, xmax=0.99):
+    d = [interp(ours, x) - c for x, c in ref if x <= xmax and interp(ours, x) is not None]
+    return {"n": len(d), "rms": math.sqrt(sum(v * v for v in d) / len(d)) if d else None,
+            "max_abs": max((abs(v) for v in d), default=None)}
+
+# ------------------------------------------------------------------------------------------------------- report
+def report():
+    cfl3d = {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")}
+    band = {10: {"cl": (1.0891, 1.1000), "cd": (0.01225, 0.01245)}, 15: {"cl": (1.5446, 1.5642), "cd": (0.02073, 0.02159)},
+            0: {"cl": None, "cd": (0.00812, 0.00830)}}   # TMR's seven codes (specification fact 12)
+    cp_cfl3d = {int(t.split("=")[1]): split_surfaces(r) for t, r in zones(REF / "n0012cp_cfl3d_sa.dat").items()}
+    cp_greg = {int(t.split("=")[1]): sorted((r[0], r[1]) for r in rows) for t, rows in zones(REF / "CP_Gregory_expdata.dat").items()}
+    ladson = {t: sorted(rows) for t, rows in zones(REF / "CLCD_Ladson_expdata.dat").items()}
+    runs = []
+    for d in sorted(p for p in EVIDENCE.iterdir() if (p / "run.json").exists()):
+        meta = json.loads((d / "run.json").read_text())
+        mesh = json.loads((d / "mesh.json").read_text())
+        status = json.loads((d / "status.json").read_text() or "{}")
+        hist = read_history(d / "history.csv")
+        last = hist[-1]
+        win = hist[-100:]
+        alpha = meta["alpha_deg"]
+        a = math.radians(alpha)
+        # Which axes SU2 used (advisor, D-030 check): CL from CFx/CFy with and without turning by alpha.
+        cl_rot, cl_xy = -last["CFx"] * math.sin(a) + last["CFy"] * math.cos(a), last["CFy"]
+        r = {"name": d.name, "level": meta["level"], "alpha": alpha, "crosscheck": meta["crosscheck"],
+             "cells": mesh.get("NELEM"), "mesh_sha256": mesh.get("sha256"), "gmsh": mesh.get("gmsh"),
+             "iterations": int(last["Inner_Iter"]) + 1, "limit": meta["iterations_limit"],
+             "relrms_p": last.get("relrms[P]"), "su2_ok": meta.get("su2_exit_success"), "seconds": meta.get("seconds"),
+             "verdict": status.get("state") or status.get("verdict") or status,
+             "cl": last["CL"], "cd": last["CD"], "cmz": last.get("CMz"),
+             "cl_window": max(h["CL"] for h in win) - min(h["CL"] for h in win),
+             "cd_window": max(h["CD"] for h in win) - min(h["CD"] for h in win),
+             "cl_axes_check": {"CL": last["CL"], "turned_by_alpha": cl_rot, "plain_y": cl_xy}}
+        bd = read_breakdown(d / "forces_breakdown.dat")
+        r["breakdown"] = bd
+        w = wall_cp(d, 0.0 if meta["crosscheck"] else alpha)
+        aoa = alpha if meta["crosscheck"] else 0.0   # the frame SU2's CL/CD are in: turned by AOA in the cross-check
+        b = math.radians(aoa)
+        cl_p = -w["cfx_pressure"] * math.sin(b) + w["cfy_pressure"] * math.cos(b)
+        cd_p = w["cfx_pressure"] * math.cos(b) + w["cfy_pressure"] * math.sin(b)
+        r["cp_selfcheck"] = {"cl_pressure_from_cp": cl_p, "cl_pressure_su2": bd["CL"]["pressure"],
+                             "cd_pressure_from_cp": cd_p, "cd_pressure_su2": bd["CD"]["pressure"],
+                             "pass": abs(cl_p - bd["CL"]["pressure"]) <= max(0.01 * abs(bd["CL"]["pressure"]), 1e-3)
+                             and abs(cd_p - bd["CD"]["pressure"]) <= max(0.01 * abs(bd["CD"]["pressure"]), 1e-4)}
+        r["yplus_max"], r["yplus_mean"], r["wall_points"] = w["yplus_max"], w["yplus_mean"], w["points"]
+        ka = int(round(alpha))
+        if ka in cfl3d:
+            ref = cfl3d[ka]
+            r["vs_cfl3d"] = {"dcl": r["cl"] - ref["cl"], "dcd_counts": (r["cd"] - ref["cd"]) * 1e4,
+                             "dcl_pct": 100 * (r["cl"] - ref["cl"]) / ref["cl"] if ka else None,
+                             "dcd_pct": 100 * (r["cd"] - ref["cd"]) / ref["cd"]}
+            bb = band[ka]
+            r["in_band"] = {"cl": (bb["cl"][0] <= r["cl"] <= bb["cl"][1]) if bb["cl"] else None,
+                            "cd": bb["cd"][0] <= r["cd"] <= bb["cd"][1]}
+        if ka in cp_cfl3d:
+            up, lo = cp_cfl3d[ka]
+            r["cp_vs_cfl3d"] = {"upper": cp_compare(w["upper"], up), "lower": cp_compare(w["lower"], lo),
+                                "cp_min_ours": min(c for x, c in w["upper"]), "cp_min_cfl3d": min(c for x, c in up)}
+        if ka in cp_greg:
+            r["cp_vs_gregory_upper"] = cp_compare(w["upper"], cp_greg[ka], xmax=1.0)
+        r["vs_ladson"] = {}
+        for grit, rows in ladson.items():
+            curve_cl, curve_cd = [(x[0], x[1]) for x in rows], [(x[0], x[2]) for x in rows]
+            cl_e, cd_e = interp(curve_cl, alpha), interp(curve_cd, alpha)
+            r["vs_ladson"][grit] = {"cl": cl_e, "cd": cd_e,
+                                    "dcl": r["cl"] - cl_e if cl_e is not None else None,
+                                    "dcd_counts": (r["cd"] - cd_e) * 1e4 if cd_e is not None else None}
+        r["_cp"] = w
+        runs.append(r)
+    study = [r for r in runs if r["alpha"] == 10 and not r["crosscheck"]]
+    by = {r["level"]: r for r in study}
+    ms = {}
+    if all(k in by for k in ("L1", "L2", "L3")):
+        for q in ("cl", "cd"):
+            f1, f2, f3 = by["L1"][q], by["L2"][q], by["L3"][q]
+            mono = (f1 - f2) * (f2 - f3) > 0
+            entry = {"L1": f1, "L2": f2, "L3": f3, "spread": max(f1, f2, f3) - min(f1, f2, f3), "monotone": mono}
+            if mono and abs(f2 - f3) > 0:
+                p = math.log(abs((f1 - f2) / (f2 - f3))) / math.log(1.5)
+                entry["order"] = p
+                entry["richardson"] = f3 + (f3 - f2) / (1.5 ** p - 1) if p > 0 else None
+            ms[q] = entry
+    xc = [r for r in runs if r["crosscheck"]]
+    cross = {}
+    if xc and "L2" in by:
+        cross = {"dcl": xc[0]["cl"] - by["L2"]["cl"], "dcd_counts": (xc[0]["cd"] - by["L2"]["cd"]) * 1e4}
+    doc = {"runs": [{k: v for k, v in r.items() if k != "_cp"} for r in runs], "mesh_study_alpha10": ms, "crosscheck": cross}
+    (EVIDENCE / "report.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
+    write_markdown(doc, EVIDENCE / "report.md")
+    plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson)
+    print(f"p13: report for {len(runs)} run(s) in {EVIDENCE}")
+
+def zones_or_rows(path):
+    rows = []
+    for line in open(path):
+        s = line.strip()
+        if s and not s.startswith("#") and not s.lower().startswith(("variables", "zone")):
+            rows.append([float(v) for v in s.split()])
+    return rows
+
+def fmt(v, n=5):
+    return "-" if v is None else (f"{v:.{n}g}" if isinstance(v, float) else str(v))
+
+def write_markdown(doc, path):
+    L = ["# P13 evidence report (generated by Validation/tools/p13_naca0012.py)", "",
+         "| Run | Level | α | Cells | Iter. | relrms[P] | Core's verdict | CL | CD | ΔCL vs CFL3D | ΔCD vs CFL3D (counts) | In 7-code range (CL, CD) |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in doc["runs"]:
+        v = r.get("vs_cfl3d", {})
+        band = r.get("in_band", {})
+        L.append(f"| {r['name']} | {r['level']} | {r['alpha']}{' (b)' if r['crosscheck'] else ''} | {r['cells']} | {r['iterations']}/{r['limit']} | "
+                 f"{fmt(r['relrms_p'], 3)} | {fmt(r['verdict'] if isinstance(r['verdict'], str) else 'see status.json')} | "
+                 f"{r['cl']:.5f} | {r['cd']:.5f} | {fmt(v.get('dcl'), 3)} | {fmt(v.get('dcd_counts'), 3)} | "
+                 f"{fmt(band.get('cl'))}, {fmt(band.get('cd'))} |")
+    L += ["", "Cp self-check, y+ and Cp against CFL3D (x/c ≤ 0.99) and Gregory & O'Reilly:", "",
+          "| Run | Cp self-check | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |",
+          "|---|---|---|---|---|---|---|---|"]
+    for r in doc["runs"]:
+        c = r.get("cp_vs_cfl3d", {})
+        L.append(f"| {r['name']} | {'pass' if r['cp_selfcheck']['pass'] else 'FAIL'} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
+                 f"{fmt(c.get('upper', {}).get('rms'), 3)} | {fmt(c.get('lower', {}).get('rms'), 3)} | "
+                 f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {fmt(r.get('cp_vs_gregory_upper', {}).get('rms'), 3)} |")
+    if doc["mesh_study_alpha10"]:
+        L += ["", "Mesh study at α = 10° (refinement 1.5 per level):", "", "| | L1 | L2 | L3 | spread | monotone | order | Richardson |", "|---|---|---|---|---|---|---|---|"]
+        for q, e in doc["mesh_study_alpha10"].items():
+            L.append(f"| {q.upper()} | {e['L1']:.5f} | {e['L2']:.5f} | {e['L3']:.5f} | {e['spread']:.2g} | {e['monotone']} | {fmt(e.get('order'), 3)} | {fmt(e.get('richardson'), 5)} |")
+    if doc["crosscheck"]:
+        L += ["", f"Cross-check (b) minus (a) at α = 10° on L2: ΔCL {doc['crosscheck']['dcl']:.2g}, ΔCD {doc['crosscheck']['dcd_counts']:.2g} counts."]
+    path.write_text("\n".join(L) + "\n")
+
+def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
+    """A plain SVG line/point plot: series = [(label, points, colour, 'line'|'dots')]."""
+    W, H, l, r_, t, b = 640, 420, 70, 20, 40, 50
+    xs = [p[0] for s in series for p in s[1]]; ys = [p[1] for s in series for p in s[1]]
+    x0, x1 = xr or (min(xs), max(xs)); y0, y1 = yr or (min(ys), max(ys))
+    if invert_y:
+        y0, y1 = y1, y0
+    X = lambda x: l + (x - x0) / (x1 - x0) * (W - l - r_)
+    Y = lambda y: t + (y1 - y) / (y1 - y0) * (H - t - b)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" font-family="Helvetica,Arial" font-size="12">',
+           f'<rect width="{W}" height="{H}" fill="white"/>', f'<text x="{W/2}" y="20" text-anchor="middle" font-size="14">{title}</text>',
+           f'<rect x="{l}" y="{t}" width="{W-l-r_}" height="{H-t-b}" fill="none" stroke="#444"/>']
+    for k in range(6):
+        xv = x0 + (x1 - x0) * k / 5; yv = y0 + (y1 - y0) * k / 5
+        out.append(f'<text x="{X(xv):.1f}" y="{H-b+16}" text-anchor="middle">{xv:.3g}</text>')
+        out.append(f'<text x="{l-6}" y="{Y(yv)+4:.1f}" text-anchor="end">{yv:.3g}</text>')
+    out.append(f'<text x="{W/2}" y="{H-12}" text-anchor="middle">{xlabel}</text>')
+    out.append(f'<text x="16" y="{H/2}" text-anchor="middle" transform="rotate(-90 16 {H/2})">{ylabel}</text>')
+    for n, (label, pts, colour, kind) in enumerate(series):
+        if kind == "line":
+            out.append('<polyline fill="none" stroke="%s" stroke-width="1.5" points="%s"/>' % (colour, " ".join(f"{X(x):.1f},{Y(y):.1f}" for x, y in pts)))
+        else:
+            out += [f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="2.5" fill="none" stroke="{colour}"/>' for x, y in pts]
+        out.append(f'<text x="{W-r_-8}" y="{t+16+14*n}" text-anchor="end" fill="{colour}">{label}</text>')
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
+    for r in runs:
+        if r["crosscheck"] or r["level"] != "L2":
+            continue
+        ka = int(round(r["alpha"]))
+        w = r["_cp"]
+        series = [("AEROTRACE (SU2, L2), upper", w["upper"], "#d62728", "line"), ("AEROTRACE, lower", w["lower"], "#ff9896", "line")]
+        if ka in cp_cfl3d:
+            series += [("CFL3D SA, upper", cp_cfl3d[ka][0], "#1f77b4", "line"), ("CFL3D SA, lower", cp_cfl3d[ka][1], "#aec7e8", "line")]
+        if ka in cp_greg:
+            series.append(("Gregory & O'Reilly (Re 2.88M)", cp_greg[ka], "#2ca02c", "dots"))
+        svg(EVIDENCE / f"cp-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cp", "x/c", "Cp", series, invert_y=True, xr=(0, 1))
+    l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in runs if r["level"] == "L2" and not r["crosscheck"])
+    if l2:
+        exp = ladson.get("80 grit", [])
+        svg(EVIDENCE / "cl-alpha.svg", "NACA 0012: CL against alpha", "alpha (deg)", "CL",
+            [("AEROTRACE (SU2, L2)", [(a, c) for a, c, d in l2], "#d62728", "dots"),
+             ("CFL3D SA", sorted((a, v["cl"]) for a, v in cfl3d.items()), "#1f77b4", "dots"),
+             ("Ladson, 80 grit", [(x[0], x[1]) for x in exp], "#2ca02c", "dots")])
+        svg(EVIDENCE / "cd-cl.svg", "NACA 0012: CD against CL", "CL", "CD",
+            [("AEROTRACE (SU2, L2)", [(c, d) for a, c, d in l2], "#d62728", "dots"),
+             ("CFL3D SA", sorted((v["cl"], v["cd"]) for v in cfl3d.values()), "#1f77b4", "dots"),
+             ("Ladson, 80 grit", [(x[1], x[2]) for x in exp], "#2ca02c", "dots")])
+
+# --------------------------------------------------------------------------------------------------------- main
+def main(argv):
+    if len(argv) >= 2 and argv[0] == "run":
+        name, opts = argv[1], argv[2:]
+        def opt(flag, default=None):
+            return opts[opts.index(flag) + 1] if flag in opts else default
+        lev = opt("--level"); alpha = opt("--alpha")
+        if lev not in ("L1", "L2", "L3") or alpha is None:
+            sys.exit(__doc__)
+        run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts)
+    elif argv[:1] == ["report"]:
+        report()
+    else:
+        sys.exit(__doc__)
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

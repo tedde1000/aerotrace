@@ -1,7 +1,7 @@
 # P13 — NACA 0012, 2-D RANS-SA, against the NASA Turbulence Modeling Resource
 
-_Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A and C made, B open.
-No SU2 run yet, and nothing here is evidence._
+_Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A, B and C made. TMR's facts
+read on 2026-12-07 (section 2, facts 9-14). No evidence run yet._
 
 ## 1. The task
 
@@ -56,6 +56,43 @@ The probe ran the core's own preparation on the earlier development mesh (`Valid
    triangles and quadrilaterals (`results_data.cpp`). A 2-D wall is made of line cells, so P13's own tool reads it. No
    config change is needed for Cp.
 
+**TMR's facts** (read 2026-12-07). NASA's host served a certificate for other hosts, so the pages were read from the
+Internet Archive's capture of NASA's pages (2025-12-19). The AIAA working group's mirror (`tmbwg.github.io/turbmodels`)
+matches them except for NASA's header and footer; the data files came from that mirror
+(`Validation/reference/tmr-2dn00/README.md`).
+
+9. **The case (2DN00).** "Essentially incompressible": TMR recommends M 0.15 in compressible codes, Re 6 million per
+   chord, with boundary layers fully turbulent over most of the airfoil, and the inflow turbulence values reported.
+   The quantities are CL against α, CD against CL, and Cp and Cf against x/c at 0, 10 and 15°.
+10. **The airfoil.** TMR scales the NACA 0012 so that it closes with a sharp trailing edge at chord 1:
+    y = ±0.594689181 [0.298222773 √x - 0.127125232 x - 0.357907906 x² + 0.291984971 x³ - 0.105174606 x⁴]. Its maximum
+    thickness is about 11.894 %.
+    - The recipe's default is a different shape: the closed-trailing-edge variant with -0.1036 x⁴ and 12 % thickness.
+    - `profile 1` gives TMR's airfoil. With the defaults, the recipe's geometry is unchanged: the unrolled geometry is
+      identical to the earlier recipe's.
+11. **The far field.** TMR's grids put the far field almost 500 chords away; otherwise a point-vortex correction should
+    be used. CFL3D's reference files state that its lift has that correction on. P13 uses `r_far` 500 with SU2's plain
+    far field. The far field's remaining effect is not quantified here and is stated with the results.
+12. **SA results.**
+    - **Which codes.** Seven codes; the first six used the same 897x257 grid. They differ by at most 1 % in lift and
+      4 % in drag, and TMR calls them "representative, but not truth".
+    - **Conditions.** CFL3D and FUN3D used a free-stream ν̃/ν of 3. All are compressible codes at M 0.15, with "a very
+      small influence of compressibility".
+    - **Data files.** Only CFL3D's are given. Its file (CL, CD at 0, 10, 15°):
+      - CL: -6.86e-6, 1.0909146672, 1.5460981214;
+      - CD: 0.0081924676, 0.0123105447, 0.0212366472.
+    - **The seven-code range:** CL 1.0891-1.1000 (10°) and 1.5446-1.5642 (15°); CD 0.00812-0.00830 (0°),
+      0.01225-0.01245 (10°) and 0.02073-0.02159 (15°).
+13. **SA against SA-noft2.** TMR says SA-noft2 "should yield essentially identical results for most problems of
+    practical interest". That holds when the inflow ν̃ is large enough. SU2's default, SA without ft2 with ν̃/ν 3, is
+    therefore kept: the core's config stays unchanged.
+14. **Experiments.**
+    - Ladson (NASA TM 4074; tripped, Re 6 million, M 0.15) is the most appropriate for forces.
+    - Gregory & O'Reilly (R&M 3726; tripped, Re 2.88 million in the file, upper surface, digitized and approximate) is
+      the better-resolved and more two-dimensional source for Cp.
+    - Ladson et al.'s Cp (TM 100526) does not resolve the leading-edge peak well.
+    - TMR warns that two-dimensional experiments are hard to achieve, particularly near stall.
+
 ## 3. Decisions
 
 **A. How α ≠ 0 runs through the core's chain. Decided 2026-12-02 by the user: "Rotate the airfoil" (D-030).**
@@ -66,9 +103,9 @@ The probe ran the core's own preparation on the earlier development mesh (`Valid
   XY). It measures the confound of one mesh per angle (TMR rotates the freestream on one grid).
 - Not chosen: 2-D support in the core. It stays open for later.
 
-**B. Reference data (open).** Reading TMR's pages is allowed. Downloading its data files needs the user's yes, asked
-once with file names, source and sizes: the SA results, and the experimental CL, CD and Cp it lists, each with its
-Reynolds number and trip state. The files are kept in the repo with their URL and date.
+**B. Reference data. Decided 2026-12-07 by the user: "Yes, all six".** CFL3D's SA CL/CD, Cp and Cf files, Ladson's
+forces, Gregory & O'Reilly's Cp and Ladson et al.'s Cp: 95.6 KB, kept byte for byte in
+`Validation/reference/tmr-2dn00/` with their URL, sizes and SHA-256.
 
 **C. Review. Decided 2026-12-02 by the user: "review it in the way you want to. Use Fable 5.2 as an advisor if you
 want."** The advisor reviewed this specification (section 6). That covers the specification only. The review of the
@@ -85,10 +122,21 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
 - **Match TMR rather than note the difference.** `r_far` is set to TMR's grid extent. If TMR's airfoil definition
   differs from the recipe's closed-trailing-edge formula, a tunable adds it (default unchanged). Both come from TMR's
   pages.
-- **Three mesh levels**, L1 coarse, L2 medium and L3 fine, as written parameter sets:
-  - `lc_af`, `lc_edge` and `lc_far` are scaled by about 1.5 per level;
-  - the boundary layer keeps its first cell at y+ about 1;
-  - the exact sets are written here before the runs.
+- **Three mesh levels**, written before any evidence run.
+  - **Spacings.** Every spacing is divided by 1.5 per level: the surface (`lc_af`), the edges (`lc_edge`), the far
+    field (`lc_far`) and the first cell (`bl_first`).
+  - **Boundary layer.** The growth ratio becomes 1.15^(1.5^±1), so the number of layers across the 0.02-chord boundary
+    layer also grows by 1.5.
+  - **Common to all three:** `profile 1`, `r_far 500`, `wall_name wall`, `bl_thick 0.02`, `npts 200`. `npts` is the
+    geometry's definition, not a mesh size.
+  - **Wall distance.** The first cell is about y+ 1.4, 0.9 and 0.6 (estimate; SU2's output decides).
+  - **L2** is the recipe's default.
+
+  | Level | `lc_af` | `lc_edge` | `lc_far` | `bl_first` | `bl_ratio` | `fan_n` | layers |
+  |---|---|---|---|---|---|---|---|
+  | L1 | 0.0075 | 0.0015 | 15 | 6e-06 | 1.2332 | 6 | about 32 |
+  | L2 | 0.005 | 0.001 | 10 | 4e-06 | 1.1500 | 9 | about 47 |
+  | L3 | 0.00333333 | 0.000666667 | 6.66667 | 2.66667e-06 | 1.0977 | 14 | about 71 |
 - **Provenance.** Each mesh is kept with its SHA-256, its parameters and the Gmsh version.
 - **Rotation sense.** Checked from the mesh coordinates (at α = 10° the leading edge lies above the trailing edge) and
   from CL > 0 at 10°.
@@ -126,8 +174,11 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
 - **Long runs** go in the background.
 
 ### 4.5 Error figures (fixed before seeing results)
-- **Reference.** TMR's SA results from the code and grid that TMR's page names, and the experiment that TMR lists, with
-  its Reynolds number and trip state.
+- **Reference** (facts 11-14):
+  - CL, CD, Cp and Cf against CFL3D (the 897x257 grid, point-vortex far field), the code TMR gives data for;
+  - whether CL and CD fall inside the seven-code range;
+  - CL and CD against Ladson (tripped, Re 6 million);
+  - Cp against Gregory & O'Reilly (Re 2.88 million, upper surface).
 - **CL.** The error is CL - CL_ref; at 10° and 15° it is also given in percent. At α = 0 CL is reported as an
   absolute value: the reference is 0, so it doubles as a symmetry check.
 - **CD.** The error is CD - CD_ref in counts (1 count = 1e-4), and also in percent.
@@ -149,6 +200,11 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
 - 2026-12-02 19:40 (session 23): facts 1-7 from a `solve prepare` probe; no SU2 run; the probe's temp folder removed.
 - 19:50: decision A made by the user (D-030).
 - 19:55: the advisor's review applied (section 6). Decision C made by the user; B open.
+- 2026-12-07: TMR's pages read (facts 9-14); decision B made, six files downloaded.
+  - The recipe gained `profile`, `alpha_deg` and `wall_name`. Its defaults are unchanged (identical unrolled geometry).
+  - With TMR's profile at α = 10° the trailing edge lies at (0.988606, -0.130236) and the leading edge at
+    (0.003798, 0.043412), as computed.
+  - The mesh has 144,136 cells, `wall` and `farfield`, Gmsh 4.15.2.
 - **Next steps:**
   1. Read TMR's pages and ask for decision B.
   2. Make the recipe tunables (4.1) and run Gmsh once.

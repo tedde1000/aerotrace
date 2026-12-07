@@ -20,6 +20,11 @@ If(!Exists(bl_first))  bl_first = 4e-6;  EndIf  // first cell height [chords]
 If(!Exists(bl_ratio))  bl_ratio = 1.15;  EndIf  // growth ratio
 If(!Exists(bl_thick))  bl_thick = 0.02;  EndIf  // BL region thickness [chords]
 If(!Exists(fan_n))     fan_n    = 9;     EndIf  // fan elements at the TE
+// P13 (D-030). The defaults reproduce the earlier recipe byte for byte.
+If(!Exists(alpha_deg)) alpha_deg = 0;    EndIf  // airfoil rotated nose-up about (0.25 c, 0) [deg]
+If(!Exists(profile))   profile  = 0;     EndIf  // 0: closed-TE 00xx (-0.1036 x^4); 1: TMR 2DN00's
+                                                // scaled NACA 0012 (sharp TE at x = 1, t/c 11.894 %)
+If(!Exists(wall_name)) wall_name = "airfoil"; EndIf  // wall marker (the core's SU2 config says "wall")
 
 // -------------------------------------------------------------- options ---
 Mesh.MeshSizeFromPoints = 0;
@@ -32,25 +37,51 @@ Mesh.SaveAll = 0;
 
 // ------------------------------------------------------------ geometry ---
 // Closed-TE NACA 00xx thickness, cosine spacing; upper TE->LE, lower LE->TE.
+// profile 1: TMR 2DN00's scaled NACA 0012 (TMR's revised formula; `thick` is not used).
+// alpha_deg != 0: each point is turned clockwise in XY (X downstream, Y up) about
+// (0.25 c, 0), i.e. nose up; alpha_deg = 0 keeps the original expression exactly.
 c = chord;
+ca = Cos(alpha_deg * Pi / 180); sa = Sin(alpha_deg * Pi / 180); xq = 0.25 * c;
 up[] = {};
 For i In {0:npts}
   xi = 0.5 * (1 + Cos(Pi * i / npts));  // i = 0: TE (x=1), i = npts: LE
-  yt = 5 * thick * (0.2969 * Sqrt(xi) - 0.1260 * xi - 0.3516 * xi^2
-                    + 0.2843 * xi^3 - 0.1036 * xi^4);
+  If(profile == 1)
+    yt = 0.594689181 * (0.298222773 * Sqrt(xi) - 0.127125232 * xi - 0.357907906 * xi^2
+                        + 0.291984971 * xi^3 - 0.105174606 * xi^4);
+  Else
+    yt = 5 * thick * (0.2969 * Sqrt(xi) - 0.1260 * xi - 0.3516 * xi^2
+                      + 0.2843 * xi^3 - 0.1036 * xi^4);
+  EndIf
   If(i == 0 || i == npts)
     yt = 0;
   EndIf
-  p = newp; Point(p) = {xi * c, yt * c, 0}; up[] += {p};
+  p = newp;
+  If(alpha_deg == 0)
+    Point(p) = {xi * c, yt * c, 0};
+  Else
+    Point(p) = {xq + (xi * c - xq) * ca + yt * c * sa, -(xi * c - xq) * sa + yt * c * ca, 0};
+  EndIf
+  up[] += {p};
 EndFor
 p_te = up[0];
 p_le = up[npts];
 lo[] = {p_le};
 For i In {npts-1:1:-1}
   xi = 0.5 * (1 + Cos(Pi * i / npts));
-  yt = 5 * thick * (0.2969 * Sqrt(xi) - 0.1260 * xi - 0.3516 * xi^2
-                    + 0.2843 * xi^3 - 0.1036 * xi^4);
-  p = newp; Point(p) = {xi * c, -yt * c, 0}; lo[] += {p};
+  If(profile == 1)
+    yt = 0.594689181 * (0.298222773 * Sqrt(xi) - 0.127125232 * xi - 0.357907906 * xi^2
+                        + 0.291984971 * xi^3 - 0.105174606 * xi^4);
+  Else
+    yt = 5 * thick * (0.2969 * Sqrt(xi) - 0.1260 * xi - 0.3516 * xi^2
+                      + 0.2843 * xi^3 - 0.1036 * xi^4);
+  EndIf
+  p = newp;
+  If(alpha_deg == 0)
+    Point(p) = {xi * c, -yt * c, 0};
+  Else
+    Point(p) = {xq + (xi * c - xq) * ca - yt * c * sa, -(xi * c - xq) * sa - yt * c * ca, 0};
+  EndIf
+  lo[] += {p};
 EndFor
 lo[] += {p_te};
 s_up = newc; Spline(s_up) = up[];
@@ -72,7 +103,7 @@ Circle(a+3) = {pe+3, pc, pe};
 far_loop = newcl; Curve Loop(far_loop) = {a, a+1, a+2, a+3};
 Plane Surface(1) = {far_loop, af_loop};
 
-Physical Curve("airfoil", 1)  = {s_up, s_lo};
+Physical Curve(StrCat(wall_name, ""), 1)  = {s_up, s_lo};
 Physical Curve("farfield", 2) = {a, a+1, a+2, a+3};
 Physical Surface("fluid", 3)  = {1};
 
