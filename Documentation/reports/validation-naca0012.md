@@ -210,6 +210,20 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     - **What it suggests.** On this mesh, most of the drag gap and about half of the lift gap come from the default
       limiter coefficient. Changing the core's default is a decision for the user, outside P13. The evidence matrix
       stays on the core's unchanged config.
+- **The cross-check reveals a large frame dependence** (L2 at 10°, still converging at 12,091 iterations).
+  - **(b)**, one unrotated mesh with the free stream turned (the core's config with `INC_VELOCITY_INIT` in XY),
+    reads CL 1.0753 and CD 0.01261.
+  - **(a)**, the airfoil rotated in its own mesh (decision A), gave CL 1.0411 and CD 0.00814 on the same level with
+    the same default limiter.
+  - **(b) lands where D2 landed** (the weaker limiter on the rotated mesh), close to CFL3D.
+  - **Likely mechanism (not proven).** SU2 limits the Cartesian velocity components one by one. That is not invariant
+    under rotation, so turning the body instead of the flow changes how much the limiter dissipates.
+  - **The app works like (b).** DECISIONS records that in 3-D "the domain is built in body axes, so with this core and
+    recipe one mesh serves an α or β polar": the body stays fixed and the core turns the free stream (Z up). (b)'s one
+    changed line is only that velocity mapped into the XY plane of a 2-D mesh.
+  - **So decision A's main matrix (a) does not represent how the app computes.** Whether (b) should become P13's main
+    result revisits the user's decision A (D-030) and is put to the user once (b) has converged.
+  - L1 at 10° in (b) was started to give (b) a second mesh level for that decision.
   - **Hypothesis under test.** The app's default limiter (Venkatakrishnan, coefficient 0.05) clips smooth extrema,
     which lowers the suction and the circulation and so the pressure drag. Per the advisor, this is recorded as a
     possible cause, not a finding.
