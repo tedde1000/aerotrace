@@ -1,11 +1,14 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-02 19:20 CET (session 23: the primary workspace moved to `/Users/theodor/Documents/aerotrace`, D-029 provisional; the T7 copy is a mirror; the staged app waits for the user's DeepGuard rule, NEXT_SESSION item 21)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-07 (session 23 resumed: P13 in progress, TMR data in, convergence being worked; D-029 primary in ~/Documents/aerotrace)._
 
-**P13 started (session 23, 2026-12-02 19:40): specification draft only.** `Documentation/reports/validation-naca0012.md`
-records what a `solve prepare` probe showed. The core accepts the 2-D mesh, but at α ≠ 0 it writes the flow along its
-Z-up axes, which a 2-D (XY) mesh ignores; its wall marker differs from the recipe's; its solvers are incompressible
-only. No SU2 run yet. Decisions A (D-030: each angle rotates the airfoil in its own mesh) and C (the advisor reviewed the specification) are made; B (TMR downloads) comes first.
+**P13 in progress (session 23, 2026-12-07).** `Documentation/reports/validation-naca0012.md`.
+- **Ready.** TMR's case and six reference files (`Validation/reference/tmr-2dn00/`); the recipe's new tunables, with
+  the defaults unchanged; the driver `Validation/tools/p13_naca0012.py`.
+- **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
+  SU2's own files, and its Cp self-check reproduces SU2's pressure force exactly.
+- **Open: convergence.** With the app's numerics the residual stalls at about 5-6 orders; without a limiter every run
+  diverges. Fixed-CFL probes are next. No evidence run has converged yet.
 
 **Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
 `/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.

@@ -63,9 +63,10 @@ def run(name, lev, alpha, iterations, limiter, crosscheck):
     out = EVIDENCE / name
     if out.exists():
         sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
-    work = TEMP / name
-    shutil.rmtree(work, ignore_errors=True)
+    # A unique temp folder per attempt: a stopped run's history is never deleted by a rerun (advisor, 2026-12-07).
+    work = TEMP / f"{name}-{time.strftime('%Y%m%dT%H%M%S')}"
     work.mkdir(parents=True)
+    print(f"p13: {name}: working in {work}", flush=True)
     params = level(lev)
     mesh_alpha = 0.0 if crosscheck else alpha
     gargs = [GMSH, RECIPE]
@@ -294,24 +295,39 @@ def report():
              "cells": mesh.get("NELEM"), "mesh_sha256": mesh.get("sha256"), "gmsh": mesh.get("gmsh"),
              "iterations": int(last["Inner_Iter"]) + 1, "limit": meta["iterations_limit"],
              "relrms_p": last.get("relrms[P]"), "su2_ok": meta.get("su2_exit_success"), "seconds": meta.get("seconds"),
-             "verdict": status.get("state") or status.get("verdict") or status,
+             "core_residual_drop": status.get("residualDrop") if isinstance(status, dict) else None,
              "cl": last["CL"], "cd": last["CD"], "cmz": last.get("CMz"),
              "cl_window": max(h["CL"] for h in win) - min(h["CL"] for h in win),
              "cd_window": max(h["CD"] for h in win) - min(h["CD"] for h in win),
              "cl_axes_check": {"CL": last["CL"], "turned_by_alpha": cl_rot, "plain_y": cl_xy}}
         bd = read_breakdown(d / "forces_breakdown.dat")
         r["breakdown"] = bd
+        # Section 4.2: only a run the core calls converged gives error figures.
+        r["converged"] = isinstance(status, dict) and status.get("state") == "converged"
+        r["verdict"] = status.get("state") if isinstance(status, dict) else "unknown"
+        r["cl_axes"] = ("turned by AOA" if abs(last["CL"] - cl_rot) < 1e-9 else
+                        "plain Y" if abs(last["CL"] - cl_xy) < 1e-9 else "neither")
         w = wall_cp(d, 0.0 if meta["crosscheck"] else alpha)
-        aoa = alpha if meta["crosscheck"] else 0.0   # the frame SU2's CL/CD are in: turned by AOA in the cross-check
-        b = math.radians(aoa)
+        # Cp self-check (section 4.5) in the frame SU2 used, read from the run (r["cl_axes"]), never assumed.
+        b = math.radians(alpha if (meta["crosscheck"] and r["cl_axes"] == "turned by AOA") else 0.0)
         cl_p = -w["cfx_pressure"] * math.sin(b) + w["cfy_pressure"] * math.cos(b)
         cd_p = w["cfx_pressure"] * math.cos(b) + w["cfy_pressure"] * math.sin(b)
+        cp_max = max(c for x, c in w["upper"] + w["lower"])
         r["cp_selfcheck"] = {"cl_pressure_from_cp": cl_p, "cl_pressure_su2": bd["CL"]["pressure"],
                              "cd_pressure_from_cp": cd_p, "cd_pressure_su2": bd["CD"]["pressure"],
-                             "pass": abs(cl_p - bd["CL"]["pressure"]) <= max(0.01 * abs(bd["CL"]["pressure"]), 1e-3)
-                             and abs(cd_p - bd["CD"]["pressure"]) <= max(0.01 * abs(bd["CD"]["pressure"]), 1e-4)}
+                             "integral_pass": abs(cl_p - bd["CL"]["pressure"]) <= max(0.01 * abs(bd["CL"]["pressure"]), 1e-3)
+                             and abs(cd_p - bd["CD"]["pressure"]) <= max(0.01 * abs(bd["CD"]["pressure"]), 1e-4),
+                             # an offset in Cp cancels round the contour; the stagnation value does not (advisor)
+                             "cp_max": cp_max, "stagnation_pass": abs(cp_max - 1.0) <= 0.02}
+        r["cp_selfcheck"]["pass"] = r["cp_selfcheck"]["integral_pass"] and r["cp_selfcheck"]["stagnation_pass"]
         r["yplus_max"], r["yplus_mean"], r["wall_points"] = w["yplus_max"], w["yplus_mean"], w["points"]
         ka = int(round(alpha))
+        if ka in cp_cfl3d:
+            r["cp_max_cfl3d"] = max(c for x, c in cp_cfl3d[ka][0] + cp_cfl3d[ka][1])
+        if not r["converged"]:
+            r["_cp"] = w
+            runs.append(r)
+            continue
         if ka in cfl3d:
             ref = cfl3d[ka]
             r["vs_cfl3d"] = {"dcl": r["cl"] - ref["cl"], "dcd_counts": (r["cd"] - ref["cd"]) * 1e4,
@@ -338,7 +354,9 @@ def report():
     study = [r for r in runs if r["alpha"] == 10 and not r["crosscheck"]]
     by = {r["level"]: r for r in study}
     ms = {}
-    if all(k in by for k in ("L1", "L2", "L3")):
+    if any(not by[k]["converged"] for k in ("L1", "L2", "L3") if k in by):
+        ms = {"void": "a level at 10 deg is NOT converged, so the mesh study gives no figure"}
+    elif all(k in by for k in ("L1", "L2", "L3")):
         for q in ("cl", "cd"):
             f1, f2, f3 = by["L1"][q], by["L2"][q], by["L3"][q]
             mono = (f1 - f2) * (f2 - f3) > 0
@@ -350,13 +368,19 @@ def report():
             ms[q] = entry
     xc = [r for r in runs if r["crosscheck"]]
     cross = {}
-    if xc and "L2" in by:
-        cross = {"dcl": xc[0]["cl"] - by["L2"]["cl"], "dcd_counts": (xc[0]["cd"] - by["L2"]["cd"]) * 1e4}
+    if xc and "L2" in by and xc[0]["converged"] and by["L2"]["converged"]:
+        cross = {"dcl": xc[0]["cl"] - by["L2"]["cl"], "dcd_counts": (xc[0]["cd"] - by["L2"]["cd"]) * 1e4,
+                 "su2_axes": xc[0]["cl_axes"]}
     doc = {"runs": [{k: v for k, v in r.items() if k != "_cp"} for r in runs], "mesh_study_alpha10": ms, "crosscheck": cross}
     (EVIDENCE / "report.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
     write_markdown(doc, EVIDENCE / "report.md")
     plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson)
-    print(f"p13: report for {len(runs)} run(s) in {EVIDENCE}")
+    # The evidence folder is git-ignored (mirrored to the T7 as data); the report and plots are also kept tracked.
+    pub = ROOT / "Documentation/reports/validation-naca0012"
+    pub.mkdir(exist_ok=True)
+    for f in ["report.md", "report.json"] + [p.name for p in EVIDENCE.glob("*.svg")]:
+        shutil.copy2(EVIDENCE / f, pub / f)
+    print(f"p13: report for {len(runs)} run(s) in {EVIDENCE} (copied to {pub.relative_to(ROOT)})")
 
 def zones_or_rows(path):
     rows = []
@@ -376,24 +400,32 @@ def write_markdown(doc, path):
     for r in doc["runs"]:
         v = r.get("vs_cfl3d", {})
         band = r.get("in_band", {})
+        verdict = "converged" if r["converged"] else f"NOT converged ({r['verdict']})"
         L.append(f"| {r['name']} | {r['level']} | {r['alpha']}{' (b)' if r['crosscheck'] else ''} | {r['cells']} | {r['iterations']}/{r['limit']} | "
-                 f"{fmt(r['relrms_p'], 3)} | {fmt(r['verdict'] if isinstance(r['verdict'], str) else 'see status.json')} | "
+                 f"{fmt(r['relrms_p'], 3)} | {verdict} | "
                  f"{r['cl']:.5f} | {r['cd']:.5f} | {fmt(v.get('dcl'), 3)} | {fmt(v.get('dcd_counts'), 3)} | "
                  f"{fmt(band.get('cl'))}, {fmt(band.get('cd'))} |")
-    L += ["", "Cp self-check, y+ and Cp against CFL3D (x/c ≤ 0.99) and Gregory & O'Reilly:", "",
-          "| Run | Cp self-check | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |",
-          "|---|---|---|---|---|---|---|---|"]
+    L += ["", "Error figures are given for converged runs only. Cp self-check (integral and stagnation), y+, and Cp against CFL3D",
+          "(x/c ≤ 0.99) and Gregory & O'Reilly:", "",
+          "| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |",
+          "|---|---|---|---|---|---|---|---|---|"]
     for r in doc["runs"]:
         c = r.get("cp_vs_cfl3d", {})
-        L.append(f"| {r['name']} | {'pass' if r['cp_selfcheck']['pass'] else 'FAIL'} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
+        s = r["cp_selfcheck"]
+        L.append(f"| {r['name']} | {'pass' if s['pass'] else 'FAIL'} (integral {'ok' if s['integral_pass'] else 'off'}, stagnation {'ok' if s['stagnation_pass'] else 'off'}) | "
+                 f"{fmt(s['cp_max'], 4)} / {fmt(r.get('cp_max_cfl3d'), 4)} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
                  f"{fmt(c.get('upper', {}).get('rms'), 3)} | {fmt(c.get('lower', {}).get('rms'), 3)} | "
                  f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {fmt(r.get('cp_vs_gregory_upper', {}).get('rms'), 3)} |")
-    if doc["mesh_study_alpha10"]:
+    ms = doc["mesh_study_alpha10"]
+    if "void" in ms:
+        L += ["", f"Mesh study at α = 10°: void, {ms['void']}."]
+    elif ms:
         L += ["", "Mesh study at α = 10° (refinement 1.5 per level):", "", "| | L1 | L2 | L3 | spread | monotone | order | Richardson |", "|---|---|---|---|---|---|---|---|"]
-        for q, e in doc["mesh_study_alpha10"].items():
+        for q, e in ms.items():
             L.append(f"| {q.upper()} | {e['L1']:.5f} | {e['L2']:.5f} | {e['L3']:.5f} | {e['spread']:.2g} | {e['monotone']} | {fmt(e.get('order'), 3)} | {fmt(e.get('richardson'), 5)} |")
     if doc["crosscheck"]:
-        L += ["", f"Cross-check (b) minus (a) at α = 10° on L2: ΔCL {doc['crosscheck']['dcl']:.2g}, ΔCD {doc['crosscheck']['dcd_counts']:.2g} counts."]
+        x = doc["crosscheck"]
+        L += ["", f"Cross-check (b) minus (a) at α = 10° on L2: ΔCL {x['dcl']:.2g}, ΔCD {x['dcd_counts']:.2g} counts; SU2's CL in (b) is {x['su2_axes']}."]
     path.write_text("\n".join(L) + "\n")
 
 def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
@@ -425,7 +457,7 @@ def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
 
 def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
     for r in runs:
-        if r["crosscheck"] or r["level"] != "L2":
+        if r["crosscheck"] or r["level"] != "L2" or not r["converged"]:
             continue
         ka = int(round(r["alpha"]))
         w = r["_cp"]
@@ -435,7 +467,7 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
         if ka in cp_greg:
             series.append(("Gregory & O'Reilly (Re 2.88M)", cp_greg[ka], "#2ca02c", "dots"))
         svg(EVIDENCE / f"cp-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cp", "x/c", "Cp", series, invert_y=True, xr=(0, 1))
-    l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in runs if r["level"] == "L2" and not r["crosscheck"])
+    l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in runs if r["level"] == "L2" and not r["crosscheck"] and r["converged"])
     if l2:
         exp = ladson.get("80 grit", [])
         svg(EVIDENCE / "cl-alpha.svg", "NACA 0012: CL against alpha", "alpha (deg)", "CL",

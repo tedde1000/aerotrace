@@ -192,6 +192,15 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     (`forces_breakdown.dat`). This is a documented calculation.
   - Normalisation: SU2's `Pressure_Coefficient` with `INC_NONDIM= INITIAL_VALUES` should be (p - p∞)/(½ ρ∞ V∞²). That
     is confirmed from SU2's output before use.
+  - **The stagnation check** (advisor, 2026-12-07). The integral check cannot see a constant offset in Cp, because it
+    cancels round the contour, so the wall's maximum Cp must also be 1 ± 0.02 (incompressible stagnation). CFL3D's
+    maximum is shown beside it; compressibility at M 0.15 should put it near 1 + M²/4 = 1.0056.
+- **Verdict gate.** A run counts only if the core's `solve status` says `"state": "converged"`. A run that is not
+  converged is shown as "NOT converged" with its numbers and gets no error figure. If any level at 10° is not
+  converged, the mesh study is void. The tool applies this rule itself.
+- **Where the report lives.** The evidence folder is git-ignored (`.gitignore`: `/Validation/runs/`), so it is
+  mirrored to the T7 but not versioned. The report and plots are therefore also copied to the tracked
+  `Documentation/reports/validation-naca0012/`, and V-7's numbers go into VALIDATION.md as text.
 - **Context.** The incompressible bias (fact 6) is stated with the figures, not applied.
 - **VALIDATION.md.** The case gets a new ID, V-7: the planned table's V-2 and V-3 clash with the finished V-2 and V-3.
 
@@ -205,6 +214,54 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - With TMR's profile at α = 10° the trailing edge lies at (0.988606, -0.130236) and the leading edge at
     (0.003798, 0.043412), as computed.
   - The mesh has 144,136 cells, `wall` and `farfield`, Gmsh 4.15.2.
+- 2026-12-07, the probe (4.3): α = 0, L2, 300 iterations, not evidence.
+  - **What runs.** SU2 ran from the primary with no DeepGuard block. Its log gives Mach 0.149923 and Reynolds 6e+06,
+    and the core's `case derived` gives Mach 0.15 and Re 6,000,000.
+  - **Speed.** About 0.17 s per iteration on L2 alone, and 0.07-0.21 s with three runs in parallel.
+  - **What the core refuses on 2-D output**, which confirms fact 7:
+    - `solve forces` stops, because a 2-D `forces_breakdown.dat` has no CSF total;
+    - the `results` commands say a two-dimensional run "is not supported".
+    - `solve status` works.
+  - **The driver's readers.** The Cp integral reproduced SU2's pressure CL and CD exactly (0.000204 and -0.007962).
+    y+ on L2 was 1.32 at most, 1.17 on average.
+  - **First stagnation reading.** The probe's maximum Cp was 0.975. Its pressure field had not settled, so this is
+    judged on converged runs.
+- 2026-12-07: evidence runs L2 at 10°, L1 at 10° and L2 at 0° started (commit `eed8329`) with the app's default
+  numerics, then stopped before any evidence was copied. With Venkatakrishnan's limiter the residual stalled:
+  - **L1 at 10°.** After about 2,000 iterations the relative pressure residual swung between -4.0 and -6.7 with no
+    trend, and the adaptive CFL kept dropping to its minimum of 5. CL and CD were still settling slowly (CL 1.0236,
+    CD 0.00833 at 4,792 iterations; over the last 200, CL varied 1.8e-5 and CD 1.1e-6).
+  - **The other two.** L2 at 10° was at -4.90 after 2,369 iterations, and L2 at 0° at -5.55 after 1,803.
+  - **What it would have meant.** With an 8-order target these runs would have ended "NOT converged" at the iteration
+    limit.
+  - **The change.** Section 4.2's first change, `limiter: none`, is applied to every run of the matrix and recorded
+    in each `run.json` as a difference from the defaults. All three were restarted with it.
+  - **Result: all three diverged within 15-24 iterations** ("SU2 has diverged (Residual > 10^20 detected)"; the core's
+    verdict was "diverged", no usable results). They are kept, filed under `attempts/` in the evidence folder, outside
+    the matrix the report reads.
+  - **Why the start CFL matters.** The core writes the adaptive CFL range as (0.5, 1.2, cfl/2, max), so the case's own
+    `cfl` sets both the starting CFL and the floor. Two probes (not evidence) tested L1 at 10° without a limiter from
+    CFL 1 and from CFL 2.5: both diverged, at iterations 31 and 24. Without a limiter there is no working setting on
+    these meshes.
+  - **What the no-limiter runs showed, and what they didn't.** They never ran long enough to say anything about the
+    stall (advisor). The stall did coincide with the adaptive CFL bouncing between 5 and about 50. The next probes, also
+    not evidence, keep the default limiter on L1 at 10° with the CFL fixed (`cflAdaptive: false`, a case option, so
+    the config stays the core's) at 10 and at 25, for 4,000 iterations each.
+  - **The stalled runs' histories are gone.** The restarts reused their temp folders, so the driver deleted them. The
+    figures above are the only record of the stall. The driver now gives every attempt its own temp folder (name plus
+    timestamp).
+  - **Disclosure.** Before any change to the convergence rule, unconverged CL, CD and Cp of the stalled L1 run had been
+    compared with CFL3D (the observation below). Any rule change is motivated by the residual histories alone.
+- **Observation from the stopped runs** (unconverged, not evidence; to be checked on converged runs).
+  - **Friction drag** on L1 at 10° matched CFL3D's: 0.00607 against 0.00619.
+  - **Pressure drag** was about 38 % of CFL3D's (0.0023 against 0.0061), and CL about 6 % low.
+  - **The cause looks like lift level.** Our Cp was a few percent weaker along the whole chord, which points to a
+    deficit in lift level rather than in drag.
+  - **Why drag is sensitive.** Pressure drag is a small remainder of terms about ten times its size (leading-edge
+    suction against mid-chord pressure).
+  - **The integrations agree.** On the mesh polyline and on TMR's analytic airfoil they gave the same numbers. The wall
+    nodes lie on TMR's curve within 1.6e-8 chord. CFL3D's own Cp, integrated the same way, gives its CL 1.0909 and a
+    pressure CD of 0.00612.
 - **Next steps:**
   1. Read TMR's pages and ask for decision B.
   2. Make the recipe tunables (4.1) and run Gmsh once.

@@ -888,3 +888,26 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   `su2_config.cpp` and `status.cpp`), error figures fixed in advance, Cp's source (`surface_flow.vtu`, read by P13's
   tool) and geometry and far field matched to TMR. It added checks for D-030. B is open.
 - 20:00: the user's choice: P13 continues after the weekly reset (2026-12-07 19:00 CET). Session 23 ends here at about 87 % of the 5-hour window and 90 % weekly.
+
+## 2026-12-07 — session 23 resumed after the weekly reset: P13
+
+- The user: "start doing P13 now". Both copies were at `25c5f99` and clean; the DeepGuard line for the primary is not
+  added; 15 GB free.
+- **TMR.** NASA's host `turbmodels.larc.nasa.gov` serves a certificate for other hosts (curl and the fetch helper
+  alike). The pages were read from the Internet Archive's capture (2025-12-19); the AIAA working group's mirror matches
+  it except for NASA's header and footer. Facts 9-14 are in the specification. Decision B: the user said "Yes, all
+  six"; 95.6 KB downloaded with sizes and SHA-256.
+- **The recipe** got `profile` (TMR's scaled NACA 0012), `alpha_deg` (D-030) and `wall_name`. The defaults give an
+  identical unrolled geometry. At 10° the trailing and leading edges land exactly where computed. Commit `eed8329`,
+  together with the driver and the data.
+- **The probe** (L2, 0°, 300 iterations): SU2 runs from the primary; Re 6e+06 and M 0.15 are confirmed. The core
+  refuses 2-D forces and results. The driver's Cp integral reproduces SU2's pressure force exactly.
+- **Evidence wave 1** (L2 at 10°, L1 at 10°, L2 at 0°, app numerics): the residual stalled at about 5-6 orders on L1
+  (CFL bouncing 5-50), so the runs were stopped before any evidence was copied. Their histories were then lost through
+  temp-name reuse, which is fixed now.
+- **Without a limiter** all three diverged within 15-24 iterations; they are filed under `attempts/`. Probes from
+  CFL 1 and 2.5 diverged too.
+- **Advisor.** Test a fixed CFL before changing the rule. If the rule must change: measure over the stalled band, set
+  an extrapolated-drift limit, name it honestly, verify the status call, fix the iterations beforehand, and disclose
+  that unconverged comparisons were seen.
+- **Fixed-CFL probes** (10 and 25, default limiter, L1 at 10°) are running.

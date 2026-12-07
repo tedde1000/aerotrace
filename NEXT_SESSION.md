@@ -1,9 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-02 19:20 (session 23: **the primary workspace is now
-`/Users/theodor/Documents/aerotrace`** (D-029, provisional); the T7 copy is a mirror kept by `Scripts/sync-t7.sh`.
-In the primary the package tests run in place (212 pass) and the core and CLI pass. The staged app and graph updates
-wait for the user's DeepGuard line, section 4 item 21. Before that: P9, P10 and P11 done headless (M6). Next: section 7)._
+_Rewritten at every checkpoint. Last update: 2026-12-07 (session 23 resumed: **P13 in progress**. TMR's data are in,
+and the driver and recipe are ready. The first runs found a convergence problem; it is being worked, section 7 item 0.
+The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's DeepGuard line is still open, item 21)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -552,21 +551,32 @@ Scripts/sync-t7.sh        # after each commit: mirror to the T7
 **All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
 names; the plan says what each step covers and what it needs from the user first.
 
-0. **P13 is started (2026-12-02 19:40, session 23). It continues after the weekly usage reset on 2026-12-07 at 19:00 CET (the user's choice, 20:00).** The specification draft is
-   `Documentation/reports/validation-naca0012.md`: facts from a `solve prepare` probe, no SU2 run yet. The core's
-   chain cannot run the 2-D case at α ≠ 0 as it stands (Z-up wind axes, section 2 fact 5), and its wall marker differs
-   from the recipe's. **The user decides B (section 3)** before any evidence run:
-   - A: **decided by the user: rotate the airfoil in the mesh (D-030)**;
-   - B: the download of TMR's data files (ask with names, source and sizes);
-   - C: **decided by the user: the advisor reviews** ("review it in the way you want to"). The review was done at
-     19:55 (section 6). The review of the results at the end of P13 is decided then.
-   Next (the report's section 5):
-     1. read TMR's pages and ask B;
-     2. make the recipe tunables and run Gmsh once;
-     3. run the probe;
-     4. write the mesh levels;
-     5. run the evidence matrix.
-   **Session 24 also: item 21.**
+0. **P13 in progress (session 23, resumed 2026-12-07 after the weekly reset).** The specification is
+   `Documentation/reports/validation-naca0012.md`. Its sections 2 and 5 hold every fact and step; decisions A, B and
+   C are made.
+   - **Done.**
+     - TMR read: NASA's host has a broken certificate, so the Internet Archive and the AIAA working group's mirror
+       were used.
+     - Six reference files downloaded with the user's yes: `Validation/reference/tmr-2dn00/`.
+     - The recipe got `profile`, `alpha_deg` and `wall_name`; its defaults are unchanged.
+     - The driver `Validation/tools/p13_naca0012.py` (`run`, `report`).
+     - The probe: SU2 runs from the primary. The core refuses 2-D output in `solve forces` and `results`, so P13 reads
+       SU2's own files.
+   - **Blocker being worked: convergence.**
+     - With the app's numerics (Venkatakrishnan limiter, adaptive CFL) the pressure residual stalls at about 5-6
+       orders on L1 at 10°.
+     - Without a limiter every run diverges (CFL 1-10).
+     - Probes with a fixed CFL (10 and 25, default limiter) are next. If one reaches 8 orders, it becomes the numerics
+       difference.
+     - Otherwise the convergence rule changes, following the advisor's list (specification section 5): measure the
+       drop over a stalled band, set the extrapolated-drift limit, name it honestly, verify `solve status --case`, fix
+       the iterations per level beforehand.
+   - **Order.** L1 then L2 at 10°, judged on iterative convergence. L3, 0°, 15° and the cross-check wait until L2
+     passes.
+   - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` is git-ignored and mirrored to the T7 as data. Its
+     `attempts/` holds the three diverged no-limiter runs. Running work is in
+     `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/`, with one folder per attempt.
+   **Also: item 21** (the user's DeepGuard line for the app in the primary).
    - If the user has added the DeepGuard line, run `Scripts/build-app.sh` in the primary; 26/26 makes D-029 accepted.
      Otherwise ask the user.
    - Then come the user's look at Results and Analysis (P12) and P13, validation (max effort), in a fresh session in
