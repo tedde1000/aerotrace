@@ -3,7 +3,7 @@
 
 Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-030).
 
-  p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--crosscheck]
+  p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--cfl X] [--cfl-fixed] [--crosscheck]
   p13_naca0012.py report
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
@@ -59,7 +59,7 @@ def sha256(path):
     return h.hexdigest()
 
 # ----------------------------------------------------------------------------------------------------------- run
-def run(name, lev, alpha, iterations, limiter, crosscheck):
+def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False):
     out = EVIDENCE / name
     if out.exists():
         sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
@@ -101,6 +101,10 @@ def run(name, lev, alpha, iterations, limiter, crosscheck):
     case["solver"]["convergence"]["residualReduction"] = 8.0
     if limiter:
         case["solver"]["numerics"]["limiter"] = limiter
+    if cfl is not None:
+        case["solver"]["numerics"]["cfl"] = cfl
+    if cfl_fixed:
+        case["solver"]["numerics"]["cflAdaptive"] = False
     case["fluid"].update({"mode": "manual", "temperature": T0, "pressure": P0, "density": RHO, "dynamicViscosity": MU})
     case["flow"].update({"speed": SPEED, "alphaDeg": alpha if crosscheck else 0.0, "betaDeg": 0.0})
     case["reference"].update({"mode": "manual", "length": 1.0, "area": 1.0, "momentOrigin": [XQ, 0.0, 0.0]})
@@ -148,7 +152,9 @@ def run(name, lev, alpha, iterations, limiter, crosscheck):
     out.mkdir(parents=True)
     (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
     (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
-                                               "iterations_limit": iterations, "limiter": limiter or "default", **how},
+                                               "iterations_limit": iterations, "limiter": limiter or "default",
+                                               "cfl": case["solver"]["numerics"]["cfl"],
+                                               "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
                                               indent=2) + "\n")
     (out / "status.json").write_text(status.stdout if status.stdout.strip() else json.dumps({"error": status.stderr}))
     for f in ["case.json", "derived.json", "gmsh.log", "solve-run.log", "job.json", "mesh.su2"]:
@@ -488,7 +494,8 @@ def main(argv):
         lev = opt("--level"); alpha = opt("--alpha")
         if lev not in ("L1", "L2", "L3") or alpha is None:
             sys.exit(__doc__)
-        run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts)
+        run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts,
+            float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts)
     elif argv[:1] == ["report"]:
         report()
     else:

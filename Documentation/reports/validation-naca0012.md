@@ -252,6 +252,19 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     timestamp).
   - **Disclosure.** Before any change to the convergence rule, unconverged CL, CD and Cp of the stalled L1 run had been
     compared with CFL3D (the observation below). Any rule change is motivated by the residual histories alone.
+  - **The fixed-CFL probes** (L1 at 10°, default limiter, 4,000 iterations):
+    - **CFL 10.** The residual fell steadily, about 0.85 orders per 1,000 iterations: -2.17, -3.23, -4.14 and -4.97 at
+      1,000, 2,000, 3,000 and 3,999. There was no stall, and CL was still settling (1.0348, falling slowly from a
+      peak of 1.0366).
+    - **CFL 25.** It reached -4.76 by 1,000 iterations, then hovered between -4.7 and -5.5 and drifted back up (-5.26
+      at 3,460). That is the stall of the adaptive run, whose CFL had climbed to about 50. CL was 1.0244, as in the
+      stopped adaptive run.
+  - **The choice.** The stall comes with high CFL, not with the limiter, so every run of the matrix uses
+    `cflAdaptive: false` and `cfl` 10 with the default Venkatakrishnan limiter. Both are case options and are recorded
+    in each `run.json`. The 8-order rule and the core's verdict stand.
+    - Whether L1 really reaches 8 orders at CFL 10 is shown by the L1 evidence run itself. If it stalls, the rule
+      changes as the advisor listed.
+    - The order stays: L1 and L2 at 10° first, the rest only after L2 has converged.
 - **Observation from the stopped runs** (unconverged, not evidence; to be checked on converged runs).
   - **Friction drag** on L1 at 10° matched CFL3D's: 0.00607 against 0.00619.
   - **Pressure drag** was about 38 % of CFL3D's (0.0023 against 0.0061), and CL about 6 % low.
