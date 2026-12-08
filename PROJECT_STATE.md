@@ -1,20 +1,31 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 01:30 (P13's side session: V-7 drafted from the converged runs; L3 and the 15° reruns running; D-029 primary in ~/Documents/aerotrace)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 04:15 (P13's side session: P13 done, V-7 ✅; D-029 primary in ~/Documents/aerotrace)._
 
-**P13 nearly done (2026-12-08).** `Documentation/reports/validation-naca0012.md`; V-7 in `Documentation/VALIDATION.md`.
-- **Converged by P13's criterion (specification 4.2).**
-  - The main variant (b) (D-031): L1 and L2 at 10°, and L2 at 0° (shared). Against CFL3D on L2: at 10°, CL −1.52 % and
-    CD +2.8 counts; at 0°, CD −5.8 counts (−7.1 %), all of it pressure drag. Friction matches within 1 %.
-  - The comparison (a): L1 and L2 at 10°.
-- **Running, ending about 03:30-03:45:** (b) L3 at 10° (`L3-a10-b`, cap 60,000), and the 15° reruns `L2-a15-b-60k`
-  (b) and `L2-a15-60k` (a). Both 40,000-iteration runs at 15° missed the span test, so the 15° cap was raised to 60,000
-  (criterion unchanged, recorded first, decided by the leading session).
-- **Diagnostics, not evidence.** The rigid-rotation test behaves like (a): on one mesh the result depends on the angle
-  between the flow and the axes. The limiter coefficient 1.0 closes most of the drag gap at 0° and 10°.
+**P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
+`Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
+later additions, dated.
+- **The result**, variant (b) (D-031), against CFL3D:
+  - **At 10° on L3** (323,470 cells): CL −1.37 % and CD −1.9 counts. Extrapolated, CL is about −1.3 % and CD 4-6
+    counts low. The mesh study is monotone, but its observed orders, 3.7 and 2.6, are above the formal 2.
+  - **At 0° (L2):** CD −5.8 counts (−7.1 %), all of it pressure drag.
+  - **At 15° (L2 only):** CL −2.7 % and CD +41 counts (+19 %), all of it pressure drag. No cause is shown.
+  - **Friction** is within about 1 % everywhere. Cf is within 1.3 % between x/c 0.05 and 0.9 at 0° and 10°, and
+    4.9 % low at 15°.
+  - **The seven codes:** the result lies outside their range at every angle.
+- **Not converged, so no error figures:** both 40,000-iteration 15° runs and `L2-a10-xcheck`. The 15° cap was raised
+  to 60,000 before any 15° comparison; the criterion is unchanged.
+- **Diagnostics, not evidence.**
+  - On one mesh the answer depends on the angle between the flow and the mesh axes (D4).
+  - With the flow along a mesh axis, the limiter coefficient 1.0 closes most of the pressure-drag gap (D2, D3).
+- **Open for the user** (NEXT_SESSION item 0):
+  - the frame dependence: a body pitched through its placement gets about 3 % less CL and 35 % less CD;
+  - the limiter coefficient;
+  - a 15° mesh study.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
-  SU2's own files, and its Cp self-check reproduces SU2's pressure force exactly.
-- **Internal disk:** 6.7 GB free (2026-12-08).
+  SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
+- **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already
+  copied.
 
 **Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
 `/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.

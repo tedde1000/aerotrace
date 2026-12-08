@@ -1,8 +1,8 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-08 01:30 (P13's side session: **P13 nearly done**, V-7 drafted, L3 and the 15° reruns running; earlier: 2026-12-07, session 23 resumed: **P13 in progress**. TMR's data are in,
-and the driver and recipe are ready. The first runs found a convergence problem; it is being worked, section 7 item 0.
-The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's DeepGuard line is still open, item 21)._
+_Rewritten at every checkpoint. Last update: 2026-12-08 04:15 (P13's side session: **P13 done**, V-7 ✅; the user's
+open decisions from it are in section 7 item 0. The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's
+DeepGuard line is still open, item 21)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -121,6 +121,13 @@ The application shell exists (M3, session 12; `Source/App`, `Documentation/repor
 `run`, which start Gmsh and SU2 (`Documentation/reports/core-cli.md`).
 
 ## 2. Most recently done
+
+P13's side session (2026-12-07 22:52 to 2026-12-08 04:15, started by session 23; the advisor several times, no review
+workflow): **P13 done, V-7 ✅.**
+- Every evidence run was judged by P13's criterion. L3 at 10° and both 60,000-iteration 15° reruns converged.
+- The report gained Cf against CFL3D, with a friction self-check.
+- V-7 has the mesh study, 15° and Cf (`4652afb`, `898e679` and the final commit).
+- Section 7 item 0 has the figures and the user's open decisions.
 
 Session 23's fork (2026-12-02 17:20-17:50 CET, the user: "Continue now in a new fork"; a new 5-hour window, 15 % at the
 start, weekly 80 %): **P11, M6 slice 3**: the core's forces and history captured (13.1: SU2's forces and the core's
@@ -551,56 +558,40 @@ Scripts/sync-t7.sh        # after each commit: mirror to the T7
 **All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
 names; the plan says what each step covers and what it needs from the user first.
 
-0. **P13 in progress (session 23, resumed 2026-12-07 after the weekly reset).** The specification is
-   `Documentation/reports/validation-naca0012.md`. Its sections 2 and 5 hold every fact and step; decisions A, B and
-   C are made.
-   - **Done.**
-     - TMR read: NASA's host has a broken certificate, so the Internet Archive and the AIAA working group's mirror
-       were used.
-     - Six reference files downloaded with the user's yes: `Validation/reference/tmr-2dn00/`.
-     - The recipe got `profile`, `alpha_deg` and `wall_name`; its defaults are unchanged.
-     - The driver `Validation/tools/p13_naca0012.py` (`run`, `report`).
-     - The probe: SU2 runs from the primary. The core refuses 2-D output in `solve forces` and `results`, so P13 reads
-       SU2's own files.
-   - **Convergence, solved.** Fixed CFL 10 plus P13's iterative-convergence rule (specification 4.2: band, drift,
-     extrapolated drift). The run rule: a run that misses the span test is rerun, and new runs use target 14 so the
-     cap decides.
-   - **D-031 (the user, "Yes, use (b)").** The main matrix is (b), the airfoil fixed and the flow turned, as the app
-     computes. (a) is kept as a comparison.
-   - **Converged (judged 2026-12-08 01:20, P13's side session):** (b) L1 and L2 at 10°; L2 at 0° (shared); (a) L1
-     and L2 at 10°. V-7 is drafted from them in VALIDATION.md, with the pending rows marked.
-   - **The 15° cap is 60,000** (specification 4.2, decided by the leading session, recorded before any 15°
-     comparison). Both 40,000 runs missed the span test.
-   - **Running** (each driver copies its evidence when SU2 ends, about 03:30-03:45 on 2026-12-08):
-     - `L3-a10-b`, (b) L3 at 10°, cap 60,000;
-     - `L2-a15-b-60k`, (b) L2 at 15°, cap 60,000;
-     - `L2-a15-60k`, (a) L2 at 15°, cap 60,000 (an optional comparison).
-   - **Exact next steps.**
-     1. Check that `pgrep -fl "SU2_CFD|p13_naca0012"` is empty, then run
-        `/usr/bin/python3 -I Validation/tools/p13_naca0012.py report`.
-     2. Judge by P13's criterion (the report's convergence table). If `L2-a15-b-60k` misses, 15° stays NOT converged;
-        any further cap change needs the leading session or the user.
-     3. Fill V-7's pending rows: L3's convergence and the mesh study (spread; Richardson only if monotone), 15° against
-        the references (CFL3D, seven codes, Ladson, Cp), and the (a) comparison at 15° if it converged.
-     4. The advisor's review of the results (CLAUDE.md; a review workflow only with 50 % of the 5-hour window left),
-        then PROMPT_PLAN P13 ✅, the handover documents, commit and `Scripts/sync-t7.sh`.
-   - **Diagnostics (not evidence), done.** D4, the rigid-rotation test, behaves like (a): the scheme depends on the
-     frame. D3, the limiter coefficient 1.0 at 0°, brings CD within 0.9 counts of CFL3D. Files are in the evidence
-     folder's `diagnostics/`.
-   - **Outside P13, for the user.** The default limiter coefficient costs pressure drag: on L2 at 10° the coefficient
-     1.0 gave CD +2.5 % against the default's -34 %. A body pitched through its placement behaves like (a).
-   - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` is git-ignored and mirrored to the T7 as data. Its
-     `attempts/` holds the three diverged no-limiter runs. Running work is in
-     `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/`, with one folder per attempt.
+0. **P13 done (2026-12-08, P13's side session): V-7 ✅ in `Documentation/VALIDATION.md`.** The specification is
+   `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with
+   the later additions, dated.
+   - **The result**, variant (b) (D-031), against CFL3D:
+     - **At 10° on L3:** CL −1.37 % and CD −1.9 counts. Extrapolated, CL is about −1.3 % and CD 4-6 counts low; the
+       observed orders, 3.7 and 2.6, are above the formal 2, so the levels are not yet asymptotic.
+     - **At 0° (L2):** CD −5.8 counts, all of it pressure drag.
+     - **At 15° (L2 only):** CL −2.7 % and CD +41 counts, all of it pressure drag. No cause is shown.
+     - **Friction** is within about 1 % everywhere.
+     - **The seven codes:** the result lies outside their range at every angle.
+   - **Not converged, so no error figures:** both 40,000-iteration 15° runs and `L2-a10-xcheck`. The 15° cap was
+     raised to 60,000 before any 15° comparison (the leading session's decision); the criterion is unchanged.
+   - **The review.** 40 % of the 5-hour window was left, so no review workflow ran (CLAUDE.md). The advisor reviewed
+     the results; its changes are listed in the specification's section 6.
+   - **Open decisions for the user** (none started):
+     - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
+       less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).
+     - **The limiter coefficient.** With the flow along a mesh axis (0°, and (a)), the default 0.05 costs pressure
+       drag: with 1.0, 0° comes within 1 count (D3). For (b) at an angle it is untested.
+     - **A 15° mesh study** (L1 and L3 at 15°) before the 15° figures are relied on. L3 at 10° took about 5 hours.
+   - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` (430 MB) is git-ignored and mirrored to the T7 as data.
+     Its `attempts/` holds the three diverged no-limiter runs and `diagnostics/` holds D1-D4.
+   - **Temp folders.** The runs' temp folders, `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/`, still hold 907 MB of
+     working copies. The evidence has been copied out, so they can be removed once the user agrees; the internal disk
+     has 6.4 GB free.
    **Also: item 21** (the user's DeepGuard line for the app in the primary).
    - If the user has added the DeepGuard line, run `Scripts/build-app.sh` in the primary; 26/26 makes D-029 accepted.
      Otherwise ask the user.
-   - Then come the user's look at Results and Analysis (P12) and P13, validation (max effort), in a fresh session in
+   - Then come the user's look at Results and Analysis (P12) and P14 (validation 2), in a fresh session in
      `~/Documents/aerotrace`.
-   - Weekly usage was 87 % at 19:00 on 2026-12-02 (it resets 2026-12-07 at 19:00 CET), so P13 needs the user's go-ahead
-     for when it starts.
-   - **Before P13 runs anything:** `Validation/tools/smoke_solver.py` line 16 hard-codes `R = "/Users/theodor/T7/aerotrace"`
-     and writes its evidence into the T7 copy. Point it at the primary (D-029).
+   - Weekly usage was 22 % at 04:07 on 2026-12-08 (it resets 2026-12-14 at 19:00 CET).
+   - **Before `Validation/tools/smoke_solver.py` runs again:** its line 16 hard-codes
+     `R = "/Users/theodor/T7/aerotrace"` and writes its evidence into the T7 copy. Point it at the primary (D-029). P13
+     did not use it.
    - Follow-ups: `Scripts/build-su2.sh` and `Scripts/workflows/core-modules.workflow.js` still name `~/T7/aerotrace`.
      `PROMPT_PLAN.md`, `ROADMAP.md` and `ARCHITECTURE.md` still describe the T7 as the workspace (D-029 overrides
      them). Xcode's own settings keep its compilation cache on the T7.

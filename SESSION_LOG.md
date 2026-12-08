@@ -936,3 +936,27 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   convergence per run; the plots' text is escaped (the SVGs were invalid XML: "Gregory & O'Reilly"). V-7 is drafted
   from the converged runs (`7368d5d`, `59e8657`).
 - **Waiting for** L3 and the two 15° reruns (about 03:30-03:45).
+
+## 2026-12-08 — P13's side session, continued: the last runs judged, V-7 complete, P13 done
+
+- **All runs ended by 03:55**, none stopped. The report judged them by P13's criterion:
+  - L3 at 10° (323,470 cells) and both 60,000-iteration 15° reruns converged;
+  - the 40,000-iteration 15° runs stay NOT converged.
+- **Cf.** Specification 4.5 listed Cf, but the tool had no Cf comparison (`4652afb`).
+  - The report now compares the upper surface's signed Cf with CFL3D's.
+  - It checks itself: SU2's Cf, integrated, reproduces its friction drag within 0.4 % on every run.
+  - The check's friction-lift part failed on (a) at 10° and was dropped; this is recorded with the numbers in 4.5.
+- **The 15° (b) rerun's mesh is another Gmsh instance** (4 threads). It differs only beyond 163 chords. The
+  unconverged run on the shared mesh bounds the effect: 2.7e-4 in CL and 0.13 counts in CD.
+- **V-7** (`898e679`):
+  - At 10° on L3: CL −1.37 % and CD −1.9 counts.
+  - The mesh study is monotone, with observed orders 3.7 and 2.6, so Richardson is only an estimate. Extrapolated, CD
+    is 4-6 counts low; L2's +2.8 counts is a crossing, not agreement.
+  - At 15° (L2): CL −2.7 % and CD +41 counts, all of it pressure drag, no cause shown.
+  - Friction is within about 1 % everywhere.
+- **Review.** 40 % of the 5-hour window was left, so no review workflow ran (CLAUDE.md). The advisor reviewed twice;
+  its changes are in the specification's section 6.
+- **Usage:** the 5-hour window went from 40 % at 03:39 to 60 % at 04:07, weekly 20 % to 22 %. Context 18 % to about 40 %
+  of 1M, after one compaction.
+- **Next:** the user's decisions (NEXT_SESSION item 0), then P14 or item 21.
+

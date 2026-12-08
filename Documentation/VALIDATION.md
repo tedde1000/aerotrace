@@ -5,10 +5,15 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
-## V-7 — NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case 🚧 (2026-12-08)
+## V-7 — NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case ✅ (2026-12-08)
 
 **Purpose.** The first viscous validation: the core's RANS-SA chain against a published reference, with the error
-figures fixed before any result (specification `Documentation/reports/validation-naca0012.md`, section 4.5).
+figures fixed before any result (specification `Documentation/reports/validation-naca0012.md`, section 4.5). Added on
+2026-12-08 with the results known, and dated there:
+- the Cf measures;
+- the mesh study's L2-to-L3 and order-2 columns;
+- the L3 row against the references;
+- the local Mach numbers.
 
 **Case.** TMR's 2DN00: the NACA 0012 with TMR's sharp trailing edge (11.894 % thick), M 0.15, Re 6 million per chord,
 α = 0, 10 and 15°.
@@ -143,7 +148,8 @@ Round the suction peak the effect is larger than that factor suggests: CFL3D's p
 - **D2 and D3, the limiter coefficient 1.0 instead of 0.05.** Both are restarts, not converged by P13's standard.
   - At 10° on (a)'s mesh (D2): CL 1.06534, CD 0.012623.
   - At 0° (D3): CD 0.008106, −0.9 counts against CFL3D, where the default gives −5.8.
-  - The default coefficient costs pressure drag, most where the free stream lies along a Cartesian axis.
+  - Both had the free stream along X. There the default coefficient costs pressure drag. No (b) run at an angle has
+    tested the coefficient.
 
 **Assessment.**
 - **At 10°, on the finest mesh (L3),** CL is 1.4 % below CFL3D (1.3 % extrapolated), the size of the incompressible
@@ -162,7 +168,8 @@ Round the suction peak the effect is larger than that factor suggests: CFL3D's p
 **Consequences for the product** (the user's decisions; follow-ups).
 - **The result depends on how the flow meets the mesh axes.** A body pitched through its placement, instead of by α,
   gets (a)'s answer: about 3 % less CL and 35 % less CD, at 10° and at 15° alike.
-- **The default limiter coefficient costs pressure drag** (D2, D3).
+- **With the flow along a mesh axis, the default limiter coefficient costs pressure drag** (at 0°, and in (a): D2,
+  D3). For (b) at an angle it is untested.
 - **15° needs its own mesh study** before its figures can be relied on.
 - **Results are incompressible:** at M 0.15 about 1 % in CL, more round a strong suction peak.
 
@@ -293,7 +300,7 @@ output for unit tests (`Source/Core/tests/data/su2-tiny/`). Not a result.
 
 | ID | Case | Reference | Status |
 |---|---|---|---|
-| V-7 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource 2DN00 (CL, CD, Cp, Cf) | 🚧 written above from every converged run, under review (was planned as V-2, which the finished repeatability case already uses) |
+| V-7 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource 2DN00 (CL, CD, Cp, Cf) | ✅ written above, 2026-12-08 (was planned as V-2, which the finished repeatability case already uses) |
 | V-3 | Laminar flat plate | Blasius skin friction | ⬜ |
 | V-4 | Wing of V-1 with leading-edge refinement and a larger far field | V-1, lifting-surface theory | ⬜ |
 | V-5 | Wing of V-1, RANS-SA without prism layers | to quantify how wrong viscous drag is on tetrahedra | ⬜ config exists, not run |

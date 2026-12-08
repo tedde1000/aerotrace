@@ -61,8 +61,8 @@ features. Milestones M1–M6 are the vertical slice; everything after is breadth
 - ✅ Point probe (P10, headless)
 - ✅ Reopen saved results without rerunning (P11, headless: a fresh model reads the run folder unchanged)
 
-### M7 — Validation ⬜
-- ⬜ NACA 0012, 2-D RANS-SA vs NASA Turbulence Modeling Resource (CL, CD, Cp)
+### M7 — Validation 🚧 (validation 1, P13, done 2026-12-08)
+- ✅ NACA 0012, 2-D RANS-SA vs NASA Turbulence Modeling Resource (CL, CD, Cp, Cf): VALIDATION.md V-7
 - ⬜ Laminar flat plate vs Blasius
 - ⬜ Mesh-independence and far-field-distance studies for the 3-D wing
 - ⬜ `Documentation/VALIDATION.md` with conditions, references and honest error figures

@@ -707,10 +707,11 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson, cf_cfl3d):
             series.append(("Gregory & O'Reilly (Re 2.88M)", cp_greg[ka], "#2ca02c", "dots"))
         svg(EVIDENCE / f"cp-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cp", "x/c", "Cp", series, invert_y=True, xr=(0, 1))
         if ka in cf_cfl3d and w["cf_upper"]:
-            # From x/c 0.02, so the nose's peak does not flatten the rest of the curve.
-            svg(EVIDENCE / f"cf-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cf, upper surface (x/c from 0.02)", "x/c", "Cf",
-                [("AEROTRACE (SU2, L2)", [p for p in w["cf_upper"] if p[0] >= 0.02], "#d62728", "line"),
-                 ("CFL3D SA", [p for p in cf_cfl3d[ka] if p[0] >= 0.02], "#1f77b4", "line")], xr=(0, 1))
+            # From x/c 0.02, so the nose's peak does not flatten the rest of the curve, to 0.99 as compared (CFL3D's
+            # file flags its values very near the trailing edge; our trailing-edge vertex has no tangent).
+            svg(EVIDENCE / f"cf-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cf, upper surface (x/c 0.02 to 0.99)", "x/c", "Cf",
+                [("AEROTRACE (SU2, L2)", [p for p in w["cf_upper"] if 0.02 <= p[0] <= 0.99], "#d62728", "line"),
+                 ("CFL3D SA", [p for p in cf_cfl3d[ka] if 0.02 <= p[0] <= 0.99], "#1f77b4", "line")], xr=(0, 1))
     l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in main.values())
     if l2:
         exp = ladson.get("80 grit", [])

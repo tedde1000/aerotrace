@@ -352,6 +352,11 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - It is the spread between L1, L2 and L3 at α = 10°.
   - Richardson extrapolation is used only if the three levels change monotonically.
   - 0° and 15° borrow the 10° figure.
+  - **Added 2026-12-08, with the results known** (P13's side session). The uncertainty figure stays the spread.
+    - The mesh study's change from L2 to L3.
+    - Its Richardson value with the formal order 2, beside the observed one.
+    - L3's comparison with the references.
+    - The local Mach number round CFL3D's suction peak, as context.
 - **Cp.**
   - It is compared point by point against x/c in the airfoil's own axes.
   - The tool checks itself: its Cp, integrated along the wall, must reproduce SU2's pressure part of the force
@@ -362,12 +367,20 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     cancels round the contour, so the wall's maximum Cp must also be 1 ± 0.02 (incompressible stagnation). CFL3D's
     maximum is shown beside it; compressibility at M 0.15 should put it near 1 + M²/4 = 1.0056.
 - **Cf, its measures fixed 2026-12-08** (P13's side session). This list named Cf, but the tool had no Cf comparison
-  until then. The measures were written after all runs had ended and the 0° and 10° results were known, before any 15°
-  value was compared with CFL3D.
+  until then.
+  - **When.** The measures and the self-check were written at 03:40-03:43. The two 15° reruns had ended; L3 was still
+    running (it ended at 03:55). The 0° and 10° results on L1 and L2 were known, and no 15° value had been compared
+    with CFL3D.
+  - **Three details came later.**
+    - The trailing-edge vertex was left out of the reversed-flow search after L2 at 0° showed a spurious sign there,
+      and after (b)'s 15° Cf near the trailing edge had been on screen.
+    - The percent column was added after the first full report, with every result known.
+    - So was the RMS from x/c 0.05.
   - **What is compared.** CFL3D gives Cf on the upper surface only. Ours is SU2's wall Cf vector turned into the
     airfoil's axes and taken along TMR's surface tangent, nose to trailing edge, so reversed flow reads negative, as in
     CFL3D's file.
-    - It is compared at CFL3D's x/c up to 0.99 (RMS, and the largest difference and where it lies).
+    - It is compared at CFL3D's x/c up to 0.99: the RMS, the RMS from x/c 0.05 on, and the largest difference and
+      where it lies.
     - The signed mean over 0.05 < x/c < 0.9 is also given in percent of CFL3D's mean there.
     - Reversed flow is looked for beyond x/c 0.5, the trailing-edge vertex left out (no tangent at a sharp corner).
     - The same "where" and "mean over 0.05-0.9" were added to the Cp comparisons; their RMS and largest values are
@@ -377,6 +390,8 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     CL within 1 % (or 1e-5).
     - **The failure.** That part failed on (a)'s L2 run at 10°: 0.000105 from Cf against SU2's 0.000175. (b)'s L2 run
       gave 0.000107 against 0.000098.
+    - **The same at 15°.** Under the first tolerance both 15° runs fail too: (a) 0.000585 against 0.000647, and (b)
+      0.000594 against 0.000580.
     - **The change.** The CL part was dropped from the test; both numbers are still reported per run.
     - **What was measured.** The friction lift integrated from Cf is the same in both frames; SU2's is not.
     - **The hypothesis.** SU2's friction force also holds the wall-normal viscous stress, which Cf leaves out by
@@ -489,3 +504,13 @@ found five gaps, all closed in the text above:
 
 It also added checks for D-030: the wake field's alignment, the rotation's sense, each mesh's provenance, and the
 cross-check's axes. The probe's purpose was widened to `solve run`'s post-run steps (4.3).
+
+**The results' review, 2026-12-08** (P13's side session). 40 % of the 5-hour window was left, under CLAUDE.md's 50 %
+for a review workflow, so none ran. The advisor reviewed the results twice instead. What it changed:
+- **The mesh study.** It is set against this specification's spread. Richardson is shown as an estimate, because its
+  observed orders exceed 2, with the formal order beside it.
+- **The assessment.** L2's +2.8 counts at 10° is called a crossing, and the assessment is rewritten from L3.
+- **15°.** It is stated without a cause, with three facts beside it. A 15° mesh study is listed for the user.
+- **The 15° rerun's other mesh instance** was found and bounded (4.2).
+- **The records in 4.5** now give the timing of the Cf measures, the tolerance change and the later additions.
+- **The limiter statements** are scoped to flow along a mesh axis.
