@@ -29,7 +29,10 @@ std::map<std::string, CoefficientBreakdown> parse_forces_breakdown(const std::st
 /// they differ). forces_breakdown.dat is used once solver.log shows that SU2 finished;
 /// before that, or without the file, the last history row is used ("source":"history",
 /// parts null). Throws Error(AERO_ERR_IO) if the run directory does not exist or has
-/// no data yet.
+/// no data yet. CL, CD and CSF are on the case's wind axes (tilt-as-flow-angle.md
+/// section 7): SU2's values pass through bit for bit when the run has no meshToWind
+/// record and alpha or beta is exactly 0; otherwise the force and moment components are
+/// turned by R (from the record only) and CL, CD, CSF projected from them, with notes.
 json run_forces(const Case& caller, const std::string& runDir);
 
 } // namespace aero

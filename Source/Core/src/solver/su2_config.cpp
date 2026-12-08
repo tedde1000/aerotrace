@@ -271,10 +271,4 @@ std::string su2_config(const Case& value, const FlowState& flow, const MeshFrame
     return cfg.text();
 }
 
-double su2_incompressible_sideslip_deg(const FlowState& flow) {
-    // The same expression as CConfig.cpp, including its guard against Vx = 0.
-    const double vx = flow.velocity.x != 0.0 ? flow.velocity.x : 1e-10;
-    return rad_to_deg(std::atan(flow.velocity.y / vx));
-}
-
 } // namespace aero

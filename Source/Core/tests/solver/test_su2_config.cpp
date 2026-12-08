@@ -317,13 +317,17 @@ TEST_CASE("the header names AEROTRACE and the case; a line break in the name can
     CHECK_THROWS_AS(su2_config(tracer_case(), flow_state(tracer_case()), ""), Error);
 }
 
-TEST_CASE("SU2 derives the incompressible sideslip angle as atan(Vy/Vx)") {
-    Case value = tracer_case();
-    CHECK(su2_incompressible_sideslip_deg(flow_state(value)) == 0.0);
-
+TEST_CASE("SU2's incompressible axes from INC_VELOCITY_INIT are the case's only when alpha or beta is 0") {
+    // Rewritten for D-032: SU2 derives its angles as atan(Vz/Vx) and atan(Vy/Vx) (CConfig.cpp), so the core
+    // projects CL, CD and CSF itself whenever both are non-zero (tilt-as-flow-angle.md section 7).
+    const auto su2_sideslip = [](const Case& value) {
+        const std::vector<std::string> v = value_tokens(options_of(config_for(value)).at("INC_VELOCITY_INIT"));
+        return std::atan(std::stod(v[1]) / std::stod(v[0])) * 180.0 / 3.14159265358979323846;
+    };
+    Case value = tracer_case();  // alpha 5, beta 0
+    CHECK(su2_sideslip(value) == 0.0);
     value.flow.betaDeg = 5.0;  // with alpha 5: atan(tan 5 / cos 5) = 5.01902 deg
-    CHECK(su2_incompressible_sideslip_deg(flow_state(value)) == doctest::Approx(5.01902).epsilon(1e-5));
-
+    CHECK(su2_sideslip(value) == doctest::Approx(5.01902).epsilon(1e-5));
     value.flow.alphaDeg = 0.0;  // without alpha the definitions agree
-    CHECK(su2_incompressible_sideslip_deg(flow_state(value)) == doctest::Approx(5.0).epsilon(1e-12));
+    CHECK(su2_sideslip(value) == doctest::Approx(5.0).epsilon(1e-12));
 }

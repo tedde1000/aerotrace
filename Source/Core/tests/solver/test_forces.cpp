@@ -209,7 +209,8 @@ TEST_CASE("the first occurrence of each coefficient counts") {
     CHECK(parts.at("CMz").pressure == 0.009854);
 }
 
-TEST_CASE("notes follow the physics and SU2's sideslip definition") {
+TEST_CASE("notes follow the physics; with alpha and beta both non-zero CL, CD and CSF are projected on the case's axes") {
+    // Rewritten for D-032 (tilt-as-flow-angle.md section 7): the old note on SU2's sideslip is gone.
     const std::string runDir = fresh_dir("solver-forces-notes");
     copy_tiny_run(runDir, {"forces_breakdown.dat", "solver.log"});
     Case value = tracer_case();
@@ -217,7 +218,9 @@ TEST_CASE("notes follow the physics and SU2's sideslip definition") {
     value.flow.betaDeg = 5.0;
     const json forces = run_forces(value, runDir);
     CHECK_FALSE(any_note_contains(forces["notes"], "friction is zero"));
-    CHECK(any_note_contains(forces["notes"],
-                            "SU2 used a sideslip angle of 5.0190 deg for its drag and side-force axes, not the case's 5 deg"));
-    CHECK(any_note_contains(forces["notes"], "lift is not affected"));
+    CHECK(any_note_contains(forces["notes"], "projected on the case's wind axes by AeroCore from SU2's CFx-CFz"));
+    CHECK_FALSE(any_note_contains(forces["notes"], "SU2 used a sideslip angle"));
+    CHECK_FALSE(any_note_contains(forces["notes"], "Model meshed unrotated"));
+    value.flow.betaDeg = 0.0;  // SU2's axes are the case's: SU2's values pass through, without the note
+    CHECK_FALSE(any_note_contains(run_forces(value, runDir)["notes"], "projected on the case's wind axes"));
 }

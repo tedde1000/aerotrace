@@ -52,7 +52,8 @@ aero_status aero_solver_history_json(const char* run_dir, int64_t from_row, char
     return aero::api::guard([&] {
         aero::api::require(run_dir != nullptr && *run_dir != '\0', "run directory is null or empty");
         aero::api::require(out_json != nullptr, "output pointer is null");
-        const aero::json history = aero::history_json(aero::read_history(run_dir), from_row);
+        // On the case's wind axes; the angles come from the run's case.snapshot.json (D-032).
+        const aero::json history = aero::history_json(aero::read_wind_history(run_dir, nullptr), from_row);
         aero::api::return_string(out_json, aero::dump_json(history));
     });
 }

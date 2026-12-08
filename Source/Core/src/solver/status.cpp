@@ -215,7 +215,8 @@ Verdict judge(const History& history, const SolverLog& solverLog, const Measures
 } // namespace
 
 json run_status(const Case& value, const std::string& runDir) {
-    const History history = read_history(runDir);  // checks the run directory
+    // On the case's wind axes (tilt-as-flow-angle.md section 7); checks the run directory.
+    const History history = read_wind_history(runDir, &value);
     const SolverLog solverLog = read_solver_log(runDir);
     const Measures m = measure(history, value.solver.convergence);
     const Verdict verdict = judge(history, solverLog, m, value.solver);

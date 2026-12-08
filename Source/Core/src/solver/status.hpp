@@ -27,7 +27,9 @@ namespace aero {
 ///   maxIterations  iteration limit reached, or the solver finished without
 ///                  converging; the message says the result is NOT converged
 ///   running        otherwise
-/// The "stalled" state listed in aerocore.h is not produced (no criterion defined).
+/// The coefficients are on the case's wind axes (read_wind_history: the run's snapshot,
+/// else `value`, gives the angles). The "stalled" state listed in aerocore.h is not
+/// produced (no criterion defined).
 /// Throws Error(AERO_ERR_IO) if the run directory does not exist.
 json run_status(const Case& value, const std::string& runDir);
 

@@ -46,11 +46,4 @@ std::string su2_config(const Case& value, const FlowState& flow, const std::stri
 std::string su2_config(const Case& value, const FlowState& flow, const MeshFrameInputs& mesh,
                        const std::string& meshFileName);
 
-/// The sideslip angle SU2 actually uses for an incompressible run, in degrees.
-/// SU2 ignores SIDESLIP_ANGLE there and derives it from INC_VELOCITY_INIT as
-/// atan(Vy / Vx) (CConfig.cpp). It equals the case's angle only when alpha or beta
-/// is zero; otherwise SU2's lift, drag and side-force axes differ slightly from the
-/// case's wind axes.
-double su2_incompressible_sideslip_deg(const FlowState& flow);
-
 } // namespace aero

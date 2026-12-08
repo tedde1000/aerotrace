@@ -1,6 +1,7 @@
 #include "solver/history.hpp"
 
 #include <cmath>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -189,6 +190,52 @@ History read_history(const std::string& runDir) {
     const std::string path = join_path(runDir, su2_files::kHistory);
     if (!file_exists(path)) return History{};
     return parse_history(read_file(path));
+}
+
+void to_wind_axes(History& history, const RunAxes& axes) {
+    if (axes.passThrough || history.rows == 0) return;  // no row yet: nothing to turn
+    const auto column = [&history](const char* name) -> HistoryColumn* {
+        for (HistoryColumn& candidate : history.columns) {
+            if (candidate.name == name) return &candidate;
+        }
+        return nullptr;
+    };
+    const char* const su2Names[] = {"CFx", "CFy", "CFz", "CMx", "CMy", "CMz"};
+    HistoryColumn* parts[6];
+    for (int i = 0; i < 6; ++i) {
+        parts[i] = column(history_column_name(su2Names[i]).c_str());
+        if (parts[i] == nullptr) {
+            fail(AERO_ERR_FORMAT, std::string("history.csv has no ") + su2Names[i] +
+                                      " column, so its coefficients cannot be put on the case's wind axes.");
+        }
+    }
+    HistoryColumn* cl = column("cl");
+    HistoryColumn* cd = column("cd");
+    HistoryColumn* csf = column("csf");
+    HistoryColumn* ratio = column("liftToDrag");
+    for (std::size_t row = 0; row < history.rows; ++row) {
+        const Vec3 force = to_wind(axes, {parts[0]->values[row], parts[1]->values[row], parts[2]->values[row]});
+        const Vec3 moment = to_wind(axes, {parts[3]->values[row], parts[4]->values[row], parts[5]->values[row]});
+        parts[0]->values[row] = force.x;
+        parts[1]->values[row] = force.y;
+        parts[2]->values[row] = force.z;
+        parts[3]->values[row] = moment.x;
+        parts[4]->values[row] = moment.y;
+        parts[5]->values[row] = moment.z;
+        const double lift = dot(force, axes.lift);
+        const double drag = dot(force, axes.drag);
+        if (cl != nullptr) cl->values[row] = lift;
+        if (cd != nullptr) cd->values[row] = drag;
+        if (csf != nullptr) csf->values[row] = dot(force, axes.side);
+        if (ratio != nullptr) ratio->values[row] = lift / drag;
+    }
+}
+
+History read_wind_history(const std::string& runDir, const Case* caller) {
+    History history = read_history(runDir);  // checks the run directory
+    const std::optional<Case> snapshot = read_run_snapshot(runDir);
+    to_wind_axes(history, run_axes(read_run_frame(runDir), snapshot ? &*snapshot : caller));
+    return history;
 }
 
 json history_json(const History& history, std::int64_t fromRow) {
