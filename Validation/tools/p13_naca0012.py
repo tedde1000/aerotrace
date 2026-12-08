@@ -8,6 +8,8 @@ Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-03
   p13_naca0012.py report
   p13_naca0012.py select DIR
   p13_naca0012.py study DIR
+  p13_naca0012.py collect NAME WORK --level L --alpha DEG --iterations N [--cfl-fixed] --evidence DIR --mesh-from FILE
+                  --venkat-coeff K --crosscheck --seconds S --seconds-source TEXT
 
 The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-08) adds:
   --evidence DIR     its own evidence folder; the options below are refused in V-7's folder.
@@ -21,6 +23,10 @@ The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-
                      DIR/selection.json and selection.md, copied to Documentation/reports/limiter-default/.
   study DIR          the full report: runs, frames, mesh studies, G3, cost gates, and the CFL3D context last; DIR and
                      Documentation/reports/limiter-default/.
+  collect NAME WORK  run's evidence step (write_evidence) for a finished (b) run in its temp folder WORK whose evidence
+                     was lost or never written (2026-12-08: the primary was deleted during stage 2). It checks the
+                     run's own files against the options first; run.json's "recovered" says what nobody kept.
+                     --seconds: SU2's time as the driver printed it, or from file times (--seconds-source says which).
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
         rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
@@ -73,6 +79,18 @@ def sha256(path):
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+def mesh_header(path):
+    """The counts and marker names of a .su2 mesh, as run() records them in mesh.json."""
+    head = {}
+    with open(path) as f:
+        for line in f:
+            m = re.match(r"(NDIME|NELEM|NPOIN|NMARK)=\s*(\d+)", line)
+            if m:
+                head[m.group(1)] = int(m.group(2))
+            if line.startswith("MARKER_TAG="):
+                head.setdefault("markers", []).append(line.split("=", 1)[1].strip())
+    return head
 
 # ----------------------------------------------------------------------------------------------------------- run
 def rotate_mesh(src, dst, alpha):
@@ -189,14 +207,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
         else:
             provenance["rotated_nodes"] = rotate_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", turn)
             provenance.update({"turned_deg": turn, "turned_about": [XQ, 0.0], "turned_exactly": False})
-    head = {}
-    with open(work / "mesh.su2") as f:
-        for line in f:
-            m = re.match(r"(NDIME|NELEM|NPOIN|NMARK)=\s*(\d+)", line)
-            if m:
-                head[m.group(1)] = int(m.group(2))
-            if line.startswith("MARKER_TAG="):
-                head.setdefault("markers", []).append(line.split("=", 1)[1].strip())
+    head = mesh_header(work / "mesh.su2")
     # alpha_deg: the angle the airfoil stands at in this mesh's axes (0 in (b), alpha in (a) and (r), the turn in (t)).
     mesh = {"level": lev, "alpha_deg": 0.0 if crosscheck else turn if turn is not None else alpha, "params": params,
             "wall_name": "wall", **provenance, "sha256": sha256(work / "mesh.su2"), "seconds": round(time.time() - t0, 1),
@@ -290,6 +301,14 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
             how["changed_line"] = new[changed[0]].strip()
     how["seconds"] = round(time.time() - t0, 1)
     how["su2_exit_success"] = "Exit Success (SU2_CFD)" in (rundir / "solver.log").read_text(errors="replace")
+    write_evidence(name, lev, alpha, crosscheck, variant, venkat, turn, iterations, limiter, target, case, mesh, how,
+                   work, rundir, out, evidence)
+
+
+def write_evidence(name, lev, alpha, crosscheck, variant, venkat, turn, iterations, limiter, target, case, mesh, how,
+                   work, rundir, out, evidence, extra=None):
+    """run()'s evidence step after SU2, shared with collect(): the core's two verdicts, the records and the copies.
+    `extra` adds keys at the end of run.json (collect's account of what it recovered)."""
     status = sh([CLI, "solve", "status", rundir, "--case", work / "case.json"])
     # The core's verdict with the app's default targets (4 orders), kept beside P13's own criterion (section 4.2).
     dflt = json.loads((work / "case.json").read_text())
@@ -306,7 +325,8 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                                                "turn_deg": turn,
                                                "iterations_limit": iterations, "limiter": limiter or "default",
                                                "residual_target": target, "cfl": case["solver"]["numerics"]["cfl"],
-                                               "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
+                                               "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how,
+                                               **(extra or {})},
                                               indent=2) + "\n")
     (out / "status.json").write_text(status.stdout if status.stdout.strip() else json.dumps({"error": status.stderr}))
     for f in ["case.json", "case-default-targets.json", "derived.json", "gmsh.log", "solve-run.log", "job.json", "mesh.su2"]:
@@ -317,6 +337,84 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
         if (rundir / f).exists():
             shutil.copy2(rundir / f, out / f)
     print(f"p13: {name}: SU2 {'ok' if how['su2_exit_success'] else 'FAILED'} in {how['seconds']} s; evidence in {out}")
+
+
+def collect(name, work, lev, alpha, iterations, cfl_fixed, evidence, mesh_from, venkat, seconds, seconds_source):
+    """run()'s evidence step for a limiter-study run (variant (b) with --mesh-from) whose SU2 output is complete in
+    its temp folder but whose evidence folder was never written or was lost. On 2026-12-08 the primary workspace
+    (D-029) was deleted while stage 2 ran. Every value is checked against the run's own files before anything is
+    written; run.json's "recovered" says what the driver measured and nobody kept."""
+    evidence, work = Path(evidence).resolve(), Path(work).resolve()
+    target = 14.0  # run()'s default target; stage 1 and stage 2 pass none
+    if inside(evidence, EVIDENCE):
+        sys.exit("p13: collect writes to a limiter-study evidence folder only, never V-7's")
+    if not inside(work, TEMP) or not work.name.startswith(name + "-") or not (work / "run").is_dir():
+        sys.exit(f"p13: {work} is not a run folder of {name} in {TEMP}")
+    out = evidence / name
+    if out.exists():
+        sys.exit(f"p13: {out} exists; evidence is never overwritten")
+    rundir = work / "run"
+    for f in (work / "case.json", work / "mesh.su2", work / "job.json", rundir / "config.cfg",
+              rundir / "config.core.cfg", rundir / "solver.log"):
+        if not f.exists():
+            sys.exit(f"p13: {f} is missing")
+    if not (math.isfinite(seconds) and seconds > 0) or not seconds_source.strip():
+        sys.exit("p13: --seconds must be a positive number and --seconds-source must say where it comes from")
+
+    # The mesh, recorded as run() records a --mesh-from mesh; run()'s time to copy and check it was not kept (null).
+    src = Path(mesh_from).resolve()
+    smeta = json.loads((src.parent / "mesh.json").read_text()) if (src.parent / "mesh.json").exists() else {}
+    src_sha = sha256(src)
+    if smeta.get("level") != lev or smeta.get("alpha_deg") != 0.0 or smeta.get("sha256") != src_sha:
+        sys.exit(f"p13: {src} is not an unrotated {lev} mesh matching its mesh.json")
+    if sha256(work / "mesh.su2") != src_sha:
+        sys.exit(f"p13: {work / 'mesh.su2'} is not a byte copy of {src}")
+    provenance = {"from": str(src.relative_to(ROOT)) if src.is_relative_to(ROOT) else str(src),
+                  "from_sha256": src_sha, "recipe": smeta.get("recipe"), "recipe_sha256": smeta.get("recipe_sha256"),
+                  "gmsh": smeta.get("gmsh")}
+    head = mesh_header(work / "mesh.su2")
+    mesh = {"level": lev, "alpha_deg": 0.0, "params": smeta.get("params"), "wall_name": "wall", **provenance,
+            "sha256": src_sha, "seconds": None, **head}
+    if head.get("NDIME") != 2 or head.get("markers") != ["wall", "farfield"]:
+        sys.exit(f"p13: unexpected mesh header {head}")
+
+    # The case run() writes for these options.
+    case = json.loads((work / "case.json").read_text())
+    want = f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg (cross-check), Venkatakrishnan K {venkat!r}"
+    numerics = case["solver"]["numerics"]
+    if (case.get("name") != want or case["solver"]["physics"] != "ransSA" or case["solver"]["iterations"] != iterations
+            or numerics["cflAdaptive"] == cfl_fixed or numerics.get("limiter") != "venkatakrishnan"
+            or case["solver"]["convergence"]["residualReduction"] != target or case["flow"]["alphaDeg"] != alpha):
+        sys.exit(f"p13: {work / 'case.json'} is not the case run() writes for these options")
+
+    # The config: the core's, with only the run's named lines changed, as run() required before SU2 started.
+    a = math.radians(alpha)
+    named = {"INC_VELOCITY_INIT=": f"INC_VELOCITY_INIT= ( {SPEED * math.cos(a)!r}, {SPEED * math.sin(a)!r}, 0 )",
+             "VENKAT_LIMITER_COEFF=": f"VENKAT_LIMITER_COEFF= {venkat!r}"}
+    old = (rundir / "config.core.cfg").read_text().splitlines()
+    new = (rundir / "config.cfg").read_text().splitlines()
+    for key, text in named.items():
+        if [line for line in new if line.startswith(key)] != [text]:
+            sys.exit(f"p13: config.cfg does not hold {text!r} exactly once")
+    changed = [i for i, (x, y) in enumerate(zip(old, new)) if x != y]
+    if len(old) != len(new) or any(not new[i].startswith(tuple(named)) for i in changed):
+        sys.exit(f"p13: config.cfg differs from the core's outside the run's named lines: {changed}")
+    how = {"cli": "solve prepare + SU2 from its job, named config lines changed", "exit": None,
+           "changed_lines": [new[i].strip() for i in changed]}
+    if len(changed) == 1:
+        how["changed_line"] = new[changed[0]].strip()
+    how["seconds"] = seconds
+    how["su2_exit_success"] = "Exit Success (SU2_CFD)" in (rundir / "solver.log").read_text(errors="replace")
+    extra = {"recovered": {
+        "by": "p13_naca0012.py collect", "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "work": str(work),
+        "why": "The driver's evidence for this run was lost or never written: the primary workspace (D-029) was "
+               "deleted on 2026-12-08 while stage 2 ran. SU2's output was complete in the temp folder; collect "
+               "repeated run()'s evidence step on it (write_evidence) with the same CLI.",
+        "seconds": seconds_source,
+        "exit": "SU2's return code was not kept (null); su2_exit_success is read from solver.log, as run() does.",
+        "mesh_seconds": "run()'s time to copy and check the mesh was not kept (mesh.json: null)."}}
+    write_evidence(name, lev, alpha, True, "b", venkat, None, iterations, None, target, case, mesh, how,
+                   work, rundir, out, evidence, extra)
 
 # -------------------------------------------------------------------------------------------------------- readers
 def read_history(path):
@@ -1297,6 +1395,20 @@ def main(argv):
             evidence=opt("--evidence"), mesh_from=opt("--mesh-from"),
             venkat=float(opt("--venkat-coeff")) if opt("--venkat-coeff") else None, rigid="--rigid" in opts,
             turn=float(opt("--turn")) if opt("--turn") else None)
+    elif len(argv) >= 3 and argv[0] == "collect":
+        name, work, opts = argv[1], argv[2], argv[3:]
+        def value(flag):
+            if flag not in opts:
+                sys.exit(f"p13: collect needs {flag}\n" + __doc__)
+            i = opts.index(flag)
+            if i + 1 >= len(opts) or opts[i + 1].startswith("--"):
+                sys.exit(f"p13: {flag} needs a value\n" + __doc__)
+            return opts[i + 1]
+        if "--crosscheck" not in opts or value("--level") not in ("L1", "L2", "L3"):
+            sys.exit("p13: collect takes variant (b) runs only (--crosscheck) at L1, L2 or L3\n" + __doc__)
+        collect(name, work, value("--level"), float(value("--alpha")), int(value("--iterations")), "--cfl-fixed" in opts,
+                value("--evidence"), value("--mesh-from"), float(value("--venkat-coeff")), float(value("--seconds")),
+                value("--seconds-source"))
     elif argv[:1] == ["report"]:
         report()
     elif len(argv) == 2 and argv[0] == "study":
