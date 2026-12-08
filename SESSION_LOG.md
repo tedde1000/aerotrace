@@ -1078,4 +1078,13 @@ runs). The 5-hour window stood at 67 % at the start; the advisor once before cod
   checks at their boundaries, the domain frame, the frame check, manual mode's unreadable record, `meshToWind` only
   with a rotation, the pure-pitch pair's identical option lines and the C API refusal. **Two existing tests changed**,
   both key lists that gained the documented keys: `test_domain` (`momentOriginModel`) and `test_job` (`meshFrame`).
+- **19:25-19:40: step 2** (`babadff`, pushed). `src/model/run_frame.*` reads `meshToWind` (a malformed record or one
+  without a snapshot is AERO_ERR_FORMAT, never the identity) and decides the pass-through: SU2's values bit for bit
+  only without a record and with α or β exactly 0. Otherwise `forces_breakdown.dat` (each part), every history row
+  (CEff included), the status window and the history fallback get F = R·F_m, M = R·M_m and CL, CD, CSF projected on
+  the run's own axes (the snapshot's α and β, else the caller's). The old sideslip note and
+  `su2_incompressible_sideslip_deg` went; `test_forces` and `test_su2_config` rewrote their two tests. Test 5 uses
+  synthetic files and hand-written rotations (roll takes +Z to −Y; yaw with pitch and a translation; R = I with α
+  and β both non-zero; a snapshot with a rotation and no record passes through). The window was at 89 % after it.
+- **22:20: resumed after the reset** (12 % of the new window; the user switched Ultracode on for this turn).
 

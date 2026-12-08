@@ -599,9 +599,9 @@ names; the plan says what each step covers and what it needs from the user first
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).
        - **Step 1 is built** (`8a4dbd4`, the tilt build's side session, worktree `focused-elgamal-133f30`): model
          frame, checks, `meshFrame`/`momentOriginModel`, frame check, mesh-frame config, `meshToWind`.
-         `aero_solver_prepare` refuses a rotation until step 3. **Next:** step 2 (forces, history and status on the
-         case's wind axes, section 7, test 5) and step 3 (results and display frames, sections 8-9, test 6; it removes
-         the refusal), then 4-6. Open for the coordinating session: `aero_case_mesh_to_wind_matrix` for an old
+         `aero_solver_prepare` refuses a rotation until step 3. **Step 2 is built** (`babadff`): forces, history and
+         status on the case's wind axes (section 7, test 5). **Next:** step 3 (results and display frames, sections
+         8-9, test 6; it removes the refusal), then 4-6. Open for the coordinating session: `aero_case_mesh_to_wind_matrix` for an old
          record at rotation 0 with a now-rotated case (section 9 says identity; the advisor proposes identity only
          when the record lacks `meshFrame` and its case had a rotation). No review workflow ran (under 50 % of the
          window left): a review of steps 1-3 is a follow-up.

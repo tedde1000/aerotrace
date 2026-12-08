@@ -34,13 +34,16 @@ later additions, dated.
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);
   - **the tilt conversion** (`Documentation/reports/tilt-as-flow-angle.md`, amended `470d6ca`; the user: "Yes, build
-    it"). It makes a tilt and the same α agree, not right (V-8). **Built in the core so far: step 1** (`8a4dbd4`, the
+    it"). It makes a tilt and the same α agree, not right (V-8). **Built in the core so far: steps 1 and 2.** Step 2
+    (`babadff`): forces, history and status report CL, CD and CSF on the case's wind axes; SU2's values pass through
+    bit for bit only without `meshToWind` and with α or β exactly 0 (`src/model/run_frame.*`). Step 1 (`8a4dbd4`, the
     tilt build's side session): meshing in the model frame M = T·A·S through one domain helper
     (`src/api/model_domain.hpp`), W = T·R·T⁻¹ and d_m (`case.cpp`), the four checks of section 3, `meshFrame` and
     `momentOriginModel`, the frame check and D-025 in the model frame, the mesh-frame config and `meshToWind` in
     `run-inputs.json`. **`aero_solver_prepare` refuses a rotation** (AERO_ERR_UNSUPPORTED) until step 3 turns forces,
     history, status and results to wind axes. At R = I nothing SU2 or Gmsh reads changed; two key-list tests gained
-    the documented keys. Steps 2-3 (core), then 4-6 (CLI end-to-end, app, documents) are next.
+    the documented keys; step 2 rewrote the two sideslip-note tests. Step 3 (core), then 4-6 (CLI end-to-end, app,
+    documents) are next.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence
