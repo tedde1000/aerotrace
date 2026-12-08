@@ -357,3 +357,12 @@ commit:
 (2026-12-08, about 12:10-12:30). Their findings and the advisor's were adopted as amendments A and B before any stage-1
 result was read (section 9). The results (section 9's outcome) were reviewed by the advisor with 33 % of the 5-hour
 window left, so no second workflow ran.
+- **G4 at 0.05, information only (no K was chosen), 2026-12-08 about 16:00** (`g4/g4.md`; the tracer wing, draft
+  mesh, α 5°, the app's numerics with the cap 4,000):
+  - **Inviscid passes P13's criterion** (residual −11.5). Its frame pair differs:
+    - (b), the flow turned 5°: CL 0.29315 and CD −0.01255;
+    - (r), the mesh turned 5°: CL 0.28945 and CD −0.01133;
+    - so 1.26 % in CL and 12 counts in CD. The draft wing's inviscid CD is numerical, so CL is the measure.
+  - **SA and SST** (configs checked: `KIND_TURB_MODEL` SA and SST) miss the criterion on the residual alone: −3.75
+    against −4, with CL spans of 4.5e-6 and CD spans of 9e-8. Under A12 they are "not evaluable".
+  - **So the app's default physics has the frame dependence too,** at 5° on its draft mesh.

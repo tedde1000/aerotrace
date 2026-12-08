@@ -45,8 +45,9 @@ physical case:
   to the axes. A tilt converted into a flow angle (D-032) agrees with the same α, but neither is free of the effect.
 - **Shrinking with refinement is only suggested:** the remeshed pair (a) against (b) differs by 56 counts on L1 and 44
   on L2 at 10°.
-- **Scope:** measured in 2-D RANS only. The app's default physics (3-D, inviscid) is measured at 5° by G4's frame
-  pair.
+- **Scope:** measured in 2-D RANS. The app's default physics shows it too: on the tracer wing's draft mesh at α 5°,
+  inviscid, the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL (0.29315 against 0.28945). Both runs
+  pass P13's criterion (`g4/g4.md`).
 
 ## V-7 — NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case ✅ (2026-12-08)
 

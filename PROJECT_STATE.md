@@ -30,12 +30,13 @@ later additions, dated.
     - No K removes the frame difference: at 45° CD is still 55 % off at 1.0. Quarter turns are exact.
   - **the 15° mesh study at 0.05** (L1, L2, L3; caps 60,000, 60,000 and 120,000) runs from `stage2.sh 0.05 15`,
     started about 15:25, about 10 hours for L3;
-  - **the G4 baselines** (tracer wing at 0.05: inviscid, SA, SST, and the inviscid frame pair) run for information on
-    the app's default physics;
+  - **G4 at 0.05, for information:** the app's default physics (3-D inviscid, draft wing, α 5°) shows the frame
+    dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
+    test (−3.75);
   - **the tilt conversion's specification** is `Documentation/reports/tilt-as-flow-angle.md` (`42fa036`), written
     before any code. In 2-D RANS no K removes the frame difference, so a tilt and the same α still differ; the
-    conversion makes them agree, not right (V-8). Before building: G4's inviscid frame pair (the app's default
-    physics, 5°), the user's word, and the specification's two-reviewer review.
+    conversion makes them agree, not right (V-8). Before building: the user's word (asked 2026-12-08)
+    and the specification's two-reviewer review.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already

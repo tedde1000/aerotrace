@@ -585,7 +585,7 @@ names; the plan says what each step covers and what it needs from the user first
      - **G4 at 0.05** (`limiter_g4.py … g4 0.05`) is for information only. Read `g4/g4.md`; its inviscid frame pair
        says whether the app's default physics has the frame dependence.
      - **The tilt conversion** (`tilt-as-flow-angle.md`, `42fa036`), before any code:
-       - read G4's inviscid frame pair;
+       - G4's inviscid frame pair is read: 1.26 % in CL at 5° (3-D, draft wing);
        - tell the user that the conversion makes a tilt agree with α but not right (V-8), and let them decide whether
          that changes D-032 item 1;
        - run the specification's two-reviewer review (CLAUDE.md) once the 5-hour window allows.
