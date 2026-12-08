@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 19:25 (the tilt build's side session: step 1 of the tilt conversion in the core; before that P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 23:00 (the tilt build's side session: steps 1-3 of the tilt conversion in the core, reviewed; before that P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -34,7 +34,9 @@ later additions, dated.
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);
   - **the tilt conversion** (`Documentation/reports/tilt-as-flow-angle.md`, amended `470d6ca`; the user: "Yes, build
-    it"). It makes a tilt and the same α agree, not right (V-8). **Built in the core so far: steps 1 and 2.** Step 2
+    it"). It makes a tilt and the same α agree, not right (V-8). **Steps 1-3 are built in the core** and reviewed: step 3
+    (`a6b9bb0`) turns results by W and R at open, draws the box with W and adds `aero_case_mesh_to_wind_matrix`; the
+    refusal is gone; the build review's four findings are fixed (`dee15fc`, section 14 of the specification). Step 2
     (`babadff`): forces, history and status report CL, CD and CSF on the case's wind axes; SU2's values pass through
     bit for bit only without `meshToWind` and with α or β exactly 0 (`src/model/run_frame.*`). Step 1 (`8a4dbd4`, the
     tilt build's side session): meshing in the model frame M = T·A·S through one domain helper
@@ -42,8 +44,7 @@ later additions, dated.
     `momentOriginModel`, the frame check and D-025 in the model frame, the mesh-frame config and `meshToWind` in
     `run-inputs.json`. **`aero_solver_prepare` refuses a rotation** (AERO_ERR_UNSUPPORTED) until step 3 turns forces,
     history, status and results to wind axes. At R = I nothing SU2 or Gmsh reads changed; two key-list tests gained
-    the documented keys; step 2 rewrote the two sideslip-note tests. Step 3 (core), then 4-6 (CLI end-to-end, app,
-    documents) are next.
+    the documented keys; steps 2-3 rewrote three sideslip-note tests. Steps 4-6 (CLI end-to-end, app, documents) are next.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence

@@ -1087,4 +1087,17 @@ runs). The 5-hour window stood at 67 % at the start; the advisor once before cod
   synthetic files and hand-written rotations (roll takes +Z to −Y; yaw with pitch and a translation; R = I with α
   and β both non-zero; a snapshot with a rotation and no record passes through). The window was at 89 % after it.
 - **22:20: resumed after the reset** (12 % of the new window; the user switched Ultracode on for this turn).
+- **22:25-22:31: step 3** (`a6b9bb0`, pushed): `open_results` maps points by W and turns Velocity, Vorticity,
+  Skin_Friction_Coefficient and Normal by R before anything is derived, and refuses any other multi-component array
+  with a record; the integration note names SU2's own files from the same predicate and d_m; the box is drawn with W;
+  `aero_case_mesh_to_wind_matrix` (identity only for a mesh made with its rotation); `aerocore.h` documents the
+  frames; the refusal is gone. Test 6 on su2-tiny with added viscous arrays (a probe, a slice and the integrated forces
+  equal the baseline's turned by a hand-written quarter-turn W). A third old-note test (`tests/results/test_forces.cpp`)
+  was rewritten. 12 % to 22 % of the window.
+- **22:35-22:55: the review workflow** (Ultracode, the user's choice for this turn; 22 % left of the window's 50 %
+  rule met): physics and integration reviewers at max effort, a verifier per finding, and an inventory of the remaining
+  work. Four findings survived; all fixed in `dee15fc` (specification section 14), 11 of 11 suites green. **Cost: the
+  window went from 22 % to 93 % and weekly from 58 % to 68 %** (1.47 M subagent tokens): far above session 19's two
+  Sonnet reviewers (13 %). Section 9's rule for `aero_case_mesh_to_wind_matrix` was amended to the as-built reading,
+  which both reviewers confirmed.
 

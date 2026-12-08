@@ -225,8 +225,10 @@ Everything the core hands a host to draw is in wind axes, or comes with the matr
   - A new call, `aero_case_mesh_to_wind_matrix(case_json, mesh_dir, out[16])`, sits next to
     `aero_case_placement_matrix` and gives W. Hosts apply it when drawing, as they apply P to the surface
     (`aerocore.h:186`; the app at `AppModel.swift:587`).
-  - With a `mesh_dir` whose `mesh-inputs.json` lacks `meshFrame`, the mesh was made with the rotation applied, and the
-    call gives the identity.
+  - With a `mesh_dir` whose `mesh-inputs.json` lacks `meshFrame` and whose case had a rotation, the mesh was made with
+    the rotation applied, and the call gives the identity. A record without `meshFrame` made at rotation 0 holds the
+    model-frame body (section 4) and gets W, as does a mesh without a readable record. _(Amended 2026-12-08 at the
+    build: the first text said "lacks `meshFrame`" alone; both build reviewers confirmed this reading.)_
   - The core must not bake W into the previews. The app caches a kept mesh's wall under `caseID/keptID`
     (`AppMeshing.swift:446-456`): a rotation edit keeps the same mesh and key, so a baked wall would be drawn at the
     old attitude. The app calls only `aero_volume_mesh_open` and `aero_volume_mesh_boundary`
@@ -394,3 +396,19 @@ kept here.
 - **The pitch-and-yaw pair** as the oracle.
 - **The key frames, per file.**
 - **Building in a fresh session** from this text.
+
+**The build review** (2026-12-08, at `a6b9bb0`): two read-only reviewers (physics and frames; code integration), each
+finding checked by an adversarial verifier. Four findings survived, all fixed in `dee15fc`:
+- pure pitch did not wrap α + θ (rotation 355 read 355, with a false `alpha_high` and `AOA= 355`): now
+  `remainder(α + θ, 360)`, exact, so the pitch pair stays digit for digit;
+- `read_run_frame` accepted a reflection: det R = +1 is now required;
+- the G4 pin compared a list with itself: `tests/data/results/g4-ransSA-point-arrays.json`, extracted from the files'
+  headers, and a run carrying exactly those arrays opens with a record;
+- `aero_geometry_export_stl` was still documented "for the mesher": it keeps the rotation (section 4), so a mesh made
+  from it fits only rotation 0; the header and the CLI's help say so.
+
+As built, beyond section 12's list: three tests checked an old sideslip note (the third is the integration note's,
+`tests/results/test_forces.cpp`), and two key-list tests gained the documented keys. Two notes for step 4: SU2's
+`solver.log` screen columns (LIFT, DRAG, MOMENT_Y) are on its own mesh-frame axes and are not read by the core; and the
+end-to-end pairs are inviscid, so step 4 should also open one rotated viscous run's results with its record.
+
