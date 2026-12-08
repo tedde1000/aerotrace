@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 18:00 (P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; the tilt conversion being built; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 19:25 (the tilt build's side session: step 1 of the tilt conversion in the core; before that P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -33,10 +33,14 @@ later additions, dated.
   - **G4 at 0.05, for information:** the app's default physics (3-D inviscid, draft wing, α 5°) shows the frame
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);
-  - **the tilt conversion's specification** is `Documentation/reports/tilt-as-flow-angle.md` (`42fa036`), written
-    before any code. In 2-D RANS no K removes the frame difference, so a tilt and the same α still differ; the
-    conversion makes them agree, not right (V-8). Before building: the user's word (asked 2026-12-08)
-    and the specification's two-reviewer review.
+  - **the tilt conversion** (`Documentation/reports/tilt-as-flow-angle.md`, amended `470d6ca`; the user: "Yes, build
+    it"). It makes a tilt and the same α agree, not right (V-8). **Built in the core so far: step 1** (`8a4dbd4`, the
+    tilt build's side session): meshing in the model frame M = T·A·S through one domain helper
+    (`src/api/model_domain.hpp`), W = T·R·T⁻¹ and d_m (`case.cpp`), the four checks of section 3, `meshFrame` and
+    `momentOriginModel`, the frame check and D-025 in the model frame, the mesh-frame config and `meshToWind` in
+    `run-inputs.json`. **`aero_solver_prepare` refuses a rotation** (AERO_ERR_UNSUPPORTED) until step 3 turns forces,
+    history, status and results to wind axes. At R = I nothing SU2 or Gmsh reads changed; two key-list tests gained
+    the documented keys. Steps 2-3 (core), then 4-6 (CLI end-to-end, app, documents) are next.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence

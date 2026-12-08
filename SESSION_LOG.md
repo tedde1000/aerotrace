@@ -1054,3 +1054,28 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   - **The worktree build works.** With the links, `AEROTRACE_NOSPACE_ROOT` and `build-core.sh --tree tilt --target
     test_model` it builds with 0 warnings and the tests pass, in 8 s. CLAUDE.md has the recipe. The staged CLI was
     left untouched.
+
+## 2026-12-08 — the tilt build's side session: the tilt conversion in the core, step 1
+
+Started by P13's side session to build steps 1-3 of `tilt-as-flow-angle.md` in the core. It worked in the worktree
+`focused-elgamal-133f30` with CLAUDE.md's recipe; nothing was installed and the staged CLI was not touched (L3 still
+runs). The 5-hour window stood at 67 % at the start; the advisor once before code.
+- **18:00-18:40: reading and the plan.** The baseline build in the worktree passed (11 suites, 1 min 43 s). G4's ransSA
+  `flow.vtu` and `surface_flow.vtu` hold three 3-component point arrays: `Velocity`, `Vorticity` and
+  `Skin_Friction_Coefficient` (no `Normal`). The advisor's refinements: R = I identical by construction (M from
+  `placement_matrix` with the rotation zeroed, no product by an identity), the new checks only with valid angles and
+  distances, `meshToWind` in the domain JSON only with a rotation, a record without a snapshot is AERO_ERR_FORMAT, no
+  review workflow under 50 % of the window.
+- **18:40-19:20: step 1** (`8a4dbd4`, fast-forwarded to `develop`, pushed). New: `has_rotation`, `model_matrix`,
+  `mesh_to_wind_matrix`, `wind_to_mesh_matrix`, `mesh_to_wind_json`, `drag_direction`, `mesh_flow` (`case.cpp`); the
+  checks `flow_from_behind`, `flow_leaves_side`, `alpha_high` on α_m and `rotation_is_attitude`; `DomainInfo` carries
+  the frame; `src/api/model_domain.hpp` replaces the two `domain_of` copies and the export uses M; `meshFrame`;
+  `prepare_run` reads the record once, checks its frame, compares D-025 in the model frame and gives SU2 V·d_m, the
+  mesh-frame angles and the record's origin; `su2_config` takes `MeshFrameInputs`; the C glue refuses a rotation
+  until step 3. One guard beyond the text: a nominal 90° from a matrix product (yaw 270°) leaves d_m.x at −1.8e-16,
+  which `flow_from_behind` tolerates; `mesh_flow` reads that sliver as 0 for the angles, so α_m is 0, not 180°.
+  Tests: matrices against a general inverse (200 random placements), the sign table with hand-written sines, the
+  checks at their boundaries, the domain frame, the frame check, manual mode's unreadable record, `meshToWind` only
+  with a rotation, the pure-pitch pair's identical option lines and the C API refusal. **Two existing tests changed**,
+  both key lists that gained the documented keys: `test_domain` (`momentOriginModel`) and `test_job` (`meshFrame`).
+
