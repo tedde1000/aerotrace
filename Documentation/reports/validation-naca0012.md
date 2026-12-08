@@ -1,7 +1,8 @@
 # P13 — NACA 0012, 2-D RANS-SA, against the NASA Turbulence Modeling Resource
 
 _Specification, reviewed by the advisor (session 23, 2026-12-02 19:55; section 6). Decisions A (amended by D-031), B and C made. TMR's facts
-read on 2026-12-07 (section 2, facts 9-14). Evidence runs since 2026-12-07 (sections 4.2 and 5)._
+read on 2026-12-07 (section 2, facts 9-14). Evidence runs 2026-12-07 to 2026-12-08 03:55 (sections 4.2 and 5); the
+result is VALIDATION.md's V-7._
 
 ## 1. The task
 
@@ -303,7 +304,19 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **Mesh identity** (advisor). Gmsh's L2 meshes of the unrotated airfoil (`L2-a0`, `L2-a10-xcheck`, `L2-a10-b`,
     `L2-a15-b`) have identical point and element sets, to 1e-12; only the numbering, and so the SHA-256, differs. The
     (b) mesh study is therefore free of the mesh-instance scatter that V-2 found in 3-D.
-  - **L3 at 10° (b)**, `L3-a10-b`, is still running (cap 60,000).
+- **Outcomes of the last runs, judged 2026-12-08 03:57** (`report`, P13's criterion; all runs ended 03:55):
+  - **L3 at 10° (b)**, `L3-a10-b` (323,470 cells), passes at its 60,000 cap: worst residual -10.9; CL span 1.1e-8 and
+    CD 2.4e-10 over the last 1,000 iterations.
+  - **15° (b), the rerun** `L2-a15-b-60k`, passes at its 60,000 cap: worst residual -8.67; CL span 2.4e-6, CD 1.1e-7;
+    extrapolated drift 1.6e-5 and 7.7e-7.
+  - **15° (a), the rerun** `L2-a15-60k`, passes too: worst residual -8.64; CL span 2.6e-6, CD 1.3e-7; drift 1.8e-5
+    and 8.7e-7.
+  - **The 15° (b) rerun's mesh is another instance** (advisor). Gmsh meshes with 4 threads (`-nt 4` in `gmsh.log`),
+    and this run's mesh has one point and two triangles more (84,668 points, 144,222 cells). Its points match the
+    shared mesh's everywhere within 163 chords of the airfoil, the quadrilateral layer included; about 4,000 of them
+    differ, all between 163 and 494 chords away. Bound: `L2-a15-b`, NOT converged, on the shared mesh, differs from
+    it by 2.7e-4 in CL and 0.13 counts in CD, inside that run's extrapolated leftover drift (3.1e-4 and 0.15 counts).
+    The 10° mesh study is untouched: its L2 run uses the shared mesh.
 - **If a run does not converge,** the first change is `limiter: none` (a case option). It is recorded per run as a
   difference from the defaults.
 
@@ -348,6 +361,27 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **The stagnation check** (advisor, 2026-12-07). The integral check cannot see a constant offset in Cp, because it
     cancels round the contour, so the wall's maximum Cp must also be 1 ± 0.02 (incompressible stagnation). CFL3D's
     maximum is shown beside it; compressibility at M 0.15 should put it near 1 + M²/4 = 1.0056.
+- **Cf, its measures fixed 2026-12-08** (P13's side session). This list named Cf, but the tool had no Cf comparison
+  until then. The measures were written after all runs had ended and the 0° and 10° results were known, before any 15°
+  value was compared with CFL3D.
+  - **What is compared.** CFL3D gives Cf on the upper surface only. Ours is SU2's wall Cf vector turned into the
+    airfoil's axes and taken along TMR's surface tangent, nose to trailing edge, so reversed flow reads negative, as in
+    CFL3D's file.
+    - It is compared at CFL3D's x/c up to 0.99 (RMS, and the largest difference and where it lies).
+    - The signed mean over 0.05 < x/c < 0.9 is also given in percent of CFL3D's mean there.
+    - Reversed flow is looked for beyond x/c 0.5, the trailing-edge vertex left out (no tangent at a sharp corner).
+    - The same "where" and "mean over 0.05-0.9" were added to the Cp comparisons; their RMS and largest values are
+      unchanged.
+  - **Self-check, and a tolerance changed after a failure was seen.** SU2's wall Cf vectors, integrated along the
+    wall, must reproduce its friction drag within 1 %. As first written, the check also required the friction part of
+    CL within 1 % (or 1e-5).
+    - **The failure.** That part failed on (a)'s L2 run at 10°: 0.000105 from Cf against SU2's 0.000175. (b)'s L2 run
+      gave 0.000107 against 0.000098.
+    - **The change.** The CL part was dropped from the test; both numbers are still reported per run.
+    - **What was measured.** The friction lift integrated from Cf is the same in both frames; SU2's is not.
+    - **The hypothesis.** SU2's friction force also holds the wall-normal viscous stress, which Cf leaves out by
+      definition. That this stress makes the difference is a hypothesis.
+    - Friction drag from Cf matches SU2's within 0.4 % on every run.
 - **Verdict gate.** A run counts only if it is converged. A run that is not converged is shown as "NOT converged"
   with its numbers and gets no error figure. If any level at 10° is not converged, the mesh study is void. The tool
   applies this rule itself.
@@ -433,11 +467,12 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **The integrations agree.** On the mesh polyline and on TMR's analytic airfoil they gave the same numbers. The wall
     nodes lie on TMR's curve within 1.6e-8 chord. CFL3D's own Cp, integrated the same way, gives its CL 1.0909 and a
     pressure CD of 0.00612.
-- **Next steps:**
+- **Next steps of 2026-12-02, all done by 2026-12-08:**
   1. Read TMR's pages and ask for decision B.
   2. Make the recipe tunables (4.1) and run Gmsh once.
   3. Run the probe (4.3).
   4. Write the mesh levels, then the evidence matrix (4.4).
+- **2026-12-08 03:55: every evidence run has ended.** The outcomes are in 4.2, and the result is VALIDATION.md's V-7.
 
 ## 6. Review
 

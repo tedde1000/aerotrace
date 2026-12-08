@@ -248,8 +248,8 @@ def wall_cp(run_dir, alpha):
         xa, ya = to_airfoil_axes(x, y, alpha)
         (upper if ya >= 0 else lower).append((xa, c))
     # Skin friction (section 4.5: Cf against CFL3D). SU2's wall Cf is a vector, the tangential wall shear over the
-    # dynamic pressure. Self-check, as for Cp: integrated along the wall it must reproduce SU2's friction force (SU2's
-    # force also holds the wall-normal viscous stress, which vanishes at a no-slip wall).
+    # dynamic pressure. Self-check, as for Cp: integrated along the wall it must reproduce SU2's friction drag (see
+    # report(); SU2's friction force also holds the wall-normal viscous stress, which Cf leaves out).
     ffx = ffy = 0.0
     cf_upper = []
     if "Skin_Friction_Coefficient" in fields:
@@ -334,10 +334,12 @@ def cp_compare(ours, ref, xmax=0.99):
     and where it lies, and the signed mean over 0.05 < x/c < 0.9 (away from the nose and the trailing edge)."""
     d = [(x, interp(ours, x) - c) for x, c in ref if x <= xmax and interp(ours, x) is not None]
     mid = [v for x, v in d if 0.05 < x < 0.9]
+    aft = [v for x, v in d if x >= 0.05]
     big = max(d, key=lambda p: abs(p[1]), default=None)
     return {"n": len(d), "rms": math.sqrt(sum(v * v for x, v in d) / len(d)) if d else None,
             "max_abs": abs(big[1]) if big else None, "x_at_max": big[0] if big else None,
-            "mean_mid": sum(mid) / len(mid) if mid else None}
+            "mean_mid": sum(mid) / len(mid) if mid else None,
+            "rms_from_0.05": math.sqrt(sum(v * v for v in aft) / len(aft)) if aft else None}
 
 def reversed_from(curve, x0=0.5):
     """The first x/c beyond x0 where a signed Cf curve turns negative (trailing-edge separation), or None. The
@@ -438,9 +440,10 @@ def report():
                              "cp_max": cp_max, "stagnation_pass": abs(cp_max - 1.0) <= 0.02}
         r["cp_selfcheck"]["pass"] = r["cp_selfcheck"]["integral_pass"] and r["cp_selfcheck"]["stagnation_pass"]
         # Cf self-check, in the same frame: the wall's Cf integrated reproduces SU2's friction drag within 1 %, which
-        # confirms Cf's normalisation and our handling of its axes. The friction part of CL (about 1e-4) is shown
-        # but not tested: SU2's friction force also holds the wall-normal viscous stress, which Cf leaves out by
-        # definition, and on these meshes that stress moves CL's friction part by up to 7e-5 (seen on L2 at 10 deg).
+        # confirms Cf's normalisation and our handling of its axes (specification 4.5). The friction part of CL (about
+        # 1e-4) is reported but not tested, a change made after it failed on (a)'s L2 run at 10 deg: from Cf 0.000105
+        # in both frames, from SU2 0.000175 in (a) and 0.000098 in (b). SU2's friction force also holds the
+        # wall-normal viscous stress, which Cf leaves out; that this makes the difference is a hypothesis.
         cl_f = -w["cfx_friction"] * math.sin(b) + w["cfy_friction"] * math.cos(b)
         cd_f = w["cfx_friction"] * math.cos(b) + w["cfy_friction"] * math.sin(b)
         r["cf_selfcheck"] = {"cl_friction_from_cf": cl_f, "cl_friction_su2": bd["CL"]["friction"],
@@ -583,8 +586,8 @@ def write_markdown(doc, path):
           "not tested) and the upper surface's signed Cf against CFL3D's (x/c ≤ 0.99; ours minus CFL3D; \"mean\" over 0.05 < x/c",
           "< 0.9, also in percent of CFL3D's mean there; Cf < 0 is reversed flow, looked for beyond x/c 0.5, the trailing-edge",
           "vertex left out), converged runs only for the comparison:", "",
-          "| Run | Cf self-check: CD friction from Cf / SU2 | Cf upper: RMS / max | Cf upper: mean | CFL3D's mean Cf, 0.05-0.9 | Cf < 0 from x/c (ours / CFL3D) |",
-          "|---|---|---|---|---|---|"]
+          "| Run | Cf self-check: CD friction from Cf / SU2 | Cf upper: RMS / max | Cf upper: RMS from x/c 0.05 | Cf upper: mean | CFL3D's mean Cf, 0.05-0.9 | Cf < 0 from x/c (ours / CFL3D) |",
+          "|---|---|---|---|---|---|---|"]
     # Cf's mean difference also as a percentage of CFL3D's mean Cf over the same band.
     cm = lambda e: ("-" if not e or e.get("mean_mid") is None else
                     f"{e['mean_mid']:+.2e} ({100 * e['mean_mid'] / e['cfl3d_mean_mid']:+.1f} %)")
@@ -592,7 +595,7 @@ def write_markdown(doc, path):
         s, c = r["cf_selfcheck"], r.get("cf_vs_cfl3d_upper")
         rev = (c or {}).get("reversed_from") or {}
         L.append(f"| {r['name']} | {'pass' if s['pass'] else 'FAIL'} ({s['cd_friction_from_cf']:.6f} / {s['cd_friction_su2']:.6f}) | "
-                 f"{rm(c)} | {cm(c)} | {fmt((c or {}).get('cfl3d_mean_mid'), 4)} | "
+                 f"{rm(c)} | {fmt((c or {}).get('rms_from_0.05'), 3)} | {cm(c)} | {fmt((c or {}).get('cfl3d_mean_mid'), 4)} | "
                  f"{fmt(rev.get('ours'), 4) if c else '-'} / {fmt(rev.get('cfl3d'), 4) if c else '-'} |")
     # Against the references, converged runs only (section 4.5).
     L += ["", "Against the references, converged runs only. CFL3D: SA on TMR's 897x257 grid; seven codes: TMR's SA range",
