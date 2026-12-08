@@ -248,6 +248,10 @@ TEST_CASE("D-032: a malformed record, or a record without a snapshot, is a forma
     scaled["matrix"][0] = 2.0;  // not a rotation
     write_file(join_path(dir, "run-inputs.json"), json{{"meshToWind", scaled}}.dump());
     expect_format("meshToWind.matrix");
+    json mirror = roll;
+    mirror["matrix"] = json::array({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1});  // orthogonal, det -1
+    write_file(join_path(dir, "run-inputs.json"), json{{"meshToWind", mirror}}.dump());
+    expect_format("meshToWind.matrix");
     write_file(join_path(dir, "run-inputs.json"), "{ not json");
     expect_format("run-inputs.json cannot be read");
     write_file(join_path(dir, "run-inputs.json"), json{{"meshToWind", roll}}.dump());

@@ -490,8 +490,9 @@ MeshFlow mesh_flow(const Case& value) {
     }
     if (r.x == 0.0 && r.z == 0.0 && value.flow.betaDeg == 0.0) {
         // Pure pitch: the angle path, so a tilt of theta at alpha equals alpha + theta
-        // digit for digit whenever that sum is exact.
-        const double alpha = value.flow.alphaDeg + r.y;
+        // digit for digit whenever that sum is exact. remainder() wraps it into
+        // [-180, 180] exactly (a rotation of 355 is -5), as the atan2 path reads it.
+        const double alpha = std::remainder(value.flow.alphaDeg + r.y, 360.0);
         result.direction = drag_direction(alpha, value.flow.betaDeg);
         result.alphaDeg = alpha;
         result.betaDeg = value.flow.betaDeg;

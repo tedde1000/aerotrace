@@ -44,6 +44,13 @@ RunFrame read_run_frame(const std::string& runDir) {
                 if (std::fabs(product - (a == b ? 1.0 : 0.0)) > 1e-9) valid = false;
             }
         }
+        // det R = +1: a reflection passes the test above but would turn moments and the
+        // vorticity (pseudovectors) with the wrong sign.
+        const Mat4& r = frame.rotation;
+        const double det = r.at(0, 0) * (r.at(1, 1) * r.at(2, 2) - r.at(1, 2) * r.at(2, 1)) -
+                           r.at(0, 1) * (r.at(1, 0) * r.at(2, 2) - r.at(1, 2) * r.at(2, 0)) +
+                           r.at(0, 2) * (r.at(1, 0) * r.at(2, 1) - r.at(1, 1) * r.at(2, 0));
+        if (std::fabs(det - 1.0) > 1e-9) valid = false;
     }
     if (!valid) {
         fail(AERO_ERR_FORMAT, path + " has no rotation at meshToWind.matrix (16 finite numbers, column-major, whose "

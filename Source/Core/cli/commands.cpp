@@ -372,7 +372,7 @@ const std::vector<Command>& commands() {
         {{"geometry", "export"},
          {"FILE"},
          {kCase, {"out", 1, true, "STL"}},
-         "the placed surface as the mesher's STL",
+         "the placed surface as STL (rotation applied: fits a mesh only at rotation 0)",
          cmd_geometry_export},
         {{"domain"}, {"FILE"}, {kCase}, "body, box, reference values, blockage", cmd_domain},
         {{"mesh", "estimate"}, {"FILE"}, {kCase}, "predicted cells, memory and time", cmd_mesh_estimate},

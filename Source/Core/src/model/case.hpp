@@ -241,8 +241,8 @@ struct MeshFlow {
 
 /// d_m and its angles. Without a rotation: the case's own d, alpha and beta. In pure
 /// pitch (rotation (0, theta, 0) and beta 0): drag_direction(alpha + theta, beta) and
-/// the angles alpha + theta and beta, never an atan2. Otherwise R^T·d and the angles
-/// computed from it.
+/// the angles alpha + theta (wrapped exactly into [-180, 180]) and beta, never an atan2.
+/// Otherwise R^T·d and the angles computed from it.
 MeshFlow mesh_flow(const Case& value);
 
 /// Everything that follows from fluid + flow + reference length.

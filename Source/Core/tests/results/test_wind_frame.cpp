@@ -221,10 +221,37 @@ TEST_CASE("D-032 test 6: with a record any other vector array is refused; withou
 
 TEST_CASE("D-032: the turned arrays, pinned from G4's ransSA files") {
     CHECK(turned_vector_arrays() == std::vector<std::string>{"Velocity", "Vorticity", "Skin_Friction_Coefficient", "Normal"});
-    // The 3-component point arrays of G4's ransSA flow.vtu and surface_flow.vtu
-    // (Validation/runs/limiter-study-2026-12-08/g4/ransSA-K0.05, read 2026-12-08), the coordinates aside.
-    for (const char* name : {"Velocity", "Vorticity", "Skin_Friction_Coefficient"}) {
-        CHECK(std::find(turned_vector_arrays().begin(), turned_vector_arrays().end(), name) !=
-              turned_vector_arrays().end());
+    // tests/data/results/g4-ransSA-point-arrays.json holds the point arrays of G4's real 3-D viscous output, extracted
+    // from the files' headers. Every array with more than one component must be one the core turns...
+    const json g4 = parse_json(read_file(data_path("results/g4-ransSA-point-arrays.json")).c_str(), "fixture");
+    std::size_t vectors = 0;
+    for (const char* file : {"flow.vtu", "surface_flow.vtu"}) {
+        for (const json& array : g4.at(file)) {
+            if (array.at(1).get<int>() == 1) continue;
+            ++vectors;
+            const std::string name = array.at(0).get<std::string>();
+            CHECK_MESSAGE(std::find(turned_vector_arrays().begin(), turned_vector_arrays().end(), name) !=
+                              turned_vector_arrays().end(),
+                          name);
+        }
     }
+    CHECK(vectors == 6);
+    // ...and a run carrying exactly those arrays opens with a meshToWind record, its vectors turned.
+    const std::string dir = frame_run("frame-g4-arrays", true);
+    for (const char* file : {"flow.vtu", "surface_flow.vtu"}) {
+        const std::string path = join_path(dir, file);
+        auto grid = read_grid(path);
+        for (const json& array : g4.at(file)) {
+            const std::string name = array.at(0).get<std::string>();
+            if (grid->GetPointData()->GetArray(name.c_str()) != nullptr) continue;
+            const int components = array.at(1).get<int>();
+            set_point_array(grid, name.c_str(), components, [&](const double* p, double* v) {
+                for (int c = 0; c < components; ++c) v[c] = 0.5 + 0.1 * c + 0.01 * p[0];
+            });
+        }
+        REQUIRE(grid->GetPointData()->GetNumberOfArrays() == static_cast<int>(g4.at(file).size()));
+        write_grid(grid, path);
+    }
+    const ResultsData data = open_results(dir);
+    CHECK(data.frame.recorded);
 }

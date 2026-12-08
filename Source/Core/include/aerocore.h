@@ -209,7 +209,11 @@ AERO_API aero_status aero_geometry_defect_edges(const aero_geometry* geometry,
 AERO_API aero_status aero_geometry_placed_bounds(const aero_geometry* geometry,
                                                  const char* case_json, double out_bounds[6]);
 
-/* Writes the placed surface (wind axes, metres) as STL for the mesher: degenerate
+/* Writes the placed surface (wind axes, metres, the rotation applied as in
+ * aero_case_placement_matrix) as STL. A mesh made from it holds the body as placed, so
+ * it fits only a case at zero rotation: AeroTrace meshes in the model frame
+ * (aero_meshing_prepare, D-032), and aero_solver_prepare takes a mesh without
+ * mesh-inputs.json as the model frame. Degenerate
  * and duplicate triangles removed, orientation made outward. When the case asks
  * for surface re-meshing (mesh.remeshSurface) it is an ASCII STL with one solid per
  * patch ("patch_1" the largest), patches being bounded by edges sharper than 40

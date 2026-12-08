@@ -428,3 +428,16 @@ TEST_CASE("D-032: validate_case checks the flow the mesh sees") {
     value.geometry.rotationDeg = {-45.5, 0.0, 0.0};
     CHECK(has_code(validate_case(value), "rotation_is_attitude", Severity::Info));
 }
+
+TEST_CASE("D-032: pure pitch wraps alpha + theta exactly into [-180, 180], as the atan2 path reads it") {
+    MeshFlow seen = mesh_flow(attitude_case(0.0, 0.0, {0.0, 355.0, 0.0}));
+    CHECK(seen.alphaDeg == -5.0);
+    CHECK(find_issue(validate_case(attitude_case(0.0, 0.0, {0.0, 355.0, 0.0})), "alpha_high") == nullptr);
+    seen = mesh_flow(attitude_case(5.0, 0.0, {0.0, 360.0, 0.0}));
+    CHECK(seen.alphaDeg == 5.0);
+    CHECK(bit_equal(seen.direction, drag_direction(5.0, 0.0)));
+    // The same attitude through the general path (a roll too small to matter) agrees.
+    const MeshFlow general = mesh_flow(attitude_case(0.0, 0.0, {1e-9, 355.0, 0.0}));
+    CHECK(general.alphaDeg == doctest::Approx(-5.0).epsilon(1e-9));
+}
+
