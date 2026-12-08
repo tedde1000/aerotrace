@@ -33,8 +33,9 @@ later additions, dated.
   - **the G4 baselines** (tracer wing at 0.05: inviscid, SA, SST, and the inviscid frame pair) run for information on
     the app's default physics;
   - **the tilt conversion's specification** is `Documentation/reports/tilt-as-flow-angle.md` (`42fa036`), written
-    before any code. The frame difference is not removed by any K, so the conversion keeps its accuracy reason; it is
-    the next build.
+    before any code. In 2-D RANS no K removes the frame difference, so a tilt and the same α still differ; the
+    conversion makes them agree, not right (V-8). Before building: G4's inviscid frame pair (the app's default
+    physics, 5°), the user's word, and the specification's two-reviewer review.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already

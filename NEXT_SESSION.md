@@ -584,8 +584,12 @@ names; the plan says what each step covers and what it needs from the user first
        4).
      - **G4 at 0.05** (`limiter_g4.py … g4 0.05`) is for information only. Read `g4/g4.md`; its inviscid frame pair
        says whether the app's default physics has the frame dependence.
-     - **Next build: the tilt conversion** (`tilt-as-flow-angle.md`, `42fa036`), steps 1-6 of its section 13. Its
-       accuracy reason stands (V-8). The two-reviewer review of that specification is still owed (CLAUDE.md).
+     - **The tilt conversion** (`tilt-as-flow-angle.md`, `42fa036`), before any code:
+       - read G4's inviscid frame pair;
+       - tell the user that the conversion makes a tilt agree with α but not right (V-8), and let them decide whether
+         that changes D-032 item 1;
+       - run the specification's two-reviewer review (CLAUDE.md) once the 5-hour window allows.
+       Then steps 1-6 of its section 13.
      The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).

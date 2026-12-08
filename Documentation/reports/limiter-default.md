@@ -320,15 +320,19 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
       and 61.8 counts (55 % of CD);
     - at 0.3, by 2.25 % and 71.0 counts.
 
-    No K removes the frame difference. The 45° frame keeps it even at 1.0, where only changes of order V∞ are still
-    limited, as in the boundary layer.
+    No K removes the frame difference: the 45° frame keeps it even at 1.0. That the changes of order V∞ still limited
+    at 1.0, as in the boundary layer, cause it is a hypothesis.
+  - **What-if, not used:** without C2, K 0.3 and 1.0 would still not qualify (FD_CD 55.3 % and 55.2 %, against the
+    15.5 % G1 allows).
   - **Consequences:**
     - the turbulent branch keeps 0.05;
     - G4 and the inviscid frame test (A9) were to test a chosen K, so they run only at 0.05, as information on the
       app's default physics;
     - the 15° mesh study runs at 0.05 (`stage2.sh 0.05 15`, started about 15:25);
-    - D-032's message to the user: the frame difference is not removed, so the tilt conversion keeps its accuracy
-      reason (RANS, 2-D, L1, at 10° and 45°).
+    - D-032's message to the user (A16): in 2-D RANS no K removes the frame difference, so a tilt and the same α still
+      differ unless the conversion is built. The conversion makes them agree, not right (V-8: α's pressure drag is
+      23, 78 and 130 counts with the flow at 0°, 10° and 45° to the axes). The app's default physics is measured only
+      by G4's inviscid pair at 5°.
 
 ## 10. Review
 
@@ -349,6 +353,7 @@ commit:
 - V-7's folder is refused;
 - a diverged attempt is reported as diverged.
 
-**Two-reviewer review (CLAUDE.md, a new specification).** It runs read-only while stage 1 runs. Stage 1's inputs do
-not depend on sections 6-7. Any change it causes is committed and dated in section 9 before `study` is run or any
-stage-1 history is opened.
+**Two-reviewer review (CLAUDE.md, a new specification).** Two Sonnet reviewers, read-only, ran while stage 1 ran
+(2026-12-08, about 12:10-12:30). Their findings and the advisor's were adopted as amendments A and B before any stage-1
+result was read (section 9). The results (section 9's outcome) were reviewed by the advisor with 33 % of the 5-hour
+window left, so no second workflow ran.

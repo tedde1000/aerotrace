@@ -665,13 +665,18 @@ along a mesh axis (D2, D3), and 15° has no mesh study.
   more than 5 %, against 0 to 7 at 0.05. That is not physical in steady flow.
 - **No K removes the frame difference.** At 1.0 the 45° frame still differs from the flow along X by 62 counts in CD
   (55 %). The distance to CFL3D was never used.
+- **What-if, not used.** Without C2, K 0.3 and 1.0 would still not qualify: their FD_CD is 55.3 % and 55.2 %, against
+  the 15.5 % G1 allows (a fifth of 0.05's).
 
 **Consequences.**
 - **V-7 stays the validation of the app's numerics.**
-- **The frame dependence is a property of SU2's limiting on these meshes,** not of the coefficient. Quarter turns are
-  exact (the 90° run reproduces (b) bit for bit in CL and CD).
-- **D-032 item 1, the tilt conversion, keeps its accuracy reason:** a body meshed in its own axes with the flow
-  turned is the frame α uses.
+- **The frame dependence is consistent with SU2's component-wise limiting of the velocity.** Quarter turns are exact
+  (the 90° run reproduces (b) bit for bit in CL and CD) and K changes the difference, but its cause is not shown, and
+  no K tried removes it.
+- **D-032 item 1, the tilt conversion.** In 2-D RANS a tilt and the same α still differ at every K. The conversion
+  makes them agree; it does not make either right, because α's own answer moves with the flow's angle to the mesh
+  axes (V-8). The app's default physics (3-D, inviscid) is measured only by G4's frame pair at 5°. The user is told
+  before the conversion is built.
 - **The 15° mesh study** (D-032 item 3) runs at 0.05.
 - **Not studied:** other limiter types, the Venkatakrishnan-Wang form, and the limiter of the turbulence variable
   (`MUSCL_TURB= NO`). No limiter diverged (P13's `attempts/`).

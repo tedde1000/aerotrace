@@ -37,13 +37,16 @@ physical case:
   than 5 %, against at most 7 at 0.05 (0 in (b) and (r)). That is non-physical, and it failed the registered cost
   gate.
 
-**Assessment.** The answer depends on the angle between the flow and the mesh axes by far more than V-7's mesh error
-on L1, and no coefficient removes it. The default stays 0.05 (D-033). What follows for the product:
-- give an attitude through α and β;
-- mesh the body in its own axes, which D-032's tilt conversion makes automatic.
-
-V-7's L2-to-L3 changes show that the effect shrinks with refinement (variant (a) against (b): 56 counts on L1, 44 on
-L2 at 10°). It is still the largest numerical uncertainty on coarse meshes.
+**Assessment.**
+- **On L1 the answer depends on the flow's angle to the mesh axes** by far more than V-7's L1-to-L3 change, and no
+  coefficient tried removes it. The default stays 0.05 (D-033).
+- **The pattern is consistent with SU2's component-wise limiting of the velocity;** the cause is not shown.
+- **α's own answer moves with that angle too:** pressure drag is 23, 78 and 130 counts with the flow at 0°, 10° and 45°
+  to the axes. A tilt converted into a flow angle (D-032) agrees with the same α, but neither is free of the effect.
+- **Shrinking with refinement is only suggested:** the remeshed pair (a) against (b) differs by 56 counts on L1 and 44
+  on L2 at 10°.
+- **Scope:** measured in 2-D RANS only. The app's default physics (3-D, inviscid) is measured at 5° by G4's frame
+  pair.
 
 ## V-7 — NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case ✅ (2026-12-08)
 
@@ -198,11 +201,14 @@ Round the suction peak the effect is larger than that factor suggests: CFL3D's p
 - **At 0° (L2),** CD is 5.8 counts (7 %) low, all of it pressure drag. With the limiter coefficient 1.0 it comes
   within 1 count (D3, a diagnostic).
 - **At 15° (L2 only),** CL is 2.7 % low and CD 41 counts (19 %) high, all of it pressure drag, outside the borrowed
-  mesh uncertainty. Three facts stand beside it; none is shown to be the cause:
+  mesh uncertainty. Four facts stand beside it; none is shown to be the cause:
   - there is no mesh study at 15°, and at 10° L2's pressure drag was still 5 counts above L3's;
   - our flow reverses near the trailing edge from x/c 0.858, CFL3D's from 0.916, but (a) reverses from 0.853 with 89
     counts less drag;
-  - the suction peak is 4.8 % weaker, where the local Mach number is about 0.55.
+  - the suction peak is 4.8 % weaker, where the local Mach number is about 0.55;
+  - V-8 (added 2026-12-08): in (b) the flow's angle to the mesh axes equals α, and on L1 at 10° the pressure drag rises
+    with that angle (23, 78 and 130 counts at 0°, 10° and 45°). At 15° the same effect may add drag; that is a
+    hypothesis.
 - **The seven codes.** None of our CL or CD values lies inside their range, at any angle or mesh level.
 
 **Consequences for the product** (the user's decisions; follow-ups).
