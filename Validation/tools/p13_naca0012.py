@@ -6,6 +6,7 @@ Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-03
   p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--cfl X] [--cfl-fixed] [--target ORDERS, default 14] [--crosscheck]
   p13_naca0012.py run NAME --level L --alpha DEG --evidence DIR [--mesh-from FILE] [--venkat-coeff K] --crosscheck|--rigid [...]
   p13_naca0012.py report
+  p13_naca0012.py select DIR
   p13_naca0012.py study DIR
 
 The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-08) adds:
@@ -14,8 +15,12 @@ The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-
   --venkat-coeff K   VENKAT_LIMITER_COEFF changed in the core's config; every other line stays the core's.
   --rigid            variant (r): the unrotated mesh turned alpha nose-up about the quarter chord node by node (D4),
                      the flow along X, the case at alpha 0.
-  study DIR          the study's report: P13's criterion per run, (b) against (r) on one mesh, the mesh studies per K;
-                     written to DIR and to Documentation/reports/limiter-default/.
+  --turn PHI         variant (t): the unrotated mesh turned PHI nose-up (about the quarter chord; a multiple of 90 by
+                     exact component swaps about the origin), the flow at alpha - PHI in the mesh's axes (amendment A3).
+  select DIR         the registered choice of K (sections 5-6, amendments A and B), without any reference value:
+                     DIR/selection.json and selection.md, copied to Documentation/reports/limiter-default/.
+  study DIR          the full report: runs, frames, mesh studies, G3, cost gates, and the CFL3D context last; DIR and
+                     Documentation/reports/limiter-default/.
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
         rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
@@ -865,213 +870,414 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson, cf_cfl3d):
 
 # --------------------------------------------------------------------------------------------------------- main
 # ------------------------------------------------------------------------------------------------- limiter study
-# Documentation/reports/limiter-default.md. V-7's own runs at K 0.05 on the same mesh files, read where the study
-# compares against them (sections 4 and 7); L2 at 15 deg is another Gmsh instance of L2 (V-7, Meshes).
+# Documentation/reports/limiter-default.md (registered 9ca41f6; amendments A and B in its section 9). `select` applies
+# the registered choice and never reads a reference value; `study` reports everything, the CFL3D context last.
 STUDY_PUB = ROOT / "Documentation/reports/limiter-default"
 V7_RUNS = {("b", "L1", 10.0): "L1-a10-xcheck", ("b", "L2", 10.0): "L2-a10-b", ("b", "L3", 10.0): "L3-a10-b",
            ("b", "L2", 0.0): "L2-a0", ("b", "L2", 15.0): "L2-a15-b-60k"}
 V7_D4 = EVIDENCE / "diagnostics/D4-L1-rigid-rotation"
+REGISTERED_MESH = {"L1": "92b301f15e50960f07f49ef3db7e3c4add6428d528c2748f9a81b19cb33fd31d",
+                   "L2": "cbed5b591f9e4d77159170576e60b9e805da367ad7f89d3cc2bbcf661fa7961b",
+                   "L3": "22e1991f81bf344ccb303508b63083f9cd258cdf30fbae01e0b8d4ecb6234e90"}
+REGISTERED_CAP = {("L1", 10.0): 30000, ("L2", 0.0): 30000, ("L2", 10.0): 30000, ("L3", 10.0): 60000,
+                  ("L1", 15.0): 60000, ("L2", 15.0): 60000, ("L3", 15.0): 120000}
+CANDIDATES = (0.05, 0.1, 0.3, 1.0)
+BISECTION = {0.1: 0.071, 0.3: 0.17, 1.0: 0.55}  # A5: the geometric mean with the next smaller candidate
+FRAMES = ("b", "r", "t-35")                       # A3: flow at 10 deg, along X, at 45 deg
 
 def config_value(path, key):
+    if not Path(path).exists():
+        return None
     for line in open(path):
         if line.startswith(key + "="):
             return line.split("=", 1)[1].strip()
     return None
 
-def study_entry(d, source, variant=None):
+def frame_of(meta, variant):
+    t = meta.get("turn_deg")
+    return f"t{t:g}" if variant == "t" and t is not None else variant
+
+def volume_c2(path):
+    """C2's measures (A6): the largest Cp_t - 1 over the volume and the nodes above 1.05, Cp_t = Cp + |V/V_inf|^2."""
+    if not Path(path).exists():
+        return None
+    xy, cells, f = read_vtu(path)
+    cp, _ = f["Pressure_Coefficient"]
+    v, nv = f["Velocity"]
+    cpt = [cp[i] + sum(v[nv * i + j] ** 2 for j in range(nv)) for i in range(len(cp))]
+    return {"nodes": len(cpt), "max_excess": max(cpt) - 1.0, "above_1.05": sum(1 for c in cpt if c > 1.05)}
+
+def wall_cp_max(path):
+    """C1's measure (A6): the largest Cp on the wall."""
+    if not Path(path).exists():
+        return None
+    xy, cells, f = read_vtu(path)
+    return max(f["Pressure_Coefficient"][0])
+
+def study_entry(d, source, variant=None, volume=None):
     meta = json.loads((d / "run.json").read_text())
-    mesh = json.loads((d / "mesh.json").read_text())
+    mesh = json.loads((d / "mesh.json").read_text()) if (d / "mesh.json").exists() else {}
+    cfg = d / "config.cfg"
+    variant = variant or meta.get("variant") or ("b" if meta.get("crosscheck") else "a")
+    lim, kv = config_value(cfg, "SLOPE_LIMITER_FLOW"), config_value(cfg, "VENKAT_LIMITER_COEFF")
+    try:
+        k = float(kv) if lim == "VENKATAKRISHNAN" and kv is not None else None
+    except ValueError:
+        k = None
+    unturned = mesh.get("unrotated_sha256") if variant in ("r", "t") else mesh.get("sha256")
+    e = {"name": d.name, "source": source, "variant": variant, "frame": frame_of(meta, variant), "level": meta["level"],
+         "alpha": meta["alpha_deg"], "K": k, "limit": meta["iterations_limit"], "cells": mesh.get("NELEM"),
+         "mesh_sha256": mesh.get("sha256"), "unturned_sha256": unturned, "seconds": meta.get("seconds"),
+         "repeat": d.name.endswith("-repeat"), "iterations": 0, "cl": None, "cd": None, "cd_pressure": None,
+         "cd_friction": None, "axes_ok": None, "c1": None, "c2": None}
+    # A10: the registered setup, read from the run's own files.
+    problems = []
+    if config_value(cfg, "CFL_NUMBER") is None or float(config_value(cfg, "CFL_NUMBER")) != 10.0:
+        problems.append(f"CFL_NUMBER {config_value(cfg, 'CFL_NUMBER')}")
+    if config_value(cfg, "CFL_ADAPT") != "NO":
+        problems.append(f"CFL_ADAPT {config_value(cfg, 'CFL_ADAPT')}")
+    if k is None:
+        problems.append("no Venkatakrishnan K")
+    if unturned != REGISTERED_MESH.get(meta["level"]):
+        problems.append("not the registered mesh")
+    e["setup_problems"] = problems
+    # A11: diverged (SU2's text, a non-finite history value, the core's verdict) or interrupted (anything else
+    # without Exit Success).
+    log = (d / "solver.log").read_text(errors="replace") if (d / "solver.log").exists() else ""
     hist = read_history(d / "history.csv") if (d / "history.csv").exists() else []
     last = hist[-1] if hist else {}
-    # K as SU2 read it: from the run's own config, never from the command line.
-    lim = config_value(d / "config.cfg", "SLOPE_LIMITER_FLOW")
-    k = float(config_value(d / "config.cfg", "VENKAT_LIMITER_COEFF")) if lim == "VENKATAKRISHNAN" else None
-    variant = variant or meta.get("variant") or ("b" if meta.get("crosscheck") else "a")
-    alpha = meta["alpha_deg"]
-    e = {"name": d.name, "source": source, "variant": variant, "level": meta["level"], "alpha": alpha, "K": k,
-         "limit": meta["iterations_limit"], "iterations": int(last["Inner_Iter"]) + 1 if last else 0,
-         "cells": mesh.get("NELEM"), "mesh_sha256": mesh.get("sha256"), "mesh_from": mesh.get("from"),
-         "seconds": meta.get("seconds"), "cl": None, "cd": None, "cd_pressure": None, "cd_friction": None, "axes_ok": None}
-    # A run SU2 did not finish, or whose history holds a non-finite number, diverged: no rerun and no figures
-    # (registration, section 4).
+    e["iterations"] = int(last["Inner_Iter"]) + 1 if last else 0
+    verdict = None
+    if (d / "status.json").exists():
+        try:
+            verdict = json.loads((d / "status.json").read_text() or "{}").get("state")
+        except ValueError:
+            verdict = None
     finite = bool(hist) and all(math.isfinite(v) for v in last.values())
-    e["diverged"] = not (meta.get("su2_exit_success") and finite and (d / "forces_breakdown.dat").exists())
-    if e["diverged"]:
-        e.update({"converged": False, "status": "DIVERGED", "p13_convergence": {"pass": False, "reason": "diverged"}})
+    if "SU2 has diverged" in log or (hist and not finite) or verdict == "diverged":
+        e.update({"status": "DIVERGED", "converged": False, "p13_convergence": {"pass": False, "reason": "diverged"}})
+        return e
+    if "Exit Success (SU2_CFD)" not in log or not hist or not (d / "forces_breakdown.dat").exists():
+        e.update({"status": "INTERRUPTED", "converged": False, "p13_convergence": {"pass": False, "reason": "interrupted"}})
         return e
     crit = p13_criterion(hist)
-    bd = read_breakdown(d / "forces_breakdown.dat")
-    # SU2's axes: in (b) it turns CL and CD by the angle it derives from INC_VELOCITY_INIT; in (a) and (r) the flow is
-    # along X. Either way CL and CD are wind axes; the check reads it from the run.
-    a = math.radians(alpha if variant == "b" else 0.0)
-    cl_check = -last["CFx"] * math.sin(a) + last["CFy"] * math.cos(a)
-    e.update({"converged": crit["pass"], "status": "pass" if crit["pass"] else "NOT converged", "p13_convergence": crit,
-              "cl": last["CL"], "cd": last["CD"], "cd_pressure": bd["CD"]["pressure"], "cd_friction": bd["CD"]["friction"],
-              "axes_ok": abs(last["CL"] - cl_check) < 1e-9})
+    e.update({"converged": crit["pass"], "status": "pass" if crit["pass"] else "NOT converged", "p13_convergence": crit})
+    # The flow's angle in the mesh's axes, from the run's own velocity line; SU2 turns CL and CD by it (A3).
+    vel = config_value(cfg, "INC_VELOCITY_INIT")
+    u, v = (float(x) for x in vel.strip("() ").split(",")[:2])
+    theta = math.atan2(v, u)
+    e["flow_angle_mesh_deg"] = math.degrees(theta)
+    e["c1"] = wall_cp_max(d / "surface_flow.vtu")
+    e["c2"] = volume_c2(volume or d / "flow.vtu")
+    # Values only for a run P13's criterion accepts (registration, section 4); the last row is kept apart otherwise.
+    if crit["pass"]:
+        bd = read_breakdown(d / "forces_breakdown.dat")
+        e.update({"cl": last["CL"], "cd": last["CD"], "cd_pressure": bd["CD"]["pressure"], "cd_friction": bd["CD"]["friction"],
+                  "axes_ok": abs(last["CL"] - (-last["CFx"] * math.sin(theta) + last["CFy"] * math.cos(theta))) < 1e-9})
+    else:
+        e["last_row_not_accepted"] = {"CL": last.get("CL"), "CD": last.get("CD")}
     return e
 
-def same_history(p1, p2):
-    """Identical inputs must give identical histories (section 4): every column but the two wall-clock times."""
+def study_entries(folder):
+    entries = [study_entry(d, "study") for d in sorted(p for p in folder.iterdir() if (p / "run.json").exists())]
+    for (v, lev, al), n in V7_RUNS.items():
+        entries.append(study_entry(EVIDENCE / n, "V-7", v, volume=folder / "v7-volume" / n / "flow.vtu"))
+    return entries
+
+def accepted(entries, frame, lev, alpha, k):
+    """The rerun rule (section 4, A10, A11): the study's own runs before V-7's; set-up failures and interrupted runs
+    never count; the first attempt at the registered cap; one rerun at twice it, only after a miss. Returns
+    (entry, reason); entry is None when there are no figures."""
+    if k is None:
+        return None, "no K"
+    cap = REGISTERED_CAP.get((lev, alpha))
+    for source in ("study", "V-7"):
+        same = [e for e in entries if e["source"] == source and e["frame"] == frame and e["level"] == lev
+                and e["alpha"] == alpha and e["K"] is not None and abs(e["K"] - k) < 1e-12 and not e["repeat"]]
+        if not same:
+            continue
+        bad = [e for e in same if e["setup_problems"]]
+        att = sorted((e for e in same if not e["setup_problems"] and e["status"] != "INTERRUPTED"),
+                     key=lambda e: (e["limit"], e["name"]))
+        if not att:
+            return None, ("setup differs: " + "; ".join(f"{e['name']}: {', '.join(e['setup_problems'])}" for e in bad)
+                          if bad else "interrupted only")
+        if cap is None or att[0]["limit"] != cap:
+            return None, f"{att[0]['name']}: cap {att[0]['limit']}, registered {cap}"
+        if len(att) == 1:
+            return att[0], None
+        if len(att) == 2 and att[0]["status"] == "NOT converged" and att[1]["limit"] == 2 * cap:
+            return att[1], None
+        return None, "rerun rule broken: " + ", ".join(f"{e['name']} ({e['limit']}, {e['status']})" for e in att)
+    return None, "no run"
+
+def cost_gates(entries, e):
+    """C1 and C2 (A6, B1) of an accepted run, against the 0.05 run of the same mesh, frame and angle."""
+    c1 = e["c1"] is not None and abs(e["c1"] - 1.0) <= 0.02
+    base, _ = accepted(entries, e["frame"], e["level"], e["alpha"], 0.05)
+    if e["c2"] is None:
+        return c1, None, "no volume file"
+    if base is not None and base["c2"] is not None:
+        lim_max = max(2 * base["c2"]["max_excess"], 0.05)
+        lim_n = max(2 * base["c2"]["above_1.05"], 0.001 * e["c2"]["nodes"])
+    else:
+        lim_max, lim_n = 0.10, 0.001 * e["c2"]["nodes"]
+    c2 = e["c2"]["max_excess"] <= lim_max and e["c2"]["above_1.05"] <= lim_n
+    return c1, c2, f"max Cp_t - 1 {e['c2']['max_excess']:.4f} (limit {lim_max:.4f}); above 1.05 {e['c2']['above_1.05']} (limit {lim_n:.0f})"
+
+def frame_difference(entries, k, lev="L1", alpha=10.0, frames=FRAMES):
+    """A4: FD per quantity over the frames (b) and (t-35) against (r), with C1, C2 and the axes check on all three."""
+    runs, why = {}, []
+    for f in frames:
+        e, reason = accepted(entries, f, lev, alpha, k)
+        if e is None:
+            why.append(f"({f}) {reason}")
+        elif e["status"] != "pass":
+            why.append(f"({f}) {e['name']}: {e['status']}")
+        else:
+            c1, c2, note = cost_gates(entries, e)
+            if not e["axes_ok"]:
+                why.append(f"({f}) {e['name']}: axes check failed")
+            if not c1 or not c2:
+                why.append(f"({f}) {e['name']}: C1 {'pass' if c1 else 'FAIL'}, C2 {'pass' if c2 else 'FAIL'} ({note})")
+            runs[f] = e
+    out = {"K": k, "runs": {f: e["name"] for f, e in runs.items()}}
+    if why:
+        out.update({"evaluated": False, "why": why})
+        return out
+    r, b = runs["r"], runs["b"]
+    diffs = {f: {"dcl": runs[f]["cl"] - r["cl"], "dcd_counts": 1e4 * (runs[f]["cd"] - r["cd"])} for f in frames if f != "r"}
+    out.update({"evaluated": True, "cl_b": b["cl"], "cd_b": b["cd"], "differences": diffs,
+                "fd_cl": max(abs(x["dcl"]) for x in diffs.values()) / abs(b["cl"]),
+                "fd_cd": max(abs(x["dcd_counts"]) * 1e-4 for x in diffs.values()) / abs(b["cd"]),
+                "removed": all(abs(x["dcd_counts"]) <= 1.0 and abs(x["dcl"]) <= 0.002 * abs(b["cl"]) for x in diffs.values())})
+    return out
+
+def same_history(p1, p2, swap_uv=False):
+    """Identical inputs must give identical histories (section 4, A3, A14): every column but the wall-clock times,
+    over the common rows; with swap_uv, rms[U] and rms[V] are compared crosswise (a quarter turn)."""
+    if not (Path(p1).exists() and Path(p2).exists()):
+        return {"identical": None, "reason": "no history"}
     h1, h2 = read_history(p1), read_history(p2)
-    if len(h1) != len(h2):
-        return {"identical": False, "rows": [len(h1), len(h2)]}
-    keys = [k for k in h1[0] if k != "Time(sec)"]
-    diff = [i for i, (x, y) in enumerate(zip(h1, h2)) if any(x[k] != y[k] for k in keys)]
-    return {"identical": not diff, "rows": len(h1), "first_different_row": diff[0] if diff else None}
+    if not h1 or not h2:
+        return {"identical": None, "reason": "empty history"}
+    n = min(len(h1), len(h2))
+    keys = [k for k in h1[0] if k != "Time(sec)" and k in h2[0]]
+    def other(k):
+        return {"rms[U]": "rms[V]", "rms[V]": "rms[U]", "relrms[U]": "relrms[V]", "relrms[V]": "relrms[U]"}.get(k, k) if swap_uv else k
+    diff = [i for i in range(n) if any(h1[i][k] != h2[i][other(k)] for k in keys)]
+    return {"identical": not diff and len(h1) == len(h2), "rows": [len(h1), len(h2)], "common_rows_identical": not diff,
+            "first_different_row": diff[0] if diff else None}
+
+def q90_check(entries, folder):
+    """A3: the exact quarter turn at 0.05 must reproduce L1-a10-xcheck to round-off."""
+    q, why = accepted(entries, "t90", "L1", 10.0, 0.05)
+    if q is None or q["status"] != "pass":
+        return {"evaluated": False, "why": why or q["status"]}
+    ref = study_entry(EVIDENCE / "L1-a10-xcheck", "V-7", "b")
+    hq, hr = read_history(folder / q["name"] / "history.csv"), read_history(EVIDENCE / "L1-a10-xcheck/history.csv")
+    out = {"evaluated": True, "run": q["name"], "dcl": q["cl"] - ref["cl"], "dcd": q["cd"] - ref["cd"],
+           "d_rms_p": hq[-1]["rms[P]"] - hr[-1]["rms[P]"], "d_rms_u_vs_v": hq[-1]["rms[V]"] - hr[-1]["rms[U]"],
+           "d_rms_v_vs_u": hq[-1]["rms[U]"] - hr[-1]["rms[V]"],
+           "history": same_history(folder / q["name"] / "history.csv", EVIDENCE / "L1-a10-xcheck/history.csv", swap_uv=True)}
+    out["pass"] = abs(out["dcl"]) <= 1e-6 and abs(out["dcd"]) <= 1e-7 and abs(out["d_rms_p"]) <= 0.01
+    return out
+
+def selection(entries):
+    """A4, A5 and rule 3: which K the turbulent branch takes to stage 2, without any reference value."""
+    fds = {k: frame_difference(entries, k) for k in sorted({e["K"] for e in entries if e["K"] is not None}
+                                                           | set(CANDIDATES)) if k in CANDIDATES or k in BISECTION.values()}
+    base = fds.get(0.05)
+    if not base or not base["evaluated"]:
+        return fds, {"decision": "none", "why": "the K 0.05 frame set is not evaluable", "base": base}
+    for k, f in fds.items():
+        if f["evaluated"] and k != 0.05:
+            f["S"] = max(f["fd_cl"] / base["fd_cl"], f["fd_cd"] / base["fd_cd"])
+            f["qualifies"] = f["fd_cl"] <= base["fd_cl"] / 5 and f["fd_cd"] <= base["fd_cd"] / 5
+    qual = [k for k in CANDIDATES if k != 0.05 and fds[k].get("qualifies")]
+    if not qual:
+        return fds, {"decision": "keep 0.05", "why": "no candidate qualifies (rule 3)",
+                     "next": "stage2.sh 0.05 15 (the 15-deg mesh study at 0.05)"}
+    removing = [k for k in qual if fds[k]["removed"]]
+    if removing:
+        chosen, test = min(removing), "removes the frame difference"
+    else:
+        smin = min(fds[k]["S"] for k in qual)
+        chosen, test = min(k for k in qual if fds[k]["S"] <= smin + 0.05), "smallest S"
+    d = {"decision": chosen, "test": test, "qualifying": qual, "removing": removing}
+    bis = BISECTION.get(chosen)
+    if bis is not None and bis > 0.05:
+        fb = fds.get(bis)
+        if not fb or (not fb["evaluated"] and all("no run" in w for w in fb.get("why", ["no run"]))):
+            d["next"] = f"run the bisection value {bis}: (b), (r) and (t-35) on L1 at 10 deg (A5), then select again"
+        else:
+            ok = fb["evaluated"] and fb["fd_cl"] <= base["fd_cl"] / 5 and fb["fd_cd"] <= base["fd_cd"] / 5
+            if ok:
+                fb["S"] = max(fb["fd_cl"] / base["fd_cl"], fb["fd_cd"] / base["fd_cd"])
+                ok = fb["removed"] if test.startswith("removes") else fb["S"] <= fds[chosen]["S"] + 0.05
+            d["bisection"] = {"K": bis, "replaces": ok}
+            if ok:
+                d["decision"] = bis
+            d["next"] = f"stage2.sh {d['decision']} (the whole matrix, A1: the turbulent branch)"
+    else:
+        d["next"] = f"stage2.sh {chosen}"
+    return fds, d
+
+def select(folder):
+    folder = Path(folder).resolve()
+    if inside(folder, EVIDENCE):
+        sys.exit("p13: select reads the limiter study's folder, not V-7's")
+    entries = study_entries(folder)
+    fds, decision = selection(entries)
+    checks = {"q90": q90_check(entries, folder)}
+    b005 = [e for e in entries if e["source"] == "study" and e["frame"] == "b" and e["level"] == "L1" and e["K"] == 0.05]
+    r005 = [e for e in entries if e["source"] == "study" and e["frame"] == "r" and e["level"] == "L1" and e["K"] == 0.05]
+    if b005:
+        first = sorted(b005, key=lambda e: e["limit"])[0]
+        checks["b K 0.05 against L1-a10-xcheck"] = same_history(folder / first["name"] / "history.csv",
+                                                                EVIDENCE / "L1-a10-xcheck/history.csv")
+    if r005:
+        first = sorted(r005, key=lambda e: e["limit"])[0]
+        checks["r K 0.05 against D4"] = same_history(folder / first["name"] / "history.csv", V7_D4 / "history.csv")
+    for e in entries:
+        if e["repeat"]:
+            orig, _ = accepted(entries, e["frame"], e["level"], e["alpha"], e["K"])
+            checks[f"repeat {e['name']}"] = (same_history(folder / e["name"] / "history.csv", folder / orig["name"] / "history.csv")
+                                             if orig else {"identical": None, "reason": "no accepted original"})
+    doc = {"registration": "Documentation/reports/limiter-default.md (sections 5-6, amendments A and B)",
+           "frame_differences": {repr(k): v for k, v in fds.items()}, "decision": decision, "checks": checks,
+           "runs": [{k: e[k] for k in ("name", "source", "frame", "level", "alpha", "K", "limit", "status", "setup_problems")}
+                    for e in entries]}
+    (folder / "selection.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
+    L = ["# The limiter study: selection (no reference values)", "",
+         "Written by `p13_naca0012.py select`: the registered rule (sections 5-6, amendments A and B) applied to the",
+         "runs as they are. Nothing here compares with CFL3D or any other reference.", "", "## Frame differences on L1 at 10°", "",
+         "| K | Evaluated | FD_CL | FD_CD | Removed | S | Qualifies | Runs or why not |", "|---|---|---|---|---|---|---|---|"]
+    for k, f in fds.items():
+        if f["evaluated"]:
+            L.append(f"| {k} | yes | {100 * f['fd_cl']:.3f} % | {100 * f['fd_cd']:.2f} % | {'yes' if f['removed'] else 'no'} | "
+                     f"{f.get('S', '–') if isinstance(f.get('S'), str) else format(f.get('S', float('nan')), '.3f')} | "
+                     f"{'–' if k == 0.05 else ('yes' if f.get('qualifies') else 'no')} | "
+                     + "; ".join(f"({x}) {n}" for x, n in f["runs"].items()) + " |")
+        else:
+            L.append(f"| {k} | no | | | | | | {'; '.join(f['why'])} |")
+    L += ["", "## Decision", "", f"`{json.dumps(decision, default=str)}`", "", "## Checks", ""]
+    L += [f"- **{k}:** {json.dumps(v, default=str)}" for k, v in checks.items()]
+    L += ["", "## Runs and their state", "", "| Run | From | Frame | Level | α | K | Cap | State | Set-up |", "|---|---|---|---|---|---|---|---|---|"]
+    for e in entries:
+        L.append(f"| {e['name']} | {e['source']} | {e['frame']} | {e['level']} | {e['alpha']:g} | {e['K']} | {e['limit']} | "
+                 f"{e['status']} | {'ok' if not e['setup_problems'] else ', '.join(e['setup_problems'])} |")
+    (folder / "selection.md").write_text("\n".join(L) + "\n")
+    STUDY_PUB.mkdir(exist_ok=True)
+    for f in ("selection.json", "selection.md"):
+        shutil.copy2(folder / f, STUDY_PUB / f)
+    print(f"p13: selection over {len(entries)} run(s): {decision.get('decision')} ({folder / 'selection.md'})")
+
+def mesh_study(entries, k, alpha):
+    three = [accepted(entries, "b", lev, alpha, k) for lev in ("L1", "L2", "L3")]
+    if not all(e for e, _ in three) or not all(e["status"] == "pass" for e, _ in three):
+        return {"evaluated": False, "why": [f"{lev}: {(e['name'] + ' ' + e['status']) if e else why}"
+                                            for lev, (e, why) in zip(("L1", "L2", "L3"), three)
+                                            if not e or e["status"] != "pass"]}
+    s = {"evaluated": True, "runs": [e["name"] + (" (V-7)" if e["source"] == "V-7" else "") for e, _ in three]}
+    for q in ("cl", "cd"):
+        f1, f2, f3 = (e[q] for e, _ in three)
+        mono = (f1 - f2) * (f2 - f3) > 0
+        entry = {"L1": f1, "L2": f2, "L3": f3, "spread": max(f1, f2, f3) - min(f1, f2, f3), "monotone": mono,
+                 "l2_to_l3": abs(f2 - f3), "extrapolated": f3}
+        if mono and abs(f2 - f3) > 0:
+            p = math.log(abs((f1 - f2) / (f2 - f3))) / math.log(1.5)
+            entry["order"] = p
+            if p > 0:
+                entry["richardson"] = entry["extrapolated"] = f3 + (f3 - f2) / (1.5 ** p - 1)
+        s[q] = entry
+    return s
+
+def g3(entries, k):
+    """A7: agreement of the extrapolated values, the effect of K shrinking with the mesh, coarse meshes not worse."""
+    base, s = mesh_study(entries, 0.05, 10.0), mesh_study(entries, k, 10.0)
+    if not (base["evaluated"] and s["evaluated"]):
+        return {"evaluated": False, "why": (base.get("why") or []) + (s.get("why") or [])}
+    out = {"evaluated": True}
+    for q, noise in (("cl", 0.001), ("cd", 0.5e-4)):
+        d = [s[q][f"L{i}"] - base[q][f"L{i}"] for i in (1, 2, 3)]
+        tol = max(s[q]["l2_to_l3"], base[q]["l2_to_l3"])
+        out[q] = {"d1": d[0], "d2": d[1], "d3": d[2],
+                  "agreement": abs(s[q]["extrapolated"] - base[q]["extrapolated"]) <= tol,
+                  "shrinking": abs(d[2]) < abs(d[0]) - noise,
+                  "not_worse": s[q]["spread"] <= base[q]["spread"] + noise}
+    out["pass"] = all(out[q][t] for q in ("cl", "cd") for t in ("agreement", "shrinking", "not_worse"))
+    return out
 
 def study(folder):
     folder = Path(folder).resolve()
-    if folder == EVIDENCE.resolve():
+    if inside(folder, EVIDENCE):
         sys.exit("p13: study reads the limiter study's folder, not V-7's")
-    cfl3d = {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")}
-    entries = [study_entry(d, "study") for d in sorted(p for p in folder.iterdir() if (p / "run.json").exists())]
-    entries += [study_entry(EVIDENCE / n, "V-7", v) for (v, lev, al), n in V7_RUNS.items()]
-
-    def pick(variant, lev, alpha, k):
-        # The study's own run before V-7's; the larger cap (a rerun of the rerun rule) before the smaller.
-        c = [e for e in entries if e["variant"] == variant and e["level"] == lev and e["alpha"] == alpha
-             and e["K"] is not None and abs(e["K"] - k) < 1e-12]
-        c.sort(key=lambda e: (e["source"] == "study", e["limit"], e["name"]))
-        return c[-1] if c else None
-
+    entries = study_entries(folder)
+    fds, decision = selection(entries)
     ks = sorted({e["K"] for e in entries if e["K"] is not None})
-    frames = []
+    studies = {f"K={k!r} alpha={a:g}": mesh_study(entries, k, a) for k in ks for a in (10.0, 15.0)}
+    gates3 = {f"K={k!r}": g3(entries, k) for k in ks if k != 0.05}
+    frames15 = {f"K={k!r}": frame_difference(entries, k, "L2", 15.0, ("b", "r")) for k in ks}
+    costs = {}
     for e in entries:
-        if e["variant"] != "r" or e["source"] != "study":
-            continue
-        b = pick("b", e["level"], e["alpha"], e["K"])
-        r = pick("r", e["level"], e["alpha"], e["K"])
-        if r is not e or b is None:
-            continue
-        f = {"level": e["level"], "alpha": e["alpha"], "K": e["K"], "b": b["name"], "r": r["name"],
-             "same_unrotated_mesh": b["mesh_sha256"] == json.loads((folder / r["name"] / "mesh.json").read_text()).get("unrotated_sha256"),
-             "both_converged": b["converged"] and r["converged"], "status_b": b["status"], "status_r": r["status"]}
-        if f["both_converged"]:
-            dcl, dcd = b["cl"] - r["cl"], b["cd"] - r["cd"]
-            f.update({"cl_b": b["cl"], "cl_r": r["cl"], "dcl": dcl, "dcl_pct": 100 * dcl / b["cl"],
-                      "cd_b": b["cd"], "cd_r": r["cd"], "dcd_counts": 1e4 * dcd, "dcd_pct": 100 * dcd / b["cd"],
-                      "fd_pct": 100 * max(abs(dcl) / abs(b["cl"]), abs(dcd) / abs(b["cd"])),
-                      "removed": abs(dcd) <= 1e-4 and abs(dcl) <= 0.002 * abs(b["cl"])})
-        frames.append(f)
-
-    studies = {}
-    for k in ks:
-        for alpha in (10.0, 15.0):
-            three = [pick("b", lev, alpha, k) for lev in ("L1", "L2", "L3")]
-            if not all(three):
-                continue
-            s = {"runs": [t["name"] + (" (V-7)" if t["source"] == "V-7" else "") for t in three],
-                 "converged": all(t["converged"] for t in three)}
-            if s["converged"]:
-                for q in ("cl", "cd"):
-                    f1, f2, f3 = (t[q] for t in three)
-                    mono = (f1 - f2) * (f2 - f3) > 0
-                    entry = {"L1": f1, "L2": f2, "L3": f3, "spread": max(f1, f2, f3) - min(f1, f2, f3), "monotone": mono}
-                    if mono and abs(f2 - f3) > 0:
-                        p = math.log(abs((f1 - f2) / (f2 - f3))) / math.log(1.5)
-                        entry["order"] = p
-                        entry["richardson"] = f3 + (f3 - f2) / (1.5 ** p - 1) if p > 0 else None
-                    s[q] = entry
-            studies[f"K={k!r} alpha={alpha:g}"] = s
-
-    # G3 (section 7): the effect of K shrinks with the mesh, and coarse meshes are not worse than at 0.05.
-    g3 = {}
-    base = studies.get("K=0.05 alpha=10")
-    for k in ks:
-        s = studies.get(f"K={k!r} alpha=10")
-        if k == 0.05 or not (base and s and base["converged"] and s["converged"]):
-            continue
-        g = {}
-        for q, tol in (("cl", 0.001), ("cd", 0.5e-4)):
-            d1, d3 = s[q]["L1"] - base[q]["L1"], s[q]["L3"] - base[q]["L3"]
-            g[q] = {"L1_difference": d1, "L3_difference": d3, "consistent": abs(d3) <= abs(d1) + tol,
-                    "spread": s[q]["spread"], "spread_at_0.05": base[q]["spread"],
-                    "not_worse": s[q]["spread"] <= base[q]["spread"]}
-        g["pass"] = all(g[q]["consistent"] and g[q]["not_worse"] for q in ("cl", "cd"))
-        g3[f"K={k!r}"] = g
-
-    checks = {}
-    b005, r005 = pick("b", "L1", 10.0, 0.05), pick("r", "L1", 10.0, 0.05)
-    if b005 and b005["source"] == "study":
-        checks["b L1 10 deg K 0.05 against V-7's L1-a10-xcheck"] = same_history(folder / b005["name"] / "history.csv",
-                                                                               EVIDENCE / "L1-a10-xcheck/history.csv")
-    if r005 and r005["source"] == "study":
-        checks["r L1 10 deg K 0.05 against D4"] = same_history(folder / r005["name"] / "history.csv", V7_D4 / "history.csv")
-        checks["r L1 10 deg K 0.05 mesh against D4's"] = {
-            "identical": json.loads((folder / r005["name"] / "mesh.json").read_text())["sha256"] == sha256(V7_D4 / "mesh.su2")}
-
+        if e["status"] == "pass":
+            c1, c2, note = cost_gates(entries, e)
+            costs[e["name"]] = {"C1": c1, "C2": c2, "note": note, "cp_max_wall": e["c1"]}
+    cfl3d = {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")}
     context = []
     for e in entries:
         ka = int(round(e["alpha"]))
-        if e["converged"] and ka in cfl3d:
+        if e["status"] == "pass" and not e["setup_problems"] and ka in cfl3d:
             ref = cfl3d[ka]
-            context.append({"name": e["name"], "K": e["K"], "variant": e["variant"], "level": e["level"], "alpha": e["alpha"],
+            context.append({"name": e["name"], "K": e["K"], "frame": e["frame"], "level": e["level"], "alpha": e["alpha"],
                             "dcl_pct": 100 * (e["cl"] - ref["cl"]) / ref["cl"] if ka else None,
                             "dcd_counts": 1e4 * (e["cd"] - ref["cd"])})
-
-    doc = {"registration": "Documentation/reports/limiter-default.md", "runs": entries, "frame_differences": frames,
-           "mesh_studies": studies, "g3": g3, "determinism": checks,
+    doc = {"registration": "Documentation/reports/limiter-default.md", "selection": decision,
+           "frame_differences_L1_10": {repr(k): v for k, v in fds.items()}, "frame_differences_L2_15": frames15,
+           "mesh_studies": studies, "g3": gates3, "cost_gates": costs, "runs": entries,
            "context_vs_cfl3d_not_used_to_choose": context}
     (folder / "study.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
-    write_study_markdown(doc, folder / "study.md")
+    g = lambda v, n=6: "–" if v is None else f"{v:.{n}f}"
+    L = ["# The limiter study: report", "",
+         "Written by `p13_naca0012.py study` from SU2's own files. The choice is `selection.md`'s; this report adds the",
+         "mesh studies, G3, the cost gates and, last, the CFL3D context, which never decides. Values only for runs",
+         "P13's criterion accepts.", "", "## Runs", "",
+         "| Run | From | Frame | Level | α | K | Cap | Iterations | State | Set-up | CL | CD | CD pressure | CD friction | Axes | Wall Cp max | max Cp_t − 1 | Seconds |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for e in entries:
+        c2 = e["c2"] or {}
+        L.append(f"| {e['name']} | {e['source']} | {e['frame']} | {e['level']} | {e['alpha']:g} | {e['K']} | {e['limit']} | "
+                 f"{e['iterations']} | {e['status']} | {'ok' if not e['setup_problems'] else ', '.join(e['setup_problems'])} | "
+                 f"{g(e['cl'])} | {g(e['cd'], 7)} | {g(e['cd_pressure'])} | {g(e['cd_friction'])} | "
+                 f"{'–' if e['axes_ok'] is None else 'ok' if e['axes_ok'] else 'CHECK'} | {g(e['c1'], 4)} | "
+                 f"{g(c2.get('max_excess'), 4)} | {e['seconds']} |")
+    L += ["", "## Selection", "", f"`{json.dumps(decision, default=str)}` (details in `selection.md`)", "",
+          "## Frame check on L2 at 15° ((b) against (r))", ""]
+    L += [f"- **{k}:** {json.dumps(v, default=str)}" for k, v in frames15.items()]
+    L += ["", "## Mesh studies, variant (b)", ""]
+    for key, s in studies.items():
+        if not s["evaluated"]:
+            L.append(f"- **{key}:** not evaluated: {'; '.join(s['why'])}")
+            continue
+        L.append(f"- **{key}:** {', '.join(s['runs'])}.")
+        for q in ("cl", "cd"):
+            e = s[q]
+            L.append(f"  - {q.upper()}: L1 {g(e['L1'], 7)}, L2 {g(e['L2'], 7)}, L3 {g(e['L3'], 7)}; spread {g(e['spread'], 7)}; "
+                     f"{'monotone' if e['monotone'] else 'not monotone'}"
+                     + (f"; observed order {e['order']:.2f}, Richardson {g(e.get('richardson'), 7)}" if "order" in e else ""))
+    L += ["", "## G3 (amendment A7)", ""] + [f"- **{k}:** {json.dumps(v, default=str)}" for k, v in gates3.items()]
+    L += ["", "## Cost gates C1 and C2 (A6, B1)", ""] + [f"- {k}: {json.dumps(v, default=str)}" for k, v in costs.items()]
+    L += ["", "## Context, not used to choose: against CFL3D", "", "| Run | K | Frame | Level | α | ΔCL | ΔCD (counts) |",
+          "|---|---|---|---|---|---|---|"]
+    for c in context:
+        L.append(f"| {c['name']} | {c['K']} | {c['frame']} | {c['level']} | {c['alpha']:g} | "
+                 f"{'–' if c['dcl_pct'] is None else format(c['dcl_pct'], '+.2f') + ' %'} | {c['dcd_counts']:+.2f} |")
+    (folder / "study.md").write_text("\n".join(L) + "\n")
     STUDY_PUB.mkdir(exist_ok=True)
     for f in ("study.json", "study.md"):
         shutil.copy2(folder / f, STUDY_PUB / f)
-    print(f"p13: study of {len(entries)} run(s) in {folder} (copied to {STUDY_PUB.relative_to(ROOT)})")
-
-def write_study_markdown(doc, path):
-    g = lambda v, n=6: "–" if v is None else f"{v:.{n}f}"
-    L = ["# The limiter study: report", "",
-         "Written by `Validation/tools/p13_naca0012.py study` from SU2's own files; the registration is",
-         "`Documentation/reports/limiter-default.md`. Only runs P13's criterion accepts give differences; the distance",
-         "to CFL3D is context and never decides (registration, section 6).", "",
-         "## Runs", "",
-         "| Run | From | Variant | Level | α | K | Cap | Iterations | P13 criterion | Worst relrms[P] | CL | CD | CD pressure | CD friction | Axes | Seconds |",
-         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for e in doc["runs"]:
-        c = e["p13_convergence"]
-        L.append(f"| {e['name']} | {e['source']} | {e['variant']} | {e['level']} | {e['alpha']:g} | {e['K']} | {e['limit']} | "
-                 f"{e['iterations']} | {e['status']} | {g(c.get('band_worst_relrms_p'), 2)} | "
-                 f"{g(e['cl'])} | {g(e['cd'], 7)} | {g(e['cd_pressure'])} | {g(e['cd_friction'])} | "
-                 f"{'–' if e['axes_ok'] is None else 'ok' if e['axes_ok'] else 'CHECK'} | {e['seconds']} |")
-    L += ["", "## Frame differences: (b) against (r) on one mesh", "",
-          "| Level | α | K | Same mesh | CL (b) | CL (r) | ΔCL | CD (b) | CD (r) | ΔCD (counts) | FD | Removed |",
-          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for f in doc["frame_differences"]:
-        if f["both_converged"]:
-            L.append(f"| {f['level']} | {f['alpha']:g} | {f['K']} | {'yes' if f['same_unrotated_mesh'] else 'NO'} | "
-                     f"{g(f['cl_b'])} | {g(f['cl_r'])} | {g(f['dcl'])} ({f['dcl_pct']:+.2f} %) | {g(f['cd_b'], 7)} | "
-                     f"{g(f['cd_r'], 7)} | {f['dcd_counts']:+.2f} ({f['dcd_pct']:+.1f} %) | {f['fd_pct']:.2f} % | "
-                     f"{'yes' if f['removed'] else 'no'} |")
-        else:
-            L.append(f"| {f['level']} | {f['alpha']:g} | {f['K']} | {'yes' if f['same_unrotated_mesh'] else 'NO'} | "
-                     f"no figures: (b) {f['status_b']}, (r) {f['status_r']} ||||||||")
-    L += ["", "## Mesh studies, variant (b)", ""]
-    for key, s in doc["mesh_studies"].items():
-        L.append(f"- **{key}:** {', '.join(s['runs'])}." + ("" if s["converged"] else " Not all converged: no figures."))
-        if s["converged"]:
-            for q in ("cl", "cd"):
-                e = s[q]
-                L.append(f"  - {q.upper()}: L1 {g(e['L1'], 7)}, L2 {g(e['L2'], 7)}, L3 {g(e['L3'], 7)}; spread "
-                         f"{g(e['spread'], 7)}; {'monotone' if e['monotone'] else 'not monotone'}"
-                         + (f"; observed order {e['order']:.2f}, Richardson {g(e.get('richardson'), 7)}" if "order" in e else ""))
-    L += ["", "## G3 (registration, section 7)", ""]
-    for k, gg in doc["g3"].items():
-        L.append(f"- **{k}: {'pass' if gg['pass'] else 'FAIL'}.**")
-        for q in ("cl", "cd"):
-            e = gg[q]
-            L.append(f"  - {q.upper()}: K's effect L1 {e['L1_difference']:+.7f}, L3 {e['L3_difference']:+.7f} "
-                     f"({'consistent' if e['consistent'] else 'NOT consistent'}); spread {e['spread']:.7f} against "
-                     f"{e['spread_at_0.05']:.7f} at 0.05 ({'not worse' if e['not_worse'] else 'WORSE'})")
-    L += ["", "## Determinism (registration, section 4)", ""]
-    for k, v in doc["determinism"].items():
-        L.append(f"- {k}: {'identical' if v.get('identical') else 'DIFFERENT'} {v}")
-    L += ["", "## Context, not used to choose: against CFL3D", "",
-          "| Run | K | Variant | Level | α | ΔCL | ΔCD (counts) |", "|---|---|---|---|---|---|---|"]
-    for c in doc["context_vs_cfl3d_not_used_to_choose"]:
-        L.append(f"| {c['name']} | {c['K']} | {c['variant']} | {c['level']} | {c['alpha']:g} | "
-                 f"{'–' if c['dcl_pct'] is None else format(c['dcl_pct'], '+.2f') + ' %'} | {c['dcd_counts']:+.2f} |")
-    path.write_text("\n".join(L) + "\n")
+    print(f"p13: study of {len(entries)} run(s) in {folder} (copied to {STUDY_PUB})")
 
 def main(argv):
     if len(argv) >= 2 and argv[0] == "run":
@@ -1095,6 +1301,8 @@ def main(argv):
         report()
     elif len(argv) == 2 and argv[0] == "study":
         study(argv[1])
+    elif len(argv) == 2 and argv[0] == "select":
+        select(argv[1])
     else:
         sys.exit(__doc__)
 

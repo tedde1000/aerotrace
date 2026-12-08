@@ -11,7 +11,9 @@ reference values through --geometry); VENKAT_LIMITER_COEFF changed in the core's
 the job; P13's criterion on SU2's own history; C2 from flow.vtu (Cp_t = Cp + |V/V_inf|^2).
 The inviscid frame pair (A9, B2): (b) is the inviscid run above; (r) is the kept mesh turned 5 deg nose-up about Y
 around the origin, the flow along X, manual reference values copied from (b)'s snapshot.
-Writes OUTDIR/<run>/ per run and OUTDIR/g4.json and g4.md over every run found. Never overwrites a run.
+Works in the temp folder (`$(getconf DARWIN_USER_TEMP_DIR)aerotrace-limiter-g4`): the CLI cannot open files in the
+workspace until the user's DeepGuard rule exists (NEXT_SESSION item 21), as for P13's driver. Copies each run's
+evidence to OUTDIR/<run>/ and writes OUTDIR/g4.json and g4.md over every run found. Never overwrites a run.
 Standard library only; run with Apple's /usr/bin/python3.
 """
 import importlib.util, json, math, os, shutil, subprocess, sys, time
@@ -25,6 +27,9 @@ ALPHA, CAP, TARGET = 5.0, 4000, 14.0
 _spec = importlib.util.spec_from_file_location("p13", ROOT / "Validation/tools/p13_naca0012.py")
 P13 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P13)
+WORK = P13.TEMP.parent / "aerotrace-limiter-g4"
+KEEP = ["case.snapshot.json", "config.cfg", "config.core.cfg", "solver.log", "history.csv", "forces_breakdown.dat",
+        "surface_flow.vtu", "flow.vtu", "run-inputs.json", "job.json", "status.json", "g4-run.json"]
 
 def sh(args, log=None):
     cmd = ["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT)] + [str(a) for a in args]
@@ -55,12 +60,12 @@ def turn_mesh_about_y(src, dst, deg):
     return n_rot
 
 def run_one(out, name, case_path, mesh_path, k, geometry=True):
-    rundir = out / name
-    if rundir.exists():
-        sys.exit(f"g4: {rundir} exists; runs are never overwritten")
+    if (out / name).exists():
+        sys.exit(f"g4: {out / name} exists; runs are never overwritten")
+    rundir = WORK / f"{name}-{time.strftime('%Y%m%dT%H%M%S')}"
     args = [CLI, "solve", "prepare", "--case", case_path, "--mesh", mesh_path, "--dir", rundir]
     if geometry:
-        args += ["--geometry", out / "wing.stl"]
+        args += ["--geometry", WORK / "wing.stl"]
     prep = sh(args)
     if prep.returncode != 0:
         sys.exit(f"g4: solve prepare failed for {name}: {prep.stdout}{prep.stderr}")
@@ -89,8 +94,13 @@ def run_one(out, name, case_path, mesh_path, k, geometry=True):
     (rundir / "status.json").write_text(sh([CLI, "solve", "status", rundir, "--case", snap]).stdout)
     meta = {"name": name, "K": k, "exit": code, "seconds": seconds, "changed_lines": [new[i].strip() for i in changed],
             "mesh": str(mesh_path), "mesh_sha256": P13.sha256(mesh_path)}
+    meta["workdir"] = str(rundir)
     (rundir / "g4-run.json").write_text(json.dumps(meta, indent=2) + "\n")
-    print(f"g4: {name}: SU2 exit {code} in {seconds} s", flush=True)
+    (out / name).mkdir(parents=True)
+    for f in KEEP:
+        if (rundir / f).exists():
+            shutil.copy2(rundir / f, out / name / f)
+    print(f"g4: {name}: SU2 exit {code} in {seconds} s; evidence in {out / name}", flush=True)
 
 def judge(d):
     meta = json.loads((d / "g4-run.json").read_text())
@@ -186,10 +196,11 @@ def main(argv):
     if any(not (math.isfinite(k) and k > 0) for k in ks):
         sys.exit("g4: every K must be a finite number above 0")
     out.mkdir(parents=True, exist_ok=True)
-    if not (out / "wing.stl").exists():
-        shutil.copy2(WING, out / "wing.stl")
+    WORK.mkdir(parents=True, exist_ok=True)
+    if not (WORK / "wing.stl").exists():
+        shutil.copy2(WING, WORK / "wing.stl")
     for p in PHYSICS:
-        path = out / f"case-{p}.json"
+        path = WORK / f"case-{p}.json"
         if not path.exists():
             case = json.loads(sh([CLI, "case", "default"]).stdout)
             case["flow"]["alphaDeg"] = ALPHA
@@ -197,24 +208,30 @@ def main(argv):
             case["solver"]["iterations"] = CAP
             case["solver"]["convergence"]["residualReduction"] = TARGET
             path.write_text(json.dumps(case, indent=2) + "\n")
-    if not (out / "mesh/mesh.su2").exists():
-        r = sh([CLI, "mesh", "run", out / "wing.stl", "--case", out / "case-inviscid.json", "--dir", out / "mesh"],
+            shutil.copy2(path, out / path.name)
+    if not (WORK / "mesh/mesh.su2").exists():
+        r = sh([CLI, "mesh", "run", WORK / "wing.stl", "--case", WORK / "case-inviscid.json", "--dir", WORK / "mesh"],
                log=out / "mesh-run.log")
         if r.returncode != 0:
             sys.exit(f"g4: mesh run failed (see {out / 'mesh-run.log'})")
+        (out / "mesh").mkdir(exist_ok=True)
+        for f in ("mesh.su2", "mesh-inputs.json", "gmsh.log"):
+            if (WORK / "mesh" / f).exists():
+                shutil.copy2(WORK / "mesh" / f, out / "mesh" / f)
     for k in ks:
         for p in PHYSICS:
-            run_one(out, f"{p}-K{k!r}", out / f"case-{p}.json", out / "mesh/mesh.su2", k)
+            run_one(out, f"{p}-K{k!r}", WORK / f"case-{p}.json", WORK / "mesh/mesh.su2", k)
         # (r) of the inviscid frame pair: (b)'s snapshot with alpha 0 and manual reference values.
-        mesh_r = out / "mesh-r/mesh.su2"
+        mesh_r = WORK / "mesh-r/mesh.su2"
         if not mesh_r.exists():
             mesh_r.parent.mkdir(exist_ok=True)
-            turn_mesh_about_y(out / "mesh/mesh.su2", mesh_r, ALPHA)
-        case_r = out / f"case-inviscid-r-K{k!r}.json"
+            turn_mesh_about_y(WORK / "mesh/mesh.su2", mesh_r, ALPHA)
+        case_r = WORK / f"case-inviscid-r-K{k!r}.json"
         snap = json.loads((out / f"inviscid-K{k!r}/case.snapshot.json").read_text())
         snap["flow"]["alphaDeg"] = 0.0
         snap["reference"]["mode"] = "manual"
         case_r.write_text(json.dumps(snap, indent=2) + "\n")
+        shutil.copy2(case_r, out / case_r.name)
         run_one(out, f"inviscid-r-K{k!r}", case_r, mesh_r, k, geometry=False)
     summarise(out)
 

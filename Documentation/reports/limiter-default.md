@@ -286,6 +286,18 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
   3. **The first stage-1 additions' smoke** (20 iterations, scratch folder, not evidence): the exact 90° turn at 0.05
      reproduced `L1-a10-xcheck`'s first 20 rows bit for bit in CL, CD and rms[P]. rms[U] and rms[V] swap from
      iteration 1; iteration 0's values are round-off of a uniform field.
+- **2026-12-08, about 14:40, before `select` or `study` read any real run, and with stage 1 still unopened.**
+  - **`select` and `study` implement amendments A and B.** They pass 17 checks on fabricated run folders
+    (`Validation/tools/test_limiter_select.py`):
+    - every branch of the choice: one, several or no K removing the frame difference; S near and apart; the
+      bisection replacing and not replacing;
+    - diverged, set-up and interrupted runs;
+    - the rerun rule, kept and broken;
+    - the 90° check passing and failing;
+    - G3 through `study`;
+    - no value printed for a run the criterion does not accept.
+  - **G4 works from the temp folder** (`aerotrace-limiter-g4`). The CLI cannot open the workspace until the user's
+    DeepGuard rule exists (NEXT_SESSION item 21). Its first start failed at meshing for that reason, before any run.
 
 ## 10. Review
 
