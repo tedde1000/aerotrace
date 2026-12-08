@@ -106,6 +106,24 @@ DomainInfo compute_domain(const double placedBounds[6], double frontalArea, doub
         }
     }
 
+    // ---- frames (D-032): the body and box are in the model frame; the moment origin hosts
+    // copy is in wind axes. Without a rotation both frames are one and nothing is turned.
+    domain.placement = value.geometry;
+    domain.rotated = has_rotation(value.geometry);
+    if (value.reference.mode == ReferenceMode::Auto) {
+        domain.momentOriginModel = domain.reference.momentOrigin;
+        if (domain.rotated) {
+            domain.meshToWind = mesh_to_wind_matrix(value.geometry);
+            domain.reference.momentOrigin = domain.meshToWind.transform_point(domain.momentOriginModel);
+        }
+    } else {
+        domain.momentOriginModel = domain.reference.momentOrigin;
+        if (domain.rotated) {
+            domain.meshToWind = mesh_to_wind_matrix(value.geometry);
+            domain.momentOriginModel = wind_to_mesh_matrix(value.geometry).transform_point(domain.reference.momentOrigin);
+        }
+    }
+
     domain.blockage = frontalArea / (box.y * box.z);
     return domain;
 }
@@ -127,6 +145,7 @@ json domain_to_json(const DomainInfo& domain) {
     reference["area"] = domain.reference.area;
     reference["areaKind"] = domain.reference.areaKind;
     reference["momentOrigin"] = vec3_to_json(domain.reference.momentOrigin);
+    reference["momentOriginModel"] = vec3_to_json(domain.momentOriginModel);
 
     json out = json::object();
     out["body"] = std::move(body);
@@ -135,6 +154,7 @@ json domain_to_json(const DomainInfo& domain) {
     out["frontalArea"] = domain.frontalArea;
     out["planformArea"] = domain.planformArea;
     out["blockage"] = domain.blockage;
+    if (domain.rotated) out["meshToWind"] = mesh_to_wind_json(domain.placement);
     return out;
 }
 

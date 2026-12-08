@@ -4,6 +4,7 @@
 
 #include "aerocore.h"
 #include "common/api_support.hpp"
+#include "common/error.hpp"
 #include "common/files.hpp"
 #include "common/json_util.hpp"
 #include "model/case.hpp"
@@ -25,6 +26,13 @@ aero_status aero_solver_prepare(const char* case_json, const char* mesh_path, co
         aero::api::require(out_job_json != nullptr, "output pointer is null");
         namespace files = aero::su2_files;
         const aero::Case value = aero::parse_case(case_json);
+        // D-032, until step 3 of tilt-as-flow-angle.md: forces, history, status and results are not yet turned to
+        // wind axes, so a rotated run would report mesh-frame numbers. Refused before anything is written.
+        if (aero::has_rotation(value.geometry)) {
+            aero::fail(AERO_ERR_UNSUPPORTED,
+                       "The case has a rotation (case.geometry.rotationDeg): the tilt conversion is not complete in "
+                       "this build (D-032), so a rotated case cannot be run yet.");
+        }
         const aero::Tools tools = aero::parse_tools(tools_json);
         const std::string runDir = aero::absolute_path(run_dir);
         // The job spec first: a missing SU2 command must fail before anything is written.

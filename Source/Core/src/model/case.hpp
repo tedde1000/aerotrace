@@ -64,7 +64,9 @@ struct GeometryPlacement {
 /// copies the values derived by the domain module into `length` and `area`.
 struct ReferenceValues {
     ReferenceMode mode = ReferenceMode::Auto;
-    std::string areaKind = "planform";  ///< planform (projected on XY) | frontal (projected on YZ)
+    /// planform (projected on the model's XY) | frontal (on the model's YZ); the
+    /// model's planes are wind XY and YZ at zero rotation (D-032)
+    std::string areaKind = "planform";
     double length = 1.0;                ///< m
     double area = 1.0;                  ///< m^2
     Vec3 momentOrigin;                  ///< m, wind axes
@@ -193,8 +195,55 @@ json capabilities_json();
 /// Unit axis for "+x", "-x", ...; throws Error(AERO_ERR_INVALID_CASE) naming `path`.
 Vec3 axis_from_string(const std::string& text, const std::string& path);
 
-/// File coordinates -> wind axes in metres (see GeometryPlacement).
+/// File coordinates -> wind axes in metres (see GeometryPlacement): P = T·R·A·S.
 Mat4 placement_matrix(const GeometryPlacement& placement);
+
+// ------------------------------------------------ the model frame (D-032)
+//
+// The rotation is the model's attitude to the wind and is computed as a flow angle:
+// the body is meshed in the model frame M = T·A·S (placement_matrix without R) and
+// the free stream is turned by R^T. Wind axes = W(model frame), W = T·R·T^-1, a
+// rotation R about the translation t (tilt-as-flow-angle.md).
+
+/// False when all three rotation components equal 0 (-0 counts as 0): then the model
+/// frame is the wind frame and no conversion code is entered.
+bool has_rotation(const GeometryPlacement& placement);
+
+/// File coordinates -> model frame (= mesh frame): placement_matrix with the rotation
+/// left out, M = T·A·S. Bit-equal to placement_matrix when !has_rotation.
+Mat4 model_matrix(const GeometryPlacement& placement);
+
+/// R = Rz·Ry·Rx of rotationDeg, as in placement_matrix.
+Mat4 rotation_matrix(const GeometryPlacement& placement);
+
+/// Mesh frame -> wind axes, W = T·R·T^-1, built from the rotation and the
+/// translation, never by inverting M. The identity when !has_rotation.
+Mat4 mesh_to_wind_matrix(const GeometryPlacement& placement);
+
+/// Wind axes -> mesh frame, W^-1 = T·R^T·T^-1, built from R^T. The identity when
+/// !has_rotation.
+Mat4 wind_to_mesh_matrix(const GeometryPlacement& placement);
+
+/// The record of a run or domain made with a rotation:
+/// {"rotationDeg":[x,y,z],"about":[tx,ty,tz],"matrix":[W, 16 numbers, column-major]}.
+json mesh_to_wind_json(const GeometryPlacement& placement);
+
+/// Unit vector along the free stream for angles in degrees, the expression of
+/// flow_state: (cos a cos b, sin b, sin a cos b).
+Vec3 drag_direction(double alphaDeg, double betaDeg);
+
+/// The free stream as the mesh sees it.
+struct MeshFlow {
+    Vec3 direction;         ///< d_m = R^T·d, unit
+    double alphaDeg = 0.0;  ///< alpha_m = atan2(d_m.z, d_m.x)
+    double betaDeg = 0.0;   ///< beta_m = asin(d_m.y)
+};
+
+/// d_m and its angles. Without a rotation: the case's own d, alpha and beta. In pure
+/// pitch (rotation (0, theta, 0) and beta 0): drag_direction(alpha + theta, beta) and
+/// the angles alpha + theta and beta, never an atan2. Otherwise R^T·d and the angles
+/// computed from it.
+MeshFlow mesh_flow(const Case& value);
 
 /// Everything that follows from fluid + flow + reference length.
 struct FlowState {

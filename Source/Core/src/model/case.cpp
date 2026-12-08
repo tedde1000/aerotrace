@@ -1,5 +1,6 @@
 #include "model/case.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 #include <utility>
@@ -405,12 +406,111 @@ Mat4 placement_matrix(const GeometryPlacement& placement) {
     axes.at(1, 0) = rowY.x; axes.at(1, 1) = rowY.y; axes.at(1, 2) = rowY.z;
     axes.at(2, 0) = rowZ.x; axes.at(2, 1) = rowZ.y; axes.at(2, 2) = rowZ.z;
 
-    const Mat4 rotation = rotation_z_matrix(deg_to_rad(placement.rotationDeg.z)) *
-                          rotation_y_matrix(deg_to_rad(placement.rotationDeg.y)) *
-                          rotation_x_matrix(deg_to_rad(placement.rotationDeg.x));
+    const Mat4 rotation = rotation_matrix(placement);
 
     return translation_matrix(placement.translation) * rotation * axes *
            scaling_matrix(placement.unitScale * placement.scale);
+}
+
+// ===================================================== model frame (D-032)
+
+bool has_rotation(const GeometryPlacement& placement) {
+    const Vec3& r = placement.rotationDeg;
+    return !(r.x == 0.0 && r.y == 0.0 && r.z == 0.0);  // -0 == 0
+}
+
+Mat4 model_matrix(const GeometryPlacement& placement) {
+    // One code path with placement_matrix: the same product with R = I, so M is
+    // bit-equal to P when there is no rotation (R(0, 0, 0) is the exact identity).
+    GeometryPlacement unrotated = placement;
+    unrotated.rotationDeg = {0.0, 0.0, 0.0};
+    return placement_matrix(unrotated);
+}
+
+Mat4 rotation_matrix(const GeometryPlacement& placement) {
+    return rotation_z_matrix(deg_to_rad(placement.rotationDeg.z)) *
+           rotation_y_matrix(deg_to_rad(placement.rotationDeg.y)) *
+           rotation_x_matrix(deg_to_rad(placement.rotationDeg.x));
+}
+
+namespace {
+
+/// d_m.x below -this is flow from behind (validate_case); above it a nominal 90 degrees.
+constexpr double kFlowFromBehindTolerance = 1e-12;
+
+Mat4 transposed_rotation(const Mat4& rotation) {
+    Mat4 result = Mat4::identity();
+    for (int row = 0; row < 3; ++row) {
+        for (int col = 0; col < 3; ++col) result.at(row, col) = rotation.at(col, row);
+    }
+    return result;
+}
+
+Vec3 negated(const Vec3& v) { return {-v.x, -v.y, -v.z}; }
+
+} // namespace
+
+Mat4 mesh_to_wind_matrix(const GeometryPlacement& placement) {
+    if (!has_rotation(placement)) return Mat4::identity();
+    return translation_matrix(placement.translation) * rotation_matrix(placement) *
+           translation_matrix(negated(placement.translation));
+}
+
+Mat4 wind_to_mesh_matrix(const GeometryPlacement& placement) {
+    if (!has_rotation(placement)) return Mat4::identity();
+    return translation_matrix(placement.translation) * transposed_rotation(rotation_matrix(placement)) *
+           translation_matrix(negated(placement.translation));
+}
+
+json mesh_to_wind_json(const GeometryPlacement& placement) {
+    const Mat4 w = mesh_to_wind_matrix(placement);
+    json matrix = json::array();
+    for (double element : w.m) matrix.push_back(element);
+    json result = json::object();
+    result["rotationDeg"] = vec3_to_json(placement.rotationDeg);
+    result["about"] = vec3_to_json(placement.translation);
+    result["matrix"] = std::move(matrix);
+    return result;
+}
+
+Vec3 drag_direction(double alphaDeg, double betaDeg) {
+    const double alpha = deg_to_rad(alphaDeg);
+    const double beta = deg_to_rad(betaDeg);
+    return {std::cos(alpha) * std::cos(beta), std::sin(beta), std::sin(alpha) * std::cos(beta)};
+}
+
+MeshFlow mesh_flow(const Case& value) {
+    MeshFlow result;
+    const Vec3& r = value.geometry.rotationDeg;
+    if (!has_rotation(value.geometry)) {
+        result.direction = drag_direction(value.flow.alphaDeg, value.flow.betaDeg);
+        result.alphaDeg = value.flow.alphaDeg;
+        result.betaDeg = value.flow.betaDeg;
+        return result;
+    }
+    if (r.x == 0.0 && r.z == 0.0 && value.flow.betaDeg == 0.0) {
+        // Pure pitch: the angle path, so a tilt of theta at alpha equals alpha + theta
+        // digit for digit whenever that sum is exact.
+        const double alpha = value.flow.alphaDeg + r.y;
+        result.direction = drag_direction(alpha, value.flow.betaDeg);
+        result.alphaDeg = alpha;
+        result.betaDeg = value.flow.betaDeg;
+        return result;
+    }
+    const Mat4 rotation = rotation_matrix(value.geometry);
+    const Vec3 d = drag_direction(value.flow.alphaDeg, value.flow.betaDeg);
+    // R^T·d: column i of R dotted with d.
+    result.direction = {rotation.at(0, 0) * d.x + rotation.at(1, 0) * d.y + rotation.at(2, 0) * d.z,
+                        rotation.at(0, 1) * d.x + rotation.at(1, 1) * d.y + rotation.at(2, 1) * d.z,
+                        rotation.at(0, 2) * d.x + rotation.at(1, 2) * d.y + rotation.at(2, 2) * d.z};
+    // A nominal 90 degrees from a matrix product can leave d_m.x a sliver below 0, which
+    // flow_from_behind tolerates; the angles then read it as 0, not as flow from behind.
+    const double x = result.direction.x < 0.0 && result.direction.x >= -kFlowFromBehindTolerance
+                         ? 0.0
+                         : result.direction.x;
+    result.alphaDeg = rad_to_deg(std::atan2(result.direction.z, x));
+    result.betaDeg = rad_to_deg(std::asin(std::clamp(result.direction.y, -1.0, 1.0)));
+    return result;
 }
 
 // ================================================================== flow
@@ -430,8 +530,7 @@ FlowState flow_state(const Case& value) {
     // Same definitions as SU2 uses to project forces in 3-D.
     const double alpha = deg_to_rad(value.flow.alphaDeg);
     const double beta = deg_to_rad(value.flow.betaDeg);
-    state.dragDirection = {std::cos(alpha) * std::cos(beta), std::sin(beta),
-                           std::sin(alpha) * std::cos(beta)};
+    state.dragDirection = drag_direction(value.flow.alphaDeg, value.flow.betaDeg);
     state.liftDirection = {-std::sin(alpha), 0.0, std::cos(alpha)};
     state.sideDirection = {-std::sin(beta) * std::cos(alpha), std::cos(beta),
                            -std::sin(beta) * std::sin(alpha)};
@@ -569,20 +668,25 @@ std::vector<Issue> validate_case(const Case& value) {
         physicsInputsValid = false;
         error("speed", "case.flow.speed", "The airflow speed must be greater than zero.");
     }
-    if (!(std::fabs(value.flow.alphaDeg) <= 90.0)) {
+    const bool rotated = has_rotation(value.geometry);
+    const bool alphaValid = std::fabs(value.flow.alphaDeg) <= 90.0;
+    if (!alphaValid) {
         error("alpha_range", "case.flow.alphaDeg",
               "The angle of attack must be between -90 and 90 degrees.");
-    } else if (std::fabs(value.flow.alphaDeg) > 15.0) {
+    } else if (!rotated && std::fabs(value.flow.alphaDeg) > 15.0) {
+        // With a rotation the angle the mesh sees decides (below).
         warning("alpha_high", "case.flow.alphaDeg",
                 "At this angle of attack the flow is likely separated and unsteady; a steady "
                 "solution may not converge and its forces need care.");
     }
-    if (!(std::fabs(value.flow.betaDeg) <= 90.0)) {
+    const bool betaValid = std::fabs(value.flow.betaDeg) <= 90.0;
+    if (!betaValid) {
         error("beta_range", "case.flow.betaDeg",
               "The sideslip angle must be between -90 and 90 degrees.");
     }
 
     // ---- domain
+    bool distancesValid = true;
     if (value.domain.kind != "freeAir") {
         error("domain_kind", "case.domain.kind",
               "Only the free-air domain (far-field boundary on all sides) is available.");
@@ -602,6 +706,7 @@ std::vector<Issue> validate_case(const Case& value) {
         };
         for (const Distance& d : distances) {
             if (!(d.value > 0.0)) {
+                distancesValid = false;
                 error("domain_distance", d.path,
                       std::string("The ") + d.name + " domain distance must be greater than zero.");
             } else if (d.value < d.recommended) {
@@ -610,7 +715,48 @@ std::vector<Issue> validate_case(const Case& value) {
                             format_number(d.recommended) +
                             " body lengths; it may influence the flow around the body.");
             }
+            if (!std::isfinite(d.value)) distancesValid = false;
         }
+    }
+
+    // ---- the flow the mesh sees (D-032): d_m = R^T d. Checked only when the angles and
+    // distances are valid, so that a case at zero rotation gains no second error.
+    const Vec3& rotation = value.geometry.rotationDeg;
+    if (alphaValid && betaValid && std::isfinite(rotation.x) && std::isfinite(rotation.y) &&
+        std::isfinite(rotation.z)) {
+        const MeshFlow seen = mesh_flow(value);
+        if (seen.direction.x < -kFlowFromBehindTolerance) {
+            error("flow_from_behind", "case.geometry.rotationDeg",
+                  "The flow meets the model more than 90 degrees off its X axis (its attitude and the case's "
+                  "angles together), so it would enter the domain through the downstream face. Reduce the "
+                  "rotation or the flow angles.");
+        } else {
+            if (rotated && std::fabs(seen.alphaDeg) > 15.0) {
+                warning("alpha_high", "case.geometry.rotationDeg",
+                        "The flow meets the model at an angle of attack of " + format_fixed(seen.alphaDeg, 1) +
+                            " degrees (its attitude and the case's angles together). At this angle the flow is "
+                            "likely separated and unsteady; a steady solution may not converge and its forces "
+                            "need care.");
+            }
+            if (distancesValid) {
+                const double limit =
+                    std::atan(std::min(value.domain.lateral, value.domain.vertical) / value.domain.downstream);
+                const double angle = std::atan2(std::hypot(seen.direction.y, seen.direction.z), seen.direction.x);
+                if (angle > limit) {
+                    warning("flow_leaves_side", rotated ? "case.geometry.rotationDeg" : "case.flow",
+                            "The flow meets the model at " + format_fixed(rad_to_deg(angle), 1) +
+                                " degrees to its X axis. Beyond " + format_fixed(rad_to_deg(limit), 1) +
+                                " degrees (set by the lateral, vertical and downstream distances) the wake leaves "
+                                "the domain through a side face instead of the downstream face. Enlarge the "
+                                "lateral and vertical distances or reduce the angle.");
+                }
+            }
+        }
+    }
+    if (std::fabs(rotation.x) > 45.0 || std::fabs(rotation.y) > 45.0 || std::fabs(rotation.z) > 45.0) {
+        info("rotation_is_attitude", "case.geometry.rotationDeg",
+             "Rotation is the model's attitude to the wind and is computed as a flow angle (D-032). To orient a "
+             "model, use Forward and Up.");
     }
 
     // ---- mesh

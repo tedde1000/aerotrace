@@ -230,7 +230,7 @@ TEST_CASE("domain JSON has the documented layout") {
     CHECK(keys == "min,max,size,");
     keys.clear();
     for (const auto& item : j["reference"].items()) keys += item.key() + ",";
-    CHECK(keys == "length,area,areaKind,momentOrigin,");
+    CHECK(keys == "length,area,areaKind,momentOrigin,momentOriginModel,");  // D-032
 
     CHECK(j["body"]["min"].size() == 3);
     CHECK(j["body"]["max"][1].get<double>() == doctest::Approx(2.0));
@@ -294,4 +294,51 @@ TEST_CASE("box edge render mesh") {
         corners.insert({mesh.positions[3 * v], mesh.positions[3 * v + 1], mesh.positions[3 * v + 2]});
     }
     CHECK(corners.size() == 8);
+}
+
+TEST_CASE("D-032: the domain stays in the model frame; the moment origin hosts copy is turned by W") {
+    Case value = default_case();  // auto reference values
+    const DomainInfo plain = compute_domain(kWing, kWingFrontal, kWingPlanform, value);
+    CHECK_FALSE(plain.rotated);
+    CHECK(plain.momentOriginModel.x == plain.reference.momentOrigin.x);
+    CHECK(plain.momentOriginModel.y == plain.reference.momentOrigin.y);
+    CHECK(plain.momentOriginModel.z == plain.reference.momentOrigin.z);
+    CHECK_FALSE(domain_to_json(plain).contains("meshToWind"));
+
+    value.geometry.rotationDeg = {0.0, 10.0, 0.0};
+    value.geometry.translation = {1.0, 0.0, 0.5};
+    const DomainInfo tilted = compute_domain(kWing, kWingFrontal, kWingPlanform, value);
+    CHECK(tilted.rotated);
+    // Body, box and reference sizes do not depend on the attitude.
+    CHECK(tilted.boxMin.x == plain.boxMin.x);
+    CHECK(tilted.boxMax.z == plain.boxMax.z);
+    CHECK(tilted.reference.length == plain.reference.length);
+    CHECK(tilted.reference.area == plain.reference.area);
+    // p_m = (0.25, 0, 0); wind axes R(p_m - t) + t with R = Ry(10 deg), written out by hand.
+    const double c = std::cos(10.0 * 3.14159265358979323846 / 180.0), s = std::sin(10.0 * 3.14159265358979323846 / 180.0);
+    CHECK(tilted.momentOriginModel.x == 0.25);
+    CHECK(tilted.reference.momentOrigin.x == doctest::Approx(c * -0.75 + s * -0.5 + 1.0).epsilon(1e-14));
+    CHECK(tilted.reference.momentOrigin.y == doctest::Approx(0.0));
+    CHECK(tilted.reference.momentOrigin.z == doctest::Approx(-s * -0.75 + c * -0.5 + 0.5).epsilon(1e-14));
+    const json j = domain_to_json(tilted);
+    std::string keys;
+    for (const auto& item : j.items()) keys += item.key() + ",";
+    CHECK(keys == "body,box,reference,frontalArea,planformArea,blockage,meshToWind,");
+    CHECK(j["reference"]["momentOriginModel"][0].get<double>() == 0.25);
+    CHECK(j["meshToWind"]["rotationDeg"][1].get<double>() == 10.0);
+    CHECK(j["meshToWind"]["about"][2].get<double>() == 0.5);
+    CHECK(j["meshToWind"]["matrix"].size() == 16);
+    CHECK(j["meshToWind"]["matrix"][0].get<double>() == doctest::Approx(c).epsilon(1e-15));
+    CHECK(j["meshToWind"]["matrix"][8].get<double>() == doctest::Approx(s).epsilon(1e-15));  // element (0, 2)
+
+    // Manual mode: the case's origin (wind axes) is kept; the model frame gets R^T(m - t) + t.
+    value.reference.mode = ReferenceMode::Manual;
+    value.reference.length = 1.0;
+    value.reference.area = 4.0;
+    value.reference.momentOrigin = {0.3, 0.1, 0.2};
+    const DomainInfo manual = compute_domain(kWing, kWingFrontal, kWingPlanform, value);
+    CHECK(manual.reference.momentOrigin.x == 0.3);
+    CHECK(manual.momentOriginModel.x == doctest::Approx(c * -0.7 - s * -0.3 + 1.0).epsilon(1e-14));
+    CHECK(manual.momentOriginModel.y == doctest::Approx(0.1).epsilon(1e-14));
+    CHECK(manual.momentOriginModel.z == doctest::Approx(s * -0.7 + c * -0.3 + 0.5).epsilon(1e-14));
 }

@@ -105,6 +105,12 @@ void write_header(ConfigText& cfg, const Case& value, const FlowState& flow) {
     cfg.comment(std::string("Physics: ") + to_string(value.solver.physics) + ". Freestream " +
                 format_number(flow.speed) + " m/s, alpha " + format_number(value.flow.alphaDeg) +
                 " deg, beta " + format_number(value.flow.betaDeg) + " deg.");
+    if (has_rotation(value.geometry)) {
+        const Vec3& r = value.geometry.rotationDeg;
+        cfg.comment("Attitude (rotation about X, Y, Z) " + format_number(r.x) + ", " + format_number(r.y) + ", " +
+                    format_number(r.z) + " deg: the model is meshed unrotated and the flow is turned (D-032);");
+        cfg.comment("velocity, angles and moment origin below are in the mesh frame.");
+    }
 }
 
 void write_problem(ConfigText& cfg, Physics physics) {
@@ -116,19 +122,20 @@ void write_problem(ConfigText& cfg, Physics physics) {
     cfg.option("TIME_MARCHING", "NO");
 }
 
-void write_freestream(ConfigText& cfg, const Case& value, const FlowState& flow) {
+void write_freestream(ConfigText& cfg, const Case& value, const FlowState& flow, const MeshFrameInputs& mesh) {
     cfg.section("INCOMPRESSIBLE FREESTREAM");
     cfg.option("FLUID_MODEL", "CONSTANT_DENSITY");
     cfg.option("INC_DENSITY_MODEL", "CONSTANT");
     cfg.yes_no("INC_ENERGY_EQUATION", false);
     cfg.number("INC_DENSITY_INIT", flow.air.density);
-    cfg.option("INC_VELOCITY_INIT", number_list({flow.velocity.x, flow.velocity.y, flow.velocity.z}));
+    cfg.option("INC_VELOCITY_INIT", number_list({mesh.velocity.x, mesh.velocity.y, mesh.velocity.z}));
     cfg.number("INC_TEMPERATURE_INIT", flow.air.temperature);
     cfg.option("INC_NONDIM", "INITIAL_VALUES");
     cfg.comment("SU2 derives the angles of incompressible runs from INC_VELOCITY_INIT (CConfig.cpp);");
-    cfg.comment("AOA and SIDESLIP_ANGLE below are the case's angles, for readers.");
-    cfg.number("AOA", value.flow.alphaDeg);
-    cfg.number("SIDESLIP_ANGLE", value.flow.betaDeg);
+    cfg.comment(has_rotation(value.geometry) ? "AOA and SIDESLIP_ANGLE below are the angles in the mesh frame, for readers."
+                                             : "AOA and SIDESLIP_ANGLE below are the case's angles, for readers.");
+    cfg.number("AOA", mesh.alphaDeg);
+    cfg.number("SIDESLIP_ANGLE", mesh.betaDeg);
     cfg.option("VISCOSITY_MODEL", "CONSTANT_VISCOSITY");
     cfg.number("MU_CONSTANT", flow.air.dynamicViscosity);
     if (value.solver.physics == Physics::RansSA) {
@@ -137,11 +144,11 @@ void write_freestream(ConfigText& cfg, const Case& value, const FlowState& flow)
     }
 }
 
-void write_reference(ConfigText& cfg, const ReferenceValues& reference) {
+void write_reference(ConfigText& cfg, const ReferenceValues& reference, const Vec3& momentOrigin) {
     cfg.section("REFERENCE VALUES");
-    cfg.number("REF_ORIGIN_MOMENT_X", reference.momentOrigin.x);
-    cfg.number("REF_ORIGIN_MOMENT_Y", reference.momentOrigin.y);
-    cfg.number("REF_ORIGIN_MOMENT_Z", reference.momentOrigin.z);
+    cfg.number("REF_ORIGIN_MOMENT_X", momentOrigin.x);
+    cfg.number("REF_ORIGIN_MOMENT_Y", momentOrigin.y);
+    cfg.number("REF_ORIGIN_MOMENT_Z", momentOrigin.z);
     cfg.number("REF_LENGTH", reference.length);
     cfg.number("REF_AREA", reference.area);
 }
@@ -235,14 +242,28 @@ void write_output(ConfigText& cfg, const SolverSettings& solver, const std::stri
 
 } // namespace
 
+MeshFrameInputs wind_frame_inputs(const Case& value, const FlowState& flow) {
+    MeshFrameInputs inputs;
+    inputs.velocity = flow.velocity;
+    inputs.alphaDeg = value.flow.alphaDeg;
+    inputs.betaDeg = value.flow.betaDeg;
+    inputs.momentOrigin = value.reference.momentOrigin;
+    return inputs;
+}
+
 std::string su2_config(const Case& value, const FlowState& flow, const std::string& meshFileName) {
+    return su2_config(value, flow, wind_frame_inputs(value, flow), meshFileName);
+}
+
+std::string su2_config(const Case& value, const FlowState& flow, const MeshFrameInputs& mesh,
+                       const std::string& meshFileName) {
     require_runnable(value);
     require_file_name(meshFileName);
     ConfigText cfg;
     write_header(cfg, value, flow);
     write_problem(cfg, value.solver.physics);
-    write_freestream(cfg, value, flow);
-    write_reference(cfg, value.reference);
+    write_freestream(cfg, value, flow, mesh);
+    write_reference(cfg, value.reference, mesh.momentOrigin);
     write_boundaries(cfg, value.solver.physics);
     write_numerics(cfg, value.solver);
     write_convergence(cfg, value.solver);

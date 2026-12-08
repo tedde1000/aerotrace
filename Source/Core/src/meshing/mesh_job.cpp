@@ -57,6 +57,9 @@ json prepare_mesh_directory(const std::string& workDirectory) {
 void write_mesh_inputs(const std::string& workDirectory, const Case& value, const DomainInfo& domain,
                        const MeshPlan& plan, const json& surface, const json& previousOutputsRemoved) {
     json inputs = json::object();
+    // The body is meshed in the model frame (D-032); a record without this key is from
+    // before that change, when the rotation was meshed.
+    inputs["meshFrame"] = "model";
     inputs["case"] = case_to_json(value);
     inputs["surface"] = surface;
     inputs["domain"] = domain_to_json(domain);

@@ -284,3 +284,123 @@ TEST_CASE("D-025: a mesh without a record, a manual-mode mesh or a malformed rec
     prepare_run(manual, bare, runDir);
     CHECK(file_exists(join_path(runDir, "config.cfg")));
 }
+
+// ---- D-032: the body is meshed unrotated and the flow is turned
+
+namespace {
+
+constexpr double kDeg = 3.14159265358979323846 / 180.0;
+
+/// auto_record() as aero_meshing_prepare writes it since D-032: "meshFrame": "model", the
+/// model-frame origin, and a wind-axis momentOrigin that belongs to the meshing case's
+/// attitude only (never read).
+json model_record(const Case& made) {
+    json record = auto_record(made);
+    record["meshFrame"] = "model";
+    record["domain"]["reference"]["momentOriginModel"] = json::array({0.5, 0.0, 0.1});
+    record["domain"]["reference"]["momentOrigin"] = json::array({99.0, 99.0, 99.0});
+    return record;
+}
+
+std::string config_of(const std::string& runDir) { return read_file(join_path(runDir, "config.cfg")); }
+
+} // namespace
+
+TEST_CASE("D-032: a mesh made with its rotation applied is refused; one made at rotation 0 serves a rotated case") {
+    Case madeTilted = auto_case();
+    madeTilted.geometry.rotationDeg = {0.0, 5.0, 0.0};
+    const std::string root = fresh_dir("solver-frame-old");
+    const std::string mesh = recorded_mesh(root, auto_record(madeTilted));  // no "meshFrame"
+    expect_refused(auto_case(), mesh, join_path(root, "run"), AERO_ERR_INVALID_CASE, "mesh again");
+    expect_refused(tracer_case(), mesh, join_path(root, "run"), AERO_ERR_INVALID_CASE, "mesh again");  // manual too
+
+    // A record from before D-032 made at rotation 0 holds the same body: its momentOrigin is the model frame's.
+    const std::string root0 = fresh_dir("solver-frame-old-zero");
+    const std::string mesh0 = recorded_mesh(root0, auto_record(auto_case()));
+    Case tilted = auto_case();
+    tilted.geometry.rotationDeg = {0.0, 5.0, 0.0};
+    tilted.reference.momentOrigin = mesh_to_wind_matrix(tilted.geometry).transform_point({0.5, 0.0, 0.1});
+    prepare_run(tilted, mesh0, join_path(root0, "run"));
+    const auto options = options_of(config_of(join_path(root0, "run")));
+    CHECK(options.at("REF_ORIGIN_MOMENT_X") == "0.5");
+    CHECK(options.at("REF_ORIGIN_MOMENT_Y") == "0");
+    CHECK(options.at("REF_ORIGIN_MOMENT_Z") == "0.1");
+    CHECK(options.at("AOA") == "10");
+}
+
+TEST_CASE("D-032: in manual mode a missing or unreadable record counts as none") {
+    Case manual = tracer_case();
+    manual.geometry.rotationDeg = {0.0, 5.0, 0.0};
+    const std::string root = fresh_dir("solver-frame-manual");
+    const std::string mesh = recorded_mesh(root, json());
+    write_file(join_path(root, "kept mesh/mesh-inputs.json"), "{ not json");
+    prepare_run(manual, mesh, join_path(root, "run1"));
+    CHECK(file_exists(join_path(root, "run1/config.cfg")));
+    write_file(join_path(root, "kept mesh/mesh-inputs.json"), R"({"domain":{}})");  // no case to read
+    prepare_run(manual, mesh, join_path(root, "run2"));
+    CHECK(file_exists(join_path(root, "run2/config.cfg")));
+    // In auto mode a record without a readable rotation is a malformed record.
+    json noRotation = auto_record(auto_case());
+    noRotation["case"]["geometry"].erase("rotationDeg");
+    const std::string bad = recorded_mesh(fresh_dir("solver-frame-auto-bad"), noRotation);
+    expect_refused(auto_case(), bad, join_path(root, "run3"), AERO_ERR_FORMAT, "case.geometry.rotationDeg");
+}
+
+TEST_CASE("D-032: meshToWind is recorded only with a rotation; SU2 gets the free stream and origin in the mesh frame") {
+    const std::string root = fresh_dir("solver-frame-record");
+    const std::string mesh = recorded_mesh(root, json());
+    const Case plain = tracer_case();  // manual, alpha 5, origin (0.25, 0, 0)
+    prepare_run(plain, mesh, join_path(root, "plain"));
+    CHECK_FALSE(read_json(join_path(root, "plain/run-inputs.json")).contains("meshToWind"));
+    CHECK(config_of(join_path(root, "plain")) == su2_config(plain, flow_state(plain), "mesh.su2"));
+
+    Case yawed = tracer_case();
+    yawed.geometry.rotationDeg = {0.0, 0.0, 10.0};
+    yawed.geometry.translation = {1.0, 2.0, 3.0};
+    prepare_run(yawed, mesh, join_path(root, "yawed"));
+    const json record = read_json(join_path(root, "yawed/run-inputs.json")).at("meshToWind");
+    CHECK(record.at("rotationDeg") == json::array({0.0, 0.0, 10.0}));
+    CHECK(record.at("about") == json::array({1.0, 2.0, 3.0}));
+    REQUIRE(record.at("matrix").size() == 16);
+    CHECK(record.at("matrix")[0].get<double>() == doctest::Approx(std::cos(10 * kDeg)).epsilon(1e-15));
+    CHECK(record.at("matrix")[1].get<double>() == doctest::Approx(std::sin(10 * kDeg)).epsilon(1e-15));
+    // d = (cos 5, 0, sin 5); Rz(10)^T d = (cos 10 cos 5, -sin 10 cos 5, sin 5), times 30 m/s.
+    const std::vector<std::string> velocity = value_tokens(options_of(config_of(join_path(root, "yawed"))).at("INC_VELOCITY_INIT"));
+    REQUIRE(velocity.size() == 3);
+    CHECK(std::stod(velocity[0]) == doctest::Approx(30 * std::cos(10 * kDeg) * std::cos(5 * kDeg)).epsilon(1e-14));
+    CHECK(std::stod(velocity[1]) == doctest::Approx(-30 * std::sin(10 * kDeg) * std::cos(5 * kDeg)).epsilon(1e-14));
+    CHECK(std::stod(velocity[2]) == doctest::Approx(30 * std::sin(5 * kDeg)).epsilon(1e-14));
+    // Manual origin m = (0.25, 0, 0): R^T(m - t) + t with m - t = (-0.75, -2, -3).
+    const auto options = options_of(config_of(join_path(root, "yawed")));
+    const double c = std::cos(10 * kDeg), s = std::sin(10 * kDeg);
+    CHECK(std::stod(options.at("REF_ORIGIN_MOMENT_X")) == doctest::Approx(c * -0.75 + s * -2.0 + 1.0).epsilon(1e-14));
+    CHECK(std::stod(options.at("REF_ORIGIN_MOMENT_Y")) == doctest::Approx(-s * -0.75 + c * -2.0 + 2.0).epsilon(1e-14));
+    CHECK(std::stod(options.at("REF_ORIGIN_MOMENT_Z")) == doctest::Approx(0.0).epsilon(1e-14));
+    CHECK(std::stod(options.at("SIDESLIP_ANGLE")) == doctest::Approx(-std::asin(std::sin(10 * kDeg) * std::cos(5 * kDeg)) / kDeg).epsilon(1e-13));
+}
+
+TEST_CASE("D-032: pure pitch gives the alpha path's configuration apart from comment lines") {
+    const std::string root = fresh_dir("solver-frame-pitch");
+    const std::string mesh = recorded_mesh(root, model_record(auto_case()));
+    Case tilt = auto_case();  // A: pitched 5 deg through placement at alpha 0
+    tilt.flow.alphaDeg = 0.0;
+    tilt.geometry.rotationDeg = {0.0, 5.0, 0.0};
+    tilt.reference.momentOrigin = mesh_to_wind_matrix(tilt.geometry).transform_point({0.5, 0.0, 0.1});  // what hosts copy
+    Case alpha = auto_case();  // B: alpha 5 at zero rotation
+    alpha.flow.alphaDeg = 5.0;
+    prepare_run(tilt, mesh, join_path(root, "A"));
+    prepare_run(alpha, mesh, join_path(root, "B"));
+    const std::string a = config_of(join_path(root, "A"));
+    const std::string b = config_of(join_path(root, "B"));
+    CHECK(a != b);  // the comment lines name the attitude
+    CHECK(option_lines(a) == option_lines(b));
+    CHECK(options_of(a).at("AOA") == "5");
+    CHECK(options_of(a).at("REF_ORIGIN_MOMENT_X") == "0.5");  // the record's model-frame origin, exactly
+    CHECK(read_json(join_path(root, "A/run-inputs.json")).contains("meshToWind"));
+    CHECK_FALSE(read_json(join_path(root, "B/run-inputs.json")).contains("meshToWind"));
+
+    // D-025 compares in the model frame: an origin not copied from the domain is still refused.
+    Case wrong = tilt;
+    wrong.reference.momentOrigin = {0.5, 0.0, 0.1};  // the model-frame value, not the wind-axis one
+    expect_refused(wrong, mesh, join_path(root, "C"), AERO_ERR_INVALID_CASE, "moment origin (0.5, 0, 0.1) m");
+}

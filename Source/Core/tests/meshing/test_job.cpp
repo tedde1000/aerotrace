@@ -126,7 +126,8 @@ TEST_CASE("mesh inputs: the script and mesh-inputs.json") {
     const json inputs = parse_json(read_file(join_path(dir, mesh_files::kInputs)).c_str(), "mesh-inputs.json");
     std::string keys;
     for (const auto& item : inputs.items()) keys += item.key() + ",";
-    CHECK(keys == "case,surface,domain,plan,previousOutputsRemoved,");
+    CHECK(keys == "meshFrame,case,surface,domain,plan,previousOutputsRemoved,");  // D-032
+    CHECK(inputs["meshFrame"] == "model");
     CHECK(inputs["case"] == case_to_json(value));
     CHECK(inputs["surface"] == surface);
     CHECK(inputs["surface"]["enclosedVolume"].get<double>() == doctest::Approx(0.32674));

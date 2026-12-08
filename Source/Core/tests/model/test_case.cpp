@@ -1,7 +1,12 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <random>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "model/case.hpp"
 
@@ -212,4 +217,214 @@ TEST_CASE("capabilities list only what is supported") {
     CHECK(caps["boundaryLayers"] == false);
     CHECK(caps["physics"].size() == 4);
     CHECK(caps["meshPresets"].size() == 3);
+}
+
+// ------------------------------------------------ D-032: the model frame
+// Expected values come from hand-written sines and cosines and a general matrix
+// inverse, never from the core's own matrices (tilt-as-flow-angle.md section 12).
+
+namespace {
+
+bool bit_equal(const Mat4& a, const Mat4& b) { return std::memcmp(a.m.data(), b.m.data(), sizeof(a.m)) == 0; }
+
+bool bit_equal(const Vec3& a, const Vec3& b) {
+    return std::memcmp(&a.x, &b.x, sizeof(double)) == 0 && std::memcmp(&a.y, &b.y, sizeof(double)) == 0 &&
+           std::memcmp(&a.z, &b.z, sizeof(double)) == 0;
+}
+
+double max_difference(const Mat4& a, const Mat4& b) {
+    double largest = 0.0;
+    for (std::size_t i = 0; i < 16; ++i) largest = std::max(largest, std::fabs(a.m[i] - b.m[i]));
+    return largest;
+}
+
+/// Gauss-Jordan with partial pivoting: the oracle M^-1 for W = P·M^-1.
+Mat4 general_inverse(const Mat4& matrix) {
+    double a[4][8];
+    for (int r = 0; r < 4; ++r) {
+        for (int c = 0; c < 4; ++c) {
+            a[r][c] = matrix.at(r, c);
+            a[r][c + 4] = r == c ? 1.0 : 0.0;
+        }
+    }
+    for (int col = 0; col < 4; ++col) {
+        int pivot = col;
+        for (int r = col + 1; r < 4; ++r) {
+            if (std::fabs(a[r][col]) > std::fabs(a[pivot][col])) pivot = r;
+        }
+        for (int c = 0; c < 8; ++c) std::swap(a[col][c], a[pivot][c]);
+        const double p = a[col][col];
+        for (int c = 0; c < 8; ++c) a[col][c] /= p;
+        for (int r = 0; r < 4; ++r) {
+            if (r == col) continue;
+            const double f = a[r][col];
+            for (int c = 0; c < 8; ++c) a[r][c] -= f * a[col][c];
+        }
+    }
+    Mat4 inverse;
+    for (int r = 0; r < 4; ++r) {
+        for (int c = 0; c < 4; ++c) inverse.at(r, c) = a[r][c + 4];
+    }
+    return inverse;
+}
+
+Case attitude_case(double alphaDeg, double betaDeg, Vec3 rotationDeg) {
+    Case value = default_case();
+    value.flow.alphaDeg = alphaDeg;
+    value.flow.betaDeg = betaDeg;
+    value.geometry.rotationDeg = rotationDeg;
+    return value;
+}
+
+const Issue* find_issue(const std::vector<Issue>& issues, const char* code) {
+    for (const Issue& issue : issues) {
+        if (issue.code == code) return &issue;
+    }
+    return nullptr;
+}
+
+constexpr double kDeg = 3.14159265358979323846 / 180.0;
+
+} // namespace
+
+TEST_CASE("D-032: without a rotation the model frame is the wind frame, bit for bit") {
+    const char* const axes[][2] = {{"-x", "+z"}, {"+y", "+z"}, {"-z", "+y"}, {"+x", "-y"}};
+    for (const auto& axis : axes) {
+        GeometryPlacement p;
+        p.forward = axis[0];
+        p.up = axis[1];
+        p.unitScale = 0.001;
+        p.scale = 1.7;
+        p.translation = {-0.0, 0.3, -2.5};
+        for (const Vec3 rotation : {Vec3{0.0, 0.0, 0.0}, Vec3{-0.0, 0.0, -0.0}}) {
+            p.rotationDeg = rotation;
+            CHECK_FALSE(has_rotation(p));
+            CHECK(bit_equal(model_matrix(p), placement_matrix(p)));
+            CHECK(bit_equal(mesh_to_wind_matrix(p), Mat4::identity()));
+            CHECK(bit_equal(wind_to_mesh_matrix(p), Mat4::identity()));
+        }
+    }
+    const Case value = attitude_case(7.5, -3.25, {0.0, -0.0, 0.0});
+    const MeshFlow seen = mesh_flow(value);
+    CHECK(bit_equal(seen.direction, flow_state(value).dragDirection));
+    CHECK(seen.alphaDeg == 7.5);
+    CHECK(seen.betaDeg == -3.25);
+    CHECK(has_rotation(attitude_case(0, 0, {0, 0, 1e-300}).geometry));
+}
+
+TEST_CASE("D-032: W = T·R·T^-1 equals P·M^-1 for random placements, and W^-1 undoes it") {
+    std::mt19937 random(20261208);
+    std::uniform_real_distribution<double> angle(-180.0, 180.0), offset(-5.0, 5.0), scale(0.5, 2.0);
+    const char* const axes[][2] = {{"-x", "+z"}, {"+x", "+y"}, {"-y", "-z"}, {"+z", "-x"}};
+    for (int i = 0; i < 200; ++i) {
+        GeometryPlacement p;
+        p.forward = axes[i % 4][0];
+        p.up = axes[i % 4][1];
+        p.unitScale = i % 2 == 0 ? 1.0 : 0.001;
+        p.scale = scale(random);
+        p.rotationDeg = {angle(random), angle(random), angle(random)};
+        p.translation = {offset(random), offset(random), offset(random)};
+        const Mat4 w = mesh_to_wind_matrix(p);
+        CHECK(max_difference(w, placement_matrix(p) * general_inverse(model_matrix(p))) < 1e-12);
+        CHECK(max_difference(wind_to_mesh_matrix(p) * w, Mat4::identity()) < 1e-12);
+        CHECK(w.at(3, 0) == 0.0);
+        CHECK(w.at(3, 3) == 1.0);
+    }
+}
+
+TEST_CASE("D-032: the signs: pitch adds to alpha, yaw subtracts from beta, roll mixes lift and side") {
+    // Pure pitch takes the angle path: exactly alpha + theta, and drag_direction of it bit for bit.
+    MeshFlow seen = mesh_flow(attitude_case(2.5, 0.0, {0.0, 2.5, 0.0}));
+    CHECK(seen.alphaDeg == 5.0);
+    CHECK(seen.betaDeg == 0.0);
+    CHECK(bit_equal(seen.direction, flow_state(attitude_case(5.0, 0.0, {})).dragDirection));
+
+    // A positive rotation about Y lifts the nose (at model -X).
+    GeometryPlacement pitched;
+    pitched.rotationDeg = {0.0, 10.0, 0.0};
+    const Vec3 nose = mesh_to_wind_matrix(pitched).transform_point({-1.0, 0.0, 0.0});
+    CHECK(nose.x == doctest::Approx(-std::cos(10 * kDeg)).epsilon(1e-14));
+    CHECK(nose.z == doctest::Approx(std::sin(10 * kDeg)).epsilon(1e-14));
+
+    // Yaw psi: beta_m = beta - psi; d_m = (cos psi, -sin psi, 0) at zero angles.
+    seen = mesh_flow(attitude_case(0.0, 0.0, {0.0, 0.0, 10.0}));
+    CHECK(seen.betaDeg == doctest::Approx(-10.0).epsilon(1e-13));
+    CHECK(seen.alphaDeg == 0.0);
+    CHECK(seen.direction.x == doctest::Approx(std::cos(10 * kDeg)).epsilon(1e-15));
+    CHECK(seen.direction.y == doctest::Approx(-std::sin(10 * kDeg)).epsilon(1e-15));
+
+    // Roll 90 deg turns an angle of attack into sideslip: d = (cos a, 0, sin a) -> d_m = (cos a, sin a, 0).
+    seen = mesh_flow(attitude_case(10.0, 0.0, {90.0, 0.0, 0.0}));
+    CHECK(std::fabs(seen.alphaDeg) < 1e-12);
+    CHECK(seen.betaDeg == doctest::Approx(10.0).epsilon(1e-13));
+    CHECK(seen.direction.y == doctest::Approx(std::sin(10 * kDeg)).epsilon(1e-15));
+
+    // A general attitude at zero angles: d_m = R^T e_x, the first row of Rz(30)·Ry(20)·Rx(10).
+    const double cz = std::cos(30 * kDeg), sz = std::sin(30 * kDeg), cy = std::cos(20 * kDeg),
+                 sy = std::sin(20 * kDeg), cx = std::cos(10 * kDeg), sx = std::sin(10 * kDeg);
+    seen = mesh_flow(attitude_case(0.0, 0.0, {10.0, 20.0, 30.0}));
+    CHECK(seen.direction.x == doctest::Approx(cz * cy).epsilon(1e-14));
+    CHECK(seen.direction.y == doctest::Approx(cz * sy * sx - sz * cx).epsilon(1e-14));
+    CHECK(seen.direction.z == doctest::Approx(cz * sy * cx + sz * sx).epsilon(1e-14));
+    CHECK(seen.alphaDeg == doctest::Approx(std::atan2(cz * sy * cx + sz * sx, cz * cy) / kDeg).epsilon(1e-13));
+    CHECK(seen.betaDeg == doctest::Approx(std::asin(cz * sy * sx - sz * cx) / kDeg).epsilon(1e-13));
+}
+
+TEST_CASE("D-032: validate_case checks the flow the mesh sees") {
+    // flow_from_behind: a nominal 90 deg passes, also from a matrix product a sliver below 0.
+    Case value = attitude_case(0.0, 0.0, {0.0, 90.0, 0.0});
+    CHECK(find_issue(validate_case(value), "flow_from_behind") == nullptr);
+    value.geometry.rotationDeg = {0.0, 0.0, 270.0};
+    CHECK(mesh_flow(value).direction.x < 0.0);
+    CHECK(mesh_flow(value).alphaDeg == 0.0);  // not 180: the tolerated sliver is read as 0
+    std::vector<Issue> issues = validate_case(value);
+    CHECK(find_issue(issues, "flow_from_behind") == nullptr);
+    CHECK(find_issue(issues, "alpha_high") == nullptr);
+    CHECK(has_code(issues, "flow_leaves_side", Severity::Warning));
+    CHECK(has_code(issues, "rotation_is_attitude", Severity::Info));
+    value.geometry.rotationDeg = {0.0, 90.001, 0.0};
+    issues = validate_case(value);
+    REQUIRE(find_issue(issues, "flow_from_behind") != nullptr);
+    CHECK(find_issue(issues, "flow_from_behind")->severity == Severity::Error);
+    CHECK(find_issue(issues, "flow_from_behind")->path == "case.geometry.rotationDeg");
+
+    // flow_leaves_side at zero rotation: atan(min(5, 5) / 10) = 26.565 deg with the default box.
+    value = attitude_case(26.5, 0.0, {});
+    CHECK(find_issue(validate_case(value), "flow_leaves_side") == nullptr);
+    value.flow.alphaDeg = 26.6;
+    issues = validate_case(value);
+    REQUIRE(find_issue(issues, "flow_leaves_side") != nullptr);
+    CHECK(find_issue(issues, "flow_leaves_side")->path == "case.flow");
+    value.domain.lateral = 10.0;
+    value.domain.vertical = 10.0;  // 45 deg
+    CHECK(find_issue(validate_case(value), "flow_leaves_side") == nullptr);
+    value.domain.lateral = -1.0;  // an invalid box: the error alone
+    issues = validate_case(value);
+    CHECK(has_code(issues, "domain_distance", Severity::Error));
+    CHECK(find_issue(issues, "flow_leaves_side") == nullptr);
+
+    // alpha_high on alpha_m when rotated; on the case's alpha without a rotation, as before.
+    value = attitude_case(0.0, 0.0, {0.0, 20.0, 0.0});
+    issues = validate_case(value);
+    REQUIRE(find_issue(issues, "alpha_high") != nullptr);
+    CHECK(find_issue(issues, "alpha_high")->path == "case.geometry.rotationDeg");
+    value = attitude_case(20.0, 0.0, {0.0, -20.0, 0.0});  // the flow along the model's axis
+    CHECK(find_issue(validate_case(value), "alpha_high") == nullptr);
+    value = attitude_case(20.0, 0.0, {});
+    issues = validate_case(value);
+    REQUIRE(find_issue(issues, "alpha_high") != nullptr);
+    CHECK(find_issue(issues, "alpha_high")->path == "case.flow.alphaDeg");
+
+    // Zero rotation, out-of-range angles: the range error alone, no second error.
+    value = attitude_case(120.0, 0.0, {});
+    issues = validate_case(value);
+    CHECK(has_code(issues, "alpha_range", Severity::Error));
+    CHECK(find_issue(issues, "flow_from_behind") == nullptr);
+    CHECK(find_issue(issues, "flow_leaves_side") == nullptr);
+
+    // rotation_is_attitude above 45 deg only.
+    value = attitude_case(0.0, 0.0, {0.0, 0.0, 45.0});
+    CHECK(find_issue(validate_case(value), "rotation_is_attitude") == nullptr);
+    value.geometry.rotationDeg = {-45.5, 0.0, 0.0};
+    CHECK(has_code(validate_case(value), "rotation_is_attitude", Severity::Info));
 }

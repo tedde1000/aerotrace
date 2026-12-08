@@ -27,7 +27,16 @@ void require_run_directory(const std::string& runDir);
 /// recorded in mesh-inputs.json beside the mesh (domain.reference; the area by the case's
 /// current areaKind), within 1e-9 x max(|a|, |b|, length); a mesh without that file or made
 /// in manual mode is refused too (AERO_ERR_INVALID_CASE), a malformed file is
-/// AERO_ERR_FORMAT; nothing is written then either (D-025).
+/// AERO_ERR_FORMAT; nothing is written then either (D-025). The moment origin is compared
+/// in the model frame (D-032): W^-1 of the case's against domain.reference.momentOriginModel
+/// (domain.reference.momentOrigin in a record without "meshFrame").
+/// D-032: whenever mesh-inputs.json can be read beside the mesh, a record without
+/// "meshFrame": "model" whose case had a rotation is refused (AERO_ERR_INVALID_CASE: the
+/// body was meshed rotated; mesh again); in "manual" mode a missing or unreadable record
+/// counts as none. With a rotation, config.cfg gets V * d_m, the mesh-frame angles and the
+/// moment origin in the mesh frame (the record's in "auto" mode, W^-1 of the case's in
+/// "manual" mode), and run-inputs.json gets "meshToWind" (mesh_to_wind_json); without one
+/// nothing changes. A mesh without a record is the caller's responsibility.
 void prepare_run(const Case& value, const std::string& meshPath, const std::string& runDir);
 
 } // namespace aero

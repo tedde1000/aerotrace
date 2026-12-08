@@ -274,6 +274,22 @@ TEST_CASE("[A] cli: solve prepare copies the reference values in auto mode") {
     CHECK(config_value(dir + "/run3/config.cfg", "REF_AREA") == doctest::Approx(1.0));
 }
 
+TEST_CASE("[A] D-032: until the tilt conversion is complete, aero_solver_prepare refuses a rotated case") {
+    const std::string dir = results_test::fresh_dir("cli-tilt-refused");
+    const std::string runDir = dir + "/run";
+    write_file(dir + "/mesh.su2", "NDIME= 3\n");
+    char* out = nullptr;
+    CHECK(aero_solver_prepare(R"({"geometry":{"rotationDeg":[0,5,0]},"reference":{"mode":"manual"}})",
+                              (dir + "/mesh.su2").c_str(), runDir.c_str(), nullptr, &out) == AERO_ERR_UNSUPPORTED);
+    CHECK(out == nullptr);
+    CHECK(std::string(aero_last_error()).find("tilt conversion is not complete") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(runDir));
+    // At zero rotation (-0 included) the refusal does not apply: here the missing SU2 command stops it.
+    CHECK(aero_solver_prepare(R"({"geometry":{"rotationDeg":[0,-0.0,0]},"reference":{"mode":"manual"}})",
+                              (dir + "/mesh.su2").c_str(), runDir.c_str(), nullptr, &out) == AERO_ERR_INVALID_ARGUMENT);
+    CHECK(std::string(aero_last_error()).find("tilt conversion") == std::string::npos);
+}
+
 TEST_CASE("[A] cli: results of su2-tiny print the core's JSON") {
     const std::string run = results_test::tiny_run("cli-results");
     const std::string snapshot = aerotrace::read_text(run + "/case.snapshot.json");
