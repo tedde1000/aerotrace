@@ -37,6 +37,8 @@ That D4 and the limiter share a cause is a hypothesis. No run at a larger K has 
 
 ## 3. Candidates
 
+_Amended: section 9, A2 (adds 0.1) and A5 (one bisection step)._
+
 K = **0.05** (today), **0.3** and **1.0**. 0.3 lies between the two in eps (0.16 between 0.011 and 1), so the outcome
 need not be all or nothing.
 
@@ -84,6 +86,8 @@ need not be all or nothing.
 
 ## 5. Stage 1: the frame test on L1 at 10°
 
+_Amended: section 9, A3 and A4 (frames 45° and 90°, FD per quantity)._
+
 Six runs: K ∈ {0.05, 0.3, 1.0} × {(b), (r)}. Each uses the L1 mesh at α 10° with a cap of 30,000 (P13's for L1).
 
 Each K gets a frame difference FD(K) = max(|CL_b − CL_r| / CL_b, |CD_b − CD_r| / CD_b). Its two runs must both
@@ -93,6 +97,8 @@ The frame difference **counts as removed** if |CD_b − CD_r| ≤ 1 count and |C
 floor is about 0.2 counts: leftover drift ≤ 1e-5, and 0.13 counts between mesh instances.
 
 ## 6. Selection rule (no reference values)
+
+_Amended: section 9, A4, A5, A6, A8 and A13 (cost gates, the rule restated, coded in `select`)._
 
 1. **G1, convergence.** A K qualifies when both stage-1 runs converge (with the rerun rule) and FD(K) ≤ FD(0.05) / 5.
 2. **Which K goes to stage 2:**
@@ -112,6 +118,8 @@ case, choosing by it would be tuning. P14, the second validation case, is the in
 chosen here.
 
 ## 7. Stage 2: the chosen K's matrix, the 15° mesh study, the 3-D cases
+
+_Amended: section 9, A1, A7, A9, A12 and A14 (scope by physics, G3, the inviscid frame test, G4, the repeat at K)._
 
 **Runs at the chosen K:**
 
@@ -146,6 +154,8 @@ The 15° frame check is not a gate. With stage 1's pair, it decides what the use
 
 ## 8. What follows
 
+_Amended: section 9, A16 (the message to the user covers RANS only until A9 has run)._
+
 - **If the default changes:**
   - its own decision entry with this study's numbers;
   - the core's config writer and its tests;
@@ -166,6 +176,104 @@ The 15° frame check is not a gate. With stage 1's pair, it decides what the use
     had −8. The setting only decides when SU2 stops, and `L1-a10-xcheck` ran all 30,000 iterations, so its history
     should still be identical.
   - The K 0.05 (r) config is identical to D4's.
+- **Amendment A, 2026-12-08 13:30, after the two-reviewer review and the advisor's third review.** Stage 1 was still
+  running. Its completion notice had not arrived, and none of its histories, logs or files had been opened. Where
+  this conflicts with sections 1-8, A governs. The study's code (`select`, `study`, the turned variant) is written
+  and tested after this commit, on fabricated folders, before it reads a real run.
+  1. **Scope by physics.**
+     - **Turbulent branch.** The 2-D study decides the core's turbulent branch, tested in SA. SST shares the flow
+       numerics, and the limiter acts only on the flow variables. SST gets the chosen K only if it passes G4;
+       otherwise it keeps 0.05 (the core then writes K per physics).
+     - **Inviscid and laminar** (Green-Gauss gradients and adaptive CFL by default) keep 0.05 unless the inviscid
+       frame test (item 9) shows a benefit. Laminar has no test and keeps 0.05.
+     - Until item 9 has run, every statement about the frame difference says that it covers RANS only.
+  2. **Candidates.** K = 0.05, 0.1, 0.3 and 1.0. The study and the values 0.3 and 1.0 were chosen after D2 and D3
+     showed that 1.0 closes the gap to CFL3D at 0°. The rule below never uses CFL3D; the choice of candidates did.
+  3. **Frames, all on the L1 mesh at α 10°**, at every candidate:
+     - (r): the mesh turned 10° nose-up; the flow along X.
+     - (b): the mesh unturned; the flow at 10°.
+     - (t45): the mesh turned 35° nose-down; the flow at 45°.
+     - (q90), at 0.05 only: the mesh turned 90° nose-up by exact component swaps; the flow at −80°, with its velocity
+       (b)'s vector permuted exactly. The component-wise limiter is exactly symmetric under quarter turns
+       (`venkatFunction` is even in its two arguments), so (q90) must reproduce `L1-a10-xcheck` to round-off:
+       |ΔCL| ≤ 1e-6, |ΔCD| ≤ 1e-7, final rms[P] within 0.01 decades, with rms[U] and rms[V] swapped. A miss means
+       another frame-dependent cause, which no K can cure; it is reported, and the selection still runs.
+  4. **Frame difference, per quantity.** For q in {CL, CD}: FD_q(K) = max over the frames (b) and (t45) of
+     |q_frame − q_r| / |q_b|. FD is computed only when all three runs pass P13's criterion, the setup checks (item
+     10), the axes check (the flow angle in mesh axes), C1 and C2.
+     - **Qualifies** (G1): FD_CL(K) ≤ FD_CL(0.05) / 5 and FD_CD(K) ≤ FD_CD(0.05) / 5.
+     - **Removed:** in both frames, |ΔCD| ≤ 1 count and |ΔCL| ≤ 0.2 % of CL_b.
+     - **Score:** S(K) = max(FD_CL(K) / FD_CL(0.05), FD_CD(K) / FD_CD(0.05)).
+  5. **Rule 2, restated for four candidates:**
+     - If some qualifying K removes the frame difference, the smallest such K is chosen.
+     - Otherwise the qualifying K with the smallest S is chosen. Among Ss within 0.05 of the smallest, the smallest
+       K wins.
+     - **Bisection, one step.** The value between the chosen K and the next smaller candidate, at their geometric mean
+       (0.071, 0.17 or 0.55), runs (b), (r) and (t45) on L1. It replaces the chosen K if it qualifies, passes C1 and
+       C2, and meets the same test the chosen K met: it removes the frame difference if the chosen K did; otherwise
+       S ≤ S(chosen K) + 0.05.
+     - If no candidate qualifies, the default stays 0.05 (rule 3 unchanged).
+  6. **Cost gates, on every run at K** (stages 1 and 2):
+     - **C1, stagnation:** the wall's largest Cp within 0.02 of 1 (V-7's self-check).
+     - **C2, total pressure** in the volume, Cp_t = Cp + |V/V∞|²:
+       - the largest Cp_t − 1 at most max(2 × its value at 0.05, 0.05) where a K 0.05 run on the same mesh and frame
+         exists, otherwise at most 0.10;
+       - nodes with Cp_t above 1.05 at most 0.1 % of the nodes.
+       - V-7's K 0.05 values, measured before amending (copied with SHA-256 into `v7-volume/`): the largest Cp_t is
+         1.0433 (L1), 1.0144 (L2) and 1.0289 (L3) at 10°, and 1.0381 on L2 at 15° (its own instance); no node is
+         above 1.05.
+     - A K that fails C1 or C2 fails like G1 or G2.
+  7. **G3, stricter.** For CL and CD, with noise 0.001 in CL and 0.5 counts in CD:
+     - **Agreement:** the extrapolated values of K and 0.05 agree within the larger of their two L2-to-L3 changes.
+       The extrapolated value is Richardson's where the study is monotone, else the L3 value.
+     - **Shrinking:** |d3| < |d1| − noise, where d_i = f_Li(K) − f_Li(0.05). d1, d2 and d3 are reported.
+     - **Not worse:** spread(K) ≤ spread(0.05) + noise.
+  8. **Rule 4, one way.** A K that fails G2 or G4 (convergence) never sends a larger K to stage 2. One that fails G3,
+     C1 or C2 may send the next qualifying K, in either direction.
+  9. **The inviscid frame test,** registered now and built later:
+     - **Case:** the tracer wing, inviscid, α 5°, on one kept mesh.
+     - **Frames:** (b), the flow turned; (r), the mesh turned 5° nose-up about Y with the flow along X.
+     - **Runs:** at 0.05 and at the turbulent branch's chosen K.
+     - **Setup:**
+       - manual reference values equal to the auto ones;
+       - the app's numerics, with a cap of 4,000 and target 14;
+       - P13's criterion.
+     - **Outcome:** the inviscid default moves to that K only if FD_CL and FD_CD both fall to a fifth of 0.05's and C2
+       passes.
+  10. **Setup checks**, by `select` and `study`, on every run:
+      - CFL_NUMBER 10 and CFL_ADAPT NO;
+      - a Venkatakrishnan K in the run's own config;
+      - the unturned mesh's SHA-256 equal to the registered file of its level.
+
+      A run that fails is listed and never used. The rerun rule is coded:
+      - the first attempt at the registered cap;
+      - one rerun at twice that cap, only after a miss, never after divergence;
+      - any other pattern gives no figures.
+      Values are printed only for runs P13's criterion accepts.
+  11. **Divergence and interruption.** A run diverged if:
+      - SU2 printed "SU2 has diverged";
+      - its history holds a non-finite number;
+      - or the core's verdict is "diverged".
+      A run that ends otherwise without "Exit Success" was interrupted: it is rerun at the same cap, outside the rule.
+  12. **G4, revised.**
+      - **Cases:** SA, SST and inviscid on the tracer wing's kept mesh, with the app's numerics (adaptive CFL).
+      - **Runs:** a cap of 4,000 and target 14, so the cap decides, judged by P13's criterion.
+      - **Pass:** K converges wherever 0.05 does, and C2 passes (from `results info`).
+      - **Reported:** the paired ΔCL and ΔCD on one mesh. D-020's fresh-mesh band is dropped: on one kept mesh the
+        pair is exact.
+      - **Baselines first.** The 0.05 baselines run before any K. A physics whose baseline does not converge by the
+        criterion is "not evaluable" and keeps 0.05, so the gate is never passed vacuously.
+  13. **Selection is coded:** `p13_naca0012.py select DIR` writes `selection.json` and `selection.md` without any
+      reference value, and is read before `study`'s report, which holds the CFL3D context.
+  14. **Determinism at K.** Stage 2 repeats the chosen K's L1 (b) run, and its history must be identical.
+  15. **Section 2, added:**
+      - `MUSCL_TURB= NO`, with no turbulence limiter, so K acts only on pressure and the velocity components;
+      - the gradients are weighted least squares in the turbulent branch and Green-Gauss otherwise;
+      - `LIMITER_ITER` defaults to 999999, so the limiter is never frozen within a cap.
+  16. **Section 8's message to the user** is narrowed to what was measured: the frames 10° and 45°, 2-D RANS-SA, L1,
+      and L2 at 15°. Until item 9 has run, it says RANS only.
+  17. **Volume files.** The driver copies `flow.vtu` into new runs' evidence. Stage 1's six runs began before that, so
+      their `flow.vtu` is copied from their temp folders with SHA-256, as V-7's were.
 
 ## 10. Review
 
