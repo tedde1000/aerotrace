@@ -997,3 +997,26 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
     - bit-identity at zero rotation.
   - **G4's script** `Validation/tools/limiter_g4.py` and `stage2.sh` are written; neither has run.
   - **Usage at 12:16:** 5-hour window 35 %, weekly 34 %; context 42 %.
+- **13:00-15:45: the limiter study decided, blind.**
+  - **Two reviewers** (Sonnet, read-only) found:
+    - the code: values shown for unconverged runs, no set-up checks, an uncoded rerun rule, a fragile determinism
+      check, bypassable guards;
+    - the methodology: 2-D RANS cannot move the inviscid default, no cost gate, FD over one frame and max(CL, CD),
+      a loose G3, an uncoded choice.
+  - **Amendments A and B,** committed before stage 1's notice or any of its files were read (`0637ba7`, `c7615cb`):
+    - per-physics scope;
+    - K 0.1 added;
+    - the 45° and exact 90° frames;
+    - FD per quantity;
+    - cost gates C1 and C2, calibrated on V-7's 0.05 volume files (copied with SHA-256);
+    - a stricter G3;
+    - G4 judged by P13's criterion;
+    - the coded `select` (`b021f94`, 17 tests on fabricated runs).
+  - **Stage 1** (13 L1 runs, all passing P13's criterion) led to **"keep 0.05"**: K 0.1 FD_CD 93 % against 78 %;
+    K 0.3 and 1.0 fail C2 (124-184 nodes above Cp_t 1.05).
+    - Determinism bit for bit against V-7 and D4.
+    - The 90° turn is exact.
+    - For information: no K removes the frame difference (the 45° frame is 55 % off in CD even at 1.0).
+  - **Recorded** as D-033 and V-8. The 15° mesh study at 0.05 started (`stage2.sh 0.05 15`). G4's baselines run from
+    the temp folder: the CLI cannot open the workspace, item 21.
+  - **Usage:** 5-hour window 67 % at 15:30, weekly 39 %; context 58 %.

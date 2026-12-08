@@ -651,3 +651,27 @@ along a mesh axis (D2, D3), and 15° has no mesh study.
   conversion is built, because its accuracy reason would then be gone; its specification goes ahead either way.
 
 **Rejected** (the other options put to the user): a warning when the body is tilted; documenting the difference only.
+
+## D-033 — The limiter coefficient stays 0.05 (the registered study, D-032 item 2)
+*2026-12-08 · The session's choice under D-032 ("quality over speed"), by the rule registered in advance
+(`Documentation/reports/limiter-default.md`, `9ca41f6`, amendments A and B before any result was read) · Accepted*
+
+**Decision.** The core keeps writing `VENKAT_LIMITER_COEFF= 0.05` for every physics. No code changes.
+
+**Why.** It is the registered rule's outcome (stage 1: V-7's L1 mesh at α 10°, with the flow along X, at 10° and at
+45° to the mesh axes):
+- **K 0.1** makes the frame difference larger: FD_CD 93 % against 0.05's 78 %.
+- **K 0.3 and 1.0** fail the cost gate C2. 124 to 184 of 37,957 nodes overshoot the free stream's total pressure by
+  more than 5 %, against 0 to 7 at 0.05. That is not physical in steady flow.
+- **No K removes the frame difference.** At 1.0 the 45° frame still differs from the flow along X by 62 counts in CD
+  (55 %). The distance to CFL3D was never used.
+
+**Consequences.**
+- **V-7 stays the validation of the app's numerics.**
+- **The frame dependence is a property of SU2's limiting on these meshes,** not of the coefficient. Quarter turns are
+  exact (the 90° run reproduces (b) bit for bit in CL and CD).
+- **D-032 item 1, the tilt conversion, keeps its accuracy reason:** a body meshed in its own axes with the flow
+  turned is the frame α uses.
+- **The 15° mesh study** (D-032 item 3) runs at 0.05.
+- **Not studied:** other limiter types, the Venkatakrishnan-Wang form, and the limiter of the turbulence variable
+  (`MUSCL_TURB= NO`). No limiter diverged (P13's `attempts/`).

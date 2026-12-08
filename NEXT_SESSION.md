@@ -575,15 +575,17 @@ names; the plan says what each step covers and what it needs from the user first
    - **The user answered these on 2026-12-08 (D-032)**: tilt in placement becomes a flow angle (specification
      first); the limiter default is the session's choice, by a study registered in advance; the 15° mesh study runs
      after it, at the chosen coefficient. Order: limiter study, 15° study, tilt conversion.
-     **State at 12:55:**
-     - Limiter study registered (`limiter-default.md`, `9ca41f6`). Stage 1 runs from
-       `Validation/runs/limiter-study-2026-12-08/stage1.sh`, started 12:06, about an hour.
-     - Next: `/usr/bin/python3 -I Validation/tools/p13_naca0012.py study Validation/runs/limiter-study-2026-12-08`.
-       Read the determinism check first, then apply section 6's rule.
-     - Then `stage2.sh K` (or `stage2.sh 0.05 15` if no K qualifies), and G4 with
-       `Validation/tools/limiter_g4.py Validation/runs/limiter-study-2026-12-08/g4 0.05 K`.
-     - Tilt conversion: specification `tilt-as-flow-angle.md` (`42fa036`). Before code, tell the user stage 1's frame
-       result (D-032).
+     **State at 15:45:**
+     - **The limiter study is done: K stays 0.05** (D-033; V-8; `limiter-default.md` section 9 has the outcome).
+     - **The 15° mesh study at 0.05 is running** (`Validation/runs/limiter-study-2026-12-08/stage2.sh 0.05 15`, from
+       about 15:25; L3 has a cap of 120,000, about 10 hours). When it ends, run
+       `/usr/bin/python3 -I Validation/tools/p13_naca0012.py study Validation/runs/limiter-study-2026-12-08` and
+       extend V-7's 15° assessment with the mesh study. If a run misses the criterion, the rerun rule applies (section
+       4).
+     - **G4 at 0.05** (`limiter_g4.py … g4 0.05`) is for information only. Read `g4/g4.md`; its inviscid frame pair
+       says whether the app's default physics has the frame dependence.
+     - **Next build: the tilt conversion** (`tilt-as-flow-angle.md`, `42fa036`), steps 1-6 of its section 13. Its
+       accuracy reason stands (V-8). The two-reviewer review of that specification is still owed (CLAUDE.md).
      The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).

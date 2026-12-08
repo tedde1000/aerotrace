@@ -5,6 +5,46 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
+## V-8 — Frame dependence and the limiter coefficient (2-D RANS-SA, verification) ⚠️ (2026-12-08)
+
+**Purpose.** Whether the answer depends on how the flow meets the mesh axes, and whether SU2's Venkatakrishnan
+coefficient K cures it. The study was registered before any run, with gates that use no reference value
+(`Documentation/reports/limiter-default.md`; D-032, D-033). Report: `Documentation/reports/limiter-default/`
+(`selection.md`, `study.md`). Evidence: `Validation/runs/limiter-study-2026-12-08/` (git-ignored).
+
+**Setup.** V-7's L1 mesh at α 10°, P13's numerics and criterion, K 0.05, 0.1, 0.3 and 1.0. Four frames of one
+physical case:
+- (r): the mesh turned 10° nose-up, the flow along X;
+- (b): the mesh unturned, the flow at 10°;
+- (t45): the mesh turned 35° nose-down, the flow at 45°;
+- (q90), at 0.05: the mesh turned 90°, the flow at −80°.
+
+**Results.** All 13 runs pass P13's criterion.
+
+| K | CL (r) | CL (b) | CL (t45) | CD (r) | CD (b) | CD (t45) | Nodes with Cp_t > 1.05 (b) |
+|---|---|---|---|---|---|---|---|
+| 0.05 | 1.0226 | 1.0669 | 1.0799 | 0.00833 | 0.01390 | 0.01911 | 0 |
+| 0.1 | 1.0158 | 1.0593 | 1.0810 | 0.00744 | 0.01355 | 0.02006 | 0 |
+| 0.3 | 1.0319 | 1.0509 | 1.0556 | 0.01009 | 0.01284 | 0.01720 | 124 |
+| 1.0 | 1.0461 | 1.0503 | 1.0378 | 0.01062 | 0.01119 | 0.01680 | 183 |
+
+- **Quarter turns are exact.** (q90) reproduces (b) with ΔCL = ΔCD = 0, and the K 0.05 runs reproduce V-7's
+  `L1-a10-xcheck` and D4 bit for bit.
+- **Other turns are not.** On L1 at 0.05, CD ranges from 83 to 191 counts over the three frames, all of the spread in
+  pressure drag (friction stays within 0.1 count). At 1.0, (b) and (r) come within 6 counts, but (t45) is still 62
+  counts higher.
+- **Larger K overshoots.** At 0.3 and 1.0, up to 184 of 37,957 nodes exceed the free stream's total pressure by more
+  than 5 %, against at most 7 at 0.05 (0 in (b) and (r)). That is non-physical, and it failed the registered cost
+  gate.
+
+**Assessment.** The answer depends on the angle between the flow and the mesh axes by far more than V-7's mesh error
+on L1, and no coefficient removes it. The default stays 0.05 (D-033). What follows for the product:
+- give an attitude through α and β;
+- mesh the body in its own axes, which D-032's tilt conversion makes automatic.
+
+V-7's L2-to-L3 changes show that the effect shrinks with refinement (variant (a) against (b): 56 counts on L1, 44 on
+L2 at 10°). It is still the largest numerical uncertainty on coarse meshes.
+
 ## V-7 — NACA 0012, 2-D RANS-SA, against NASA TMR's 2DN00 case ✅ (2026-12-08)
 
 **Purpose.** The first viscous validation: the core's RANS-SA chain against a published reference, with the error

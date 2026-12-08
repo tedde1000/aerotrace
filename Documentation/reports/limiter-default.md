@@ -298,6 +298,37 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
     - no value printed for a run the criterion does not accept.
   - **G4 works from the temp folder** (`aerotrace-limiter-g4`). The CLI cannot open the workspace until the user's
     DeepGuard rule exists (NEXT_SESSION item 21). Its first start failed at meshing for that reason, before any run.
+- **Outcome of stage 1, 2026-12-08 about 15:20** (`select`, `selection.md`; then `study`). The code is as committed in
+  `b021f94`.
+  - **All 13 L1 runs pass P13's criterion.**
+  - **Determinism.** The K 0.05 (b) history is identical to `L1-a10-xcheck`'s over all 30,000 rows, and its
+    `flow.vtu` has the same SHA-256. The (r) history is identical to D4's.
+  - **The exact 90° turn reproduces (b):** ΔCL = 0 and ΔCD = 0 exactly; rms[P] within 1e-9 decades. The frame
+    dependence comes only from turns other than quarter turns.
+  - **The choice: the default stays 0.05** (rule 3: no K qualifies):
+
+    | K | FD_CL | FD_CD | S | Result |
+    |---|---|---|---|---|
+    | 0.05 | 5.37 % | 77.5 % | | the baseline |
+    | 0.1 | 6.15 % | 93.2 % | 1.20 | larger than 0.05's; does not qualify |
+    | 0.3 | | | | fails C2: 124 to 133 nodes above Cp_t 1.05, limit 38; 0 to 7 at 0.05 |
+    | 1.0 | | | | fails C2: 164 to 184 nodes above Cp_t 1.05, limit 38 |
+
+    At 0.3 and 1.0 the largest excess stays within its own limit.
+  - **For information only, not used** (the frame difference at the K that failed C2, from `study`'s values):
+    - at 1.0, (b) against (r) differs by 0.40 % in CL and 5.7 counts in CD, but the 45° frame against (r) by 0.79 %
+      and 61.8 counts (55 % of CD);
+    - at 0.3, by 2.25 % and 71.0 counts.
+
+    No K removes the frame difference. The 45° frame keeps it even at 1.0, where only changes of order V∞ are still
+    limited, as in the boundary layer.
+  - **Consequences:**
+    - the turbulent branch keeps 0.05;
+    - G4 and the inviscid frame test (A9) were to test a chosen K, so they run only at 0.05, as information on the
+      app's default physics;
+    - the 15° mesh study runs at 0.05 (`stage2.sh 0.05 15`, started about 15:25);
+    - D-032's message to the user: the frame difference is not removed, so the tilt conversion keeps its accuracy
+      reason (RANS, 2-D, L1, at 10° and 45°).
 
 ## 10. Review
 
