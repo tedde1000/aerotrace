@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 15:45 (P13's side session: D-033, the limiter stays 0.05; the 15° study running; the tilt specification written; D-029 primary in ~/Documents/aerotrace)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 18:00 (P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; the tilt conversion being built; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -39,16 +39,17 @@ later additions, dated.
     and the specification's two-reviewer review.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
-- **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already
-  copied.
+- **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence
+  copied, and stage 2's).
 
-**Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
-`/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.
-- **Passes in the primary:** the core (11/11, configured afresh with the primary's own toolchain venv), the CLI
-  end-to-end test (19/19), the package tests in place (212) and the app build.
-- **Blocked by DeepGuard:** the staged app cannot use files there (self-test 20/22; `mesh.realGmsh` and `run.realSU2`
-  fail), and `graphify update .` is killed. The user's DeepGuard line (NEXT_SESSION item 21) ends both. Until then real
-  runs in the app use the T7 copy.
+**The workspace is the T7 copy again (D-034, 2026-12-08; reverses D-029).** The user deleted
+`/Users/theodor/Documents/aerotrace` at about 17:33. The workspace and repository is
+`/Volumes/Samsung T7 SSD/aerotrace` on `develop`; the private GitHub repository `tedde1000/aerotrace` (remote `origin`,
+default branch `develop`) gets every commit. `Scripts/sync-t7.sh` is retired.
+- **Nothing committed was lost** (the T7 had `16e82f7`). The 15° study's L1 and L2 evidence was rebuilt from the temp
+  folder by `p13_naca0012.py collect`; L3, still running, needs the same when it ends.
+- **DeepGuard on the T7:** `xctest` is blocked (NEXT_SESSION item 20), so the package tests cannot run until the user
+  adds a rule; the staged app and its self-test are allowed here (D-023).
 
 **P11, M6 slice 3 (session 23's fork): built and tested headless; not drawn on screen.** `app-results.md` section 13:
 the Analysis section reads a run from its folder (its own loader, so failed runs keep their history): SU2's
@@ -156,8 +157,9 @@ domain box in the 3D view. Not looked at on the Mac.
 | OS | macOS 27.2.1, arm64 |
 | Xcode | 27.2 at `/Applications/Xcode.app`, Swift 6.4.2, Apple clang 21.0.0 |
 | Python | system 3.9.6 (Apple-signed `/usr/bin/python3`) |
-| Internal disk | ~17 GB free (2026-12-02, after the 4.6 GB copy and the rebuilds); holds the primary workspace `/Users/theodor/Documents/aerotrace` (D-029) |
-| Samsung T7 | APFS, ~92 GB free; the mirror at `/Volumes/Samsung T7 SSD/aerotrace` (`Scripts/sync-t7.sh`); the alias `~/T7/aerotrace` still points there |
+| Internal disk | 5.4 GB free (2026-12-08); only temporary and staged files (D-034): the staged CLI and SU2, runs in the temp folder |
+| Samsung T7 | APFS, ~92 GB free; the workspace `/Volumes/Samsung T7 SSD/aerotrace` (D-034), alias `~/T7/aerotrace` |
+| GitHub | `tedde1000/aerotrace`, private, remote `origin`; what git tracks only (D-034) |
 | Code-signing identities | none (`security find-identity` reports 0) |
 
 ## Toolchain on the T7

@@ -680,3 +680,39 @@ along a mesh axis (D2, D3), and 15° has no mesh study.
 - **The 15° mesh study** (D-032 item 3) runs at 0.05.
 - **Not studied:** other limiter types, the Venkatakrishnan-Wang form, and the limiter of the turbulence variable
   (`MUSCL_TURB= NO`). No limiter diverged (P13's `attempts/`).
+
+## D-034 — The T7 copy is the workspace again; GitHub keeps an off-site copy (reverses D-029)
+*2026-12-08 · The user's action and words · Accepted*
+
+The user, 2026-12-08: "I will probably remove the error trace folder on my internal SSD. I will just have it on the
+T7, but I'll also have a copy on GitHub." (dictated: "error trace" is AeroTrace). At about 17:33 the folder
+`/Users/theodor/Documents/aerotrace` was gone (not in the Trash). Asked whether to create a private GitHub repository
+and push `develop` and `main`, the user answered "Yes, create it".
+
+**Decision.**
+- **The workspace and repository is `/Volumes/Samsung T7 SSD/aerotrace`** on `develop`, as before D-029. A session in a
+  git worktree commits on its branch and fast-forwards `develop`. The git-ignored tools exist only in the main checkout.
+- **GitHub keeps an off-site copy:** the private repository `tedde1000/aerotrace`, remote `origin`, default branch
+  `develop`. Created 2026-12-08 after a scan of the whole history: no secrets, no file over 5 MB, and the commits carry
+  only GitHub's no-reply address. Every commit on `develop` is pushed; `main` is pushed when it moves.
+- **GitHub holds only what git tracks** (361 files, 2 MB). `Validation/runs`, projects and the built tools exist only
+  on the T7. The user was advised to keep a second copy of `Validation/runs`.
+- **The internal disk holds only temporary and staged files:** the staged CLI and SU2, the runs in the temp folder and
+  the test staging (D-018, D-023).
+- **`Scripts/sync-t7.sh` is retired.** It is kept for its history, not run.
+
+**Why.** The user's choice: one working copy. The internal disk had 5.4 GB free (17 GB on 2026-12-02).
+
+**What it costs (measured for D-029).**
+- **DeepGuard blocks `xctest` on the T7** (NEXT_SESSION item 20), so the app's package tests cannot run until the user
+  adds a rule for it. `Scripts/build-app.sh --no-test` works.
+- **D-029's DeepGuard blocks no longer apply** (item 21): the staged app is allowed under the T7 prefix (D-023).
+- **Builds are slower** on the T7.
+
+**What was lost and recovered.**
+- **Nothing committed.** The T7 had `16e82f7`, the last commit, and the primary's tree was clean.
+- **The 15° mesh study's L1 and L2 evidence** had been written to the deleted folder after its last sync. It was
+  rebuilt from SU2's complete output in the temp folder by `p13_naca0012.py collect` (`75a65b6`), which repeats the
+  driver's own evidence step. Each `run.json` says so under "recovered".
+- **The L3 run** was started from the deleted folder, so its driver cannot write its evidence when SU2 ends. `collect`
+  repeats that step (NEXT_SESSION).

@@ -1020,3 +1020,27 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   - **Recorded** as D-033 and V-8. The 15° mesh study at 0.05 started (`stage2.sh 0.05 15`). G4's baselines run from
     the temp folder: the CLI cannot open the workspace, item 21.
   - **Usage:** 5-hour window 67 % at 15:30, weekly 39 %; context 58 %.
+- **15:45-18:00: the tilt conversion goes ahead; the workspace moves back to the T7.**
+  - **The user**, asked "Still build the tilt-to-flow-angle conversion?", answered "Yes, build it".
+  - **The two-reviewer review** of `tilt-as-flow-angle.md` ran: two max-effort agents, read-only, about 25 tool calls
+    each. The 5-hour window went from 4 % to about 30 %. They found 12 problems:
+    - SU2's `Vorticity` array is missing from the list of arrays the results transform turns;
+    - the hosts copy the moment origin;
+    - R may come only from `meshToWind`;
+    - the step order;
+    - the test plan's numbers;
+    - the display design;
+    - SU2's atan sideslip;
+    - the precision of SU2's files;
+    - `alpha_high` should use the mesh's angle;
+    - CL/CD must be recomputed as a ratio.
+    The amendments come next.
+  - **The user deleted `/Users/theodor/Documents/aerotrace` at about 17:33** and asked for a private GitHub copy ("Yes,
+    create it"). D-034: the T7 copy is the workspace again. `tedde1000/aerotrace` (private, default branch `develop`)
+    was created after a scan of the whole history: no secrets, no file over 5 MB, only the no-reply author address.
+  - **Recovered:** the 15° L1 and L2 evidence, from SU2's complete output in the temp folder, by the new
+    `p13_naca0012.py collect` (`75a65b6`), tested first on a scratch folder.
+  - **L3 keeps running.** A placeholder file at `/Users/theodor/Documents/aerotrace` stops its driver recreating the
+    deleted folder.
+  - **This session edits in its git worktree,** because a guard refuses edits in the main checkout. It commits there
+    and fast-forwards `develop`.

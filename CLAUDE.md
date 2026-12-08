@@ -53,16 +53,22 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
 
 ## Hard rules
 
-- **The primary is on the internal disk; the T7 is a mirror (D-029, provisional).**
-  - **Where to work.** The workspace is `/Users/theodor/Documents/aerotrace`. Edit, build, test, mesh and simulate
-    there.
-  - **After each commit,** run `Scripts/sync-t7.sh`. It updates the copy at `/Volumes/Samsung T7 SSD/aerotrace`. Never
-    work in that copy.
+- **The workspace is the T7 copy (D-034, 2026-12-08; reverses D-029).** The user deleted the internal-disk copy.
+  - **Where to work.** `/Volumes/Samsung T7 SSD/aerotrace` on `develop`: edit, build, test, mesh and simulate there.
+  - **A session that runs in a git worktree** (`.claude/worktrees/NAME`) edits and commits there, then fast-forwards
+    `develop` (`git -C "/Volumes/Samsung T7 SSD/aerotrace" merge --ff-only BRANCH`). The git-ignored tools exist only
+    in the main checkout; link `Libraries`, `Solvers`, `MeshingTools`, `Dependencies` and `Validation/runs` into the
+    worktree to build or run there.
+  - **After each commit on `develop`,** push it: `git push origin develop` (GitHub `tedde1000/aerotrace`, private; `main`
+    when it moves). GitHub holds only what git tracks; `Validation/runs` and the other ignored data exist only on the
+    T7. `Scripts/sync-t7.sh` is retired.
+  - **The CLI, SU2 and test binaries run from the internal disk's temp folder** (DeepGuard, D-018, D-023):
+    `Scripts/aerotrace.sh` and the build scripts stage them there, and the CLI's inputs and outputs must be there too.
   - **Nothing large outside the workspace.** Everything stays inside it: no `brew install` of big formulae, no default
     DerivedData, no default pip cache. Source `Scripts/env.sh` before build commands; it redirects caches.
-  - **Free space.** The internal disk had about 17 GB free on 2026-12-02; `Scripts/doctor.sh` shows it ("internal disk free").
-  - **What waits for the user's DeepGuard rules** (NEXT_SESSION item 21): the staged app cannot use this folder, so the
-    self-test is 20/22 here, and `graphify update .` is killed. Until then, real runs in the app use the T7 copy.
+  - **Free space.** The internal disk had 5.4 GB free on 2026-12-08; `Scripts/doctor.sh` shows it ("internal disk free").
+  - **What waits for the user's DeepGuard rule** (NEXT_SESSION item 20): `xctest` is blocked on the T7, so the app's
+    package tests cannot run here; `Scripts/build-app.sh --no-test` (app build and staged self-test) works.
 - **Quote paths.** The T7 copy's path contains spaces.
 - **No fabricated physics.** Every number and colour shown as a result must come
   from the solver output or from a documented calculation on it. Unconverged,
@@ -70,7 +76,7 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
   are not shown in the UI.
 - **Checkpoint continuously.** After every meaningful step: update
   `PROJECT_STATE.md`, append to `SESSION_LOG.md`, rewrite `NEXT_SESSION.md`,
-  commit on `develop`, then run `Scripts/sync-t7.sh`. Never discard unfinished work to get a clean tree.
+  commit on `develop`, then `git push origin develop`. Never discard unfinished work to get a clean tree.
 - **Decisions are recorded.** Do not reverse anything in
   `Documentation/DECISIONS.md` without adding a new entry explaining why.
 - **Never touch the user's other data on the T7** (`3d models/`, photo libraries,

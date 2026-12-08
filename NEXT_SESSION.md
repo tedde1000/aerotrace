@@ -1,8 +1,9 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-08 12:10 (P13's side session: **P13 done**, V-7 ✅; the user
-answered its follow-ups, D-032, and the limiter study is next, section 7 item 0. The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's
-DeepGuard line is still open, item 21)._
+_Rewritten at every checkpoint. Last update: 2026-12-08 18:00 (P13's side session: **P13 done**, V-7 ✅; the limiter
+study is done, D-033; the 15° mesh study's L3 still runs; the tilt conversion is being built, section 7 item 0. **The
+workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy; GitHub keeps a private copy. The
+DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -575,21 +576,29 @@ names; the plan says what each step covers and what it needs from the user first
    - **The user answered these on 2026-12-08 (D-032)**: tilt in placement becomes a flow angle (specification
      first); the limiter default is the session's choice, by a study registered in advance; the 15° mesh study runs
      after it, at the chosen coefficient. Order: limiter study, 15° study, tilt conversion.
-     **State at 15:45:**
-     - **The limiter study is done: K stays 0.05** (D-033; V-8; `limiter-default.md` section 9 has the outcome).
-     - **The 15° mesh study at 0.05 is running** (`Validation/runs/limiter-study-2026-12-08/stage2.sh 0.05 15`, from
-       about 15:25; L3 has a cap of 120,000, about 10 hours). When it ends, run
-       `/usr/bin/python3 -I Validation/tools/p13_naca0012.py study Validation/runs/limiter-study-2026-12-08` and
-       extend V-7's 15° assessment with the mesh study. If a run misses the criterion, the rerun rule applies (section
-       4).
-     - **G4 at 0.05** (`limiter_g4.py … g4 0.05`) is for information only. Read `g4/g4.md`; its inviscid frame pair
-       says whether the app's default physics has the frame dependence.
-     - **The tilt conversion** (`tilt-as-flow-angle.md`, `42fa036`), before any code:
-       - G4's inviscid frame pair is read: 1.26 % in CL at 5° (3-D, draft wing);
-       - tell the user that the conversion makes a tilt agree with α but not right (V-8), and let them decide whether
-         that changes D-032 item 1;
-       - run the specification's two-reviewer review (CLAUDE.md) once the 5-hour window allows.
-       Then steps 1-6 of its section 13.
+     **State at 18:00:**
+     - **The workspace moved back to the T7 (D-034).** The user deleted `/Users/theodor/Documents/aerotrace` at about
+       17:33. Work in `/Volumes/Samsung T7 SSD/aerotrace` on `develop` and push to `origin` (GitHub
+       `tedde1000/aerotrace`, private) after each commit.
+     - **The limiter study is done: K stays 0.05** (D-033; V-8; `limiter-default.md` section 9 has the outcome). G4 at
+       0.05 is information only: the app's default physics shows the frame dependence (1.26 % in CL at 5°).
+     - **The 15° mesh study at 0.05** (`stage2.sh 0.05 15`, from 13:30). L1 and L2 ended at their cap, as the run rule
+       intends (the core's verdict "maxIterations"); `collect` rebuilt their evidence after the deletion.
+       **L3** (cap 120,000; 49,770 iterations at 17:25, about 0.29 s each) still runs in
+       `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/s2-L3-a15-b-K0.05-20261208T133005`. Its driver was started from
+       the deleted folder, so it fails when SU2 ends. A placeholder file, `/Users/theodor/Documents/aerotrace`, stops
+       it recreating that folder; remove the file afterwards. Then, in the T7 copy:
+       `/usr/bin/python3 -I Validation/tools/p13_naca0012.py collect s2-L3-a15-b-K0.05 "$W" --level L3 --alpha 15
+       --iterations 120000 --cfl-fixed --evidence Validation/runs/limiter-study-2026-12-08 --mesh-from
+       Validation/runs/p13-naca0012-2026-12-07/L3-a10-b/mesh.su2 --venkat-coeff 0.05 --crosscheck --seconds S
+       --seconds-source TEXT`. S comes from the file times: the run folder's `solver.log` was written last, and the
+       work folder was made at 13:30:05. TEXT says so. Then run `study Validation/runs/limiter-study-2026-12-08` and
+       extend V-7's 15° assessment. If a run misses the criterion, the rerun rule applies (section 4).
+     - **The tilt conversion** (`tilt-as-flow-angle.md`). The user said "Yes, build it" after hearing that it buys
+       agreement, not correctness (V-8). The two-reviewer review found 12 problems; the specification is being
+       amended. After that, steps 1-6 of its section 13. Build with `Scripts/build-core.sh --tree NAME` (no install)
+       until L3's evidence is collected: `Scripts/aerotrace.sh` stages an installed core for `collect`'s
+       `solve status`.
      The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).
@@ -598,21 +607,17 @@ names; the plan says what each step covers and what it needs from the user first
      - **A 15° mesh study** (L1 and L3 at 15°) before the 15° figures are relied on. L3 at 10° took about 5 hours.
    - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` (430 MB) is git-ignored and mirrored to the T7 as data.
      Its `attempts/` holds the three diverged no-limiter runs and `diagnostics/` holds D1-D4.
-   - **Temp folders.** The runs' temp folders, `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/`, still hold 907 MB of
-     working copies. The evidence has been copied out, so they can be removed once the user agrees; the internal disk
-     has 6.4 GB free.
-   **Also: item 21** (the user's DeepGuard line for the app in the primary).
-   - If the user has added the DeepGuard line, run `Scripts/build-app.sh` in the primary; 26/26 makes D-029 accepted.
-     Otherwise ask the user.
-   - Then come the user's look at Results and Analysis (P12) and P14 (validation 2), in a fresh session in
-     `~/Documents/aerotrace`.
+   - **Temp folders.** `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/` holds 1.5 GB: V-7's working copies (907 MB,
+     evidence copied out) and stage 2's. Keep them until L3's evidence is collected; then remove them once the user
+     agrees. The internal disk had 5.4 GB free at 17:30.
+   **Also: item 20** (the user's DeepGuard rule for `xctest` on the T7). Item 21 lapsed with D-034.
+   - Then come the user's look at Results and Analysis (P12) and P14 (validation 2), in a fresh session in the T7
+     copy.
    - Weekly usage was 22 % at 04:07 on 2026-12-08 (it resets 2026-12-14 at 19:00 CET).
-   - **Before `Validation/tools/smoke_solver.py` runs again:** its line 16 hard-codes
-     `R = "/Users/theodor/T7/aerotrace"` and writes its evidence into the T7 copy. Point it at the primary (D-029). P13
-     did not use it.
-   - Follow-ups: `Scripts/build-su2.sh` and `Scripts/workflows/core-modules.workflow.js` still name `~/T7/aerotrace`.
-     `PROMPT_PLAN.md`, `ROADMAP.md` and `ARCHITECTURE.md` still describe the T7 as the workspace (D-029 overrides
-     them). Xcode's own settings keep its compilation cache on the T7.
+   - **With D-034 the T7 paths are right again:** `Validation/tools/smoke_solver.py` (line 16, `~/T7/aerotrace`),
+     `Scripts/build-su2.sh`, `Scripts/workflows/core-modules.workflow.js`, and `PROMPT_PLAN.md`, `ROADMAP.md` and
+     `ARCHITECTURE.md`, which describe the T7 as the workspace. Xcode's own settings keep its compilation cache on the
+     T7.
      The PreToolUse hook leaves `.gfy-*.tmp` files in `graphify-out/cache/hook_sessions/`.
 1. Items 11, 13 and 14 of section 4 are still open (the user has not answered them; 12 is D-020). Apply answers first if they arrive
    (`Documentation/DECISIONS.md`, D-017 onward). A rerun of `Validation/tools/smoke_solver.py` must write to a NEW
