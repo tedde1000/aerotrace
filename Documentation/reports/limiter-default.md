@@ -1,0 +1,186 @@
+# The default limiter coefficient: a study registered in advance (D-032)
+
+_2026-12-08 · P13's side session. Registered before any of its runs; anything changed after the commit that adds this
+file is dated in section 9._
+
+## 1. Question
+
+Which coefficient K of SU2's Venkatakrishnan limiter should the core write by default? Today it writes 0.05
+(`Source/Core/src/solver/su2_config.cpp`, `write_numerics`). The user left the choice to the session, quality before
+speed (D-032).
+
+Two findings of V-7 (`Documentation/VALIDATION.md`) raise it. Neither is evidence by P13's standard.
+- **D4.** On one mesh the answer depends on the angle between the free stream and the Cartesian axes. (b)'s L1 mesh,
+  turned 10° node by node and run with the flow along X, gives CL 1.022618 and CD 0.0083293. Unturned, with the flow
+  turned, it gives 1.066851 and 0.0138999: 4.1 % in CL and 56 counts (40 %) in CD.
+- **D2 and D3.** With the flow along X, restarts at K 1.0 close most of the pressure-drag gap to CFL3D.
+
+That D4 and the limiter share a cause is a hypothesis. No run at a larger K has had the flow at an angle to the axes.
+
+## 2. What SU2 8.6.0 does (its source, `Dependencies/src/SU2`)
+
+- **The threshold is one constant for the whole mesh.** `CLimiterDetails<VENKATAKRISHNAN>` uses
+  eps² = (K · L)³, with L = `RefElemLength` = 1 m (`CConfig.cpp` 5348; not a config option). So eps² = K³:
+  1.25e-4 at K 0.05, 0.027 at 0.3, and 1 at 1.0. The limiter function is
+  φ = (y + Δp) / (y + 2p²), with y = Δ(Δ + p) + eps² (`venkatFunction`). φ stays near 1, with no limiting, where the
+  changes p and Δ are small against eps = K^1.5: 0.011 at 0.05, 0.16 at 0.3, 1 at 1.0.
+- **What it limits.** The incompressible solver's primitive variables, which `INC_NONDIM= INITIAL_VALUES` (the core's
+  setting) makes non-dimensional: velocity by |V∞| and pressure by ρV∞² (`CIncEulerSolver.cpp` 431-436; Length_Ref 1
+  m). A coefficient therefore acts alike at any speed, density or model size. Because eps does not shrink with the
+  cell size, the limiter fades as a mesh is refined, at any K.
+- **Each Cartesian velocity component is limited separately.** This can make the answer depend on the frame, the
+  hypothesis behind D4.
+- **SU2's own test cases** use 0.01 (`TestCases/incomp_rans/naca0012`) and 0.05 (Ahmed body). Most of its laminar
+  incompressible tests use no limiter.
+- **No limiter** diverged in P13, from scratch at CFL 10 (`attempts/`) and from a converged restart (D1, within 17
+  iterations).
+
+## 3. Candidates
+
+K = **0.05** (today), **0.3** and **1.0**. 0.3 lies between the two in eps (0.16 between 0.011 and 1), so the outcome
+need not be all or nothing.
+
+**Not studied:**
+- the Venkatakrishnan-Wang form, which scales eps with each variable's range: the variables are already
+  non-dimensional;
+- no limiter, which diverged;
+- other limiters.
+
+## 4. Common setup
+
+- **Case, criterion, numerics:** P13's unchanged (`validation-naca0012.md`):
+  - TMR's 2DN00 at M 0.15 and Re 6 million, RANS-SA;
+  - the core's config, fixed CFL 10, residual target 14, so the cap decides;
+  - the iterative-convergence criterion of section 4.2 over the last 1,000 iterations.
+- **Config changes.** Each run changes the core's config only in named lines: `VENKAT_LIMITER_COEFF` for K, and
+  `INC_VELOCITY_INIT` for (b). The driver checks that no other line changed.
+- **Meshes: V-7's own files, reused byte for byte,** so K is the only difference from V-7. In (b) one unrotated mesh
+  per level serves every angle (D-031).
+
+  | Level | File (in `Validation/runs/p13-naca0012-2026-12-07/`) | Cells | SHA-256 starts |
+  |---|---|---|---|
+  | L1 | `L1-a10-xcheck/mesh.su2` | 64,706 | `92b301f15e50` |
+  | L2 | `L2-a10-b/mesh.su2` | 144,220 | `cbed5b591f9e` |
+  | L3 | `L3-a10-b/mesh.su2` | 323,470 | `22e1991f81bf` |
+
+- **Variants:**
+  - **(b):** the unrotated mesh, with the free stream turned by α;
+  - **(r):** the same mesh turned α nose-up about the quarter chord, node by node (D4's construction), with the flow
+    along X and the config unchanged at α 0.
+
+  (b) and (r) are one mesh in two frames.
+- **Rerun rule.** A run that misses the criterion at its cap is rerun once, from scratch, with its cap doubled. The
+  rerun follows from this rule, not from its values. A second miss is reported as not converged and gives no figures.
+  Restarts are never evidence.
+- **Divergence.** A run diverges when SU2 does not finish, or the last line of its history holds a number that is not
+  finite. A diverged run is not rerun, since a larger cap cannot help it. Its K fails G1 in stage 1 and G2 in stage 2.
+- **Evidence.** `Validation/runs/limiter-study-2026-12-08/` (git-ignored, mirrored as data). The report and tables
+  go to `Documentation/reports/limiter-default/` (tracked). V-7's folder and report are not touched.
+- **Driver.** `Validation/tools/p13_naca0012.py` with:
+  - `run … --evidence DIR --mesh-from FILE --venkat-coeff K [--crosscheck | --rigid]`;
+  - `study DIR`.
+- **Determinism check.** The K 0.05 pair repeats `L1-a10-xcheck` and D4 through the driver. Identical inputs must give
+  identical histories; if they do not, that is resolved before anything else is read.
+
+## 5. Stage 1: the frame test on L1 at 10°
+
+Six runs: K ∈ {0.05, 0.3, 1.0} × {(b), (r)}. Each uses the L1 mesh at α 10° with a cap of 30,000 (P13's for L1).
+
+Each K gets a frame difference FD(K) = max(|CL_b − CL_r| / CL_b, |CD_b − CD_r| / CD_b). Its two runs must both
+converge. On V-7's numbers, FD(0.05) = 40 %, from CD.
+
+The frame difference **counts as removed** if |CD_b − CD_r| ≤ 1 count and |CL_b − CL_r| ≤ 0.2 % of CL_b. The noise
+floor is about 0.2 counts: leftover drift ≤ 1e-5, and 0.13 counts between mesh instances.
+
+## 6. Selection rule (no reference values)
+
+1. **G1, convergence.** A K qualifies when both stage-1 runs converge (with the rerun rule) and FD(K) ≤ FD(0.05) / 5.
+2. **Which K goes to stage 2:**
+   - If exactly one qualifying K removes the frame difference, that K goes.
+   - If both remove it, the smaller goes, because more limiting leaves more margin for robustness.
+   - If neither removes it, the one with the smaller FD goes. If their FDs differ by less than one percentage point,
+     the smaller K goes.
+
+   Robustness is tested by G2 and G4, not by this choice.
+3. **If no K qualifies,** the default stays 0.05 and stage 2's matrix is not run. The 15° mesh study (section 7)
+   runs at 0.05.
+4. **If the K in stage 2 fails G2, G3 or G4,** the other qualifying K, if there is one, goes through stage 2.
+   Otherwise the default stays 0.05.
+
+The distance to CFL3D, to the seven codes or to Ladson is reported as context and never decides. With one validation
+case, choosing by it would be tuning. P14, the second validation case, is the independent check of the default
+chosen here.
+
+## 7. Stage 2: the chosen K's matrix, the 15° mesh study, the 3-D cases
+
+**Runs at the chosen K:**
+
+| Run | Level | α | Variant | Cap |
+|---|---|---|---|---|
+| 0° | L2 | 0 | (b) | 30,000 |
+| 10° mesh study | L1 (stage 1), L2, L3 | 10 | (b) | 30,000; 30,000; 60,000 |
+| 15° mesh study (D-032's item 3) | L1, L2, L3 | 15 | (b) | 60,000; 60,000; 120,000 |
+| 15° frame check | L2 | 15 | (r) | 60,000 |
+
+The 15° caps follow V-7: L2 at 15° needed 60,000, and L3 at 10° needed twice L2's iterations.
+
+The 15° frame check is not a gate. With stage 1's pair, it decides what the user is told about the frame difference
+(section 8): V-7's frame difference was larger at 15° than at 10°.
+
+**Gates, all without reference values:**
+- **G2, convergence.** Every run converges, with the rerun rule.
+- **G3, mesh behaviour at 10°.** Both must hold for CL and for CD:
+  - **Consistency.** The effect of K shrinks with the mesh, as SU2's constant eps predicts:
+    |f_L3(K) − f_L3(0.05)| ≤ |f_L1(K) − f_L1(0.05)|, with 0.001 in CL and 0.5 counts in CD added for noise.
+  - **Coarse meshes not worse.** The L1-L3 spread at K is no larger than at 0.05 (V-7: 0.0092 in CL, 17.8 counts in
+    CD).
+- **G4, the app's 3-D cases.** These are cases from the app's own path:
+  - the tracer wing, inviscid, draft preset, α 5° (the self-test's `run.realSU2` and D-020's case);
+  - the tracer wing in RANS-SA through the core's RANS path.
+
+  Each runs from scratch on one kept mesh, at 0.05 and at K, with the app's default targets and iteration limits.
+  It passes if K reaches the core's "converged" verdict wherever 0.05 does, and the inviscid CL stays inside D-020's
+  band (0.268-0.327). If one physics fails, its default stays 0.05.
+
+**If no K qualifies,** the 15° mesh study runs at 0.05 instead: L1, L2 and L3 at 15° in (b), with the same caps.
+
+## 8. What follows
+
+- **If the default changes:**
+  - its own decision entry with this study's numbers;
+  - the core's config writer and its tests;
+  - `Scripts/cli-e2e.sh` and the self-test's real-SU2 check with D-020's band;
+  - a new V-entry from stage 2.
+
+  V-7 stays as the record for 0.05. The pinned results fixture is data and stays as it is.
+- **Tilt conversion.** The user is told before the tilt conversion is built (D-032) if the frame difference counts as
+  removed at the chosen K, both on L1 at 10° (stage 1) and on L2 at 15° (stage 2's frame check). The accuracy reason
+  for the conversion would then be gone; its specification goes ahead either way. Before stage 2 has run, a stage-1
+  result is reported only as "at 10° on L1".
+
+## 9. Changes after registration
+
+None yet.
+
+## 10. Review
+
+**The advisor reviewed the plan, then this registration and the driver before the commit.** Changes made before the
+commit:
+- runs from scratch only; restarts are not evidence;
+- the cheap L1 frame test before any L3 run;
+- gates without reference values, including the app's 3-D cases and the inviscid path;
+- a check that K acts on non-dimensional variables (section 2);
+- divergence, in the registration and in `study`, which now reports a diverged run instead of failing;
+- the stage-2 choice, which no longer passes over a K that removes the frame difference;
+- the message about the frame difference, now tied to L2 at 15° as well.
+
+**Driver checks, made before the commit** (scratch folder, 20-iteration runs):
+- the turned L1 mesh is byte-identical to D4's (SHA-256 `961d25e46604…`);
+- its first 20 iterations reproduce D4's history exactly, through `solve prepare` instead of D4's `solve run`;
+- only the named config lines change;
+- V-7's folder is refused;
+- a diverged attempt is reported as diverged.
+
+**Two-reviewer review (CLAUDE.md, a new specification).** It runs read-only while stage 1 runs. Stage 1's inputs do
+not depend on sections 6-7. Any change it causes is committed and dated in section 9 before `study` is run or any
+stage-1 history is opened.

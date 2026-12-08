@@ -4,7 +4,18 @@
 Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-030).
 
   p13_naca0012.py run NAME --level L1|L2|L3 --alpha DEG [--iterations N] [--limiter none] [--cfl X] [--cfl-fixed] [--target ORDERS, default 14] [--crosscheck]
+  p13_naca0012.py run NAME --level L --alpha DEG --evidence DIR [--mesh-from FILE] [--venkat-coeff K] --crosscheck|--rigid [...]
   p13_naca0012.py report
+  p13_naca0012.py study DIR
+
+The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-08) adds:
+  --evidence DIR     its own evidence folder; the options below are refused in V-7's folder.
+  --mesh-from FILE   an unrotated mesh.su2 of an earlier run, reused byte for byte (checked against its mesh.json).
+  --venkat-coeff K   VENKAT_LIMITER_COEFF changed in the core's config; every other line stays the core's.
+  --rigid            variant (r): the unrotated mesh turned alpha nose-up about the quarter chord node by node (D4),
+                     the flow along X, the case at alpha 0.
+  study DIR          the study's report: P13's criterion per run, (b) against (r) on one mesh, the mesh studies per K;
+                     written to DIR and to Documentation/reports/limiter-default/.
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
         rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
@@ -59,25 +70,77 @@ def sha256(path):
     return h.hexdigest()
 
 # ----------------------------------------------------------------------------------------------------------- run
-def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False, target=14.0):
-    out = EVIDENCE / name
+def rotate_mesh(src, dst, alpha):
+    """D4's construction (diagnostics/p13-rigid.sh): every node of a 2-D SU2 mesh turned alpha nose-up (clockwise in
+    XY) about the quarter chord; the node order and every other line kept. Returns the number of points turned."""
+    a = math.radians(alpha)
+    ca, sa = math.cos(a), math.sin(a)
+    lines = open(src).read().splitlines(keepends=True)
+    out, i, n_rot = [], 0, 0
+    while i < len(lines):
+        out.append(lines[i])
+        if lines[i].startswith("NPOIN="):
+            n = int(lines[i].split("=")[1].split()[0])
+            for k in range(1, n + 1):
+                f = lines[i + k].split()
+                x, y = float(f[0]), float(f[1])
+                out.append(" ".join([repr(XQ + (x - XQ) * ca + y * sa), repr(-(x - XQ) * sa + y * ca)] + f[2:]) + "\n")
+                n_rot += 1
+            i += n
+        i += 1
+    open(dst, "w").write("".join(out))
+    return n_rot
+
+def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False, target=14.0,
+        evidence=None, mesh_from=None, venkat=None, rigid=False):
+    # The limiter study's options (Documentation/reports/limiter-default.md) write to their own folder, never V-7's.
+    evidence = Path(evidence).resolve() if evidence else EVIDENCE
+    if (mesh_from or venkat is not None or rigid) and evidence == EVIDENCE.resolve():
+        sys.exit("p13: --mesh-from, --venkat-coeff and --rigid need their own --evidence folder, never V-7's")
+    if crosscheck and rigid:
+        sys.exit("p13: --crosscheck and --rigid exclude each other")
+    if venkat is not None and limiter:
+        sys.exit("p13: --venkat-coeff needs the core's Venkatakrishnan limiter (no --limiter)")
+    if mesh_from and not (crosscheck or rigid):
+        sys.exit("p13: --mesh-from takes an unrotated mesh, for --crosscheck or --rigid only")
+    variant = "b" if crosscheck else "r" if rigid else "a"
+    out = evidence / name
     if out.exists():
         sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
     # A unique temp folder per attempt: a stopped run's history is never deleted by a rerun (advisor, 2026-12-07).
     work = TEMP / f"{name}-{time.strftime('%Y%m%dT%H%M%S')}"
     work.mkdir(parents=True)
     print(f"p13: {name}: working in {work}", flush=True)
-    params = level(lev)
-    mesh_alpha = 0.0 if crosscheck else alpha
-    gargs = [GMSH, RECIPE]
-    for k, v in params.items():
-        gargs += ["-setnumber", k, repr(v)]
-    gargs += ["-setnumber", "alpha_deg", repr(mesh_alpha), "-setstring", "wall_name", "wall",
-              "-setstring", "out_dir", f"{work}/", "-setstring", "out_base", "mesh", "-nt", "4",
-              "-log", work / "gmsh.log", "-"]
     t0 = time.time()
-    if sh(["/usr/bin/python3", "-I"] + gargs, log=work / "gmsh.out") != 0:
-        sys.exit(f"p13: Gmsh failed (see {work}/gmsh.log)")
+    if mesh_from:
+        src = Path(mesh_from).resolve()
+        smeta = json.loads((src.parent / "mesh.json").read_text()) if (src.parent / "mesh.json").exists() else {}
+        src_sha = sha256(src)
+        if smeta.get("level") != lev or smeta.get("alpha_deg") != 0.0 or smeta.get("sha256") != src_sha:
+            sys.exit(f"p13: {src} is not an unrotated {lev} mesh matching its mesh.json")
+        shutil.copy2(src, work / "mesh.su2")
+        params = smeta.get("params")
+        provenance = {"from": str(src.relative_to(ROOT)) if src.is_relative_to(ROOT) else str(src),
+                      "from_sha256": src_sha, "recipe": smeta.get("recipe"), "recipe_sha256": smeta.get("recipe_sha256"),
+                      "gmsh": smeta.get("gmsh")}
+    else:
+        params = level(lev)
+        mesh_alpha = 0.0 if (crosscheck or rigid) else alpha
+        gargs = [GMSH, RECIPE]
+        for k, v in params.items():
+            gargs += ["-setnumber", k, repr(v)]
+        gargs += ["-setnumber", "alpha_deg", repr(mesh_alpha), "-setstring", "wall_name", "wall",
+                  "-setstring", "out_dir", f"{work}/", "-setstring", "out_base", "mesh", "-nt", "4",
+                  "-log", work / "gmsh.log", "-"]
+        if sh(["/usr/bin/python3", "-I"] + gargs, log=work / "gmsh.out") != 0:
+            sys.exit(f"p13: Gmsh failed (see {work}/gmsh.log)")
+        version = re.search(r"\[Gmsh ([0-9.]+)", (work / "gmsh.log").read_text())
+        provenance = {"recipe": str(RECIPE.relative_to(ROOT)), "recipe_sha256": sha256(RECIPE),
+                      "gmsh": version.group(1) if version else None}
+    if rigid:
+        shutil.move(work / "mesh.su2", work / "mesh.unrotated.su2")
+        provenance["unrotated_sha256"] = sha256(work / "mesh.unrotated.su2")
+        provenance["rotated_nodes"] = rotate_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", alpha)
     head = {}
     with open(work / "mesh.su2") as f:
         for line in f:
@@ -86,16 +149,19 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                 head[m.group(1)] = int(m.group(2))
             if line.startswith("MARKER_TAG="):
                 head.setdefault("markers", []).append(line.split("=", 1)[1].strip())
-    version = re.search(r"\[Gmsh ([0-9.]+)", (work / "gmsh.log").read_text())
-    mesh = {"level": lev, "alpha_deg": mesh_alpha, "params": params, "wall_name": "wall", "recipe": str(RECIPE.relative_to(ROOT)),
-            "recipe_sha256": sha256(RECIPE), "sha256": sha256(work / "mesh.su2"), "gmsh": version.group(1) if version else None,
-            "seconds": round(time.time() - t0, 1), **head}
+    # alpha_deg: the angle the airfoil stands at in this mesh's axes (0 in (b), alpha in (a) and (r)).
+    mesh = {"level": lev, "alpha_deg": 0.0 if crosscheck else alpha, "params": params, "wall_name": "wall", **provenance,
+            "sha256": sha256(work / "mesh.su2"), "seconds": round(time.time() - t0, 1), **head}
     if head.get("NDIME") != 2 or head.get("markers") != ["wall", "farfield"]:
         sys.exit(f"p13: unexpected mesh header {head}")
+    if rigid and provenance["rotated_nodes"] != head.get("NPOIN"):
+        sys.exit(f"p13: {provenance['rotated_nodes']} of {head.get('NPOIN')} points turned")
 
     default = sh([CLI, "case", "default"])
     case = json.loads(default.stdout)
-    case["name"] = f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg" + (" (cross-check)" if crosscheck else "")
+    case["name"] = (f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg"
+                    + (" (cross-check)" if crosscheck else " (rigid rotation)" if rigid else "")
+                    + (f", Venkatakrishnan K {venkat!r}" if venkat is not None else ""))
     case["solver"]["physics"] = "ransSA"
     case["solver"]["iterations"] = iterations
     # Run rule of 2026-12-07 (specification section 5): new runs use an unreachable target, so the cap decides.
@@ -117,7 +183,14 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
 
     rundir = work / "run"
     t0 = time.time()
-    if not crosscheck:
+    # The named lines this run changes in the core's config; the check below refuses a change to any other line.
+    edits = {}
+    if crosscheck:
+        a = math.radians(alpha)
+        edits["INC_VELOCITY_INIT="] = f"INC_VELOCITY_INIT= ( {SPEED * math.cos(a)!r}, {SPEED * math.sin(a)!r}, 0 )\n"
+    if venkat is not None:
+        edits["VENKAT_LIMITER_COEFF="] = f"VENKAT_LIMITER_COEFF= {venkat!r}\n"
+    if not edits:
         code = sh([CLI, "solve", "run", "--case", work / "case.json", "--mesh", work / "mesh.su2", "--dir", rundir],
                   log=work / "solve-run.log")
         how = {"cli": "solve run", "exit": code}
@@ -130,22 +203,28 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
         cfg = rundir / "config.cfg"
         shutil.copy2(cfg, rundir / "config.core.cfg")
         lines = cfg.read_text().splitlines(keepends=True)
-        a = math.radians(alpha)
-        hits = [i for i, l in enumerate(lines) if l.startswith("INC_VELOCITY_INIT=")]
-        if len(hits) != 1:
-            sys.exit("p13: INC_VELOCITY_INIT not found exactly once")
-        lines[hits[0]] = f"INC_VELOCITY_INIT= ( {SPEED * math.cos(a)!r}, {SPEED * math.sin(a)!r}, 0 )\n"
+        named = []
+        for key, text in edits.items():
+            hits = [i for i, l in enumerate(lines) if l.startswith(key)]
+            if len(hits) != 1:
+                sys.exit(f"p13: {key[:-1]} not found exactly once in the core's config")
+            lines[hits[0]] = text
+            named.append(hits[0])
         cfg.write_text("".join(lines))
         old = (rundir / "config.core.cfg").read_text().splitlines()
-        changed = [i for i, (x, y) in enumerate(zip(old, cfg.read_text().splitlines())) if x != y]
-        if changed != [hits[0]] or len(old) != len(lines):
-            sys.exit(f"p13: the cross-check changed more than one line: {changed}")
+        new = cfg.read_text().splitlines()
+        changed = [i for i, (x, y) in enumerate(zip(old, new)) if x != y]
+        if not set(changed) <= set(named) or len(old) != len(new):
+            sys.exit(f"p13: the config changed outside its named lines: {changed}")
         env = dict(os.environ, **job.get("environment", {}))
         exe = job.get("executable") or job.get("program")
         argv = [exe] + job.get("arguments", [])
         with open(Path(job["workingDirectory"]) / job.get("log", "solver.log"), "w") as logf:
             code = subprocess.run(argv, cwd=job["workingDirectory"], env=env, stdout=logf, stderr=subprocess.STDOUT).returncode
-        how = {"cli": "solve prepare + SU2 from its job, one config line changed", "exit": code, "changed_line": lines[hits[0]].strip()}
+        how = {"cli": "solve prepare + SU2 from its job, named config lines changed", "exit": code,
+               "changed_lines": [new[i].strip() for i in changed]}
+        if len(changed) == 1:
+            how["changed_line"] = new[changed[0]].strip()
     how["seconds"] = round(time.time() - t0, 1)
     how["su2_exit_success"] = "Exit Success (SU2_CFD)" in (rundir / "solver.log").read_text(errors="replace")
     status = sh([CLI, "solve", "status", rundir, "--case", work / "case.json"])
@@ -160,6 +239,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                                              else json.dumps({"error": status_default.stderr}))
     (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
     (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
+                                               "variant": variant, "venkat_coeff": venkat, "mesh_from": mesh.get("from"),
                                                "iterations_limit": iterations, "limiter": limiter or "default",
                                                "residual_target": target, "cfl": case["solver"]["numerics"]["cfl"],
                                                "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
@@ -725,6 +805,215 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson, cf_cfl3d):
              ("Ladson, 80 grit", [(x[1], x[2]) for x in exp], "#2ca02c", "dots")])
 
 # --------------------------------------------------------------------------------------------------------- main
+# ------------------------------------------------------------------------------------------------- limiter study
+# Documentation/reports/limiter-default.md. V-7's own runs at K 0.05 on the same mesh files, read where the study
+# compares against them (sections 4 and 7); L2 at 15 deg is another Gmsh instance of L2 (V-7, Meshes).
+STUDY_PUB = ROOT / "Documentation/reports/limiter-default"
+V7_RUNS = {("b", "L1", 10.0): "L1-a10-xcheck", ("b", "L2", 10.0): "L2-a10-b", ("b", "L3", 10.0): "L3-a10-b",
+           ("b", "L2", 0.0): "L2-a0", ("b", "L2", 15.0): "L2-a15-b-60k"}
+V7_D4 = EVIDENCE / "diagnostics/D4-L1-rigid-rotation"
+
+def config_value(path, key):
+    for line in open(path):
+        if line.startswith(key + "="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+def study_entry(d, source, variant=None):
+    meta = json.loads((d / "run.json").read_text())
+    mesh = json.loads((d / "mesh.json").read_text())
+    hist = read_history(d / "history.csv") if (d / "history.csv").exists() else []
+    last = hist[-1] if hist else {}
+    # K as SU2 read it: from the run's own config, never from the command line.
+    lim = config_value(d / "config.cfg", "SLOPE_LIMITER_FLOW")
+    k = float(config_value(d / "config.cfg", "VENKAT_LIMITER_COEFF")) if lim == "VENKATAKRISHNAN" else None
+    variant = variant or meta.get("variant") or ("b" if meta.get("crosscheck") else "a")
+    alpha = meta["alpha_deg"]
+    e = {"name": d.name, "source": source, "variant": variant, "level": meta["level"], "alpha": alpha, "K": k,
+         "limit": meta["iterations_limit"], "iterations": int(last["Inner_Iter"]) + 1 if last else 0,
+         "cells": mesh.get("NELEM"), "mesh_sha256": mesh.get("sha256"), "mesh_from": mesh.get("from"),
+         "seconds": meta.get("seconds"), "cl": None, "cd": None, "cd_pressure": None, "cd_friction": None, "axes_ok": None}
+    # A run SU2 did not finish, or whose history holds a non-finite number, diverged: no rerun and no figures
+    # (registration, section 4).
+    finite = bool(hist) and all(math.isfinite(v) for v in last.values())
+    e["diverged"] = not (meta.get("su2_exit_success") and finite and (d / "forces_breakdown.dat").exists())
+    if e["diverged"]:
+        e.update({"converged": False, "status": "DIVERGED", "p13_convergence": {"pass": False, "reason": "diverged"}})
+        return e
+    crit = p13_criterion(hist)
+    bd = read_breakdown(d / "forces_breakdown.dat")
+    # SU2's axes: in (b) it turns CL and CD by the angle it derives from INC_VELOCITY_INIT; in (a) and (r) the flow is
+    # along X. Either way CL and CD are wind axes; the check reads it from the run.
+    a = math.radians(alpha if variant == "b" else 0.0)
+    cl_check = -last["CFx"] * math.sin(a) + last["CFy"] * math.cos(a)
+    e.update({"converged": crit["pass"], "status": "pass" if crit["pass"] else "NOT converged", "p13_convergence": crit,
+              "cl": last["CL"], "cd": last["CD"], "cd_pressure": bd["CD"]["pressure"], "cd_friction": bd["CD"]["friction"],
+              "axes_ok": abs(last["CL"] - cl_check) < 1e-9})
+    return e
+
+def same_history(p1, p2):
+    """Identical inputs must give identical histories (section 4): every column but the two wall-clock times."""
+    h1, h2 = read_history(p1), read_history(p2)
+    if len(h1) != len(h2):
+        return {"identical": False, "rows": [len(h1), len(h2)]}
+    keys = [k for k in h1[0] if k != "Time(sec)"]
+    diff = [i for i, (x, y) in enumerate(zip(h1, h2)) if any(x[k] != y[k] for k in keys)]
+    return {"identical": not diff, "rows": len(h1), "first_different_row": diff[0] if diff else None}
+
+def study(folder):
+    folder = Path(folder).resolve()
+    if folder == EVIDENCE.resolve():
+        sys.exit("p13: study reads the limiter study's folder, not V-7's")
+    cfl3d = {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")}
+    entries = [study_entry(d, "study") for d in sorted(p for p in folder.iterdir() if (p / "run.json").exists())]
+    entries += [study_entry(EVIDENCE / n, "V-7", v) for (v, lev, al), n in V7_RUNS.items()]
+
+    def pick(variant, lev, alpha, k):
+        # The study's own run before V-7's; the larger cap (a rerun of the rerun rule) before the smaller.
+        c = [e for e in entries if e["variant"] == variant and e["level"] == lev and e["alpha"] == alpha
+             and e["K"] is not None and abs(e["K"] - k) < 1e-12]
+        c.sort(key=lambda e: (e["source"] == "study", e["limit"], e["name"]))
+        return c[-1] if c else None
+
+    ks = sorted({e["K"] for e in entries if e["K"] is not None})
+    frames = []
+    for e in entries:
+        if e["variant"] != "r" or e["source"] != "study":
+            continue
+        b = pick("b", e["level"], e["alpha"], e["K"])
+        r = pick("r", e["level"], e["alpha"], e["K"])
+        if r is not e or b is None:
+            continue
+        f = {"level": e["level"], "alpha": e["alpha"], "K": e["K"], "b": b["name"], "r": r["name"],
+             "same_unrotated_mesh": b["mesh_sha256"] == json.loads((folder / r["name"] / "mesh.json").read_text()).get("unrotated_sha256"),
+             "both_converged": b["converged"] and r["converged"], "status_b": b["status"], "status_r": r["status"]}
+        if f["both_converged"]:
+            dcl, dcd = b["cl"] - r["cl"], b["cd"] - r["cd"]
+            f.update({"cl_b": b["cl"], "cl_r": r["cl"], "dcl": dcl, "dcl_pct": 100 * dcl / b["cl"],
+                      "cd_b": b["cd"], "cd_r": r["cd"], "dcd_counts": 1e4 * dcd, "dcd_pct": 100 * dcd / b["cd"],
+                      "fd_pct": 100 * max(abs(dcl) / abs(b["cl"]), abs(dcd) / abs(b["cd"])),
+                      "removed": abs(dcd) <= 1e-4 and abs(dcl) <= 0.002 * abs(b["cl"])})
+        frames.append(f)
+
+    studies = {}
+    for k in ks:
+        for alpha in (10.0, 15.0):
+            three = [pick("b", lev, alpha, k) for lev in ("L1", "L2", "L3")]
+            if not all(three):
+                continue
+            s = {"runs": [t["name"] + (" (V-7)" if t["source"] == "V-7" else "") for t in three],
+                 "converged": all(t["converged"] for t in three)}
+            if s["converged"]:
+                for q in ("cl", "cd"):
+                    f1, f2, f3 = (t[q] for t in three)
+                    mono = (f1 - f2) * (f2 - f3) > 0
+                    entry = {"L1": f1, "L2": f2, "L3": f3, "spread": max(f1, f2, f3) - min(f1, f2, f3), "monotone": mono}
+                    if mono and abs(f2 - f3) > 0:
+                        p = math.log(abs((f1 - f2) / (f2 - f3))) / math.log(1.5)
+                        entry["order"] = p
+                        entry["richardson"] = f3 + (f3 - f2) / (1.5 ** p - 1) if p > 0 else None
+                    s[q] = entry
+            studies[f"K={k!r} alpha={alpha:g}"] = s
+
+    # G3 (section 7): the effect of K shrinks with the mesh, and coarse meshes are not worse than at 0.05.
+    g3 = {}
+    base = studies.get("K=0.05 alpha=10")
+    for k in ks:
+        s = studies.get(f"K={k!r} alpha=10")
+        if k == 0.05 or not (base and s and base["converged"] and s["converged"]):
+            continue
+        g = {}
+        for q, tol in (("cl", 0.001), ("cd", 0.5e-4)):
+            d1, d3 = s[q]["L1"] - base[q]["L1"], s[q]["L3"] - base[q]["L3"]
+            g[q] = {"L1_difference": d1, "L3_difference": d3, "consistent": abs(d3) <= abs(d1) + tol,
+                    "spread": s[q]["spread"], "spread_at_0.05": base[q]["spread"],
+                    "not_worse": s[q]["spread"] <= base[q]["spread"]}
+        g["pass"] = all(g[q]["consistent"] and g[q]["not_worse"] for q in ("cl", "cd"))
+        g3[f"K={k!r}"] = g
+
+    checks = {}
+    b005, r005 = pick("b", "L1", 10.0, 0.05), pick("r", "L1", 10.0, 0.05)
+    if b005 and b005["source"] == "study":
+        checks["b L1 10 deg K 0.05 against V-7's L1-a10-xcheck"] = same_history(folder / b005["name"] / "history.csv",
+                                                                               EVIDENCE / "L1-a10-xcheck/history.csv")
+    if r005 and r005["source"] == "study":
+        checks["r L1 10 deg K 0.05 against D4"] = same_history(folder / r005["name"] / "history.csv", V7_D4 / "history.csv")
+        checks["r L1 10 deg K 0.05 mesh against D4's"] = {
+            "identical": json.loads((folder / r005["name"] / "mesh.json").read_text())["sha256"] == sha256(V7_D4 / "mesh.su2")}
+
+    context = []
+    for e in entries:
+        ka = int(round(e["alpha"]))
+        if e["converged"] and ka in cfl3d:
+            ref = cfl3d[ka]
+            context.append({"name": e["name"], "K": e["K"], "variant": e["variant"], "level": e["level"], "alpha": e["alpha"],
+                            "dcl_pct": 100 * (e["cl"] - ref["cl"]) / ref["cl"] if ka else None,
+                            "dcd_counts": 1e4 * (e["cd"] - ref["cd"])})
+
+    doc = {"registration": "Documentation/reports/limiter-default.md", "runs": entries, "frame_differences": frames,
+           "mesh_studies": studies, "g3": g3, "determinism": checks,
+           "context_vs_cfl3d_not_used_to_choose": context}
+    (folder / "study.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
+    write_study_markdown(doc, folder / "study.md")
+    STUDY_PUB.mkdir(exist_ok=True)
+    for f in ("study.json", "study.md"):
+        shutil.copy2(folder / f, STUDY_PUB / f)
+    print(f"p13: study of {len(entries)} run(s) in {folder} (copied to {STUDY_PUB.relative_to(ROOT)})")
+
+def write_study_markdown(doc, path):
+    g = lambda v, n=6: "–" if v is None else f"{v:.{n}f}"
+    L = ["# The limiter study: report", "",
+         "Written by `Validation/tools/p13_naca0012.py study` from SU2's own files; the registration is",
+         "`Documentation/reports/limiter-default.md`. Only runs P13's criterion accepts give differences; the distance",
+         "to CFL3D is context and never decides (registration, section 6).", "",
+         "## Runs", "",
+         "| Run | From | Variant | Level | α | K | Cap | Iterations | P13 criterion | Worst relrms[P] | CL | CD | CD pressure | CD friction | Axes | Seconds |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for e in doc["runs"]:
+        c = e["p13_convergence"]
+        L.append(f"| {e['name']} | {e['source']} | {e['variant']} | {e['level']} | {e['alpha']:g} | {e['K']} | {e['limit']} | "
+                 f"{e['iterations']} | {e['status']} | {g(c.get('band_worst_relrms_p'), 2)} | "
+                 f"{g(e['cl'])} | {g(e['cd'], 7)} | {g(e['cd_pressure'])} | {g(e['cd_friction'])} | "
+                 f"{'–' if e['axes_ok'] is None else 'ok' if e['axes_ok'] else 'CHECK'} | {e['seconds']} |")
+    L += ["", "## Frame differences: (b) against (r) on one mesh", "",
+          "| Level | α | K | Same mesh | CL (b) | CL (r) | ΔCL | CD (b) | CD (r) | ΔCD (counts) | FD | Removed |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for f in doc["frame_differences"]:
+        if f["both_converged"]:
+            L.append(f"| {f['level']} | {f['alpha']:g} | {f['K']} | {'yes' if f['same_unrotated_mesh'] else 'NO'} | "
+                     f"{g(f['cl_b'])} | {g(f['cl_r'])} | {g(f['dcl'])} ({f['dcl_pct']:+.2f} %) | {g(f['cd_b'], 7)} | "
+                     f"{g(f['cd_r'], 7)} | {f['dcd_counts']:+.2f} ({f['dcd_pct']:+.1f} %) | {f['fd_pct']:.2f} % | "
+                     f"{'yes' if f['removed'] else 'no'} |")
+        else:
+            L.append(f"| {f['level']} | {f['alpha']:g} | {f['K']} | {'yes' if f['same_unrotated_mesh'] else 'NO'} | "
+                     f"no figures: (b) {f['status_b']}, (r) {f['status_r']} ||||||||")
+    L += ["", "## Mesh studies, variant (b)", ""]
+    for key, s in doc["mesh_studies"].items():
+        L.append(f"- **{key}:** {', '.join(s['runs'])}." + ("" if s["converged"] else " Not all converged: no figures."))
+        if s["converged"]:
+            for q in ("cl", "cd"):
+                e = s[q]
+                L.append(f"  - {q.upper()}: L1 {g(e['L1'], 7)}, L2 {g(e['L2'], 7)}, L3 {g(e['L3'], 7)}; spread "
+                         f"{g(e['spread'], 7)}; {'monotone' if e['monotone'] else 'not monotone'}"
+                         + (f"; observed order {e['order']:.2f}, Richardson {g(e.get('richardson'), 7)}" if "order" in e else ""))
+    L += ["", "## G3 (registration, section 7)", ""]
+    for k, gg in doc["g3"].items():
+        L.append(f"- **{k}: {'pass' if gg['pass'] else 'FAIL'}.**")
+        for q in ("cl", "cd"):
+            e = gg[q]
+            L.append(f"  - {q.upper()}: K's effect L1 {e['L1_difference']:+.7f}, L3 {e['L3_difference']:+.7f} "
+                     f"({'consistent' if e['consistent'] else 'NOT consistent'}); spread {e['spread']:.7f} against "
+                     f"{e['spread_at_0.05']:.7f} at 0.05 ({'not worse' if e['not_worse'] else 'WORSE'})")
+    L += ["", "## Determinism (registration, section 4)", ""]
+    for k, v in doc["determinism"].items():
+        L.append(f"- {k}: {'identical' if v.get('identical') else 'DIFFERENT'} {v}")
+    L += ["", "## Context, not used to choose: against CFL3D", "",
+          "| Run | K | Variant | Level | α | ΔCL | ΔCD (counts) |", "|---|---|---|---|---|---|---|"]
+    for c in doc["context_vs_cfl3d_not_used_to_choose"]:
+        L.append(f"| {c['name']} | {c['K']} | {c['variant']} | {c['level']} | {c['alpha']:g} | "
+                 f"{'–' if c['dcl_pct'] is None else format(c['dcl_pct'], '+.2f') + ' %'} | {c['dcd_counts']:+.2f} |")
+    path.write_text("\n".join(L) + "\n")
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "run":
         name, opts = argv[1], argv[2:]
@@ -734,9 +1023,13 @@ def main(argv):
         if lev not in ("L1", "L2", "L3") or alpha is None:
             sys.exit(__doc__)
         run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts,
-            float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts, float(opt("--target", "14")))
+            float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts, float(opt("--target", "14")),
+            evidence=opt("--evidence"), mesh_from=opt("--mesh-from"),
+            venkat=float(opt("--venkat-coeff")) if opt("--venkat-coeff") else None, rigid="--rigid" in opts)
     elif argv[:1] == ["report"]:
         report()
+    elif len(argv) == 2 and argv[0] == "study":
+        study(argv[1])
     else:
         sys.exit(__doc__)
 
