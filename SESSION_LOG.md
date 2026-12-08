@@ -960,3 +960,17 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   of 1M, after one compaction.
 - **Next:** the user's decisions (NEXT_SESSION item 0), then P14 or item 21.
 
+
+## 2026-12-08 — P13's side session, continued: the user's answers to V-7's follow-ups (D-032)
+
+- **The user answered** (verbatim in D-032): tilt in placement becomes a flow angle; the limiter default is the
+  session's choice ("quality over speed"); the 15° mesh study as recommended. The Fable advisor is on.
+- **Found while planning** (SU2 8.6.0 source, `CLimiterDetails.hpp`, `CIncEulerSolver.cpp` 425-457):
+  - Venkatakrishnan's threshold is eps² = (K · 1 m)³, one constant for the whole mesh: 1.25e-4 at K 0.05, 1 at K 1.0;
+  - it acts on the solver's variables, non-dimensional under `INC_NONDIM= INITIAL_VALUES` (velocity by |V∞|,
+    pressure by ρV∞²), so a coefficient does not depend on the speed;
+  - SU2's own tests use 0.01 (`incomp_rans/naca0012`) and 0.05 (Ahmed body); its laminar incompressible tests mostly
+    use no limiter.
+- **The advisor's review of the plan:** record the answers first; register the study before any run, with gates that
+  do not use the distance to CFL3D; run the cheap L1 frame test at each coefficient first; restarts are not evidence;
+  the 15° study only at the chosen coefficient; the tilt conversion last.

@@ -1,7 +1,7 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-08 04:15 (P13's side session: **P13 done**, V-7 ✅; the user's
-open decisions from it are in section 7 item 0. The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's
+_Rewritten at every checkpoint. Last update: 2026-12-08 12:10 (P13's side session: **P13 done**, V-7 ✅; the user
+answered its follow-ups, D-032, and the limiter study is next, section 7 item 0. The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's
 DeepGuard line is still open, item 21)._
 
 ## 0. Read this first: usage is the schedule
@@ -572,7 +572,9 @@ names; the plan says what each step covers and what it needs from the user first
      raised to 60,000 before any 15° comparison (the leading session's decision); the criterion is unchanged.
    - **The review.** 40 % of the 5-hour window was left, so no review workflow ran (CLAUDE.md). The advisor reviewed
      the results; its changes are listed in the specification's section 6.
-   - **Open decisions for the user** (none started):
+   - **The user answered these on 2026-12-08 (D-032)**: tilt in placement becomes a flow angle (specification
+     first); the limiter default is the session's choice, by a study registered in advance; the 15° mesh study runs
+     after it, at the chosen coefficient. Order: limiter study, 15° study, tilt conversion. The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).
      - **The limiter coefficient.** With the flow along a mesh axis (0°, and (a)), the default 0.05 costs pressure

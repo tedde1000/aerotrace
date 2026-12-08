@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 04:15 (P13's side session: P13 done, V-7 ✅; D-029 primary in ~/Documents/aerotrace)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 12:10 (P13's side session: the user answered V-7's follow-ups, D-032; D-029 primary in ~/Documents/aerotrace)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -18,10 +18,11 @@ later additions, dated.
 - **Diagnostics, not evidence.**
   - On one mesh the answer depends on the angle between the flow and the mesh axes (D4).
   - With the flow along a mesh axis, the limiter coefficient 1.0 closes most of the pressure-drag gap (D2, D3).
-- **Open for the user** (NEXT_SESSION item 0):
-  - the frame dependence: a body pitched through its placement gets about 3 % less CL and 35 % less CD;
-  - the limiter coefficient;
-  - a 15° mesh study.
+- **The user's answers (2026-12-08, D-032):**
+  - tilt in placement becomes a flow angle (specification first);
+  - the limiter default is the session's choice, quality before speed, decided by a study registered in advance;
+  - the 15° mesh study runs after the limiter decision, at the chosen coefficient.
+  The work is in progress in P13's side session (NEXT_SESSION item 0).
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already

@@ -612,3 +612,42 @@ unconverged at 12,402 iterations (CL 1.0615) and kept as a record, not evidence.
 - **Outside P13, to raise with the user:**
   - the default limiter coefficient, which costs pressure drag even at 0°;
   - a body pitched through its placement would behave like (a).
+
+## D-032 — P13's follow-ups: tilt in placement becomes a flow angle; the limiter default and the 15° study delegated
+*2026-12-08 · Decided by the user (P13's side session, after V-7) · Accepted; the tilt conversion's details are for its
+specification*
+
+**The user's words**, answering the three follow-ups of V-7: "1. turn tilt in placement into a flow angle
+automatically; 2. Do whatever you think is the best, u know for me quality over speed. 3. Do what u recommend".
+
+**Decision.**
+1. **Tilt in placement becomes a flow angle.** A rotation given in the case's placement (`geometry.rotationDeg`) is
+   not meshed. The body is meshed without it and the free stream is turned by the opposite rotation, so the same
+   attitude given in placement or by α and β computes alike. A specification settles, before any code:
+   - which rotations convert (placement rotation also orients models, and a 90° or 180° turn made into a flow
+     direction would send the flow through the short side of the box and away from the wake refinement);
+   - the reference values (auto mode projects on wind XY and YZ; D-025 checks them against the mesh);
+   - the mesh key (D-022, D-027), the moment origin, and the frame of the results;
+   - the forces (SU2's CL and CD follow its own angles, derived from `INC_VELOCITY_INIT`; a general rotation needs
+     the core to rotate the force vectors);
+   - the sign convention, derived from `placement_matrix` and its tests.
+   Acceptance: the same physical attitude given through placement and through α gives the same mesh and config.
+2. **The limiter default is the session's to choose**, quality before speed. A study registered in advance decides
+   it. Its gates do not use the distance to CFL3D: with one validation case, that would be tuning. A change of the
+   default is its own entry.
+3. **The 15° mesh study runs as recommended:** L1 and L3 at 15° in variant (b), after the limiter decision, at the
+   chosen coefficient, with caps fixed in advance.
+
+**Why.** V-7: a body pitched through its placement gets (a)'s answer (D4: on one mesh, the answer depends on the
+angle between the free stream and the Cartesian axes). The default coefficient 0.05 costs pressure drag with the flow
+along a mesh axis (D2, D3), and 15° has no mesh study.
+
+**Order** (the session's, reviewed by the advisor):
+- The limiter study runs first. Its first runs measure whether the frame difference survives a larger coefficient.
+  That D4 and the limiter share a cause is a hypothesis: no run with a larger coefficient has had the flow at an angle
+  to the axes.
+- Then the 15° study, at the chosen coefficient.
+- Then the tilt conversion. If the chosen coefficient removes the frame difference, the user is told before the
+  conversion is built, because its accuracy reason would then be gone; its specification goes ahead either way.
+
+**Rejected** (the other options put to the user): a warning when the body is tilted; documenting the difference only.
