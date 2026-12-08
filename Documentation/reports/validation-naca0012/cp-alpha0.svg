@@ -49,5 +49,5 @@
 <circle cx="563.0" cy="145.2" r="2.5" fill="none" stroke="#2ca02c"/>
 <circle cx="597.7" cy="159.8" r="2.5" fill="none" stroke="#2ca02c"/>
 <circle cx="620.5" cy="177.4" r="2.5" fill="none" stroke="#2ca02c"/>
-<text x="612" y="112" text-anchor="end" fill="#2ca02c">Gregory & O'Reilly (Re 2.88M)</text>
+<text x="612" y="112" text-anchor="end" fill="#2ca02c">Gregory &amp; O'Reilly (Re 2.88M)</text>
 </svg>

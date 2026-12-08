@@ -579,6 +579,9 @@ def write_markdown(doc, path):
 
 def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
     """A plain SVG line/point plot: series = [(label, points, colour, 'line'|'dots')]."""
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")   # text must be valid XML
+    title, xlabel, ylabel = esc(title), esc(xlabel), esc(ylabel)
+    series = [(esc(label), pts, colour, kind) for label, pts, colour, kind in series]
     W, H, l, r_, t, b = 640, 420, 70, 20, 40, 50
     xs = [p[0] for s in series for p in s[1]]; ys = [p[1] for s in series for p in s[1]]
     x0, x1 = xr or (min(xs), max(xs)); y0, y1 = yr or (min(ys), max(ys))
