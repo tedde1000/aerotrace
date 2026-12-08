@@ -91,19 +91,55 @@ def rotate_mesh(src, dst, alpha):
     open(dst, "w").write("".join(out))
     return n_rot
 
+def quarter_turn_mesh(src, dst, quarters):
+    """Amendment A3's (q90): the nodes turned `quarters` times 90 deg nose-up (clockwise in XY) about the origin by
+    exact component swaps, (x, y) -> (y, -x); the node order and every other line kept. Returns the points turned."""
+    lines = open(src).read().splitlines(keepends=True)
+    out, i, n_rot = [], 0, 0
+    while i < len(lines):
+        out.append(lines[i])
+        if lines[i].startswith("NPOIN="):
+            n = int(lines[i].split("=")[1].split()[0])
+            for k in range(1, n + 1):
+                f = lines[i + k].split()
+                x, y = float(f[0]), float(f[1])
+                for _ in range(quarters % 4):
+                    x, y = y, -x
+                out.append(" ".join([repr(x), repr(y)] + f[2:]) + "\n")
+                n_rot += 1
+            i += n
+        i += 1
+    open(dst, "w").write("".join(out))
+    return n_rot
+
+def inside(path, folder):
+    """Whether `path` is `folder` or lies inside it, also when spelt in another case on this case-insensitive volume."""
+    p = Path(path).absolute()
+    for q in [p] + list(p.parents):
+        try:
+            if q.exists() and os.path.samefile(q, folder):
+                return True
+        except OSError:
+            pass
+    return False
+
 def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=False, target=14.0,
-        evidence=None, mesh_from=None, venkat=None, rigid=False):
+        evidence=None, mesh_from=None, venkat=None, rigid=False, turn=None):
     # The limiter study's options (Documentation/reports/limiter-default.md) write to their own folder, never V-7's.
     evidence = Path(evidence).resolve() if evidence else EVIDENCE
-    if (mesh_from or venkat is not None or rigid) and evidence == EVIDENCE.resolve():
-        sys.exit("p13: --mesh-from, --venkat-coeff and --rigid need their own --evidence folder, never V-7's")
-    if crosscheck and rigid:
-        sys.exit("p13: --crosscheck and --rigid exclude each other")
+    if (mesh_from or venkat is not None or rigid or turn is not None) and inside(evidence, EVIDENCE):
+        sys.exit("p13: --mesh-from, --venkat-coeff, --rigid and --turn need their own --evidence folder, never V-7's")
+    if sum([crosscheck, rigid, turn is not None]) > 1:
+        sys.exit("p13: --crosscheck, --rigid and --turn exclude each other")
     if venkat is not None and limiter:
         sys.exit("p13: --venkat-coeff needs the core's Venkatakrishnan limiter (no --limiter)")
-    if mesh_from and not (crosscheck or rigid):
-        sys.exit("p13: --mesh-from takes an unrotated mesh, for --crosscheck or --rigid only")
-    variant = "b" if crosscheck else "r" if rigid else "a"
+    if venkat is not None and not (math.isfinite(venkat) and venkat > 0):
+        sys.exit("p13: --venkat-coeff must be a finite number above 0")
+    if turn is not None and not math.isfinite(turn):
+        sys.exit("p13: --turn must be a finite angle")
+    if mesh_from and not (crosscheck or rigid or turn is not None):
+        sys.exit("p13: --mesh-from takes an unrotated mesh, for --crosscheck, --rigid or --turn only")
+    variant = "b" if crosscheck else "r" if rigid else "t" if turn is not None else "a"
     out = evidence / name
     if out.exists():
         sys.exit(f"p13: {out} exists; evidence is never overwritten (choose another name)")
@@ -125,7 +161,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                       "gmsh": smeta.get("gmsh")}
     else:
         params = level(lev)
-        mesh_alpha = 0.0 if (crosscheck or rigid) else alpha
+        mesh_alpha = 0.0 if (crosscheck or rigid or turn is not None) else alpha
         gargs = [GMSH, RECIPE]
         for k, v in params.items():
             gargs += ["-setnumber", k, repr(v)]
@@ -137,10 +173,17 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
         version = re.search(r"\[Gmsh ([0-9.]+)", (work / "gmsh.log").read_text())
         provenance = {"recipe": str(RECIPE.relative_to(ROOT)), "recipe_sha256": sha256(RECIPE),
                       "gmsh": version.group(1) if version else None}
-    if rigid:
+    if rigid or turn is not None:
         shutil.move(work / "mesh.su2", work / "mesh.unrotated.su2")
         provenance["unrotated_sha256"] = sha256(work / "mesh.unrotated.su2")
-        provenance["rotated_nodes"] = rotate_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", alpha)
+        if rigid:
+            provenance["rotated_nodes"] = rotate_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", alpha)
+        elif turn % 90 == 0:
+            provenance["rotated_nodes"] = quarter_turn_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", int(turn // 90))
+            provenance.update({"turned_deg": turn, "turned_about": [0.0, 0.0], "turned_exactly": True})
+        else:
+            provenance["rotated_nodes"] = rotate_mesh(work / "mesh.unrotated.su2", work / "mesh.su2", turn)
+            provenance.update({"turned_deg": turn, "turned_about": [XQ, 0.0], "turned_exactly": False})
     head = {}
     with open(work / "mesh.su2") as f:
         for line in f:
@@ -149,18 +192,20 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
                 head[m.group(1)] = int(m.group(2))
             if line.startswith("MARKER_TAG="):
                 head.setdefault("markers", []).append(line.split("=", 1)[1].strip())
-    # alpha_deg: the angle the airfoil stands at in this mesh's axes (0 in (b), alpha in (a) and (r)).
-    mesh = {"level": lev, "alpha_deg": 0.0 if crosscheck else alpha, "params": params, "wall_name": "wall", **provenance,
-            "sha256": sha256(work / "mesh.su2"), "seconds": round(time.time() - t0, 1), **head}
+    # alpha_deg: the angle the airfoil stands at in this mesh's axes (0 in (b), alpha in (a) and (r), the turn in (t)).
+    mesh = {"level": lev, "alpha_deg": 0.0 if crosscheck else turn if turn is not None else alpha, "params": params,
+            "wall_name": "wall", **provenance, "sha256": sha256(work / "mesh.su2"), "seconds": round(time.time() - t0, 1),
+            **head}
     if head.get("NDIME") != 2 or head.get("markers") != ["wall", "farfield"]:
         sys.exit(f"p13: unexpected mesh header {head}")
-    if rigid and provenance["rotated_nodes"] != head.get("NPOIN"):
+    if (rigid or turn is not None) and provenance["rotated_nodes"] != head.get("NPOIN"):
         sys.exit(f"p13: {provenance['rotated_nodes']} of {head.get('NPOIN')} points turned")
 
     default = sh([CLI, "case", "default"])
     case = json.loads(default.stdout)
     case["name"] = (f"P13 {name}: NACA 0012 2-D RANS-SA, {lev}, alpha {alpha} deg"
-                    + (" (cross-check)" if crosscheck else " (rigid rotation)" if rigid else "")
+                    + (" (cross-check)" if crosscheck else " (rigid rotation)" if rigid
+                       else f" (mesh turned {turn!r} deg nose-up)" if turn is not None else "")
                     + (f", Venkatakrishnan K {venkat!r}" if venkat is not None else ""))
     case["solver"]["physics"] = "ransSA"
     case["solver"]["iterations"] = iterations
@@ -173,7 +218,9 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     if cfl_fixed:
         case["solver"]["numerics"]["cflAdaptive"] = False
     case["fluid"].update({"mode": "manual", "temperature": T0, "pressure": P0, "density": RHO, "dynamicViscosity": MU})
-    case["flow"].update({"speed": SPEED, "alphaDeg": alpha if crosscheck else 0.0, "betaDeg": 0.0})
+    # The case's angle is the flow's angle in mesh axes: alpha in (b), alpha - turn in (t), 0 in (a) and (r).
+    case["flow"].update({"speed": SPEED, "alphaDeg": alpha if crosscheck else (alpha - turn) if turn is not None else 0.0,
+                         "betaDeg": 0.0})
     case["reference"].update({"mode": "manual", "length": 1.0, "area": 1.0, "momentOrigin": [XQ, 0.0, 0.0]})
     (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
     valid = sh([CLI, "case", "validate", work / "case.json"])
@@ -188,6 +235,17 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     if crosscheck:
         a = math.radians(alpha)
         edits["INC_VELOCITY_INIT="] = f"INC_VELOCITY_INIT= ( {SPEED * math.cos(a)!r}, {SPEED * math.sin(a)!r}, 0 )\n"
+    if turn is not None:
+        # The flow in the turned mesh's axes: for quarter turns (b)'s own vector permuted exactly, like the nodes.
+        a = math.radians(alpha)
+        u, v = SPEED * math.cos(a), SPEED * math.sin(a)
+        if turn % 90 == 0:
+            for _ in range(int(turn // 90) % 4):
+                u, v = v, -u
+        else:
+            b = math.radians(alpha - turn)
+            u, v = SPEED * math.cos(b), SPEED * math.sin(b)
+        edits["INC_VELOCITY_INIT="] = f"INC_VELOCITY_INIT= ( {u!r}, {v!r}, 0 )\n"
     if venkat is not None:
         edits["VENKAT_LIMITER_COEFF="] = f"VENKAT_LIMITER_COEFF= {venkat!r}\n"
     if not edits:
@@ -240,6 +298,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
     (out / "mesh.json").write_text(json.dumps(mesh, indent=2) + "\n")
     (out / "run.json").write_text(json.dumps({"name": name, "level": lev, "alpha_deg": alpha, "crosscheck": crosscheck,
                                                "variant": variant, "venkat_coeff": venkat, "mesh_from": mesh.get("from"),
+                                               "turn_deg": turn,
                                                "iterations_limit": iterations, "limiter": limiter or "default",
                                                "residual_target": target, "cfl": case["solver"]["numerics"]["cfl"],
                                                "cfl_adaptive": case["solver"]["numerics"]["cflAdaptive"], **how},
@@ -249,7 +308,7 @@ def run(name, lev, alpha, iterations, limiter, crosscheck, cfl=None, cfl_fixed=F
         if (work / f).exists():
             shutil.copy2(work / f, out / f)
     for f in ["config.cfg", "config.core.cfg", "solver.log", "history.csv", "forces_breakdown.dat", "surface_flow.vtu",
-              "case.snapshot.json", "run-inputs.json"]:
+              "case.snapshot.json", "run-inputs.json"] + (["flow.vtu"] if evidence != EVIDENCE else []):
         if (rundir / f).exists():
             shutil.copy2(rundir / f, out / f)
     print(f"p13: {name}: SU2 {'ok' if how['su2_exit_success'] else 'FAILED'} in {how['seconds']} s; evidence in {out}")
@@ -1018,14 +1077,20 @@ def main(argv):
     if len(argv) >= 2 and argv[0] == "run":
         name, opts = argv[1], argv[2:]
         def opt(flag, default=None):
-            return opts[opts.index(flag) + 1] if flag in opts else default
+            if flag not in opts:
+                return default
+            i = opts.index(flag)
+            if i + 1 >= len(opts) or opts[i + 1].startswith("--"):
+                sys.exit(f"p13: {flag} needs a value\n" + __doc__)
+            return opts[i + 1]
         lev = opt("--level"); alpha = opt("--alpha")
         if lev not in ("L1", "L2", "L3") or alpha is None:
             sys.exit(__doc__)
         run(name, lev, float(alpha), int(opt("--iterations", "30000")), opt("--limiter"), "--crosscheck" in opts,
             float(opt("--cfl")) if opt("--cfl") else None, "--cfl-fixed" in opts, float(opt("--target", "14")),
             evidence=opt("--evidence"), mesh_from=opt("--mesh-from"),
-            venkat=float(opt("--venkat-coeff")) if opt("--venkat-coeff") else None, rigid="--rigid" in opts)
+            venkat=float(opt("--venkat-coeff")) if opt("--venkat-coeff") else None, rigid="--rigid" in opts,
+            turn=float(opt("--turn")) if opt("--turn") else None)
     elif argv[:1] == ["report"]:
         report()
     elif len(argv) == 2 and argv[0] == "study":
