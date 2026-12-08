@@ -247,8 +247,29 @@ def wall_cp(run_dir, alpha):
     for (x, y), c in zip(xy, cp):
         xa, ya = to_airfoil_axes(x, y, alpha)
         (upper if ya >= 0 else lower).append((xa, c))
+    # Skin friction (section 4.5: Cf against CFL3D). SU2's wall Cf is a vector, the tangential wall shear over the
+    # dynamic pressure. Self-check, as for Cp: integrated along the wall it must reproduce SU2's friction force (SU2's
+    # force also holds the wall-normal viscous stress, which vanishes at a no-slip wall).
+    ffx = ffy = 0.0
+    cf_upper = []
+    if "Skin_Friction_Coefficient" in fields:
+        arr, nc = fields["Skin_Friction_Coefficient"]
+        cfv = [(arr[nc * i], arr[nc * i + 1]) for i in range(len(xy))]
+        for i, j in segs:
+            ds = math.hypot(xy[j][0] - xy[i][0], xy[j][1] - xy[i][1])
+            ffx += 0.5 * (cfv[i][0] + cfv[j][0]) * ds
+            ffy += 0.5 * (cfv[i][1] + cfv[j][1]) * ds
+        # Signed Cf on the upper surface, as CFL3D's: the vector turned into the airfoil's axes, along the surface's
+        # tangent from the nose to the trailing edge (TMR's analytic slope), so reversed flow reads negative.
+        a = math.radians(alpha)
+        for (x, y), (vx, vy) in zip(xy, cfv):
+            xa, ya = to_airfoil_axes(x, y, alpha)
+            if ya >= 0:
+                tx, ty = tmr_upper_tangent(xa)
+                cf_upper.append((xa, (vx * math.cos(a) - vy * math.sin(a)) * tx + (vx * math.sin(a) + vy * math.cos(a)) * ty))
     yplus = fields.get("Y_Plus", (None,))[0]
     return {"upper": sorted(upper), "lower": sorted(lower), "cfx_pressure": fx, "cfy_pressure": fy,
+            "cf_upper": sorted(cf_upper), "cfx_friction": ffx, "cfy_friction": ffy,
             "yplus_max": max(yplus) if yplus else None, "yplus_mean": sum(yplus) / len(yplus) if yplus else None,
             "points": len(xy), "fields": sorted(fields)}
 
@@ -285,6 +306,15 @@ def tmr_half_thickness(x):
     return 0.594689181 * (0.298222773 * math.sqrt(max(x, 0.0)) - 0.127125232 * x - 0.357907906 * x ** 2
                           + 0.291984971 * x ** 3 - 0.105174606 * x ** 4)
 
+def tmr_upper_tangent(x):
+    """Unit tangent of TMR's upper surface at x/c, pointing from the nose to the trailing edge (vertical at the nose)."""
+    if x <= 0.0:
+        return 0.0, 1.0
+    s = 0.594689181 * (0.298222773 * 0.5 / math.sqrt(x) - 0.127125232 - 2 * 0.357907906 * x
+                       + 3 * 0.291984971 * x ** 2 - 4 * 0.105174606 * x ** 3)
+    n = math.sqrt(1.0 + s * s)
+    return 1.0 / n, s / n
+
 def cfl3d_pressure(upper, lower, alpha):
     """CFL3D's pressure force from its Cp round TMR's airfoil, as wall_cp integrates ours (midpoint rule,
     CF = -sum Cp n ds on a counter-clockwise loop: upper from the trailing edge to the nose, then lower back),
@@ -300,9 +330,19 @@ def cfl3d_pressure(upper, lower, alpha):
     return -fx * math.sin(a) + fy * math.cos(a), fx * math.cos(a) + fy * math.sin(a)
 
 def cp_compare(ours, ref, xmax=0.99):
-    d = [interp(ours, x) - c for x, c in ref if x <= xmax and interp(ours, x) is not None]
-    return {"n": len(d), "rms": math.sqrt(sum(v * v for v in d) / len(d)) if d else None,
-            "max_abs": max((abs(v) for v in d), default=None)}
+    """Ours interpolated at the reference's x/c (x/c <= xmax), minus the reference: the RMS, the largest difference
+    and where it lies, and the signed mean over 0.05 < x/c < 0.9 (away from the nose and the trailing edge)."""
+    d = [(x, interp(ours, x) - c) for x, c in ref if x <= xmax and interp(ours, x) is not None]
+    mid = [v for x, v in d if 0.05 < x < 0.9]
+    big = max(d, key=lambda p: abs(p[1]), default=None)
+    return {"n": len(d), "rms": math.sqrt(sum(v * v for x, v in d) / len(d)) if d else None,
+            "max_abs": abs(big[1]) if big else None, "x_at_max": big[0] if big else None,
+            "mean_mid": sum(mid) / len(mid) if mid else None}
+
+def reversed_from(curve, x0=0.5):
+    """The first x/c beyond x0 where a signed Cf curve turns negative (trailing-edge separation), or None. The
+    trailing-edge vertex itself is left out: at a sharp corner it has no tangent, so its sign means nothing."""
+    return next((x for x, c in sorted(curve) if x0 < x < 1.0 - 1e-6 and c < 0), None)
 
 def p13_criterion(hist, n=1000):
     """P13's iterative-convergence criterion (specification 4.2, 2026-12-07), from SU2's own history:
@@ -348,6 +388,9 @@ def report():
             cfl3d_parts[ka] = {"cl_from_cp": clp, "cl_total": cfl3d[ka]["cl"], "cd_pressure": cdp,
                                "cd_friction": cfl3d[ka]["cd"] - cdp, "cd_total": cfl3d[ka]["cd"]}
     cp_greg = {int(t.split("=")[1]): sorted((r[0], r[1]) for r in rows) for t, rows in zones(REF / "CP_Gregory_expdata.dat").items()}
+    # CFL3D's signed Cf, upper surface only ("alpha=10, upper surface").
+    cf_cfl3d = {int(t.split("=")[1].split(",")[0]): sorted((r[0], r[1]) for r in rows)
+                for t, rows in zones(REF / "n0012cf_cfl3d_sa.dat").items()}
     ladson = {t: sorted(rows) for t, rows in zones(REF / "CLCD_Ladson_expdata.dat").items()}
     runs = []
     for d in sorted(p for p in EVIDENCE.iterdir() if (p / "run.json").exists()):
@@ -394,6 +437,16 @@ def report():
                              # an offset in Cp cancels round the contour; the stagnation value does not (advisor)
                              "cp_max": cp_max, "stagnation_pass": abs(cp_max - 1.0) <= 0.02}
         r["cp_selfcheck"]["pass"] = r["cp_selfcheck"]["integral_pass"] and r["cp_selfcheck"]["stagnation_pass"]
+        # Cf self-check, in the same frame: the wall's Cf integrated reproduces SU2's friction drag within 1 %, which
+        # confirms Cf's normalisation and our handling of its axes. The friction part of CL (about 1e-4) is shown
+        # but not tested: SU2's friction force also holds the wall-normal viscous stress, which Cf leaves out by
+        # definition, and on these meshes that stress moves CL's friction part by up to 7e-5 (seen on L2 at 10 deg).
+        cl_f = -w["cfx_friction"] * math.sin(b) + w["cfy_friction"] * math.cos(b)
+        cd_f = w["cfx_friction"] * math.cos(b) + w["cfy_friction"] * math.sin(b)
+        r["cf_selfcheck"] = {"cl_friction_from_cf": cl_f, "cl_friction_su2": bd["CL"]["friction"],
+                             "cd_friction_from_cf": cd_f, "cd_friction_su2": bd["CD"]["friction"],
+                             "pass": bool(w["cf_upper"])
+                             and abs(cd_f - bd["CD"]["friction"]) <= 0.01 * abs(bd["CD"]["friction"])}
         r["yplus_max"], r["yplus_mean"], r["wall_points"] = w["yplus_max"], w["yplus_mean"], w["points"]
         ka = int(round(alpha))
         if ka in cp_cfl3d:
@@ -417,6 +470,12 @@ def report():
                                 "cp_min_ours": min(c for x, c in w["upper"]), "cp_min_cfl3d": min(c for x, c in up)}
         if ka in cp_greg:
             r["cp_vs_gregory_upper"] = cp_compare(w["upper"], cp_greg[ka], xmax=1.0)
+        if ka in cf_cfl3d and w["cf_upper"]:
+            r["cf_vs_cfl3d_upper"] = cp_compare(w["cf_upper"], cf_cfl3d[ka])
+            r["cf_vs_cfl3d_upper"]["cfl3d_mean_mid"] = (sum(c for x, c in cf_cfl3d[ka] if 0.05 < x < 0.9) /
+                                                       sum(1 for x, c in cf_cfl3d[ka] if 0.05 < x < 0.9))
+            r["cf_vs_cfl3d_upper"]["reversed_from"] = {"ours": reversed_from(w["cf_upper"]),
+                                                       "cfl3d": reversed_from(cf_cfl3d[ka])}
         r["vs_ladson"] = {}
         for grit, rows in ladson.items():
             curve_cl, curve_cd = [(x[0], x[1]) for x in rows], [(x[0], x[2]) for x in rows]
@@ -467,7 +526,7 @@ def report():
            "mesh_study_alpha10": studies, "b_minus_a": cross, "cfl3d_parts": cfl3d_parts}
     (EVIDENCE / "report.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
     write_markdown(doc, EVIDENCE / "report.md")
-    plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson)
+    plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson, cf_cfl3d)
     # The evidence folder is git-ignored (mirrored to the T7 as data); the report and plots are also kept tracked.
     pub = ROOT / "Documentation/reports/validation-naca0012"
     pub.mkdir(exist_ok=True)
@@ -505,16 +564,36 @@ def write_markdown(doc, path):
                  f"{fmt(band.get('cl'))}, {fmt(band.get('cd'))} |")
     L += ["", "Error figures are given for converged runs only. Cp self-check (integral and stagnation), y+, and Cp against CFL3D",
           "(x/c ≤ 0.99) and Gregory & O'Reilly:", "",
-          "| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp upper: RMS / max | Cp lower: RMS / max | Cp min (ours / CFL3D) | vs Gregory: RMS / max |",
-          "|---|---|---|---|---|---|---|---|---|"]
-    rm = lambda e: "-" if not e else f"{fmt(e.get('rms'), 3)} / {fmt(e.get('max_abs'), 3)}"
+          "(ours minus the reference; \"max\" is the largest difference and the x/c where it lies; \"mean\" the signed mean over",
+          "0.05 < x/c < 0.9):", "",
+          "| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp upper: RMS / max | Cp upper: mean | Cp lower: RMS / max | Cp min (ours / CFL3D) | vs Gregory: RMS / max | vs Gregory: mean |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
+    rm = lambda e: "-" if not e else f"{fmt(e.get('rms'), 3)} / {fmt(e.get('max_abs'), 3)} at {fmt(e.get('x_at_max'), 3)}"
+    mm = lambda e: "-" if not e else f"{e['mean_mid']:+.4f}" if e.get("mean_mid") is not None else "-"
     for r in doc["runs"]:
         c = r.get("cp_vs_cfl3d", {})
         s = r["cp_selfcheck"]
         L.append(f"| {r['name']} | {'pass' if s['pass'] else 'FAIL'} (integral {'ok' if s['integral_pass'] else 'off'}, stagnation {'ok' if s['stagnation_pass'] else 'off'}) | "
                  f"{fmt(s['cp_max'], 4)} / {fmt(r.get('cp_max_cfl3d'), 4)} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
-                 f"{rm(c.get('upper'))} | {rm(c.get('lower'))} | "
-                 f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {rm(r.get('cp_vs_gregory_upper'))} |")
+                 f"{rm(c.get('upper'))} | {mm(c.get('upper'))} | {rm(c.get('lower'))} | "
+                 f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {rm(r.get('cp_vs_gregory_upper'))} | "
+                 f"{mm(r.get('cp_vs_gregory_upper'))} |")
+    L += ["", "Skin friction: the Cf self-check (SU2's wall Cf vectors, integrated along the wall, must reproduce its friction",
+          "drag within 1 %; the friction part of CL also holds the wall-normal viscous stress, which Cf leaves out, so it is",
+          "not tested) and the upper surface's signed Cf against CFL3D's (x/c ≤ 0.99; ours minus CFL3D; \"mean\" over 0.05 < x/c",
+          "< 0.9, also in percent of CFL3D's mean there; Cf < 0 is reversed flow, looked for beyond x/c 0.5, the trailing-edge",
+          "vertex left out), converged runs only for the comparison:", "",
+          "| Run | Cf self-check: CD friction from Cf / SU2 | Cf upper: RMS / max | Cf upper: mean | CFL3D's mean Cf, 0.05-0.9 | Cf < 0 from x/c (ours / CFL3D) |",
+          "|---|---|---|---|---|---|"]
+    # Cf's mean difference also as a percentage of CFL3D's mean Cf over the same band.
+    cm = lambda e: ("-" if not e or e.get("mean_mid") is None else
+                    f"{e['mean_mid']:+.2e} ({100 * e['mean_mid'] / e['cfl3d_mean_mid']:+.1f} %)")
+    for r in doc["runs"]:
+        s, c = r["cf_selfcheck"], r.get("cf_vs_cfl3d_upper")
+        rev = (c or {}).get("reversed_from") or {}
+        L.append(f"| {r['name']} | {'pass' if s['pass'] else 'FAIL'} ({s['cd_friction_from_cf']:.6f} / {s['cd_friction_su2']:.6f}) | "
+                 f"{rm(c)} | {cm(c)} | {fmt((c or {}).get('cfl3d_mean_mid'), 4)} | "
+                 f"{fmt(rev.get('ours'), 4) if c else '-'} / {fmt(rev.get('cfl3d'), 4) if c else '-'} |")
     # Against the references, converged runs only (section 4.5).
     L += ["", "Against the references, converged runs only. CFL3D: SA on TMR's 897x257 grid; seven codes: TMR's SA range",
           "(no CL range at 0°); ΔCL in percent only where CL is not 0:", "",
@@ -607,7 +686,7 @@ def svg(path, title, xlabel, ylabel, series, invert_y=False, xr=None, yr=None):
     out.append("</svg>")
     path.write_text("\n".join(out) + "\n")
 
-def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
+def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson, cf_cfl3d):
     # The main variant (b) on L2 (D-031): per angle the latest converged run; 0 deg is shared.
     for old in EVIDENCE.glob("*.svg"):   # no stale plot of a run that no longer qualifies
         old.unlink()
@@ -624,6 +703,11 @@ def plots(runs, cp_cfl3d, cp_greg, cfl3d, ladson):
         if ka in cp_greg:
             series.append(("Gregory & O'Reilly (Re 2.88M)", cp_greg[ka], "#2ca02c", "dots"))
         svg(EVIDENCE / f"cp-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cp", "x/c", "Cp", series, invert_y=True, xr=(0, 1))
+        if ka in cf_cfl3d and w["cf_upper"]:
+            # From x/c 0.02, so the nose's peak does not flatten the rest of the curve.
+            svg(EVIDENCE / f"cf-alpha{ka}.svg", f"NACA 0012, alpha = {ka} deg: Cf, upper surface (x/c from 0.02)", "x/c", "Cf",
+                [("AEROTRACE (SU2, L2)", [p for p in w["cf_upper"] if p[0] >= 0.02], "#d62728", "line"),
+                 ("CFL3D SA", [p for p in cf_cfl3d[ka] if p[0] >= 0.02], "#1f77b4", "line")], xr=(0, 1))
     l2 = sorted((r["alpha"], r["cl"], r["cd"]) for r in main.values())
     if l2:
         exp = ladson.get("80 grit", [])

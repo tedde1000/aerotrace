@@ -18,6 +18,7 @@
 <text x="16" y="210.0" text-anchor="middle" transform="rotate(-90 16 210.0)">CL</text>
 <circle cx="166.1" cy="299.0" r="2.5" fill="none" stroke="#d62728"/>
 <circle cx="404.0" cy="126.4" r="2.5" fill="none" stroke="#d62728"/>
+<circle cx="522.9" cy="57.1" r="2.5" fill="none" stroke="#d62728"/>
 <text x="612" y="56" text-anchor="end" fill="#d62728">AEROTRACE (SU2, L2)</text>
 <circle cx="166.1" cy="299.0" r="2.5" fill="none" stroke="#1f77b4"/>
 <circle cx="404.0" cy="123.7" r="2.5" fill="none" stroke="#1f77b4"/>
