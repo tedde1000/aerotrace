@@ -9,6 +9,7 @@
 #include <vtkUnstructuredGrid.h>
 
 #include "model/case.hpp"
+#include "model/run_frame.hpp"
 #include "results/fields.hpp"
 #include "results/surface_topology.hpp"
 
@@ -30,6 +31,7 @@ inline constexpr const char* kCaseSnapshot = "case.snapshot.json";
 struct ResultsData {
     std::string runDir;
     Case snapshot;  ///< the case the run was prepared with (case.snapshot.json)
+    RunFrame frame; ///< run-inputs.json's meshToWind; points and vectors below are turned by it
     FlowState flow; ///< flow_state(snapshot): the free stream SU2's values are relative to
     vtkSmartPointer<vtkUnstructuredGrid> volume;  ///< null when flow.vtu is absent
     vtkSmartPointer<vtkUnstructuredGrid> surface; ///< null when surface_flow.vtu is absent
@@ -46,7 +48,17 @@ struct ResultsData {
 /// AERO_ERR_NOT_FOUND (no snapshot, or neither VTU), AERO_ERR_FORMAT (a file VTK cannot
 /// read or that is inconsistent), AERO_ERR_UNSUPPORTED (cell types other than triangles
 /// and quadrilaterals on the wall, tetrahedra, prisms, pyramids and hexahedra in the volume).
+/// D-032: with a meshToWind record (read_run_frame) every point is mapped by W and the
+/// point arrays of turned_vector_arrays() are turned by R before anything is derived, so
+/// all results are in wind axes; any other point array with more than one component is
+/// AERO_ERR_UNSUPPORTED then, so nothing is shown in the wrong frame.
 ResultsData open_results(const std::string& runDir);
+
+/// The 3-component point arrays that turn with the body: SU2's Velocity, Vorticity
+/// (VORTEX_IDENTIFICATION, a pseudovector: R·w as det R = +1) and
+/// Skin_Friction_Coefficient, pinned from G4's ransSA flow.vtu and surface_flow.vtu
+/// (limiter study, 2026-12-08), and Normal when present.
+const std::vector<std::string>& turned_vector_arrays();
 
 /// The volume or the surface; AERO_ERR_NOT_FOUND naming the missing file.
 vtkUnstructuredGrid& require_volume(const ResultsData& data);

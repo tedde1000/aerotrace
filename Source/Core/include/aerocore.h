@@ -144,8 +144,21 @@ AERO_API aero_status aero_case_derived_json(const char* case_json, char** out_js
 
 /* Column-major 4x4 matrix taking file coordinates to wind axes in metres:
  * unit scale and model scale, axis mapping (forward/up), extra rotation,
- * translation. The host uses the same matrix to preview the model. */
+ * translation. The host uses the same matrix to preview the model.
+ * The rotation is the model's attitude to the wind and is computed as a flow angle
+ * (D-032): the core meshes the model without it (the model frame) and turns the free
+ * stream instead, so a rotation computes like alpha and beta. */
 AERO_API aero_status aero_case_placement_matrix(const char* case_json, double out_matrix[16]);
+
+/* Column-major 4x4 matrix W taking the mesh frame to wind axes: the rotation about the
+ * translation (D-032). Hosts draw a kept mesh's previews (aero_volume_mesh_*, which
+ * stay in the mesh frame) with it, as they draw the surface with
+ * aero_case_placement_matrix. The identity without a rotation, and when mesh_dir's
+ * mesh-inputs.json lacks "meshFrame" and its case had a rotation: such a mesh, made
+ * before D-032, holds the body as placed. With mesh_dir NULL or without a readable
+ * mesh-inputs.json it is the case's W, as aero_solver_prepare treats such a mesh. */
+AERO_API aero_status aero_case_mesh_to_wind_matrix(const char* case_json, const char* mesh_dir,
+                                                   double out_matrix[16]);
 
 /* International Standard Atmosphere (1976) at a geometric altitude in metres with
  * an optional temperature offset in kelvin. Returns temperature, pressure,
@@ -209,8 +222,13 @@ AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, con
 /* ------------------------------------------------------------------ domain */
 
 /* {"body":{"min","max","size","largestExtent"},"box":{"min","max","size"},
- *  "reference":{"length","area","areaKind","momentOrigin"},
- *  "frontalArea","planformArea","blockage"}.
+ *  "reference":{"length","area","areaKind","momentOrigin","momentOriginModel"},
+ *  "frontalArea","planformArea","blockage"[,"meshToWind"]}.
+ * Body, box and areas are in the model frame, the placement without its rotation
+ * (D-032; wind axes at zero rotation): the frame the body is meshed in. "momentOrigin"
+ * is in wind axes (the value hosts copy), "momentOriginModel" the same point in the
+ * model frame. "meshToWind" ({"rotationDeg","about","matrix"}, W column-major) is
+ * present only with a rotation.
  * The box extends the body's bounds by case.domain's distances times largestExtent.
  * "reference" holds the values in effect: when case.reference.mode is "auto" the
  * ones the core derives (x extent, planform or frontal area, moment origin at a
@@ -221,7 +239,8 @@ AERO_API aero_status aero_geometry_export_stl(const aero_geometry* geometry, con
 AERO_API aero_status aero_domain_json(const aero_geometry* geometry, const char* case_json,
                                       char** out_json);
 
-/* The domain box edges as line segments (wind axes). */
+/* The domain box edges as line segments in wind axes: with a rotation the model-frame
+ * box mapped by W, drawn tilted around the tilted body (D-032). */
 AERO_API aero_status aero_domain_render_mesh(const aero_geometry* geometry, const char* case_json,
                                              aero_render_mesh** out_mesh);
 
@@ -244,8 +263,9 @@ AERO_API aero_status aero_domain_render_mesh(const aero_geometry* geometry, cons
 AERO_API aero_status aero_meshing_estimate_json(const aero_geometry* geometry,
                                                 const char* case_json, char** out_json);
 
-/* Writes surface.stl, domain.geo and mesh-inputs.json ({"case","surface","domain",
- * "plan","previousOutputsRemoved"}) into work_dir (created if needed) and returns
+/* Writes surface.stl, domain.geo and mesh-inputs.json ({"meshFrame":"model","case",
+ * "surface","domain","plan","previousOutputsRemoved"}) into work_dir (created if needed),
+ * the body placed in the model frame (without its rotation, D-032), and returns
  * the job spec that produces mesh.su2 there. The job's "log" (the host's capture of
  * stdout and stderr) is gmsh-output.log; Gmsh writes its own gmsh.log, which
  * aero_meshing_report_json reads. The mesh.su2, gmsh.log and gmsh-output.log of an
@@ -283,7 +303,9 @@ AERO_API aero_status aero_meshing_report_json(const char* work_dir, char** out_j
 
 typedef struct aero_volume_mesh aero_volume_mesh;
 
-/* Opens an SU2-format mesh, the file the solver will read. AERO_ERR_IO when it
+/* The volume mesh calls work in the mesh frame (D-032): hosts draw their output with
+ * aero_case_mesh_to_wind_matrix.
+ * Opens an SU2-format mesh, the file the solver will read. AERO_ERR_IO when it
  * cannot be read, AERO_ERR_FORMAT (naming the line) when it is malformed. */
 AERO_API aero_status aero_volume_mesh_open(const char* su2_mesh_path, aero_volume_mesh** out_mesh);
 AERO_API void        aero_volume_mesh_release(aero_volume_mesh* mesh);
@@ -304,6 +326,14 @@ AERO_API aero_status aero_volume_mesh_slice(const aero_volume_mesh* mesh, const 
 
 /* Writes the solver configuration and a snapshot of the case into run_dir
  * (created if needed) and returns the job spec. mesh_path is the SU2 mesh.
+ * D-032: with a rotation SU2 gets the free stream turned into the mesh frame, its
+ * angles and the moment origin there (in "auto" mode the record's model-frame value),
+ * and run-inputs.json gets "meshToWind" ({"rotationDeg","about","matrix"}); without
+ * one nothing changes. Whenever mesh-inputs.json can be read beside the mesh, a record
+ * without "meshFrame":"model" whose case had a rotation is refused
+ * (AERO_ERR_INVALID_CASE: mesh again); in "manual" mode a missing or unreadable record
+ * counts as none. A mesh without a record (a foreign file) is the caller's
+ * responsibility: it is taken as the model frame.
  * When case.reference.mode is "auto", the case's reference length, area and moment
  * origin must equal what aero_meshing_prepare recorded in mesh-inputs.json beside the
  * mesh (aero_domain_json's "reference"; the area by the case's current areaKind),
@@ -317,19 +347,27 @@ AERO_API aero_status aero_solver_prepare(const char* case_json, const char* mesh
 /* Convergence history from row `from_row` on (0 = everything), for live plots:
  * {"rows":total,"from":from_row,"columns":["iteration","rmsPressure",...],
  *  "series":{"iteration":[...],"rmsPressure":[...],"cl":[...],"cd":[...], ...}}.
- * Safe to call while the solver is running. */
+ * Safe to call while the solver is running. Coefficients are on the case's wind axes
+ * (D-032): SU2's pass through bit for bit when run-inputs.json has no "meshToWind" and
+ * the run's alpha or beta (case.snapshot.json) is exactly 0; otherwise cfx-cfz and
+ * cmx-cmz are turned by R and cl, cd, csf and liftToDrag projected from them. Residuals
+ * stay in the mesh frame. */
 AERO_API aero_status aero_solver_history_json(const char* run_dir, int64_t from_row,
                                               char** out_json);
 
 /* {"state":"notStarted|running|converged|stalled|diverged|maxIterations|failed",
  *  "iterations","residualDrop","coefficients":{"cl","cd","cmy",...},
  *  "message"}: the core's verdict on a run from its history. Results from runs
- * that are not "converged" must be labelled as such by hosts. */
+ * that are not "converged" must be labelled as such by hosts. Coefficients on the
+ * case's wind axes, as aero_solver_history_json (the run's snapshot, else case_json,
+ * gives the angles). */
 AERO_API aero_status aero_solver_status_json(const char* case_json, const char* run_dir,
                                              char** out_json);
 
 /* Forces and coefficients with pressure and friction contributions and the
- * reference values used:
+ * reference values used, on the case's wind axes by the rule of
+ * aero_solver_history_json (each part turned; liftToDrag the ratio of the new CL and
+ * CD; a note says so whenever the core recomputes):
  * {"coefficients":{"cl":{"total","pressure","friction","momentum"},"cd":{...},
  *  "csf":{...},"cmx":{...},"cmy":{...},"cmz":{...},"cfx":{...},"cfy":{...},"cfz":{...}},
  *  "forces":{"lift","drag","side"},"liftToDrag",
@@ -342,7 +380,10 @@ AERO_API aero_status aero_solver_forces_json(const char* case_json, const char* 
 
 typedef struct aero_results aero_results;
 
-/* Opens the volume and surface solution files of a run. */
+/* Opens the volume and surface solution files of a run. With a "meshToWind" record in
+ * run-inputs.json (D-032) every point is mapped by W and Velocity, Vorticity,
+ * Skin_Friction_Coefficient and Normal are turned by R, so every result is in wind
+ * axes; any other point array with more than one component is AERO_ERR_UNSUPPORTED. */
 AERO_API aero_status aero_results_open(const char* run_dir, aero_results** out_results);
 AERO_API void        aero_results_release(aero_results* results);
 

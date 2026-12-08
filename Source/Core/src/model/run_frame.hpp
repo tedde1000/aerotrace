@@ -52,4 +52,13 @@ RunAxes run_axes(const RunFrame& frame, const Case* runCase);
 /// R·v for a mesh-frame force or moment; v itself without a record (no product).
 Vec3 to_wind(const RunAxes& axes, const Vec3& meshFrame);
 
+/// What a mesh-inputs.json record says about the body in its mesh (D-032).
+enum class MeshBody {
+    ModelFrame,  ///< "meshFrame": "model": meshed without the rotation
+    Unrotated,   ///< no "meshFrame", made at rotation 0: the same body as the model frame's
+    Rotated,     ///< no "meshFrame", made with a rotation applied to the body (before D-032)
+    Unknown,     ///< no "meshFrame" and no three numbers at case.geometry.rotationDeg
+};
+MeshBody mesh_record_body(const json& record);
+
 } // namespace aero

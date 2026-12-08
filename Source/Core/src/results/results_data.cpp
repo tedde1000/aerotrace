@@ -12,6 +12,7 @@
 #include <vtkExecutive.h>
 #include <vtkNew.h>
 #include <vtkPointData.h>
+#include <vtkPoints.h>
 #include <vtkStaticCellLocator.h>
 #include <vtkStaticPointLocator.h>
 #include <vtkXMLUnstructuredGridReader.h>
@@ -150,6 +151,48 @@ vtkSmartPointer<vtkUnstructuredGrid> read_grid(const std::string& path, const ch
     return grid;
 }
 
+/// D-032: the run's model was meshed unrotated, so its files are in the mesh frame. Refuses
+/// before changing anything when an array cannot be turned.
+void turn_to_wind_axes(vtkUnstructuredGrid& grid, const char* fileName, const RunFrame& frame) {
+    vtkPointData* data = grid.GetPointData();
+    const std::vector<std::string>& turned = turned_vector_arrays();
+    std::vector<vtkDataArray*> vectors;
+    for (int index = 0; index < data->GetNumberOfArrays(); ++index) {
+        vtkDataArray* array = data->GetArray(index);
+        if (array == nullptr) continue;  // check_point_arrays: every point array is numeric
+        const std::string name = array->GetName();
+        const int components = array->GetNumberOfComponents();
+        const bool known = std::find(turned.begin(), turned.end(), name) != turned.end();
+        if (components == 1 && !known) continue;
+        if (!known || components != 3) {
+            fail(AERO_ERR_UNSUPPORTED,
+                 std::string(fileName) + ": the point array " + name + " has " + std::to_string(components) +
+                     " components. The run's model was meshed unrotated and the flow turned (D-032), so its vectors "
+                     "must be turned to wind axes, and AeroCore turns only " +
+                     "Velocity, Vorticity, Skin_Friction_Coefficient and Normal; it cannot show this array.");
+        }
+        vectors.push_back(array);
+    }
+    vtkPoints* points = grid.GetPoints();
+    for (vtkIdType id = 0; id < points->GetNumberOfPoints(); ++id) {
+        double p[3];
+        points->GetPoint(id, p);
+        const Vec3 w = frame.meshToWind.transform_point({p[0], p[1], p[2]});
+        points->SetPoint(id, w.x, w.y, w.z);
+    }
+    points->Modified();
+    for (vtkDataArray* array : vectors) {
+        for (vtkIdType id = 0; id < array->GetNumberOfTuples(); ++id) {
+            double v[3];
+            array->GetTuple(id, v);
+            const Vec3 r = frame.rotation.transform_vector({v[0], v[1], v[2]});
+            array->SetTuple3(id, r.x, r.y, r.z);
+        }
+        array->Modified();
+    }
+    grid.Modified();
+}
+
 Case read_snapshot(const std::string& path) {
     try {
         return parse_case(read_file(path).c_str());
@@ -194,6 +237,11 @@ ResultsData open_results(const std::string& runDir) {
         check_cells(*data.surface, results_files::kSurface, true);
         check_point_arrays(*data.surface, results_files::kSurface);
     }
+    data.frame = read_run_frame(runDir);
+    if (data.frame.recorded) {
+        if (data.volume) turn_to_wind_axes(*data.volume, results_files::kVolume, data.frame);
+        if (data.surface) turn_to_wind_axes(*data.surface, results_files::kSurface, data.frame);
+    }
     data.fields = build_fields(data.volume.Get(), data.surface.Get(), data.snapshot, data.flow, data.issues);
     if (data.volume) {
         // One cell locator and one point locator, shared by probes (and the streamline seed check).
@@ -217,6 +265,11 @@ ResultsData open_results(const std::string& runDir) {
     }
     data.openSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     return data;
+}
+
+const std::vector<std::string>& turned_vector_arrays() {
+    static const std::vector<std::string> names = {"Velocity", "Vorticity", "Skin_Friction_Coefficient", "Normal"};
+    return names;
 }
 
 vtkUnstructuredGrid& require_volume(const ResultsData& data) {

@@ -177,11 +177,14 @@ TEST_CASE("[A] sideslip: drag and side force on the case's wind axes, with the n
     const Vec3 cf{total(slip, "cfx"), total(slip, "cfy"), total(slip, "cfz")};
     CHECK(total(slip, "cd") == doctest::Approx(dot(cf, flow.dragDirection)).epsilon(1e-12));
     CHECK(total(slip, "csf") == doctest::Approx(dot(cf, flow.sideDirection)).epsilon(1e-12));
-    CHECK(any_note_contains(slip, "projected on the case's wind axes (sideslip 10 deg)"));
+    // Rewritten for D-032 (tilt-as-flow-angle.md section 7): aero_solver_forces_json reports these axes too, so the
+    // note now names SU2's own files, from the same predicate (no meshToWind record, alpha and beta both non-zero).
+    CHECK(any_note_contains(slip, "The integrated CL, CD and CSF are on the case's wind axes"));
     const double su2Sideslip = rad_to_deg(std::atan2(flow.velocity.y, flow.velocity.x));
     CHECK(std::fabs(su2Sideslip - 10.0) > 0.01);
-    CHECK(any_note_contains(slip, "SU2 projected its own on a sideslip of " + format_fixed(su2Sideslip, 4) + " deg"));
-    CHECK(!any_note_contains(straight, "sideslip"));
+    CHECK(any_note_contains(slip, "sideslip " + format_fixed(su2Sideslip, 4) + " deg: atan(Vz/Vx), atan(Vy/Vx))"));
+    CHECK(!any_note_contains(slip, "in the mesh frame"));
+    CHECK(!any_note_contains(straight, "SU2's own"));
 }
 
 TEST_CASE("[A] a case that differs from the run's gets a note and the run's values") {

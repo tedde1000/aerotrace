@@ -342,3 +342,22 @@ TEST_CASE("D-032: the domain stays in the model frame; the moment origin hosts c
     CHECK(manual.momentOriginModel.y == doctest::Approx(0.1).epsilon(1e-14));
     CHECK(manual.momentOriginModel.z == doctest::Approx(s * -0.7 + c * -0.3 + 0.5).epsilon(1e-14));
 }
+
+TEST_CASE("D-032: the box render mesh is drawn in wind axes, mapped by W") {
+    Case value = default_case();
+    value.geometry.rotationDeg = {0.0, 10.0, 0.0};
+    value.geometry.translation = {1.0, 0.0, 0.5};
+    const DomainInfo tilted = compute_domain(kWing, kWingFrontal, kWingPlanform, value);
+    const RenderMesh box = domain_box_render_mesh(tilted);
+    REQUIRE(box.vertex_count() == 8);
+    // Corner 0 is the box minimum; R(p - t) + t with R = Ry(10 deg), written out by hand.
+    const double c = std::cos(10.0 * 3.14159265358979323846 / 180.0), s = std::sin(10.0 * 3.14159265358979323846 / 180.0);
+    const Vec3 lo = tilted.boxMin;
+    const Vec3 q{lo.x - 1.0, lo.y, lo.z - 0.5};
+    CHECK(box.positions[0] == doctest::Approx(c * q.x + s * q.z + 1.0).epsilon(1e-6));
+    CHECK(box.positions[1] == doctest::Approx(lo.y).epsilon(1e-6));
+    CHECK(box.positions[2] == doctest::Approx(-s * q.x + c * q.z + 0.5).epsilon(1e-6));
+    // Without a rotation the corners are the box's own.
+    const RenderMesh plain = domain_box_render_mesh(compute_domain(kWing, kWingFrontal, kWingPlanform, default_case()));
+    CHECK(plain.positions[0] == static_cast<float>(compute_domain(kWing, kWingFrontal, kWingPlanform, default_case()).boxMin.x));
+}

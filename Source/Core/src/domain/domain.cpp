@@ -162,8 +162,12 @@ RenderMesh domain_box_render_mesh(const DomainInfo& domain) {
     const Vec3 lo = domain.boxMin;
     const Vec3 hi = domain.boxMax;
     // Corner and edge numbering of Validation/tracer/wing_domain.geo: 0-3 at zmin, 4-7 at zmax.
-    const Vec3 corners[8] = {{lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z}, {lo.x, hi.y, lo.z},
-                             {lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z}, {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}};
+    Vec3 corners[8] = {{lo.x, lo.y, lo.z}, {hi.x, lo.y, lo.z}, {hi.x, hi.y, lo.z}, {lo.x, hi.y, lo.z},
+                       {lo.x, lo.y, hi.z}, {hi.x, lo.y, hi.z}, {hi.x, hi.y, hi.z}, {lo.x, hi.y, hi.z}};
+    if (domain.rotated) {
+        // D-032: the box is meshed around the unrotated model; hosts draw it in wind axes, tilted with the body.
+        for (Vec3& corner : corners) corner = domain.meshToWind.transform_point(corner);
+    }
     static constexpr std::uint32_t kEdges[24] = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6,
                                                  6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7};
     RenderMesh mesh;

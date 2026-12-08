@@ -54,7 +54,8 @@ DomainInfo compute_domain(const double placedBounds[6], double frontalArea, doub
 json domain_to_json(const DomainInfo& domain);
 
 /// The 12 edges of the far-field box as line segments: 8 vertices, 24 indices,
-/// no normals; finalized (bounds computed).
+/// no normals; finalized (bounds computed). In wind axes: with a rotation the model-frame
+/// box is mapped by meshToWind (D-032).
 RenderMesh domain_box_render_mesh(const DomainInfo& domain);
 
 } // namespace aero

@@ -12,6 +12,7 @@
 #include "common/files.hpp"
 #include "common/json_util.hpp"
 #include "common/text.hpp"
+#include "model/run_frame.hpp"
 #include "solver/su2_config.hpp"
 
 namespace aero {
@@ -187,25 +188,16 @@ bool in_model_frame(const json& record) {
 /// when the body was meshed with its rotation. Such a mesh is refused when its own case
 /// had a rotation; one made at rotation 0 is the same body as today's and is used.
 void check_mesh_frame(const Case& value, const MeshRecord& record, const std::string& meshPath) {
-    if (!record.present || !record.data.is_object() || in_model_frame(record.data)) return;
-    const json* rotation = nullptr;
-    const auto madeCase = record.data.find("case");
-    if (madeCase != record.data.end() && madeCase->is_object()) {
-        const auto geometry = madeCase->find("geometry");
-        if (geometry != madeCase->end() && geometry->is_object()) {
-            const auto found = geometry->find("rotationDeg");
-            if (found != geometry->end()) rotation = &*found;
-        }
-    }
-    if (rotation == nullptr || !three_numbers(*rotation)) {
+    if (!record.present || !record.data.is_object()) return;
+    const MeshBody body = mesh_record_body(record.data);
+    if (body == MeshBody::ModelFrame || body == MeshBody::Unrotated) return;
+    if (body == MeshBody::Unknown) {
         if (value.reference.mode != ReferenceMode::Auto) return;  // manual mode: counts as no record
         fail(AERO_ERR_FORMAT, record.file + " has no three numbers at case.geometry.rotationDeg.");
     }
-    GeometryPlacement made;
-    made.rotationDeg = to_vec3(*rotation);
-    if (!has_rotation(made)) return;
+    const json& rotation = record.data.at("case").at("geometry").at("rotationDeg");
     fail(AERO_ERR_INVALID_CASE,
-         "The mesh " + meshPath + " was made with the rotation " + vec_text(made.rotationDeg) +
+         "The mesh " + meshPath + " was made with the rotation " + vec_text(to_vec3(rotation)) +
              " deg applied to the body (" + record.file +
              " has no \"meshFrame\": \"model\"). AeroTrace now meshes the body unrotated and turns the flow "
              "instead (D-032), so this mesh does not fit: mesh again.");

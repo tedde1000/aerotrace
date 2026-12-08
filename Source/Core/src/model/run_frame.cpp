@@ -83,4 +83,23 @@ Vec3 to_wind(const RunAxes& axes, const Vec3& meshFrame) {
     return axes.recorded ? axes.rotation.transform_vector(meshFrame) : meshFrame;
 }
 
+MeshBody mesh_record_body(const json& record) {
+    if (!record.is_object()) return MeshBody::Unknown;
+    const auto frame = record.find("meshFrame");
+    if (frame != record.end() && frame->is_string() && frame->get<std::string>() == "model") return MeshBody::ModelFrame;
+    const auto madeCase = record.find("case");
+    if (madeCase == record.end() || !madeCase->is_object()) return MeshBody::Unknown;
+    const auto geometry = madeCase->find("geometry");
+    if (geometry == madeCase->end() || !geometry->is_object()) return MeshBody::Unknown;
+    const auto rotation = geometry->find("rotationDeg");
+    if (rotation == geometry->end() || !rotation->is_array() || rotation->size() != 3) return MeshBody::Unknown;
+    GeometryPlacement made;
+    double* components[3] = {&made.rotationDeg.x, &made.rotationDeg.y, &made.rotationDeg.z};
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (!(*rotation)[i].is_number()) return MeshBody::Unknown;
+        *components[i] = (*rotation)[i].get<double>();
+    }
+    return has_rotation(made) ? MeshBody::Rotated : MeshBody::Unrotated;
+}
+
 } // namespace aero

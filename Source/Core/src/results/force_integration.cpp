@@ -125,13 +125,24 @@ json integrate_forces_json(const ResultsData& data, const Case& caller) {
                         "forces are pressure forces. Pressure drag on coarse meshes is unreliable and can even have "
                         "the wrong sign.");
     }
-    const double su2Sideslip = rad_to_deg(std::atan2(flow.velocity.y, flow.velocity.x));
-    if (std::fabs(su2Sideslip - run.flow.betaDeg) > 1e-6) {
-        notes.push_back("The integrated drag and side force are projected on the case's wind axes (sideslip " +
-                        format_number(run.flow.betaDeg) + " deg). SU2 projected its own on a sideslip of " +
-                        format_fixed(su2Sideslip, 4) +
-                        " deg (atan(Vy/Vx)), so CD and CSF differ from the solver's by that rotation; CL, CFx, CFy, "
-                        "CFz and the moments compare directly.");
+    // D-032: the same predicate as aero_solver_forces_json. SU2's own files hold its axes, from the velocity it was
+    // given: d_m = R^T d in the mesh frame (d itself without a meshToWind record).
+    if (!run_axes(data.frame, &run).passThrough) {
+        const Vec3 d = flow.dragDirection;
+        const Mat4& r = data.frame.rotation;
+        const Vec3 dm = data.frame.recorded ? Vec3{r.at(0, 0) * d.x + r.at(1, 0) * d.y + r.at(2, 0) * d.z,
+                                                   r.at(0, 1) * d.x + r.at(1, 1) * d.y + r.at(2, 1) * d.z,
+                                                   r.at(0, 2) * d.x + r.at(1, 2) * d.y + r.at(2, 2) * d.z}
+                                              : d;
+        const double vx = dm.x != 0.0 ? dm.x : 1e-10;  // SU2's guard (CConfig.cpp)
+        notes.push_back(std::string("The integrated CL, CD and CSF are on the case's wind axes, like "
+                                    "aero_solver_forces_json's. SU2's own forces_breakdown.dat and history.csv hold "
+                                    "them on its axes from the inflow velocity") +
+                        (data.frame.recorded ? " in the mesh frame" : "") + " (angle of attack " +
+                        format_fixed(rad_to_deg(std::atan(dm.z / vx)), 4) + " deg, sideslip " +
+                        format_fixed(rad_to_deg(std::atan(dm.y / vx)), 4) + " deg: atan(Vz/Vx), atan(Vy/Vx))" +
+                        (data.frame.recorded ? ", and their CFx-CFz and moments in the mesh frame" : "") +
+                        ", so those files differ from these values.");
     }
     if (hasFriction) {
         notes.push_back("The friction part integrates SU2's skin-friction coefficient (tangential wall stress only) "

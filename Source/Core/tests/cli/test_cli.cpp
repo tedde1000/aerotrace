@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -274,20 +275,52 @@ TEST_CASE("[A] cli: solve prepare copies the reference values in auto mode") {
     CHECK(config_value(dir + "/run3/config.cfg", "REF_AREA") == doctest::Approx(1.0));
 }
 
-TEST_CASE("[A] D-032: until the tilt conversion is complete, aero_solver_prepare refuses a rotated case") {
-    const std::string dir = results_test::fresh_dir("cli-tilt-refused");
+TEST_CASE("[A] D-032: aero_solver_prepare prepares a rotated case with its meshToWind record") {
+    const std::string dir = results_test::fresh_dir("cli-tilt-prepare");
     const std::string runDir = dir + "/run";
     write_file(dir + "/mesh.su2", "NDIME= 3\n");
     char* out = nullptr;
-    CHECK(aero_solver_prepare(R"({"geometry":{"rotationDeg":[0,5,0]},"reference":{"mode":"manual"}})",
-                              (dir + "/mesh.su2").c_str(), runDir.c_str(), nullptr, &out) == AERO_ERR_UNSUPPORTED);
-    CHECK(out == nullptr);
-    CHECK(std::string(aero_last_error()).find("tilt conversion is not complete") != std::string::npos);
-    CHECK_FALSE(std::filesystem::exists(runDir));
-    // At zero rotation (-0 included) the refusal does not apply: here the missing SU2 command stops it.
-    CHECK(aero_solver_prepare(R"({"geometry":{"rotationDeg":[0,-0.0,0]},"reference":{"mode":"manual"}})",
-                              (dir + "/mesh.su2").c_str(), runDir.c_str(), nullptr, &out) == AERO_ERR_INVALID_ARGUMENT);
-    CHECK(std::string(aero_last_error()).find("tilt conversion") == std::string::npos);
+    REQUIRE(aero_solver_prepare(R"({"geometry":{"rotationDeg":[0,5,0]},"reference":{"mode":"manual"}})",
+                                (dir + "/mesh.su2").c_str(), runDir.c_str(), R"({"su2":"/usr/bin/true"})", &out) == AERO_OK);
+    aero_string_free(out);
+    std::ifstream inputs(runDir + "/run-inputs.json");
+    const json record = json::parse(inputs).at("meshToWind");
+    CHECK(record.at("rotationDeg") == json::array({0, 5, 0}));
+    CHECK(record.at("matrix").size() == 16);
+}
+
+TEST_CASE("[A] D-032: aero_case_mesh_to_wind_matrix gives W, or the identity for a mesh made with its rotation") {
+    const double kDeg = 3.14159265358979323846 / 180.0;
+    const char* tilted = R"({"geometry":{"rotationDeg":[0,10,0],"translation":[1,0,0.5]}})";
+    double w[16];
+    REQUIRE(aero_case_mesh_to_wind_matrix(R"({})", nullptr, w) == AERO_OK);
+    for (int i = 0; i < 16; ++i) CHECK(w[i] == (i % 5 == 0 ? 1.0 : 0.0));
+    // R = Ry(10 deg) about t = (1, 0, 0.5): column-major, translation t - R t, written out by hand.
+    const double c = std::cos(10 * kDeg), s = std::sin(10 * kDeg);
+    const auto check_tilted = [&](const double* m) {
+        CHECK(m[0] == doctest::Approx(c).epsilon(1e-15));
+        CHECK(m[2] == doctest::Approx(-s).epsilon(1e-15));
+        CHECK(m[8] == doctest::Approx(s).epsilon(1e-15));
+        CHECK(m[12] == doctest::Approx(1.0 - (c * 1.0 + s * 0.5)).epsilon(1e-14));
+        CHECK(m[14] == doctest::Approx(0.5 - (-s * 1.0 + c * 0.5)).epsilon(1e-14));
+    };
+    REQUIRE(aero_case_mesh_to_wind_matrix(tilted, nullptr, w) == AERO_OK);
+    check_tilted(w);
+
+    const std::string dir = results_test::fresh_dir("cli-mesh-to-wind");
+    const auto with_record = [&](const std::string& text) {
+        write_file(dir + "/mesh-inputs.json", text);
+        REQUIRE(aero_case_mesh_to_wind_matrix(tilted, dir.c_str(), w) == AERO_OK);
+    };
+    with_record(R"({"case":{"geometry":{"rotationDeg":[0,5,0]}}})");  // made before D-032 with its rotation
+    for (int i = 0; i < 16; ++i) CHECK(w[i] == (i % 5 == 0 ? 1.0 : 0.0));
+    with_record(R"({"case":{"geometry":{"rotationDeg":[0,0,0]}}})");  // made before D-032 at rotation 0
+    check_tilted(w);
+    with_record(R"({"meshFrame":"model","case":{"geometry":{"rotationDeg":[0,5,0]}}})");
+    check_tilted(w);
+    with_record("{ not json");
+    check_tilted(w);
+    CHECK(aero_case_mesh_to_wind_matrix(nullptr, nullptr, w) == AERO_ERR_INVALID_ARGUMENT);
 }
 
 TEST_CASE("[A] cli: results of su2-tiny print the core's JSON") {
