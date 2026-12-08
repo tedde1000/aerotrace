@@ -229,6 +229,16 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     - **What it suggests.** On this mesh, most of the drag gap and about half of the lift gap come from the default
       limiter coefficient. Changing the core's default is a decision for the user, outside P13. The evidence matrix
       stays on the core's unchanged config.
+  - **D3, the same weaker limiter at 0°** (coefficient 1.0; restarted from L2 at 0°, the shared run, on its own mesh;
+    12,000 iterations; ended 2026-12-07 23:06).
+    - **Result:** CL 0.000006, CD 0.008106, of which pressure 0.001206 and friction 0.006900.
+    - **The same mesh with the default coefficient** gave CD 0.007614 (pressure 0.000739, friction 0.006874). CFL3D
+      gives 0.008192, of which pressure 0.001359 from its own Cp (4.5).
+    - **So at 0°, where no frame question arises,** the default coefficient takes about 4.9 counts of drag, all of it
+      pressure drag (against CFL3D: -5.8 counts with it, -0.9 with coefficient 1.0). Friction moves by 0.3 %.
+    - **Its convergence**, as D2's: the absolute pressure residual fell from 10^-6.62 at the restart to 10^-7.85 and
+      stayed there (L2 at 0° itself reached 10^-11.81). Over the last 1,000 iterations CL changed 1.4e-8 and CD 4.2e-7.
+  - **Kept as records** in the evidence folder's `diagnostics/` (D1-D4, with a README; not read by `report`).
 - **The cross-check reveals a large frame dependence** (L2 at 10°, still converging at 12,091 iterations).
   - **(b)**, one unrotated mesh with the free stream turned (the core's config with `INC_VELOCITY_INIT` in XY),
     reads CL 1.0753 and CD 0.01261.
@@ -267,6 +277,33 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
   - **Hypothesis under test.** The app's default limiter (Venkatakrishnan, coefficient 0.05) clips smooth extrema,
     which lowers the suction and the circulation and so the pressure drag. Per the advisor, this is recorded as a
     possible cause, not a finding.
+  - **Result (D4, ended 2026-12-07 23:27): like (a).** The rotated mesh is the cross-check's own: its nodes keep
+    their order and turn back onto the cross-check's within 1.2e-13. It ran its 30,000-iteration cap and passes P13's
+    criterion (worst residual -4.73; CL span 2.0e-6 and CD 5.9e-7 over the last 1,000 iterations). At L1 and 10°:
+    - (a), the airfoil rotated in its own mesh: CL 1.023497, CD 0.0083334 (pressure 0.002279, friction 0.006055);
+    - D4, (b)'s mesh rigidly rotated, the flow along X: CL 1.022618, CD 0.0083293 (pressure 0.002274, friction
+      0.006055);
+    - (b), the same mesh unrotated, the flow turned: CL 1.066851, CD 0.0138999 (pressure 0.007841, friction 0.006059).
+    - Against (a), D4 differs by -0.0009 in CL and -0.04 counts in CD; against (b), on the identical mesh, by -0.0442
+      and -55.7 counts.
+    - **So the scheme depends on the frame.** On one mesh the answer moves with the angle between the free stream and
+      the Cartesian axes. The separately meshed airfoil of (a) is not the cause. Friction drag stays put; pressure drag
+      and lift move.
+    - **The mechanism stays a hypothesis.** The limiter is the likely part (D2, D3); that is not proven.
+- **Outcomes of the (b) matrix and the 15° runs, judged 2026-12-08 01:20** (`report`, P13's criterion):
+  - **L1 at 10° (b)**, `L1-a10-xcheck`, started with the 8-order target, never reached 8 orders. It ran to its 30,000
+    cap and passes (worst residual -5.09): converged, the cap deciding as the run rule intends.
+  - **L2 at 10° (b), the rerun** `L2-a10-b` (target 14, cap 30,000), passes (worst residual -9.15; CL span 5.6e-7).
+    It reads CL 1.074310 and CD 0.0125884; the first run on the same mesh read 1.074339 and 0.0125880. The 3e-5 between
+    them bounds that run's iterative error and any effect of the numbering.
+  - **15°, both variants at the 40,000 cap: NOT converged**, as projected. (b) `L2-a15-b`: CL span 4.6e-5 and CD
+    2.3e-6 over the last 1,000 iterations, extrapolated drift 3.1e-4 and 1.5e-5. (a) `L2-a15`: 4.9e-5, 2.5e-6, 3.3e-4
+    and 1.7e-5. Under the amended cap both were rerun as new runs at 01:22: `L2-a15-b-60k` and `L2-a15-60k` (target
+    14, cap 60,000).
+  - **Mesh identity** (advisor). Gmsh's L2 meshes of the unrotated airfoil (`L2-a0`, `L2-a10-xcheck`, `L2-a10-b`,
+    `L2-a15-b`) have identical point and element sets, to 1e-12; only the numbering, and so the SHA-256, differs. The
+    (b) mesh study is therefore free of the mesh-instance scatter that V-2 found in 3-D.
+  - **L3 at 10° (b)**, `L3-a10-b`, is still running (cap 60,000).
 - **If a run does not converge,** the first change is `limiter: none` (a case option). It is recorded per run as a
   difference from the defaults.
 

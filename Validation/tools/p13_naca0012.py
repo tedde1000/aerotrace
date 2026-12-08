@@ -505,15 +505,60 @@ def write_markdown(doc, path):
                  f"{fmt(band.get('cl'))}, {fmt(band.get('cd'))} |")
     L += ["", "Error figures are given for converged runs only. Cp self-check (integral and stagnation), y+, and Cp against CFL3D",
           "(x/c ≤ 0.99) and Gregory & O'Reilly:", "",
-          "| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |",
+          "| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp upper: RMS / max | Cp lower: RMS / max | Cp min (ours / CFL3D) | vs Gregory: RMS / max |",
           "|---|---|---|---|---|---|---|---|---|"]
+    rm = lambda e: "-" if not e else f"{fmt(e.get('rms'), 3)} / {fmt(e.get('max_abs'), 3)}"
     for r in doc["runs"]:
         c = r.get("cp_vs_cfl3d", {})
         s = r["cp_selfcheck"]
         L.append(f"| {r['name']} | {'pass' if s['pass'] else 'FAIL'} (integral {'ok' if s['integral_pass'] else 'off'}, stagnation {'ok' if s['stagnation_pass'] else 'off'}) | "
                  f"{fmt(s['cp_max'], 4)} / {fmt(r.get('cp_max_cfl3d'), 4)} | {fmt(r['yplus_max'], 3)} | {fmt(r['yplus_mean'], 3)} | "
-                 f"{fmt(c.get('upper', {}).get('rms'), 3)} | {fmt(c.get('lower', {}).get('rms'), 3)} | "
-                 f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {fmt(r.get('cp_vs_gregory_upper', {}).get('rms'), 3)} |")
+                 f"{rm(c.get('upper'))} | {rm(c.get('lower'))} | "
+                 f"{fmt(c.get('cp_min_ours'), 4)} / {fmt(c.get('cp_min_cfl3d'), 4)} | {rm(r.get('cp_vs_gregory_upper'))} |")
+    # Against the references, converged runs only (section 4.5).
+    L += ["", "Against the references, converged runs only. CFL3D: SA on TMR's 897x257 grid; seven codes: TMR's SA range",
+          "(no CL range at 0°); ΔCL in percent only where CL is not 0:", "",
+          "| Run | α (variant) | CL | ΔCL vs CFL3D | ΔCL % | CD | ΔCD vs CFL3D (counts) | ΔCD % | Seven codes: CL | Seven codes: CD |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    def rng(r, q):
+        b = (r.get("band") or {}).get(q)
+        return "-" if not b else f"{b[0]:.5g}-{b[1]:.5g}, {'inside' if r['in_band'][q] else 'outside'}"
+    for r in doc["runs"]:
+        v = r.get("vs_cfl3d")
+        if v:
+            L.append(f"| {r['name']} | {r['alpha']} ({r['variant']}) | {r['cl']:.5f} | {v['dcl']:+.5f} | "
+                     f"{'-' if v['dcl_pct'] is None else format(v['dcl_pct'], '+.2f')} | {r['cd']:.6f} | {v['dcd_counts']:+.2f} | "
+                     f"{v['dcd_pct']:+.2f} | {rng(r, 'cl')} | {rng(r, 'cd')} |")
+    L += ["", "Ladson (NASA TM 4074; tripped, Re 6 million, M 0.15), interpolated to the run's α, converged runs only:", "",
+          "| Run | α (variant) | Grit | Ladson CL | ΔCL | Ladson CD | ΔCD (counts) |", "|---|---|---|---|---|---|---|"]
+    for r in doc["runs"]:
+        for grit, e in (r.get("vs_ladson") or {}).items():
+            L.append(f"| {r['name']} | {r['alpha']} ({r['variant']}) | {grit} | {fmt(e['cl'], 4)} | "
+                     f"{'-' if e['dcl'] is None else format(e['dcl'], '+.4f')} | {fmt(e['cd'], 4)} | "
+                     f"{'-' if e['dcd_counts'] is None else format(e['dcd_counts'], '+.1f')} |")
+    L += ["", "Force parts (SU2's forces_breakdown.dat, in wind axes):", "",
+          "| Run | α (variant) | P13 | CL pressure | CL friction | CD pressure | CD friction |", "|---|---|---|---|---|---|---|"]
+    for r in doc["runs"]:
+        b = r["breakdown"]
+        L.append(f"| {r['name']} | {r['alpha']} ({r['variant']}) | {'converged' if r['converged'] else 'NOT converged'} | "
+                 f"{b['CL']['pressure']:.6f} | {b['CL']['friction']:.6f} | {b['CD']['pressure']:.6f} | {b['CD']['friction']:.6f} |")
+    L += ["", "CFL3D's parts: its Cp integrated round TMR's airfoil gives the pressure part (and must reproduce its CL); its",
+          "friction part is the total minus that (a documented calculation):", "",
+          "| α | CL total | CL from its Cp | CD total | CD pressure | CD friction |", "|---|---|---|---|---|---|"]
+    for ka, p in sorted(doc.get("cfl3d_parts", {}).items(), key=lambda kv: int(kv[0])):
+        L.append(f"| {ka} | {p['cl_total']:.5f} | {p['cl_from_cp']:.5f} | {p['cd_total']:.6f} | {p['cd_pressure']:.6f} | {p['cd_friction']:.6f} |")
+    L += ["", "Convergence per run: P13's criterion (section 4.2) over the last 1,000 iterations, with the core's verdicts beside it",
+          "(`status.json` with the run's own residual target; `status-default.json` with the app's default 4 orders):", "",
+          "| Run | Iter./cap | Target (orders) | relrms[P] last | Worst, last 1,000 | CL span | CD span | CL drift left | CD drift left | ΔCL, last 100 | ΔCD, last 100 | P13 | Core | Core, default targets |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in doc["runs"]:
+        pc = r["p13_convergence"]
+        q = lambda k, f: fmt((pc.get(k) or {}).get(f), 3)
+        L.append(f"| {r['name']} | {r['iterations']}/{r['limit']} | {fmt(r.get('residual_target'))} | {fmt(r['relrms_p'], 3)} | "
+                 f"{fmt(pc.get('band_worst_relrms_p'), 3)} | {q('CL', 'span')} | {q('CD', 'span')} | "
+                 f"{q('CL', 'remaining_extrapolated')} | {q('CD', 'remaining_extrapolated')} | {fmt(r['cl_window'], 3)} | "
+                 f"{fmt(r['cd_window'], 3)} | {'converged' if r['converged'] else 'NOT converged'} | {r['verdict']} | "
+                 f"{r['verdict_default_targets'] or '-'} |")
     L += ["", "Variants (D-031): (b) the airfoil fixed and the flow turned, as the app computes, is the main result; (a) the",
           "airfoil rotated in its own mesh (D-030) is the comparison; 0° is shared."]
     for var, label in (("b", "main, (b)"), ("a", "comparison, (a)")):

@@ -3,23 +3,105 @@
 | Run | Level | α | Cells | Iter. | relrms[P] | P13 convergence (section 4.2) | CL | CD | ΔCL vs CFL3D | ΔCD vs CFL3D (counts) | In 7-code range (CL, CD) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | L1-a10 | L1 | 10.0 (a) | 64678 | 30000/30000 | -6.29 | converged (worst residual -4.66; core: maxIterations; core with default targets: converged) | 1.02350 | 0.00833 | -0.0674 | -39.8 | False, False |
+| L1-a10-xcheck | L1 | 10.0 (b) | 64706 | 30000/30000 | -5.29 | converged (worst residual -5.09; core: maxIterations; core with default targets: converged) | 1.06685 | 0.01390 | -0.0241 | 15.9 | False, False |
 | L2-a0 | L2 | 0.0 (shared) | 144220 | 15888/30000 | -8 | converged (worst residual -7.51; core: converged; core with default targets: converged) | -0.00001 | 0.00761 | 1.56e-06 | -5.79 | -, False |
 | L2-a10 | L2 | 10.0 (a) | 144136 | 20478/30000 | -8 | converged (worst residual -7.84; core: converged; core with default targets: -) | 1.04114 | 0.00814 | -0.0498 | -41.7 | False, False |
+| L2-a10-b | L2 | 10.0 (b) | 144220 | 30000/30000 | -9.29 | converged (worst residual -9.15; core: maxIterations; core with default targets: converged) | 1.07431 | 0.01259 | -0.0166 | 2.78 | False, False |
 | L2-a10-xcheck | L2 | 10.0 (b) | 144220 | 20311/30000 | -8 | NOT converged (worst residual -7.84; core: converged; core with default targets: converged) | 1.07434 | 0.01259 | - | - | -, - |
+| L2-a15 | L2 | 15.0 (a) | 144202 | 40000/40000 | -7.42 | NOT converged (worst residual -7.36; core: maxIterations; core with default targets: converged) | 1.45518 | 0.01651 | - | - | -, - |
+| L2-a15-b | L2 | 15.0 (b) | 144220 | 40000/40000 | -7.45 | NOT converged (worst residual -7.39; core: maxIterations; core with default targets: converged) | 1.50464 | 0.02538 | - | - | -, - |
 
 Error figures are given for converged runs only. Cp self-check (integral and stagnation), y+, and Cp against CFL3D
 (x/c ≤ 0.99) and Gregory & O'Reilly:
 
-| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp RMS upper | Cp RMS lower | Cp min (ours / CFL3D) | Cp RMS vs Gregory |
+| Run | Cp self-check | Cp max (ours / CFL3D) | y+ max | y+ mean | Cp upper: RMS / max | Cp lower: RMS / max | Cp min (ours / CFL3D) | vs Gregory: RMS / max |
 |---|---|---|---|---|---|---|---|---|
-| L1-a10 | pass (integral ok, stagnation ok) | 1.004 / 1.005 | 4.55 | 1.46 | 0.121 | 0.0318 | -5.435 / -5.664 | 0.138 |
-| L2-a0 | pass (integral ok, stagnation ok) | 1.003 / 1.006 | 1.32 | 0.963 | 0.00461 | 0.00468 | -0.4132 / -0.4135 | 0.0645 |
-| L2-a10 | pass (integral ok, stagnation ok) | 1.003 / 1.005 | 3.03 | 0.982 | 0.0766 | 0.0157 | -5.51 / -5.664 | 0.137 |
+| L1-a10 | pass (integral ok, stagnation ok) | 1.004 / 1.005 | 4.55 | 1.46 | 0.121 / 0.292 | 0.0318 / 0.101 | -5.435 / -5.664 | 0.138 / 0.371 |
+| L1-a10-xcheck | pass (integral ok, stagnation ok) | 1.006 / 1.005 | 4.57 | 1.46 | 0.118 / 0.286 | 0.0246 / 0.0937 | -5.441 / -5.664 | 0.136 / 0.372 |
+| L2-a0 | pass (integral ok, stagnation ok) | 1.003 / 1.006 | 1.32 | 0.963 | 0.00461 / 0.0102 | 0.00468 / 0.0102 | -0.4132 / -0.4135 | 0.0645 / 0.233 |
+| L2-a10 | pass (integral ok, stagnation ok) | 1.003 / 1.005 | 3.03 | 0.982 | 0.0766 / 0.166 | 0.0157 / 0.0336 | -5.51 / -5.664 | 0.137 / 0.451 |
+| L2-a10-b | pass (integral ok, stagnation ok) | 1.005 / 1.005 | 3.04 | 0.981 | 0.0687 / 0.153 | 0.0104 / 0.0191 | -5.523 / -5.664 | 0.134 / 0.465 |
 | L2-a10-xcheck | pass (integral ok, stagnation ok) | 1.005 / 1.005 | 3.04 | 0.981 | - | - | - / - | - |
+| L2-a15 | pass (integral ok, stagnation ok) | 1.003 / 1.005 | 3.97 | 0.951 | - | - | - / - | - |
+| L2-a15-b | pass (integral ok, stagnation ok) | 1.003 / 1.005 | 3.99 | 0.95 | - | - | - / - | - |
+
+Against the references, converged runs only. CFL3D: SA on TMR's 897x257 grid; seven codes: TMR's SA range
+(no CL range at 0°); ΔCL in percent only where CL is not 0:
+
+| Run | α (variant) | CL | ΔCL vs CFL3D | ΔCL % | CD | ΔCD vs CFL3D (counts) | ΔCD % | Seven codes: CL | Seven codes: CD |
+|---|---|---|---|---|---|---|---|---|---|
+| L1-a10 | 10.0 (a) | 1.02350 | -0.06742 | -6.18 | 0.008333 | -39.77 | -32.31 | 1.0891-1.1, outside | 0.01225-0.01245, outside |
+| L1-a10-xcheck | 10.0 (b) | 1.06685 | -0.02406 | -2.21 | 0.013900 | +15.89 | +12.91 | 1.0891-1.1, outside | 0.01225-0.01245, outside |
+| L2-a0 | 0.0 (shared) | -0.00001 | +0.00000 | - | 0.007614 | -5.79 | -7.07 | - | 0.00812-0.0083, outside |
+| L2-a10 | 10.0 (a) | 1.04114 | -0.04977 | -4.56 | 0.008144 | -41.67 | -33.85 | 1.0891-1.1, outside | 0.01225-0.01245, outside |
+| L2-a10-b | 10.0 (b) | 1.07431 | -0.01660 | -1.52 | 0.012588 | +2.78 | +2.26 | 1.0891-1.1, outside | 0.01225-0.01245, outside |
+
+Ladson (NASA TM 4074; tripped, Re 6 million, M 0.15), interpolated to the run's α, converged runs only:
+
+| Run | α (variant) | Grit | Ladson CL | ΔCL | Ladson CD | ΔCD (counts) |
+|---|---|---|---|---|---|---|
+| L1-a10 | 10.0 (a) | 80 grit | 1.059 | -0.0351 | 0.01191 | -35.8 |
+| L1-a10 | 10.0 (a) | 120 grit | 1.067 | -0.0437 | 0.01166 | -33.3 |
+| L1-a10 | 10.0 (a) | 180 grit | 1.063 | -0.0391 | 0.01149 | -31.6 |
+| L1-a10-xcheck | 10.0 (b) | 80 grit | 1.059 | +0.0082 | 0.01191 | +19.9 |
+| L1-a10-xcheck | 10.0 (b) | 120 grit | 1.067 | -0.0004 | 0.01166 | +22.4 |
+| L1-a10-xcheck | 10.0 (b) | 180 grit | 1.063 | +0.0042 | 0.01149 | +24.0 |
+| L2-a0 | 0.0 (shared) | 80 grit | -0.00724 | +0.0072 | 0.008092 | -4.8 |
+| L2-a0 | 0.0 (shared) | 120 grit | -0.0121 | +0.0121 | 0.008075 | -4.6 |
+| L2-a0 | 0.0 (shared) | 180 grit | -0.007129 | +0.0071 | 0.008064 | -4.5 |
+| L2-a10 | 10.0 (a) | 80 grit | 1.059 | -0.0175 | 0.01191 | -37.7 |
+| L2-a10 | 10.0 (a) | 120 grit | 1.067 | -0.0261 | 0.01166 | -35.2 |
+| L2-a10 | 10.0 (a) | 180 grit | 1.063 | -0.0215 | 0.01149 | -33.5 |
+| L2-a10-b | 10.0 (b) | 80 grit | 1.059 | +0.0157 | 0.01191 | +6.8 |
+| L2-a10-b | 10.0 (b) | 120 grit | 1.067 | +0.0071 | 0.01166 | +9.3 |
+| L2-a10-b | 10.0 (b) | 180 grit | 1.063 | +0.0117 | 0.01149 | +10.9 |
+
+Force parts (SU2's forces_breakdown.dat, in wind axes):
+
+| Run | α (variant) | P13 | CL pressure | CL friction | CD pressure | CD friction |
+|---|---|---|---|---|---|---|
+| L1-a10 | 10.0 (a) | converged | 1.023307 | 0.000190 | 0.002279 | 0.006055 |
+| L1-a10-xcheck | 10.0 (b) | converged | 1.066733 | 0.000119 | 0.007841 | 0.006059 |
+| L2-a0 | 0.0 (shared) | converged | -0.000005 | -0.000000 | 0.000739 | 0.006874 |
+| L2-a10 | 10.0 (a) | converged | 1.040965 | 0.000175 | 0.001960 | 0.006184 |
+| L2-a10-b | 10.0 (b) | converged | 1.074211 | 0.000098 | 0.006416 | 0.006173 |
+| L2-a10-xcheck | 10.0 (b) | NOT converged | 1.074240 | 0.000098 | 0.006415 | 0.006173 |
+| L2-a15 | 15.0 (a) | NOT converged | 1.454532 | 0.000647 | 0.011373 | 0.005138 |
+| L2-a15-b | 15.0 (b) | NOT converged | 1.504064 | 0.000580 | 0.020265 | 0.005113 |
+
+CFL3D's parts: its Cp integrated round TMR's airfoil gives the pressure part (and must reproduce its CL); its
+friction part is the total minus that (a documented calculation):
+
+| α | CL total | CL from its Cp | CD total | CD pressure | CD friction |
+|---|---|---|---|---|---|
+| 0 | -0.00001 | 0.00001 | 0.008192 | 0.001359 | 0.006833 |
+| 10 | 1.09091 | 1.09092 | 0.012311 | 0.006123 | 0.006188 |
+| 15 | 1.54610 | 1.54571 | 0.021237 | 0.016064 | 0.005173 |
+
+Convergence per run: P13's criterion (section 4.2) over the last 1,000 iterations, with the core's verdicts beside it
+(`status.json` with the run's own residual target; `status-default.json` with the app's default 4 orders):
+
+| Run | Iter./cap | Target (orders) | relrms[P] last | Worst, last 1,000 | CL span | CD span | CL drift left | CD drift left | ΔCL, last 100 | ΔCD, last 100 | P13 | Core | Core, default targets |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| L1-a10 | 30000/30000 | 8 | -6.29 | -4.66 | 1.88e-06 | 5.73e-07 | 0 | 0 | 1.85e-06 | 5.66e-07 | converged | maxIterations | converged |
+| L1-a10-xcheck | 30000/30000 | 8 | -5.29 | -5.09 | 1.11e-06 | 2.83e-07 | 0 | 0 | 1.1e-06 | 2.79e-07 | converged | maxIterations | converged |
+| L2-a0 | 15888/30000 | 8 | -8 | -7.51 | 1.17e-09 | 1.49e-08 | 0 | 0 | 3.73e-10 | 6.62e-09 | converged | converged | converged |
+| L2-a10 | 20478/30000 | 8 | -8 | -7.84 | 9.45e-06 | 3.26e-07 | 2.44e-05 | 2.06e-06 | 8.01e-07 | 2.92e-08 | converged | converged | - |
+| L2-a10-b | 30000/30000 | 14 | -9.29 | -9.15 | 5.55e-07 | 1.59e-08 | 1.82e-06 | 0 | 4.8e-08 | 1.38e-09 | converged | maxIterations | converged |
+| L2-a10-xcheck | 20311/30000 | 8 | -8 | -7.84 | 1.24e-05 | 1.88e-08 | 2.84e-05 | 0 | 1.02e-06 | 2.12e-09 | NOT converged | converged | converged |
+| L2-a15 | 40000/40000 | 8 | -7.42 | -7.36 | 4.89e-05 | 2.54e-06 | 0.000331 | 1.66e-05 | 4.53e-06 | 2.34e-07 | NOT converged | maxIterations | converged |
+| L2-a15-b | 40000/40000 | 14 | -7.45 | -7.39 | 4.58e-05 | 2.29e-06 | 0.000308 | 1.49e-05 | 4.24e-06 | 2.12e-07 | NOT converged | maxIterations | converged |
 
 Variants (D-031): (b) the airfoil fixed and the flow turned, as the app computes, is the main result; (a) the
 airfoil rotated in its own mesh (D-030) is the comparison; 0° is shared.
 
-Mesh study at α = 10°, main, (b): void, L2 at 10 deg NOT converged, so the mesh study gives no figure.
+Mesh study at α = 10°, main, (b): void, L3 at 10 deg not run.
 
 Mesh study at α = 10°, comparison, (a): void, L3 at 10 deg not run (L3 stopped by D-031).
+
+(b) minus (a), converged pairs:
+
+| Level | α | ΔCL | ΔCD (counts) | SU2's CL in (b) |
+|---|---|---|---|---|
+| L1 | 10.0 | 0.0434 | 55.7 | turned by AOA |
+| L2 | 10.0 | 0.0332 | 44.4 | turned by AOA |
