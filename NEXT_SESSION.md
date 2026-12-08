@@ -594,11 +594,13 @@ names; the plan says what each step covers and what it needs from the user first
        --seconds-source TEXT`. S comes from the file times: the run folder's `solver.log` was written last, and the
        work folder was made at 13:30:05. TEXT says so. Then run `study Validation/runs/limiter-study-2026-12-08` and
        extend V-7's 15° assessment. If a run misses the criterion, the rerun rule applies (section 4).
-     - **The tilt conversion** (`tilt-as-flow-angle.md`). The user said "Yes, build it" after hearing that it buys
-       agreement, not correctness (V-8). The two-reviewer review found 12 problems; the specification is being
-       amended. After that, steps 1-6 of its section 13. Build with `Scripts/build-core.sh --tree NAME` (no install)
-       until L3's evidence is collected: `Scripts/aerotrace.sh` stages an installed core for `collect`'s
-       `solve status`.
+     - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
+       hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
+       the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).
+       - **Next:** steps 1-3 (the core) in a fresh session, then 4-6.
+       - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). There is
+         no install and no `Scripts/aerotrace.sh` until L3's evidence is collected, because both restage the shared
+         CLI that `collect`'s `solve status` uses.
      The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).

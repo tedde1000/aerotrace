@@ -56,9 +56,15 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
 - **The workspace is the T7 copy (D-034, 2026-12-08; reverses D-029).** The user deleted the internal-disk copy.
   - **Where to work.** `/Volumes/Samsung T7 SSD/aerotrace` on `develop`: edit, build, test, mesh and simulate there.
   - **A session that runs in a git worktree** (`.claude/worktrees/NAME`) edits and commits there, then fast-forwards
-    `develop` (`git -C "/Volumes/Samsung T7 SSD/aerotrace" merge --ff-only BRANCH`). The git-ignored tools exist only
-    in the main checkout; link `Libraries`, `Solvers`, `MeshingTools`, `Dependencies` and `Validation/runs` into the
-    worktree to build or run there.
+    `develop` (`git -C "/Volumes/Samsung T7 SSD/aerotrace" merge --ff-only BRANCH`). A guard refuses edits in the main
+    checkout from such a session. To build there (tested 2026-12-08):
+    - link the main checkout's git-ignored `Libraries`, `Solvers`, `MeshingTools`, `Dependencies` and
+      `Validation/runs` into the worktree with `ln -s` (`.git/info/exclude` already lists the links);
+    - `export AEROTRACE_NOSPACE_ROOT="$HOME/T7/aerotrace/.claude/worktrees/NAME"` (the space-free path) before the
+      scripts;
+    - `Scripts/build-core.sh --tree NAME [--target test_MODULE]` builds and tests without installing.
+
+    An install, or `Scripts/aerotrace.sh` run from the worktree, restages the shared CLI in the temp folder.
   - **After each commit on `develop`,** push it: `git push origin develop` (GitHub `tedde1000/aerotrace`, private; `main`
     when it moves). GitHub holds only what git tracks; `Validation/runs` and the other ignored data exist only on the
     T7. `Scripts/sync-t7.sh` is retired.

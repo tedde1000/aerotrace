@@ -1044,3 +1044,13 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
     deleted folder.
   - **This session edits in its git worktree,** because a guard refuses edits in the main checkout. It commits there
     and fast-forwards `develop`.
+- **18:00-18:20: the specification amended; the build loop proven.**
+  - **Amendment C** of `limiter-default.md` records stage 2's recovery: the staged CLI's SHA-256, and what is not
+    original. Both evidence SHA-256 lists were checked on the T7, now the only copy: 10 of 10 `flow.vtu` files match.
+  - **`tilt-as-flow-angle.md` amended** (`470d6ca`) with the 12 findings and their file:line evidence (section 14).
+    The advisor chose CL, CD and CSF on the case's wind axes for every run. SU2's values pass through only without
+    `meshToWind` and with α or β exactly 0. This moves no V-entry, fixture or self-test number. The old sideslip note
+    was an open question in `core-solver.md`, never a decision.
+  - **The worktree build works.** With the links, `AEROTRACE_NOSPACE_ROOT` and `build-core.sh --tree tilt --target
+    test_model` it builds with 0 warnings and the tests pass, in 8 s. CLAUDE.md has the recipe. The staged CLI was
+    left untouched.
