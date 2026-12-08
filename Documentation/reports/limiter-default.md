@@ -334,6 +334,35 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
       23, 78 and 130 counts with the flow at 0°, 10° and 45° to the axes). The app's default physics is measured only
       by G4's inviscid pair at 5°.
 
+**Amendment C (2026-12-08, about 18:10): stage 2's evidence recovered after the primary was deleted (D-034).** Written
+before any 15° coefficient was read.
+- **What was lost.** At about 17:33 the primary workspace `/Users/theodor/Documents/aerotrace` was deleted. With it went
+  the evidence folders `s2-L1-a15-b-K0.05` and `s2-L2-a15-b-K0.05` (written at 14:31 and 15:41, after the last sync to
+  the T7) and stage 2's logs. SU2's complete output stayed in each run's temp folder
+  (`$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/s2-*-20261208T1330*`). `s2-L3-a15-b-K0.05` still runs; its driver was
+  started from the deleted folder and cannot write its evidence.
+- **How it is recovered.** `p13_naca0012.py collect` (`75a65b6`, committed before any 15° coefficient was read)
+  repeats the driver's own evidence step (`write_evidence`, the code `run` uses) on the temp folder. First it checks:
+  - the mesh against the registered mesh's `mesh.json` and SHA-256;
+  - the case against the options;
+  - the config: only the run's named lines changed.
+
+  It was tested on a scratch folder first.
+- **The same CLI as the rest of the study:** the staged build in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-cli/` (from
+  2026-12-02 18:29). Its SHA-256:
+  - `aerotrace` `df3f71d64e8f06f13b5c3b4e685e30bbed228e5cd93bd5f8083da6db66637867`;
+  - `libAeroCore.0.dylib` `7a92366b80748632896ff8f36c70c0e011ec55c0fde52b0e3ca723a118d4036c`;
+  - `SU2_CFD` `1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c`.
+
+  The T7's `Scripts/aerotrace.sh` keeps this build (its own install is older). No core is installed until L3 is
+  collected.
+- **What is not original,** and each `run.json` says so under "recovered":
+  - `seconds` is the time the driver printed (L1 3698.3 s, L2 7864.0 s), entered again; L3's will come from file times;
+  - SU2's return code was not kept (`exit` null), nor `mesh.json`'s `seconds` (null);
+  - `status.json` and `status-default.json` were made again by the same CLI from the same files.
+- **The T7 copy is now the only copy of this folder.** Both SHA-256 lists (`v7-volume/SHA256.txt`,
+  `stage1-volume-SHA256.txt`) were checked against it at 18:05: all 10 `flow.vtu` files match.
+
 ## 10. Review
 
 **The advisor reviewed the plan, then this registration and the driver before the commit.** Changes made before the
