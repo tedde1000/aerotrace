@@ -1,28 +1,30 @@
 #!/usr/bin/python3 -I
-"""Limiter study, gate G4 (Documentation/reports/limiter-default.md, section 7): the app's own 3-D cases at K 0.05
-and at the chosen K, from scratch, on one kept mesh, with the app's default targets and iteration limits.
+"""Limiter study, gate G4 and the inviscid frame test (Documentation/reports/limiter-default.md, section 7 and
+section 9, amendments A9, A12, B1, B2): the app's own 3-D case at K 0.05 and at a chosen K, on one kept mesh.
 
   limiter_g4.py OUTDIR K [K ...]
 
-Meshes Validation/runs/gmsh-dev/wing.stl once (OUTDIR/mesh, kept and reused when it exists) with the core's default
-case at alpha 5 deg (draft preset, the self-test's and D-020's case). Then, for each physics (inviscid, the app's
-default, and ransSA through the core's RANS path) and each K:
-  solve prepare (auto reference values through --geometry), VENKAT_LIMITER_COEFF changed in the core's config and no
-  other line, SU2 from the job, the core's verdict (solve status) and SU2's forces (solve forces), both read with the
-  run's own case snapshot.
-Writes OUTDIR/<physics>-K<k>/ per run and OUTDIR/g4.json and g4.md over every run found. Never overwrites a run.
-
-G4 passes for a physics when K reaches the core's "converged" verdict wherever 0.05 does, and, for inviscid, K's CL
-lies in D-020's band. Standard library only; run with Apple's /usr/bin/python3.
+Meshes Validation/runs/gmsh-dev/wing.stl once (OUTDIR/mesh, kept and reused) with the core's default case at alpha
+5 deg (draft preset, the self-test's and D-020's case). For each physics (inviscid, ransSA, ransSST) and each K:
+the app's numerics (adaptive CFL) with the cap 4,000 and residual target 14, so the cap decides; solve prepare (auto
+reference values through --geometry); VENKAT_LIMITER_COEFF changed in the core's config and no other line; SU2 from
+the job; P13's criterion on SU2's own history; C2 from flow.vtu (Cp_t = Cp + |V/V_inf|^2).
+The inviscid frame pair (A9, B2): (b) is the inviscid run above; (r) is the kept mesh turned 5 deg nose-up about Y
+around the origin, the flow along X, manual reference values copied from (b)'s snapshot.
+Writes OUTDIR/<run>/ per run and OUTDIR/g4.json and g4.md over every run found. Never overwrites a run.
+Standard library only; run with Apple's /usr/bin/python3.
 """
-import json, os, shutil, subprocess, sys, time
+import importlib.util, json, math, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "Scripts/aerotrace.sh"
 WING = ROOT / "Validation/runs/gmsh-dev/wing.stl"
-BAND = (0.268, 0.327)  # D-020: a fresh draft mesh's CL at alpha 5 within 10 % of 0.2975 (V-2)
-PHYSICS = ("inviscid", "ransSA")
+PHYSICS = ("inviscid", "ransSA", "ransSST")
+ALPHA, CAP, TARGET = 5.0, 4000, 14.0
+_spec = importlib.util.spec_from_file_location("p13", ROOT / "Validation/tools/p13_naca0012.py")
+P13 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(P13)
 
 def sh(args, log=None):
     cmd = ["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT)] + [str(a) for a in args]
@@ -31,15 +33,37 @@ def sh(args, log=None):
     with open(log, "w") as out:
         return subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT)
 
-def run_one(out, physics, k):
-    rundir = out / f"{physics}-K{k!r}"
+def turn_mesh_about_y(src, dst, deg):
+    """Every node turned `deg` nose-up about Y around the origin (the nose is at -X): x' = x cos + z sin,
+    z' = -x sin + z cos. The node order and every other line kept. Returns the points turned."""
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    lines = open(src).read().splitlines(keepends=True)
+    out, i, n_rot = [], 0, 0
+    while i < len(lines):
+        out.append(lines[i])
+        if lines[i].startswith("NPOIN="):
+            n = int(lines[i].split("=")[1].split()[0])
+            for k in range(1, n + 1):
+                f = lines[i + k].split()
+                x, y, z = float(f[0]), float(f[1]), float(f[2])
+                out.append(" ".join([repr(x * ca + z * sa), repr(y), repr(-x * sa + z * ca)] + f[3:]) + "\n")
+                n_rot += 1
+            i += n
+        i += 1
+    open(dst, "w").write("".join(out))
+    return n_rot
+
+def run_one(out, name, case_path, mesh_path, k, geometry=True):
+    rundir = out / name
     if rundir.exists():
         sys.exit(f"g4: {rundir} exists; runs are never overwritten")
-    case = out / f"case-{physics}.json"
-    prep = sh([CLI, "solve", "prepare", "--case", case, "--mesh", out / "mesh/mesh.su2", "--dir", rundir,
-               "--geometry", out / "wing.stl"])
+    args = [CLI, "solve", "prepare", "--case", case_path, "--mesh", mesh_path, "--dir", rundir]
+    if geometry:
+        args += ["--geometry", out / "wing.stl"]
+    prep = sh(args)
     if prep.returncode != 0:
-        sys.exit(f"g4: solve prepare failed for {rundir.name}: {prep.stdout}{prep.stderr}")
+        sys.exit(f"g4: solve prepare failed for {name}: {prep.stdout}{prep.stderr}")
     job = json.loads(prep.stdout)
     (rundir / "job.json").write_text(prep.stdout)
     cfg = rundir / "config.cfg"
@@ -62,53 +86,95 @@ def run_one(out, physics, k):
                               stderr=subprocess.STDOUT).returncode
     seconds = round(time.time() - t0, 1)
     snap = rundir / "case.snapshot.json"
-    status = sh([CLI, "solve", "status", rundir, "--case", snap])
-    forces = sh([CLI, "solve", "forces", rundir, "--case", snap])
-    (rundir / "status.json").write_text(status.stdout)
-    (rundir / "forces.json").write_text(forces.stdout)
-    meta = {"physics": physics, "K": k, "exit": code, "seconds": seconds,
-            "changed_lines": [new[i].strip() for i in changed]}
+    (rundir / "status.json").write_text(sh([CLI, "solve", "status", rundir, "--case", snap]).stdout)
+    meta = {"name": name, "K": k, "exit": code, "seconds": seconds, "changed_lines": [new[i].strip() for i in changed],
+            "mesh": str(mesh_path), "mesh_sha256": P13.sha256(mesh_path)}
     (rundir / "g4-run.json").write_text(json.dumps(meta, indent=2) + "\n")
-    print(f"g4: {rundir.name}: SU2 exit {code} in {seconds} s", flush=True)
+    print(f"g4: {name}: SU2 exit {code} in {seconds} s", flush=True)
+
+def judge(d):
+    meta = json.loads((d / "g4-run.json").read_text())
+    snap = json.loads((d / "case.snapshot.json").read_text())
+    log = (d / "solver.log").read_text(errors="replace") if (d / "solver.log").exists() else ""
+    hist = P13.read_history(d / "history.csv") if (d / "history.csv").exists() else []
+    last = hist[-1] if hist else {}
+    finite = bool(hist) and all(math.isfinite(v) for v in last.values())
+    r = {"run": d.name, "physics": snap["solver"]["physics"], "K": meta["K"], "frame": "r" if d.name.endswith("-r") or "-r-" in d.name else "b",
+         "exit": meta["exit"], "seconds": meta["seconds"], "rows": len(hist), "mesh_sha256": meta["mesh_sha256"]}
+    if "SU2 has diverged" in log or (hist and not finite):
+        r["status"] = "DIVERGED"
+    elif "Exit Success (SU2_CFD)" not in log:
+        r["status"] = "INTERRUPTED"
+    else:
+        crit = P13.p13_criterion(hist)
+        r["p13_convergence"] = crit
+        r["status"] = "pass" if crit["pass"] else "NOT converged"
+        xy, cells, f = P13.read_vtu(d / "flow.vtu")
+        cp, _ = f["Pressure_Coefficient"]
+        v, nv = f["Velocity"]
+        cpt = [cp[i] + sum(v[nv * i + j] ** 2 for j in range(nv)) for i in range(len(cp))]
+        r["c2"] = {"nodes": len(cpt), "max_excess": max(cpt) - 1.0, "above_1.05": sum(1 for c in cpt if c > 1.05)}
+        if crit["pass"]:
+            r["cl"], r["cd"] = last["CL"], last["CD"]
+    return r
 
 def summarise(out):
-    rows = []
-    for d in sorted(p for p in out.iterdir() if (p / "g4-run.json").exists()):
-        meta = json.loads((d / "g4-run.json").read_text())
-        st = json.loads((d / "status.json").read_text() or "{}")
-        fo = json.loads((d / "forces.json").read_text() or "{}")
-        coef = fo.get("coefficients", {})
-        rows.append({"run": d.name, "physics": meta["physics"], "K": meta["K"], "exit": meta["exit"],
-                     "seconds": meta["seconds"], "state": st.get("state"), "iterations": st.get("iterations"),
-                     "residualDrop": st.get("residualDrop"),
-                     "cl": (coef.get("cl") or {}).get("total"), "cd": (coef.get("cd") or {}).get("total")})
-    gates = {}
+    rows = [judge(d) for d in sorted(p for p in out.iterdir() if (p / "g4-run.json").exists())]
+    def find(physics, k, frame="b"):
+        c = [r for r in rows if r["physics"] == physics and abs(r["K"] - k) < 1e-12 and r["frame"] == frame]
+        return c[-1] if c else None
+    gates, frames = {}, {}
+    ks = sorted({r["K"] for r in rows})
     for p in PHYSICS:
-        base = [r for r in rows if r["physics"] == p and r["K"] == 0.05]
-        for r in rows:
-            if r["physics"] != p or r["K"] == 0.05:
+        base = find(p, 0.05)
+        for k in ks:
+            if k == 0.05 or not find(p, k):
                 continue
-            ok = not base or base[0]["state"] != "converged" or r["state"] == "converged"
-            if p == "inviscid":
-                ok = ok and r["cl"] is not None and BAND[0] <= r["cl"] <= BAND[1]
-            gates[f"{p} K={r['K']!r}"] = {"pass": ok, "baseline_state": base[0]["state"] if base else None,
-                                          "state": r["state"], "cl": r["cl"]}
-    doc = {"registration": "Documentation/reports/limiter-default.md, section 7 (G4)", "band_inviscid_cl": BAND,
-           "runs": rows, "g4": gates}
-    (out / "g4.json").write_text(json.dumps(doc, indent=2) + "\n")
-    L = ["# Limiter study: G4, the app's 3-D cases", "",
+            r = find(p, k)
+            if not base or base["status"] != "pass":
+                gates[f"{p} K={k!r}"] = {"result": "not evaluable: the 0.05 baseline did not pass P13's criterion "
+                                                   "(this physics keeps 0.05, amendment A12)"}
+                continue
+            c2 = None
+            if "c2" in r:
+                lim_max = max(2 * base["c2"]["max_excess"], 0.05)
+                lim_n = max(2 * base["c2"]["above_1.05"], 0.001 * r["c2"]["nodes"])
+                c2 = r["c2"]["max_excess"] <= lim_max and r["c2"]["above_1.05"] <= lim_n
+            ok = r["status"] == "pass" and bool(c2)
+            g = {"result": "pass" if ok else "FAIL", "status": r["status"], "c2_pass": c2}
+            if r["status"] == "pass":
+                g.update({"dcl_vs_0.05": r["cl"] - base["cl"], "dcd_counts_vs_0.05": 1e4 * (r["cd"] - base["cd"])})
+            gates[f"{p} K={k!r}"] = g
+    for k in ks:
+        b, rr = find("inviscid", k, "b"), find("inviscid", k, "r")
+        if not (b and rr):
+            continue
+        f = {"b": b["run"], "r": rr["run"], "statuses": [b["status"], rr["status"]]}
+        if b["status"] == "pass" and rr["status"] == "pass":
+            f.update({"fd_cl": abs(b["cl"] - rr["cl"]) / abs(b["cl"]), "fd_cd": abs(b["cd"] - rr["cd"]) / abs(b["cd"]),
+                      "dcl": b["cl"] - rr["cl"], "dcd_counts": 1e4 * (b["cd"] - rr["cd"])})
+        frames[f"K={k!r}"] = f
+    base_f = frames.get("K=0.05", {})
+    for key, f in frames.items():
+        if key != "K=0.05" and "fd_cl" in f and "fd_cl" in base_f:
+            f["benefit"] = f["fd_cl"] <= base_f["fd_cl"] / 5 and f["fd_cd"] <= base_f["fd_cd"] / 5
+    doc = {"registration": "Documentation/reports/limiter-default.md: section 7 and amendments A9, A12, B1, B2",
+           "cap": CAP, "target": TARGET, "alpha": ALPHA, "runs": rows, "g4": gates, "inviscid_frame": frames}
+    (out / "g4.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
+    f = lambda v, n: "–" if v is None else f"{v:.{n}f}"
+    L = ["# Limiter study: G4 and the inviscid frame test (the app's 3-D case)", "",
          "Tracer wing (`Validation/runs/gmsh-dev/wing.stl`), the core's default case at α 5°, draft preset, one kept",
-         "mesh; the app's default targets and iteration limit; K changed in `VENKAT_LIMITER_COEFF` only.", "",
-         "| Run | Physics | K | SU2 exit | Verdict | Iterations | Residual drop | CL | CD | Seconds |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         f"mesh; the app's numerics with the cap {CAP} and target {TARGET:g}; P13's criterion; K in `VENKAT_LIMITER_COEFF`",
+         "only. Values only for runs the criterion accepts.", "",
+         "| Run | Physics | Frame | K | Status | Rows | CL | CD | max Cp_t − 1 | nodes > 1.05 | Seconds |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        f = lambda v, n: "–" if v is None else f"{v:.{n}f}"
-        L.append(f"| {r['run']} | {r['physics']} | {r['K']} | {r['exit']} | {r['state']} | {r['iterations']} | "
-                 f"{f(r['residualDrop'], 2)} | {f(r['cl'], 5)} | {f(r['cd'], 5)} | {r['seconds']} |")
-    L += ["", f"Inviscid CL band (D-020): {BAND[0]}-{BAND[1]}.", ""]
-    for key, g in gates.items():
-        L.append(f"- **{key}: {'pass' if g['pass'] else 'FAIL'}** (0.05: {g['baseline_state']}; K: {g['state']}; "
-                 f"CL {g['cl']})")
+        c2 = r.get("c2") or {}
+        L.append(f"| {r['run']} | {r['physics']} | {r['frame']} | {r['K']} | {r['status']} | {r['rows']} | "
+                 f"{f(r.get('cl'), 6)} | {f(r.get('cd'), 7)} | {f(c2.get('max_excess'), 4)} | {c2.get('above_1.05', '–')} | "
+                 f"{r['seconds']} |")
+    L += ["", "## G4", ""] + [f"- **{k}:** {v}" for k, v in gates.items()]
+    L += ["", "## Inviscid frame pair (A9)", ""] + [f"- **{k}:** {v}" for k, v in frames.items()]
     (out / "g4.md").write_text("\n".join(L) + "\n")
     print(f"g4: summary of {len(rows)} run(s) in {out / 'g4.md'}")
 
@@ -117,6 +183,8 @@ def main(argv):
         sys.exit(__doc__)
     out = Path(argv[0]).resolve()
     ks = [float(k) for k in argv[1:]]
+    if any(not (math.isfinite(k) and k > 0) for k in ks):
+        sys.exit("g4: every K must be a finite number above 0")
     out.mkdir(parents=True, exist_ok=True)
     if not (out / "wing.stl").exists():
         shutil.copy2(WING, out / "wing.stl")
@@ -124,17 +192,30 @@ def main(argv):
         path = out / f"case-{p}.json"
         if not path.exists():
             case = json.loads(sh([CLI, "case", "default"]).stdout)
-            case["flow"]["alphaDeg"] = 5.0
+            case["flow"]["alphaDeg"] = ALPHA
             case["solver"]["physics"] = p
+            case["solver"]["iterations"] = CAP
+            case["solver"]["convergence"]["residualReduction"] = TARGET
             path.write_text(json.dumps(case, indent=2) + "\n")
     if not (out / "mesh/mesh.su2").exists():
         r = sh([CLI, "mesh", "run", out / "wing.stl", "--case", out / "case-inviscid.json", "--dir", out / "mesh"],
                log=out / "mesh-run.log")
         if r.returncode != 0:
             sys.exit(f"g4: mesh run failed (see {out / 'mesh-run.log'})")
-    for p in PHYSICS:
-        for k in ks:
-            run_one(out, p, k)
+    for k in ks:
+        for p in PHYSICS:
+            run_one(out, f"{p}-K{k!r}", out / f"case-{p}.json", out / "mesh/mesh.su2", k)
+        # (r) of the inviscid frame pair: (b)'s snapshot with alpha 0 and manual reference values.
+        mesh_r = out / "mesh-r/mesh.su2"
+        if not mesh_r.exists():
+            mesh_r.parent.mkdir(exist_ok=True)
+            turn_mesh_about_y(out / "mesh/mesh.su2", mesh_r, ALPHA)
+        case_r = out / f"case-inviscid-r-K{k!r}.json"
+        snap = json.loads((out / f"inviscid-K{k!r}/case.snapshot.json").read_text())
+        snap["flow"]["alphaDeg"] = 0.0
+        snap["reference"]["mode"] = "manual"
+        case_r.write_text(json.dumps(snap, indent=2) + "\n")
+        run_one(out, f"inviscid-r-K{k!r}", case_r, mesh_r, k, geometry=False)
     summarise(out)
 
 if __name__ == "__main__":

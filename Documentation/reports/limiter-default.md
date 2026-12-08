@@ -274,6 +274,18 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
       and L2 at 15°. Until item 9 has run, it says RANS only.
   17. **Volume files.** The driver copies `flow.vtu` into new runs' evidence. Stage 1's six runs began before that, so
       their `flow.vtu` is copied from their temp folders with SHA-256, as V-7's were.
+- **Amendment B, 2026-12-08 13:55, before any G4 run, with stage 1 still unopened.**
+  1. **C2's count rule becomes relative where a baseline exists.** Nodes above 1.05 may number at most
+     max(2 × the count at 0.05 on the same mesh and frame, 0.1 % of the nodes), and 0.1 % where no baseline exists.
+     The reason is V-3 (session 10): on the 3-D draft wing at 0.05, Cp_t reaches 1.31, at 198 of 18,983 nodes above
+     1.02. An absolute 0.1 % could fail every K there, the baseline included. On V-7's 2-D meshes the count at 0.05 is
+     0, so nothing changes there.
+  2. **G4's inviscid run at 0.05 is also (b) of item A9's frame pair.** The pair's (r) run turns the kept mesh 5°
+     nose-up about Y, around the origin, with the flow along X and manual reference values copied from (b)'s
+     snapshot.
+  3. **The first stage-1 additions' smoke** (20 iterations, scratch folder, not evidence): the exact 90° turn at 0.05
+     reproduced `L1-a10-xcheck`'s first 20 rows bit for bit in CL, CD and rms[P]. rms[U] and rms[V] swap from
+     iteration 1; iteration 0's values are round-off of a uniform field.
 
 ## 10. Review
 
