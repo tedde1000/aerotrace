@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-07 (session 23 resumed: **P13 in progress**. TMR's data are in,
+_Rewritten at every checkpoint. Last update: 2026-12-08 01:30 (P13's side session: **P13 nearly done**, V-7 drafted, L3 and the 15° reruns running; earlier: 2026-12-07, session 23 resumed: **P13 in progress**. TMR's data are in,
 and the driver and recipe are ready. The first runs found a convergence problem; it is being worked, section 7 item 0.
 The primary is `/Users/theodor/Documents/aerotrace` (D-029). The app's DeepGuard line is still open, item 21)._
 
@@ -567,10 +567,26 @@ names; the plan says what each step covers and what it needs from the user first
      cap decides.
    - **D-031 (the user, "Yes, use (b)").** The main matrix is (b), the airfoil fixed and the flow turned, as the app
      computes. (a) is kept as a comparison.
-   - **Converged so far:** (a) L1 and L2 at 10°, and L2 at 0° (shared).
-   - **Running:** (b) L1, L2 (rerun) and L3 at 10°; (b) L2 at 15°; (a) L2 at 15°. Two diagnostics also run: the
-     weaker limiter at 0° and the rigid-rotation test.
-   - **Then:** `p13_naca0012.py report`, V-7 in VALIDATION.md, and the review of the results (CLAUDE.md).
+   - **Converged (judged 2026-12-08 01:20, P13's side session):** (b) L1 and L2 at 10°; L2 at 0° (shared); (a) L1
+     and L2 at 10°. V-7 is drafted from them in VALIDATION.md, with the pending rows marked.
+   - **The 15° cap is 60,000** (specification 4.2, decided by the leading session, recorded before any 15°
+     comparison). Both 40,000 runs missed the span test.
+   - **Running** (each driver copies its evidence when SU2 ends, about 03:30-03:45 on 2026-12-08):
+     - `L3-a10-b`, (b) L3 at 10°, cap 60,000;
+     - `L2-a15-b-60k`, (b) L2 at 15°, cap 60,000;
+     - `L2-a15-60k`, (a) L2 at 15°, cap 60,000 (an optional comparison).
+   - **Exact next steps.**
+     1. Check that `pgrep -fl "SU2_CFD|p13_naca0012"` is empty, then run
+        `/usr/bin/python3 -I Validation/tools/p13_naca0012.py report`.
+     2. Judge by P13's criterion (the report's convergence table). If `L2-a15-b-60k` misses, 15° stays NOT converged;
+        any further cap change needs the leading session or the user.
+     3. Fill V-7's pending rows: L3's convergence and the mesh study (spread; Richardson only if monotone), 15° against
+        the references (CFL3D, seven codes, Ladson, Cp), and the (a) comparison at 15° if it converged.
+     4. The advisor's review of the results (CLAUDE.md; a review workflow only with 50 % of the 5-hour window left),
+        then PROMPT_PLAN P13 ✅, the handover documents, commit and `Scripts/sync-t7.sh`.
+   - **Diagnostics (not evidence), done.** D4, the rigid-rotation test, behaves like (a): the scheme depends on the
+     frame. D3, the limiter coefficient 1.0 at 0°, brings CD within 0.9 counts of CFL3D. Files are in the evidence
+     folder's `diagnostics/`.
    - **Outside P13, for the user.** The default limiter coefficient costs pressure drag: on L2 at 10° the coefficient
      1.0 gave CD +2.5 % against the default's -34 %. A body pitched through its placement behaves like (a).
    - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` is git-ignored and mirrored to the T7 as data. Its

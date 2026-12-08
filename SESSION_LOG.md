@@ -918,3 +918,21 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
   mesh, CL is 1.0653 and CD 0.01262.
 - **The user chose (b)** ("Yes, use (b)"): D-031 amends D-030. L3 in (a) was stopped at 12,402 iterations. The (b) runs
   started under the run rule (target 14, the cap decides). The report now selects by variant and clears stale plots.
+
+## 2026-12-07/08 — P13's side session (started by session 23): the evidence judged, V-7 drafted
+
+- Started 22:52 to finish P13 once the runs end; works in the primary only. Seven SU2 runs were in flight, none stopped.
+- **The specification's verdict gate** (4.5) still named the core's verdict, which says `maxIterations` for every
+  target-14 run; it now points to P13's criterion (4.2), as the tool already did (`7987d02`).
+- **The 15° cap.** (a) at 15° shrank its CL change only about 0.54× per 5,000 iterations. Asked the leading session; it
+  answered: raise the 15° cap to 60,000, the criterion unchanged, recorded before any 15° comparison, with a disclosure
+  of the unconverged (a) values seen (`ef79d53`).
+- **Judged at 01:20.** (b) L1 and L2 at 10° converged; both 15° runs missed at 40,000 (CL span 4.6e-5 and 4.9e-5) and
+  were rerun as new runs with the 60,000 cap. The L2 meshes of the unrotated airfoil are identical up to numbering.
+- **Diagnostics.** D4, (b)'s L1 mesh rigidly turned 10° and run at α 0, gives (a)'s answer (CL 1.0226 against 1.0235;
+  (b) 1.0669): the scheme depends on the frame. D3, the limiter coefficient 1.0 at 0°: CD within 0.9 counts of CFL3D
+  (the default: −5.8). Their files are kept in the evidence folder's `diagnostics/`.
+- **The report** now has CFL3D's own pressure/friction split, errors in counts and percent, Ladson by grit and
+  convergence per run; the plots' text is escaped (the SVGs were invalid XML: "Gregory & O'Reilly"). V-7 is drafted
+  from the converged runs (`7368d5d`, `59e8657`).
+- **Waiting for** L3 and the two 15° reruns (about 03:30-03:45).

@@ -1,14 +1,20 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-07 (session 23 resumed: P13 in progress, TMR data in, convergence being worked; D-029 primary in ~/Documents/aerotrace)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 01:30 (P13's side session: V-7 drafted from the converged runs; L3 and the 15° reruns running; D-029 primary in ~/Documents/aerotrace)._
 
-**P13 in progress (session 23, 2026-12-07).** `Documentation/reports/validation-naca0012.md`.
-- **Ready.** TMR's case and six reference files (`Validation/reference/tmr-2dn00/`); the recipe's new tunables, with
-  the defaults unchanged; the driver `Validation/tools/p13_naca0012.py`.
+**P13 nearly done (2026-12-08).** `Documentation/reports/validation-naca0012.md`; V-7 in `Documentation/VALIDATION.md`.
+- **Converged by P13's criterion (specification 4.2).**
+  - The main variant (b) (D-031): L1 and L2 at 10°, and L2 at 0° (shared). Against CFL3D on L2: at 10°, CL −1.52 % and
+    CD +2.8 counts; at 0°, CD −5.8 counts (−7.1 %), all of it pressure drag. Friction matches within 1 %.
+  - The comparison (a): L1 and L2 at 10°.
+- **Running, ending about 03:30-03:45:** (b) L3 at 10° (`L3-a10-b`, cap 60,000), and the 15° reruns `L2-a15-b-60k`
+  (b) and `L2-a15-60k` (a). Both 40,000-iteration runs at 15° missed the span test, so the 15° cap was raised to 60,000
+  (criterion unchanged, recorded first, decided by the leading session).
+- **Diagnostics, not evidence.** The rigid-rotation test behaves like (a): on one mesh the result depends on the angle
+  between the flow and the axes. The limiter coefficient 1.0 closes most of the drag gap at 0° and 10°.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files, and its Cp self-check reproduces SU2's pressure force exactly.
-- **Open: convergence.** With the app's numerics the residual stalls at about 5-6 orders; without a limiter every run
-  diverges. Fixed-CFL probes are next. No evidence run has converged yet.
+- **Internal disk:** 6.7 GB free (2026-12-08).
 
 **Workspace moved (session 23, D-029, provisional).** The primary workspace and repository is
 `/Users/theodor/Documents/aerotrace`; the T7 copy is a mirror updated by `Scripts/sync-t7.sh` after commits.
