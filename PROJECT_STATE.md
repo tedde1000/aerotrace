@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 12:10 (P13's side session: the user answered V-7's follow-ups, D-032; D-029 primary in ~/Documents/aerotrace)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 12:55 (P13's side session: D-032, the limiter study registered and running, the tilt specification written; D-029 primary in ~/Documents/aerotrace)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -22,7 +22,12 @@ later additions, dated.
   - tilt in placement becomes a flow angle (specification first);
   - the limiter default is the session's choice, quality before speed, decided by a study registered in advance;
   - the 15° mesh study runs after the limiter decision, at the chosen coefficient.
-  The work is in progress in P13's side session (NEXT_SESSION item 0).
+  The work is in progress in P13's side session (NEXT_SESSION item 0):
+  - **the limiter study** is registered in `Documentation/reports/limiter-default.md` (`9ca41f6`, before any run).
+    Its stage 1, six L1 runs at 10° (K 0.05, 0.3 and 1.0, each with the flow turned and with the mesh turned), started
+    at 12:06; two read-only reviewers check the registration and the driver meanwhile;
+  - **the tilt conversion's specification** is `Documentation/reports/tilt-as-flow-angle.md` (`42fa036`), written
+    before any code. The implementation waits for stage 1's frame result to be reported to the user.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 6.4 GB free (2026-12-08). The P13 runs' temp folders hold 907 MB; the evidence is already

@@ -974,3 +974,26 @@ A fork of session 23's conversation (context 79 % of 1M at the start), a new 5-h
 - **The advisor's review of the plan:** record the answers first; register the study before any run, with gates that
   do not use the distance to CFL3D; run the cheap L1 frame test at each coefficient first; restarts are not evidence;
   the 15° study only at the chosen coefficient; the tilt conversion last.
+- **12:00-12:55.**
+  - **The limiter study was registered before any run** (`limiter-default.md`, `9ca41f6`), after the advisor reviewed
+    the plan and the registration. The driver gained `--evidence`, `--mesh-from`, `--venkat-coeff`, `--rigid` and
+    `study`.
+  - **Smoke tests** (20 iterations, scratch folder):
+    - the turned L1 mesh is byte-identical to D4's;
+    - its first 20 iterations reproduce D4 through `solve prepare`;
+    - the guards hold;
+    - a diverged run is reported as diverged.
+  - **Stage 1** (six L1 runs at 10°) started at 12:06, with two Sonnet reviewers, read-only, on the registration and
+    the driver.
+  - **Determinism inputs, compared before any history was opened:** the K 0.05 (b) config differs from
+    `L1-a10-xcheck`'s only in `CONV_RESIDUAL_MINVAL` (−14 against −8, a stop criterion that run never reached). (r) is
+    identical to D4.
+  - **The tilt conversion's specification** (`tilt-as-flow-angle.md`, `42fa036`) closes the advisor's gaps:
+    - a reused mesh in the wrong frame (a `meshFrame` record and a check in `solve prepare`);
+    - history, status and forces in SU2's own axes (rotated to wind axes);
+    - a general-rotation acceptance test, which pure pitch cannot give;
+    - limits from the box and wake;
+    - display frames;
+    - bit-identity at zero rotation.
+  - **G4's script** `Validation/tools/limiter_g4.py` and `stage2.sh` are written; neither has run.
+  - **Usage at 12:16:** 5-hour window 35 %, weekly 34 %; context 42 %.

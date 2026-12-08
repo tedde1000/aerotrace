@@ -574,7 +574,17 @@ names; the plan says what each step covers and what it needs from the user first
      the results; its changes are listed in the specification's section 6.
    - **The user answered these on 2026-12-08 (D-032)**: tilt in placement becomes a flow angle (specification
      first); the limiter default is the session's choice, by a study registered in advance; the 15° mesh study runs
-     after it, at the chosen coefficient. Order: limiter study, 15° study, tilt conversion. The questions were:
+     after it, at the chosen coefficient. Order: limiter study, 15° study, tilt conversion.
+     **State at 12:55:**
+     - Limiter study registered (`limiter-default.md`, `9ca41f6`). Stage 1 runs from
+       `Validation/runs/limiter-study-2026-12-08/stage1.sh`, started 12:06, about an hour.
+     - Next: `/usr/bin/python3 -I Validation/tools/p13_naca0012.py study Validation/runs/limiter-study-2026-12-08`.
+       Read the determinism check first, then apply section 6's rule.
+     - Then `stage2.sh K` (or `stage2.sh 0.05 15` if no K qualifies), and G4 with
+       `Validation/tools/limiter_g4.py Validation/runs/limiter-study-2026-12-08/g4 0.05 K`.
+     - Tilt conversion: specification `tilt-as-flow-angle.md` (`42fa036`). Before code, tell the user stage 1's frame
+       result (D-032).
+     The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).
      - **The limiter coefficient.** With the flow along a mesh axis (0°, and (a)), the default 0.05 costs pressure
