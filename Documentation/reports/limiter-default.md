@@ -160,7 +160,12 @@ The 15° frame check is not a gate. With stage 1's pair, it decides what the use
 
 ## 9. Changes after registration
 
-None yet.
+- **2026-12-08 12:40, while stage 1 ran, before any of its histories or results was opened.** The determinism check's
+  inputs, compared config to config with comments removed:
+  - The K 0.05 (b) run differs from `L1-a10-xcheck` in one line: `CONV_RESIDUAL_MINVAL` is −14, where that early run
+    had −8. The setting only decides when SU2 stops, and `L1-a10-xcheck` ran all 30,000 iterations, so its history
+    should still be identical.
+  - The K 0.05 (r) config is identical to D4's.
 
 ## 10. Review
 
