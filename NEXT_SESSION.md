@@ -599,19 +599,25 @@ names; the plan says what each step covers and what it needs from the user first
      - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
        hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).
-       - **Steps 1-3 are built in the core and reviewed** (the tilt build's side session, worktree
-         `focused-elgamal-133f30`): `8a4dbd4` model frame and checks, `babadff` forces/history/status on the case's
-         wind axes, `a6b9bb0` results and display frames (the refusal is gone), `dee15fc` the review's four fixes
-         (specification section 14). **Step 6 is half done** (2026-12-09 morning): `ARCHITECTURE.md` has the frames
-         and the new `Documentation/CFD_METHODS.md` (D-011 planned it; it never existed) has the attitude and
-         projection methods; the V-entry waits for step 4, the app's texts for step 5. **Next: step 4**, the CLI
-         end-to-end pairs with real SU2 on one kept mesh. It
-         needs an installed core; L3's evidence was collected on 2026-12-09 at 08:24, so installing is allowed again.
-         Add one rotated viscous run opened with its record. **Then step 5** (app: help text, kept-mesh previews drawn
-         with `aero_case_mesh_to_wind_matrix`, the self-test's pitch pair; package tests wait for item 20) and **step
-         6** (documents). Cost: steps 1-2 about 22 % of a window; step 3 about 10 %; the review workflow (two max
-         reviewers, six verifiers, one inventory agent) used 1.47 M subagent tokens; its share of the window is unknown,
-         because the user's own Claude work ran in the same window (22 % to 93 % in all).
+       - **Steps 1-4 are built** (the tilt build's side session, worktree `focused-elgamal-133f30`): `8a4dbd4` model
+         frame and checks, `babadff` forces/history/status on the case's wind axes, `a6b9bb0` results and display
+         frames, `dee15fc` the review's four fixes (specification section 14), and step 4: `Scripts/tilt-e2e.sh`
+         with real SU2 on one kept mesh, 54 of 54 checks, **V-9** ✅ (evidence `Validation/runs/tilt-e2e-2026-12-09`).
+         The zero-rotation regression `Scripts/cli-e2e.sh` passes 19 of 19. Step 6's `ARCHITECTURE.md` frames, the new
+         `Documentation/CFD_METHODS.md` and V-9 are written.
+       - **Next: step 5, the app, in a fresh session** (this conversation is long): the Rotation help text
+         (specification section 9), the area labels "projected on the model's X-Y / Y-Z" (`CaseDomain.swift:62`),
+         kept-mesh previews drawn with `aero_case_mesh_to_wind_matrix` (a new `CoreAccess` call beside
+         `placementMatrix`; W recomputed whenever the case or the selected kept mesh changes, **never stored with the
+         cached wall**: `AppMeshing.swift:446-481`, `ViewportRenderer.swift:400-415`), a check whether the viewport's
+         ray cast (`ViewportView.swift:392`) uses the wall's geometry, and the self-test's pitch-pair coefficient
+         check (`AeroTrace/App/SelfTest.swift`, `RealRunCheck.swift`). Run `Scripts/build-app.sh --no-test` as a
+         baseline before any edit. **The shared CLI is now staged from this worktree's install**; the main
+         checkout's `Build/core/install` predates the tilt, so run `Scripts/build-core.sh` (an install) before
+         `build-app.sh` there. Package tests wait for item 20. No review workflow ran for step 4 (weekly 76 %).
+       - Cost: steps 1-2 about 22 % of a window; step 3 about 10 %; the review workflow used 1.47 M subagent tokens
+         (its share of the window unknown: the user's own work shared it); step 4 and the documents about 15 % of a
+         window, weekly 73 % to about 78 %.
        - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). Since
          L3's collection (2026-12-09 08:24), an install and `Scripts/aerotrace.sh` are allowed again; both restage the
          shared CLI.

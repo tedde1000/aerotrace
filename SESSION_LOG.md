@@ -1138,3 +1138,12 @@ A design session, separate from the solver work; no code under `Source/` changed
   28 ns older). This is harmless: the bytes are identical.
 - Usage at 08:30: 5-hour window 17 %, weekly 75 %. The advisor reviewed the plan. No review workflow ran, to save the
   weekly budget.
+- **08:25-09:10: step 4** (after the coordinating session's "collected": L3's 15° evidence, 14 of 14 copies matching).
+  An install from the worktree (11 of 11 suites), then `Scripts/tilt-e2e.sh`: the pitch pair, the pitch-and-yaw pair
+  and the general rotation with real SU2 on one kept mesh per body, plus a rotated laminar run opened with its record.
+  The first run failed one check, a probe of density, whose range is 0 (normalised against the magnitude now). The
+  advisor asked for the zero-rotation regression and the history and status readers on the real runs: `cli-e2e.sh`
+  passed 19 of 19, and the rerun 54 of 54 (V-9 ✅). B's CL (0.276, then 0.2836) against V-2's 0.2975 is Gmsh's
+  scatter: the regression's meshes give 0.2845 and 0.3013, the same at 4 and at 8 orders. Step 5 goes to a fresh
+  session; the 5-hour window stood at 23 % and the weekly limit at 76 % at 08:50.
+
