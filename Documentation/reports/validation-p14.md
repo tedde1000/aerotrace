@@ -1,8 +1,9 @@
 # P14 — Laminar flat plate against Blasius; the 3-D wing's mesh and far-field studies
 
-_Specification, registered before any run that is judged (2026-12-09). The advisor reviewed the approach before it was
-written (section 8). Order of work: the flat plate end to end (runs, report, VALIDATION.md, push), then the wing. The
-wing waits for the weekly window if the budget stops the session first (the user's cap: 97 % weekly)._
+_Specification, registered before any run that is judged (2026-12-09 13:56, `3911192`), amended after its independent
+review and still before any run (section 9). The advisor reviewed the approach before it was written (section 8).
+Order of work: the flat plate end to end (runs, report, VALIDATION.md, push), then the wing. The wing waits for the
+weekly window if the budget stops the session first (the user's cap: 97 % weekly)._
 
 ## 1. The task
 
@@ -20,21 +21,22 @@ the limiter default that D-033 kept (Venkatakrishnan, K 0.05).
    gradients, FDS with MUSCL, `VENKATAKRISHNAN` with `VENKAT_LIMITER_COEFF= 0.05` (or `NONE` when the case's limiter is
    `none`), CFL 10 adaptive up to 200, FGMRES with ILU(0) to 1e-2, constant density and viscosity,
    `INC_NONDIM= INITIAL_VALUES`. Markers: `wall` (`MARKER_HEATFLUX` 0, adiabatic no-slip) and `farfield`
-   (`MARKER_FAR`). There is no symmetry or outlet marker.
+   (`MARKER_FAR`). There is no symmetry or outlet marker. The case accepts every setting used here (`case.cpp`: limiter
+   `none`, `residualReduction` up to 14, `iterations` up to 1,000,000, manual fluid, any positive domain distance).
 2. **SU2's limiter threshold** is one constant, eps = K^1.5 = 0.011 at K 0.05, on non-dimensional primitive variables
    (`limiter-default.md` section 2). It does not shrink with the cell size, so its effect should fade as the mesh is
-   refined, but a boundary layer resolved by 20-50 cells has velocity changes per cell of several times eps. SU2's own
+   refined, but a boundary layer resolved by 12-50 cells has velocity changes per cell of several times eps. SU2's own
    laminar incompressible test cases mostly use no limiter.
 3. **The probe** (scratch folder, not evidence; a 864-cell mesh, 300 iterations, the current CLI): a zero-thickness
    plate with its nodes duplicated between the two sides and shared at the leading and trailing edges runs through
    `solve run` with the core's config unchanged.
    - No value is NaN or infinite. SU2 reports Cf = 0 at the two shared end nodes (their wall normals cancel; its mesh
      statistics show a face aspect ratio of 1.5e30 there and an infinite surface curvature, both diagnostics only).
-   - The upper and lower sides give the same Cf to six digits.
+   - The upper and lower sides give the same Cf to six digits. The lower duplicates keep y = −0.0 in SU2's surface file.
    - **The core's verdict is "diverged" on this case**, wrongly: the free stream satisfies the discrete equations
      exactly at iteration 0 (the plate has no thickness), so SU2's first pressure residual is 1e-17 and the core
-     measures every later residual against it. SU2's own relative residual (against its largest value) is not
-     affected. The core's verdict is therefore recorded but not used for the plate (section 4.3).
+     measures every later residual against it. SU2's relative residual (against its running maximum, `COutput.cpp`) is
+     not affected, nor is SU2's own stop: the core judges after the run. The core's verdict is recorded, not used.
    - `solve run` exits 1 after SU2 finishes because the core's force reader expects a 3-D breakdown (no `CSF` total in
      2-D); P13 met the same and reads SU2's own files. The tool records both exits.
 4. **The staged CLI** for P14 is the develop build of 2026-12-09 11:39 (the core unchanged since `dee15fc`):
@@ -61,51 +63,60 @@ the limiter default that D-033 kept (Venkatakrishnan, K 0.05).
 
 ### 3.1 Case
 
-- **Geometry.** A zero-thickness plate on y = 0 from x = 0 to x = L, L = 1 m, wetted on both sides, in a rectangle
-  x ∈ [−5 L, 6 L], y ∈ [−5 L, 5 L]. Markers: the plate is `wall`; the whole outer boundary is `farfield`. The core's
-  config is used as written, with no line changed.
-- **Flow.** α = 0, U = 30 m/s, ρ = 1.225 kg/m³, μ = ρ U L / Re_L with **Re_L = 1e5** (manual fluid, as P13 set its
-  viscosity). Re_x runs from 0 to 1e5 along the plate; the flow is laminar by construction (laminar solver).
+- **Geometry.** A zero-thickness plate on y = 0 from x = 0 to x = L_p = **3 m**, wetted on both sides, in a rectangle
+  x ∈ [−10 m, 13 m], y ∈ [−10 m, 10 m]. Markers: the plate is `wall`; the whole outer boundary is `farfield`. The
+  core's config is used as written, with no line changed.
+- **Flow.** α = 0, U = 30 m/s, ρ = 1.225 kg/m³, μ = ρ U (1 m) / 1e5 (manual fluid, as P13 set its viscosity): **Re
+  1e5 per metre**, so Re_x = 1e5 x/m, 3e5 at the trailing edge. Laminar by construction (laminar solver).
+- **Why 3 m.** The judged window is x = 0.1-0.8 m (section 3.6), far from the trailing edge, whose interaction with the
+  boundary layer and wake would otherwise lift Cf above Blasius over the window by up to about 1.3 % (section 3.3).
 - **Reference values (manual).** Length 1 m, area 1 m² (2-D: per metre of span), moment origin (0, 0, 0).
 
 ### 3.2 Meshes: one structured family, nested, r = 2
 
 Written by the tool (`Validation/tools/p14_validation.py`, section 6) in SU2's native format: quadrilaterals, the
-plate's interior nodes duplicated between the sides, its two end nodes shared. Each segment maps a parameter s ∈ [0, 1]
-to x or y by one fixed function; level k samples it at N·2^k points. Every node of a coarser level is therefore a node
-of every finer level (exact nesting).
+plate's interior nodes duplicated between the sides, its two end nodes shared, the lower duplicates written at
+y = −0.0. Each segment maps a parameter s ∈ [0, 1] to x or y by one fixed function; level k samples it at N·2^k
+points. Every node of a coarser level is therefore a node of every finer level (exact nesting, bit for bit).
 
 | Segment | Mapping | Cells on L1 (L2, L3: ×2, ×4) |
 |---|---|---|
-| plate, 0 ≤ x ≤ L | x = L (s − A sin(2πs)/(2π)), A = 0.97: fine at both ends, end cells 1.5 % of the middle ones | 64 |
-| upstream, −5 L ≤ x ≤ 0 | x = −X (e^{b s} − 1)/(e^b − 1), X = 5 L | 24 |
-| wake, L ≤ x ≤ 6 L | x = L + X (e^{b s} − 1)/(e^b − 1), X = 5 L | 24 |
-| normal, 0 ≤ \|y\| ≤ 5 L | y = Δ₁ (q^{48 s} − 1)/(q − 1), Δ₁ = 1e-4 L, q from y(1) = 5 L (q ≈ 1.21) | 48 per side |
+| plate, 0 ≤ x ≤ 3 m | x = L_p (e^{c s} − 1)/(e^c − 1), c = 6: first cell 4.8e-4 m, 6.4 % growth per L1 cell, about 32 L1 cells in the window, 0.18 m at the trailing edge (not judged) | 96 |
+| upstream, −10 m ≤ x ≤ 0 | x = −X (e^{b s} − 1)/(e^b − 1), X = 10 m, b ≈ 8.42 (L1 growth 1.23 per cell) | 40 |
+| wake, 3 m ≤ x ≤ 13 m | x = L_p + X (e^{b s} − 1)/(e^b − 1), X = 10 m, b ≈ 1.43 (L1 growth 1.06) | 24 |
+| normal, 0 ≤ \|y\| ≤ 10 m | y = Δ₁ (q^{48 s} − 1)/(q − 1), Δ₁ = 1e-4 m, q from y(1) = 10 m (q ≈ 1.233) | 48 per side |
 
-Every map has a finite, non-zero slope at the plate's ends. The upstream and wake maps take b so that their slope per
-cell at the junction equals the plate map's (1 − A) L / 64 per L1 cell. The spacing ratio across the leading and
-trailing edges is then the same on every level and tends to 1; a map with zero slope there (a cosine) would make the
-jump grow with refinement.
+The upstream and wake maps take b so that their slope per cell at the junction equals the plate map's, so the spacing
+ratio across the leading and trailing edges tends to 1 with refinement. Every map has a finite, non-zero slope there.
 
-Cells: **L1 10,752, L2 43,008, L3 172,032.** On L1 about 12 cells lie inside the Blasius δ99 at x = 0.1 L (Re_x 1e4),
-about 50 on L3. The tool checks the nesting (L1's coordinates found exactly in L2 and L3), the orientation and the
+Cells: **L1 15,360, L2 61,440, L3 245,760.** About 12 cells lie inside the Blasius δ99 at x = 0.1 m (Re_x 1e4) on L1,
+24 on L2, 48 on L3. The tool checks the nesting (L1's coordinates found exactly in L2 and L3), the orientation and the
 marker counts before any run.
 
 **Domain check.** L2's family with every outer distance doubled: each outer segment's map continued past s = 1 by
-the whole number of L2 cells that first reaches twice its distance (x to at least −10 L and 11 L, y to at least
-±10 L). The near-plate nodes are the same as L2's. It measures the far-field boundary's effect; it is not a level.
+the whole number of L2 cells that first reaches twice its distance (x to at least −20 m and 23 m, y to at least
+±20 m). The near-plate nodes are the same as L2's. It measures the far-field boundary's effect; it is not a level.
 
-### 3.3 The reference: Blasius, computed here
+### 3.3 The reference: Blasius, computed here, and what it leaves out
 
 The tool solves f''' + ½ f f'' = 0, f(0) = f'(0) = 0, f'(∞) = 1 (η = y √(U/(ν x))) by shooting on f''(0) with RK4
 (step 1e-3, to η = 20), and checks f'(20) = 1 within 1e-10. From the solution, by the boundary-layer derivation:
 - Cf(x) = 2 f''(0)/√Re_x (0.664…/√Re_x);
 - u/U = f'(η); v √Re_x / U = ½ (η f' − f), with the edge value ½ β, β = lim (η − f);
-- per side, the plate's integral 2·2 f''(0)/√Re_L (1.328…/√Re_L).
+- per side, the plate's integral 4 f''(0)/√Re_{L_p} (1.328…/√Re_{L_p}).
 
-Its f''(0) must match a literature value read from a source (not from memory) to six digits; the source is cited in
-the report. Blasius is the first-order boundary-layer solution: near the leading edge (Re_x small) and the trailing
-edge it is not the Navier-Stokes answer, which is why the window below leaves both ends out.
+The tool's f''(0) = 0.3320573362 and β = 1.7207877 (tested before registration). Both reviewers' own solves agree;
+the literature value is **0.33205733621519630** (J. P. Boyd, "The Blasius Function: Computations Before Computers, the
+Value of Tricks, Undergraduate Projects, and Open Research Problems", SIAM Review 50(4):791-804, 2008, same convention).
+The tool's value must agree with it to nine digits.
+
+**What Blasius leaves out.** It is the first-order boundary-layer solution of a semi-infinite plate. A finite plate's
+displacement body (√x on the plate, then the wake's) induces a favourable pressure gradient of order Re^(−1/2) over the
+whole plate, and the trailing edge's triple deck adds to it near the end. The physics reviewer's thin-airfoil estimate
+(`Validation/tools/p14_displacement_estimate.py`, the reviewer's script with this geometry, three wake models) gives a
+Cf excess over the window of **+0.14 % to +0.20 %** (wake displacement frozen), up to **+0.24 % to +0.39 %** (wake
+relaxing over 0.1 L_p); for a 1 m plate it would have been +0.27 % to +1.34 % (gentlest model). It is reported beside
+the errors and not subtracted. Cf beyond the window (0.8-2.0 m) is reported, not judged, to show the effect grow.
 
 ### 3.4 Runs
 
@@ -115,11 +126,13 @@ edge it is not the Navier-Stokes answer, which is why the window below leaves bo
 | N-L1, N-L2, N-L3 | the same files | `none` (a case setting the core supports) | the same |
 | D-L2 | L2 with the doubled domain | default | 40,000 |
 
-- **Stopping.** Residual target 11 orders (`residualReduction` 11: SU2 stops at relrms[P] ≤ −11), or the cap.
+- **Stopping.** Residual target 10 orders (`residualReduction` 10: SU2 stops at relrms[P] ≤ −10), or the cap.
 - **Rerun rule (P13's).** A run that misses the criterion (section 3.5) at its cap is rerun once from scratch with the
-  cap doubled. A second miss is reported as not converged and gives no figures. Restarts are never evidence.
+  cap doubled. A second miss is reported as not converged and gives no figures. Restarts are never evidence. An L3 rerun
+  that cannot finish before this session's budget stop is not started here: it is listed in NEXT_SESSION.md with its
+  command, and Part A's report waits for it.
 - **Divergence.** SU2 does not finish, or the last history row holds a number that is not finite. A diverged run is
-  not rerun. If an N run diverges, the limiter is recorded as needed for robustness on that level.
+  not rerun.
 - **Evidence.** `Validation/runs/p14-2026-12-09/` (git-ignored), one folder per run: the case, config, `mesh.su2` and
   its `mesh.json` (level, parameters, SHA-256), SU2's log, history, breakdown and both VTU files, the core's status,
   and `run.json` (command, exit codes, seconds, the three binaries' SHA-256). Never overwritten. The report goes to the
@@ -127,61 +140,84 @@ edge it is not the Navier-Stokes answer, which is why the window below leaves bo
 
 ### 3.5 Convergence
 
-A run counts only if it passes **P13's criterion** (`p13_criterion`, `validation-naca0012.md` 4.2) on SU2's own
-history: over the last n iterations the worst relrms[P] ≤ −4, CL and CD spans ≤ 1e-5 and 1e-6, and extrapolated drift
-≤ 1e-4 and 1e-5; n = 1000, or a third of the rows when SU2 reached its target in fewer than 3,000 iterations. The
-core's verdict is shown beside it but not used (fact 3).
+A run counts only if it is **converged** by SU2's own history:
+- **it reached the target:** relrms[P] ≤ −10 on its last row, and CD varies by ≤ 1e-9 over its last 100 rows; or
+- **it stopped at its cap:** P13's criterion (`p13_criterion`, `validation-naca0012.md` 4.2) with n = 1000, and the CD
+  limits tightened to a span ≤ 1e-8 and an extrapolated drift ≤ 1e-8. The plate's CD (about 0.0146) then carries an
+  iterative error below 1e-6 of itself, far below the mesh differences that Richardson reads.
+
+CL is zero by symmetry, so its tests pass trivially. The core's verdict is shown beside it but not used (fact 3).
 
 ### 3.6 Error figures (fixed before any result)
 
 **Where.** Cf is SU2's wall `Skin_Friction_Coefficient`, x component, on the upper side. The **window** W is
-0.1 L ≤ x ≤ 0.8 L (Re_x 1e4 to 8e4). The **stations** are the plate's L1 nodes i = 20, 24, 32, 40 (s = 0.3125,
-0.375, 0.5, 0.625; x ≈ 0.1699, 0.2658, 0.5, 0.7342 L): nodes on every level, so no interpolation.
+0.1 m ≤ x ≤ 0.8 m (Re_x 1e4 to 8e4). The **stations** are the plate's L1 nodes i = 49, 60, 68, 74 (s = i/96;
+x = 0.1519, 0.3095, 0.5152, 0.7529 m): nodes on every level, so no interpolation.
 
-1. **Cf error per level.** e(x) = Cf/Cf_Blasius − 1 at every wall node in W: RMS, largest |e| (and where) and signed
-   mean.
-2. **Mesh convergence at the stations.** Observed order p = ln|(f1 − f2)/(f2 − f3)| / ln 2 from L1, L2, L3, the
-   Richardson value f3 + (f3 − f2)/(2^p − 1) and the fine-grid GCI = 1.25 |f3 − f2| / (2^p − 1) / |f3| (Roache). Valid
-   only if the three values change monotonically and 0.5 ≤ p ≤ 4; otherwise the station gets no extrapolated value
-   and its uncertainty is the L1-L3 spread.
-3. **Velocity profile** at x = 0.5 L (the station's node column): u/U against f'(η) for η ≤ 8, the largest absolute
-   difference. v √Re_x/U at the node nearest η = 8 against ½(η f' − f) there: reported, not judged (it depends on the
-   far field).
-4. **Total drag**, both sides, from SU2's history: reported beside 2 × 2·2 f''(0)/√Re_L, **not judged**. The leading
-   edge's singularity and the finite plate's trailing edge change the total by amounts this specification does not
-   source.
+**The sides.** The upper side is the wall nodes with y = +0.0 (the shared end nodes included), the lower the nodes with
+y = −0.0. The tool checks the counts (96·m + 1 and 96·m − 1) and that every wall cell of SU2's surface file joins nodes
+of one side or a shared end node. Otherwise the self-checks fail.
+
+1. **Cf error per level.** e(x) = Cf/Cf_Blasius − 1 at every upper wall node in W: RMS, largest |e| (and where) and
+   signed mean.
+2. **Mesh convergence at the stations.** From L1, L2, L3: observed order p = ln|(f1 − f2)/(f2 − f3)| / ln 2, the
+   Richardson value f3 + (f3 − f2)/(2^p − 1), the fine-grid GCI = 1.25 |f3 − f2| / (2^p − 1) / |f3| (Roache).
+   - **Valid** if the three values change monotonically and 0.5 ≤ p ≤ 4.
+   - **Mesh-converged** if |f2 − f3|/|f3| < 1e-4: the value is f3, its uncertainty 1e-4.
+   - Otherwise the station has no extrapolated value; its uncertainty is the L1-L3 spread.
+3. **Velocity profile** on the node column of station 68 (x = 0.5152 m): u/U against f'(η) for η ≤ 8, the largest
+   absolute difference. v √Re_x/U at the node nearest η = 8 against ½(η f' − f) there: reported, not judged.
+4. **Total drag**, both sides, from SU2's history: reported beside 2 · 4 f''(0) · L_p/√Re_{L_p} (0.014550 with the
+   1 m² reference area), **not judged**: the leading edge's singularity and the trailing edge change the total by
+   amounts this specification does not source.
 5. **Domain.** RMS over W of Cf(D-L2)/Cf(A-L2) − 1, reported as the far-field part of the uncertainty.
+6. **Beyond the window.** Cf/Cf_Blasius − 1 over 0.8-2.0 m on L3: reported, not judged.
 
-**Self-checks, before any error figure is read** (a failure stops the evaluation and is reported):
-- upper and lower Cf equal within 1e-4 relative at every node in W (the flow is symmetric);
-- SU2's Cf vectors times each wall node's dual length (half its two wall edges; zero at the shared end nodes, as SU2
-  has it), summed over both sides, reproduce the history's CD within 1e-5 relative;
-- the Blasius solve's own checks (section 3.3).
+**Self-checks, before any error figure is read:**
+- the sides as above, and upper and lower Cf equal within 1e-4 relative at every node pair in W (the flow is
+  symmetric);
+- SU2's Cf x components times each wall node's dual length, summed over both sides, reproduce the history's CD within
+  1e-5 relative. The dual lengths (half of each adjacent wall edge) come from the tool's double-precision plate
+  coordinates, matched to SU2's nodes by x on each side. It is exact because SU2's friction force is the full traction
+  times the vertex area, Cf is its tangential part, and every interior plate vertex has n_x = 0 (so the x components
+  agree and the pressure has no x force); at the two shared end nodes the area and Cf are zero;
+- the Blasius solve's checks (section 3.3).
 
-**Verdict (A runs, the app's default numerics).**
-- ✅ if every A run converges, L3's RMS error over W ≤ 1.0 % and its largest ≤ 2.0 %, every station with a valid
-  extrapolation is within 1.0 % of Blasius, and the L3 profile error ≤ 0.01;
-- ⚠️ if L3's RMS error ≤ 3 % but a condition above fails;
-- ❌ otherwise, or if any A level fails to converge (the mesh study is then void).
+**Verdict (A runs, the app's default numerics).** The first rule that applies decides:
+1. **❌ not evaluated** if a self-check fails; **❌** if any A level fails to converge (the mesh study is then void) or
+   L3's RMS error over W > 3 %.
+2. **✅** if L3's RMS error over W ≤ 1.0 % and its largest ≤ 2.0 %, at least 3 of the 4 stations are valid or
+   mesh-converged and each of those is within 1.0 % of Blasius, and the L3 profile error ≤ 0.01.
+3. **⚠️** otherwise.
+
+D-L2 and the N runs are not part of the verdict.
 
 ### 3.7 The limiter default on the plate (D-033's independent check)
 
-- **Measures, per level:** ΔK = RMS error of A − RMS error of N over W (percentage points), and the paired
-  RMS over W of (Cf_A − Cf_N)/Cf_Blasius.
-- **Rule.** K 0.05 counts as **costing accuracy on the plate** if ΔK > 0.5 percentage points on L3, or if A's RMS error
-  does not fall from L1 to L3 while N's does. That is reported to the user as an open decision (for example: no limiter
-  for laminar runs). P14 changes no code.
+- **Measure.** The paired, reference-free difference: P_K = RMS over W of (Cf_A − Cf_N)/Cf_Blasius, on every level
+  where both A and N converge.
+- **Rule.** K 0.05 counts as **costing accuracy on the plate** if P_K > 0.5 % on the finest level where both converge.
+  If N fails to converge or diverges on a level, the limiter is recorded as needed for robustness on that level, and
+  the rule is read on the finest level where both converge. Costing accuracy is reported to the user as an open
+  decision (for example: no limiter for laminar runs). P14 changes no code.
+- **Reported, not judged:** ΔK = RMS error of A − RMS error of N (percentage points) per level, and P_K's ratio from
+  level to level ("fading" if it falls by at least 1.5 per level).
 - **What it cannot show.** The plate's flow runs along the mesh axes, so it says nothing about D-033's frame dependence.
 
 ## 4. Part B — the 3-D wing, inviscid, through the app's path (registered now, run after Part A)
 
-### 4.1 Case
+### 4.1 Case and rules for every wing run
 
-The tracer wing `Validation/runs/gmsh-dev/wing.stl` (rectangular NACA 0012, chord 1 m, span 4 m, closed trailing edge,
-flat tips; the geometry of V-1, V-2, G4 and V-9; its SHA-256 recorded). The limit of every study here is that faceted
-body, not the smooth wing. `case default` with α 5°, inviscid, 30 m/s, standard air, auto reference values (through
-`--geometry`), residual target 10 orders, cap 3,000. Converged: the core's verdict "converged" (there is no slit
-artifact in 3-D) and SU2 reaching the target; P13's criterion with n = a third of the rows is shown beside it.
+- **Case.** The tracer wing `Validation/runs/gmsh-dev/wing.stl` (rectangular NACA 0012, chord 1 m, span 4 m, closed
+  trailing edge, flat tips; the geometry of V-1, V-2, G4 and V-9; its SHA-256 recorded). The limit of every study here is
+  that faceted body, not the smooth wing. `case default` with α 5°, inviscid, 30 m/s, standard air, auto reference
+  values (through `--geometry`), residual target 10 orders, cap 3,000.
+- **Converged:** SU2 reached the target and the core's verdict is "converged" (there is no slit artifact in 3-D); P13's
+  criterion with n = a third of the rows is shown beside it.
+- **Failures.** Meshes are made in a fixed order and none is replaced; a mesh Gmsh fails to make counts as a failure,
+  not a reason to mesh again. A run that misses the target at its cap is rerun once from scratch on the same mesh with
+  the cap doubled; after that it is reported and excluded, and its level's N is reduced and stated. A level with fewer
+  than 2 converged runs has no mean.
 
 ### 4.2 Mesh study
 
@@ -190,29 +226,38 @@ artifact in 3-D) and SU2 reaching the target; P13's criterion with n = a third o
 | Draft | preset | 5 |
 | Balanced | preset | 5 |
 | High | preset | 3 |
-| Fine | Custom: High's lengths halved (surface 0.005, min 0.00125, wake box 0.03), far 2.0, growth 1.15, curvature elements 64 | 2 |
+| Fine | Custom: High's lengths over √2 (surface 0.00707, min 0.00177, wake box 0.0424), far 2.0, growth 1.15, curvature elements 45 | 3 |
 
-Fine runs only if the core's own estimate (`mesh-inputs.json`/the mesh estimate) predicts ≤ 6 M cells; otherwise Fine
-uses surface 0.007, min 0.00175, wake box 0.042 (High's lengths over √2). That choice is made from the estimate alone.
+Fine is High over √2, not over 2: the core's estimate for High over 2 is about 6.8 M cells (method reviewer), too much
+next to the 24 GB with Gmsh and SU2.
 
-**Measures:** per level the mean and sample s of CL, CD and CMy, the cell count, and the 95 % half-width t·s/√N. Each
-preset's difference from the finest level's mean, with both half-widths. Richardson on the means only if they change
-monotonically with h = cells^(−1/3) and the differences exceed the half-widths. **Allowed outcome:** "not
-mesh-independent beyond the mesher's scatter", with the numbers.
+**Measures:** per level the mean and sample s of CL, CD and CMy, and the cell count. The scatter is pooled: one relative
+s over all levels (degrees of freedom Σ(N_i − 1)), and each level's 95 % half-width is t·s·|mean|/√N_i with that t.
+Each preset's difference from Fine's mean is given with both half-widths. Richardson on Balanced, High and Fine with
+h = cells^(−1/3) and the procedure for unequal ratios (Celik et al., "Procedure for Estimation and Reporting of
+Uncertainty Due to Discretization in CFD Applications", J. Fluids Eng. 130(7), 2008), only if each successive
+difference exceeds its combined half-width √(hw₁² + hw₂²). **Allowed outcome:** "not mesh-independent beyond the
+mesher's scatter", with the numbers.
 
 ### 4.3 Far-field distance
 
-At Balanced sizes, the domain distances scaled by f ∈ {0.125, 0.25, 0.5} (5 meshes each); f = 1 is the Balanced level
-of 4.2. The far-field effect is expected to be small at f = 1 (an image-vortex estimate gives about 0.1 % in CL), far
-below the scatter, so it is **measured where it is large and extrapolated**: the trend of the means over f = 0.125,
-0.25, 0.5 is fitted as a + b f^(−p) (p from the three means when they change monotonically, else p = 2 stated as an
-assumption), and the default domain's error is reported as b at f = 1, with the f = 1 mean as a check. A difference
-inside the scatter is reported as "below resolution".
+- At Balanced sizes, the domain distances scaled by f ∈ {0.125, 0.25, 0.5} (5 meshes each); f = 1 is the Balanced level
+  of 4.2. The far-field size is held at min(2.5, 1.25 f·D/L) so that the outer mesh does not collapse: 1.25 at f = 0.25
+  and 0.625 at f = 0.125 (D = 4 m, L = 1 m).
+- The effect is expected to be about 0.1 % in CL at f = 1 (image-vortex estimate, checked by the physics reviewer), far
+  below the scatter, so it is **measured where it is large and extrapolated** with **p = 2 fixed**: a lifting body's
+  far-field perturbation decays like a dipole, and a tunnel correction's S/C scales the same way. b is fitted by
+  weighted least squares, CL(f) = a + b f^(−2), on the means at f = 0.25, 0.5 and 1 with their standard errors; the
+  default domain's error is b at f = 1, with its 95 % interval from the fit.
+- f = 0.125 is reported only (outside the asymptotic range: about 8 % of α by the tunnel analogue).
+- A fitted p is reported only if both successive differences exceed 2 combined standard errors and p lies in [1, 3].
+  A difference inside the scatter is reported as "below resolution".
 
 ### 4.4 The limiter default on the wing
 
 The five Balanced meshes solved again with limiter `none`. Paired differences (same mesh) remove the mesher's scatter:
-mean and s of ΔCL and ΔCD. Reported as the limiter's share beside the mesh error.
+mean and s of ΔCL and ΔCD. A `none` run that diverges or misses its target counts as "limiter needed" on that mesh and
+leaves the pair out of the statistics. Reported as the limiter's share beside the mesh error.
 
 ### 4.5 V-3's open check (Bernoulli)
 
@@ -222,9 +267,10 @@ the wall nodes' largest |V/V∞| against √(1 − Cp_min). Whether V-3's near-w
 ### 4.6 V-5, minimal (the user's yes)
 
 The first Draft mesh and the first Balanced mesh of 4.2 solved with `ransSA` through the core's RANS path (its config,
-no prism layers), cap 4,000, target 10. Reported: CL, CD with SU2's pressure and friction parts, y+ (mean and largest),
-the verdicts. Context only: the inviscid means of 4.2, and a turbulent flat-plate friction estimate with a form
-factor, each formula with a source fetched before use. Not judged: there is no reference for this wing in RANS.
+no prism layers), cap 4,000, target 10, under 4.1's rules. Reported: CL, CD with SU2's pressure and friction parts, y+
+(mean and largest), the verdicts. Context only: the inviscid means of 4.2, and a turbulent flat-plate friction estimate
+with a form factor, each formula with a source fetched before use. Not judged: there is no reference for this wing in
+RANS.
 
 ### 4.7 Context for the wing, never a gate
 
@@ -234,8 +280,9 @@ written for the wing: it is a study of the app's numerical error.
 ## 5. VALIDATION.md at the end of P14
 
 - New entries: **V-10** the flat plate (the planned "V-3" clashes with the finished V-3); **V-4** the wing's mesh and
-  far-field studies (the planned id, its scope as in section 4); **V-5** the minimal RANS run; **V-6** marked done by
-  the cross-check the CLI runs (`Scripts/cli-e2e.sh`, the core's integration against SU2 within 1e-5), with a pointer.
+  far-field studies (the planned id; its scope is section 4, wider than the planned row); **V-5** the minimal RANS run;
+  **V-6** marked done by the cross-check the CLI runs (`Scripts/cli-e2e.sh`: the core's integration against SU2 within
+  1e-5, **CL only**), with a pointer.
 - The Planned table resolved, V-1's missing reference and V-3's open check answered or carried forward, and a short
   summary at the top: what each physics and preset can be trusted for, with the error figures.
 - Whatever does not run before the budget stop is listed in NEXT_SESSION.md with its exact command.
@@ -245,28 +292,60 @@ written for the wing: it is a study of the app's numerical error.
 `Validation/tools/p14_validation.py` (standard library, Apple's Python, as P13's), importing P13's readers and
 `p13_criterion`:
 - `blasius` — the reference solve and its checks;
-- `mesh LEVEL [--domain2]` — writes and checks a plate mesh;
+- `mesh LEVEL [--domain2] DIR` — writes and checks a plate mesh;
 - `run NAME --level L --limiter default|none [--domain2] --cap N` — case, `solve run` through the CLI, status, evidence;
-- `report` — section 3.6-3.7 from every evidence folder, to `report.json`/`report.md` there and in
+- `report` — sections 3.5-3.7 from every evidence folder, to `report.json`/`report.md` there and in
   `Documentation/reports/validation-p14/`;
 - the wing commands follow when Part B starts.
 
-It runs from the main checkout (its `Build/core/install`), like P13's driver; edits are made in the worktree.
+`Validation/tools/p14_displacement_estimate.py`: the physics reviewer's estimate of section 3.3, kept as written with
+this geometry's parameters. The tool runs from the main checkout (its `Build/core/install`), like P13's driver; edits
+are made in the worktree.
 
 ## 7. Cost
 
-- **Compute.** Plate: L1 about 10k cells, L3 172k; at about 2 µs per cell and iteration and an unknown 5,000-20,000
-  iterations, L3 takes 0.5-2 hours. The seven runs fit in about 2-3 hours with runs in parallel. Wing: Draft and
-  Balanced runs take minutes; High about 10 minutes; Fine up to an hour each; about 4-5 hours in all, less in parallel.
-- **Usage.** Weekly 87 % at the start. Specification, its review and Part A are expected to fit under 97 %; Part B is
-  registered here so that a later session runs it unchanged.
+- **Compute, Part A.** L1 15k cells, L2 61k, L3 246k; at about 2 µs per cell and iteration. The iteration count is
+  unknown: at 10,000-30,000, L3 takes 1.5-4 hours. **Worst case set by the caps:** L3 at 80,000 iterations about
+  11 hours per run, and 22 hours for a rerun; the seven runs in parallel. Accepted: an L3 rerun that cannot finish in
+  this session waits (section 3.4).
+- **Compute, Part B.** Draft and Balanced runs take minutes, High about 10 minutes, Fine up to an hour each; about
+  5-6 hours in all, less in parallel.
+- **Usage.** Weekly 87 % at the start, about 90 % after the specification. The review and Part A are expected to fit
+  under 97 %; Part B is registered so that a later session runs it unchanged.
 
 ## 8. Review
 
 - **Advisor, before writing (2026-12-09):** ask the user for the budget and V-5 (done, section 1); probe the slit
-  mesh's end nodes, 2-D laminar and the staged CLI first (done, fact 3-4); register the far field as a trend plus a
+  mesh's end nodes, 2-D laminar and the staged CLI first (done, facts 3-4); register the far field as a trend plus a
   bound, and allow "not mesh-independent beyond the scatter" (sections 4.2-4.3); keep `wing.stl`; judge local Cf, not
   total drag, unless the finite-plate corrections are sourced (3.6 item 4); no self-written vortex-lattice reference;
   the limiter comparison on every level (3.4, 3.7); the Cf-to-CD self-check (3.6); the plate end to end before any wing
   run.
-- Independent review of this specification: to follow.
+- **Independent review (2026-12-09 14:00-14:10, two read-only reviewers at high effort, 355k tokens):** eleven
+  findings, all taken (section 9). Both recomputed the Blasius numbers, the mesh counts, the stations and the case
+  limits, and confirmed the self-check's exactness from SU2's source.
+
+## 9. Changes from the review, before any run (2026-12-09 14:15)
+
+No run had been made except the throwaway probe; nothing below was chosen with a result in view.
+
+1. **The trailing edge moved from 1 m to 3 m** (physics reviewer, blocker): with the window at 0.1-0.8 m and the plate
+   1 m long, the finite plate's displacement interaction could lift Cf above Blasius by 0.3-1.3 % (more with other wake
+   models), and an exact solver could fail the rules. The domain grew with it (10 m outer distances) and the meshes were
+   redrawn (3.2). The estimate is kept as a tool and reported (3.3).
+2. **The limiter rule uses the paired measure** (both reviewers): a difference of two errors against Blasius could be
+   steered by the reference's own offset. ΔK is now reported only (3.7). The rule says what happens when N fails.
+3. **The verdict's holes closed** (method reviewer): at least 3 of 4 stations must be valid or mesh-converged; ❌ comes
+   first; D-L2 is outside the verdict; a failed self-check gives "❌ not evaluated"; the sides are identified by the
+   sign of y's zero and checked by counts and by the surface cells (3.6).
+4. **Convergence tightened for the plate** (method reviewer): CD's iterative error must be far below the mesh
+   differences, so the criterion's CD limits are 1e-8 (1e-9 when the target is reached), and the target is 10 orders,
+   which the probe's rate makes reachable (3.4-3.5).
+5. **The self-check uses double-precision dual lengths** and states why it is exact (physics reviewer).
+6. **Part B's failure rules** (method reviewer): fixed mesh order, no replacement, one rerun, excluded runs counted
+   (4.1, 4.4, 4.6).
+7. **Part B's statistics** (both reviewers): a pooled scatter for the half-widths; Fine is High over √2 with 3 meshes and
+   45 curvature elements; Richardson by Celik et al. for unequal ratios; the far field with p = 2 fixed, f = 0.125
+   reported only, and the far-field size scaled with the domain (4.2-4.3).
+8. **Cost** states the worst case the caps allow, and what waits (3.4, 7).
+9. **V-6** says "CL only" (method reviewer, 5).
