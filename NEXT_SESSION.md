@@ -589,6 +589,17 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      2. VALIDATION.md's **V-10** from `report.md` (verdict ⚠️ with the reasons above), the checkpoint and the push;
      3. Part B (spec section 4: the wing's mesh, far-field and limiter studies and V-5), then V-4, V-5, V-6 and the
         summary (spec section 5).
+   - **What is left after P14 (the user asked for this list):**
+     - P14 itself: the independent recomputation and V-10 (Part A), then Part B and V-4, V-5, V-6 and the summary;
+     - P12, the user's pass through the whole app; P15 packaging (the user decides on the Apple Developer Program
+       first); P16 housekeeping;
+     - item 20, the user's DeepGuard rule for `xctest` on the T7 (the app's package tests wait for it);
+     - a second copy of `Validation/runs` (git-ignored, so only on the T7) and emptying the Trash (902 MB of V-7's
+       working folders), both the user's;
+     - `Scripts/aerotrace.sh` recopies SU2_CFD on every call (a 28 ns mtime difference; byte-identical);
+     - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); a fix
+       would ignore iteration 0 in the divergence test (only zero-thickness bodies, never a closed STL, are affected);
+       and `solve run` exits 1 on 2-D runs because the force reader expects a 3-D breakdown (known since P13).
    - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
      VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
    - **Known:** the core's verdict says "diverged" on the slit plate (its first residual is 1e-17 because the free
