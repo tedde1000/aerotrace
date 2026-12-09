@@ -113,3 +113,4 @@ rm -rf "$WORK"
 "$LSREGISTER" -u "$APP" 2>/dev/null || true
 "$LSREGISTER" -f "$STAGE/AeroTrace.app" 2>/dev/null || true
 echo "staged: $STAGE/AeroTrace.app (open it with Scripts/run-app.sh)"
+"$ROOT/Scripts/make-launcher.sh" || true
