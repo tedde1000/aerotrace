@@ -176,7 +176,7 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
     had −8. The setting only decides when SU2 stops, and `L1-a10-xcheck` ran all 30,000 iterations, so its history
     should still be identical.
   - The K 0.05 (r) config is identical to D4's.
-- **Amendment A, 2026-12-08 13:30, after the two-reviewer review and the advisor's third review.** Stage 1 was still
+- **Amendment A, 2026-12-08 13:30 (in fact 12:29; corrected 2026-12-09, below), after the two-reviewer review and the advisor's third review.** Stage 1 was still
   running. Its completion notice had not arrived, and none of its histories, logs or files had been opened. Where
   this conflicts with sections 1-8, A governs. The study's code (`select`, `study`, the turned variant) is written
   and tested after this commit, on fabricated folders, before it reads a real run.
@@ -274,7 +274,7 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
       and L2 at 15°. Until item 9 has run, it says RANS only.
   17. **Volume files.** The driver copies `flow.vtu` into new runs' evidence. Stage 1's six runs began before that, so
       their `flow.vtu` is copied from their temp folders with SHA-256, as V-7's were.
-- **Amendment B, 2026-12-08 13:55, before any G4 run, with stage 1 still unopened.**
+- **Amendment B, 2026-12-08 13:55 (in fact 12:34; corrected 2026-12-09, below), before any G4 run, with stage 1 still unopened.**
   1. **C2's count rule becomes relative where a baseline exists.** Nodes above 1.05 may number at most
      max(2 × the count at 0.05 on the same mesh and frame, 0.1 % of the nodes), and 0.1 % where no baseline exists.
      The reason is V-3 (session 10): on the 3-D draft wing at 0.05, Cp_t reaches 1.31, at 198 of 18,983 nodes above
@@ -298,7 +298,7 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
     - no value printed for a run the criterion does not accept.
   - **G4 works from the temp folder** (`aerotrace-limiter-g4`). The CLI cannot open the workspace until the user's
     DeepGuard rule exists (NEXT_SESSION item 21). Its first start failed at meshing for that reason, before any run.
-- **Outcome of stage 1, 2026-12-08 about 15:20** (`select`, `selection.md`; then `study`). The code is as committed in
+- **Outcome of stage 1, 2026-12-08 about 15:20 (in fact 13:29; corrected 2026-12-09, below)** (`select`, `selection.md`; then `study`). The code is as committed in
   `b021f94`.
   - **All 13 L1 runs pass P13's criterion.**
   - **Determinism.** The K 0.05 (b) history is identical to `L1-a10-xcheck`'s over all 30,000 rows, and its
@@ -328,7 +328,8 @@ _Amended: section 9, A16 (the message to the user covers RANS only until A9 has 
     - the turbulent branch keeps 0.05;
     - G4 and the inviscid frame test (A9) were to test a chosen K, so they run only at 0.05, as information on the
       app's default physics;
-    - the 15° mesh study runs at 0.05 (`stage2.sh 0.05 15`, started about 15:25);
+    - the 15° mesh study runs at 0.05 (`stage2.sh 0.05 15`, started about 15:25; in fact 13:30, corrected
+      2026-12-09, below);
     - D-032's message to the user (A16): in 2-D RANS no K removes the frame difference, so a tilt and the same α still
       differ unless the conversion is built. The conversion makes them agree, not right (V-8: α's pressure drag is
       23, 78 and 130 counts with the flow at 0°, 10° and 45° to the axes). The app's default physics is measured only
@@ -392,6 +393,19 @@ order-2 extrapolations and figures against CFL3D in `study`, and `wall` for the 
 - **What it means for V-7** is written there (2026-12-09). Most of L2's +41 counts at 15° is discretization error:
   L3 has +14, and the extrapolations are 2-7 counts below CFL3D's.
 
+**Correction, 2026-12-09 (P13's side session, after the advisor): several times in this section were estimates, and
+wrong.** The commits and the files give:
+- amendment A committed at 12:29 (`0637ba7`), not 13:30; amendment B at 12:34 (`c7615cb`), not 13:55;
+- stage 1's runs started from 12:05:45 to 12:32:07 (the `s1-*` temp folders' names);
+- `select` wrote `selection.md` at 13:28:55, and the outcome and D-033 were committed at 13:31-13:35 (`252c8de`,
+  `c1832d5`), not about 15:20;
+- `stage2.sh 0.05 15` started the 15° runs at 13:30:05, 13:30:10 and 13:30:15 (the `s2-*` folders' names), not
+  about 15:25;
+- G4 was committed at 13:36 (`16e82f7`), not about 16:00.
+
+The order each entry states holds. Both amendments came before any stage-1 result was opened. The 15° runs started
+after the selection, at the coefficient it left, as registered.
+
 ## 10. Review
 
 **The advisor reviewed the plan, then this registration and the driver before the commit.** Changes made before the
@@ -415,7 +429,8 @@ commit:
 (2026-12-08, about 12:10-12:30). Their findings and the advisor's were adopted as amendments A and B before any stage-1
 result was read (section 9). The results (section 9's outcome) were reviewed by the advisor with 33 % of the 5-hour
 window left, so no second workflow ran.
-- **G4 at 0.05, information only (no K was chosen), 2026-12-08 about 16:00** (`g4/g4.md`; the tracer wing, draft
+- **G4 at 0.05, information only (no K was chosen), 2026-12-08 about 16:00 (in fact committed at 13:36; corrected
+  2026-12-09, in section 9)** (`g4/g4.md`; the tracer wing, draft
   mesh, α 5°, the app's numerics with the cap 4,000):
   - **Inviscid passes P13's criterion** (residual −11.5). Its frame pair differs:
     - (b), the flow turned 5°: CL 0.29315 and CD −0.01255;

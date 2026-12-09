@@ -600,7 +600,11 @@ names; the plan says what each step covers and what it needs from the user first
        `VALIDATION.md`, the specification's 4.2 and 4.5, and the limiter report's section 9. Every new number comes
        from `study` or `wall`:
        - `study` gained additions only: the order-2 extrapolation and the figures against CFL3D;
-       - `wall` is a new read-only subcommand, which reproduces `report.json` exactly on V-7's runs.
+       - `wall` is a new read-only subcommand, which reproduces `report.json` exactly on V-7's runs (`wallcheck`).
+
+       **Open for the user:** a two-reviewer review of this extension. CLAUDE.md allows one for validation results,
+       and its 5-hour condition was met at 09:45, but it was skipped on the advisor's call to save the weekly budget
+       (79 %).
      - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
        hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).

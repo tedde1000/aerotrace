@@ -231,7 +231,7 @@ only if the levels change monotonically (specification 4.5).
 
 - **Richardson applies, as an estimate.** Both change monotonically, but the observed orders, 3.7 and 2.6, exceed the
   scheme's formal order of 2: the levels are not yet in the asymptotic range. The last column uses the formal order.
-- **Against CFL3D.** CL: L3 −0.0149 (−1.37 %), extrapolated −0.0144 (−1.32 %), with order 2 −0.0135 (−1.24 %). CD:
+- **Against CFL3D.** CL: L3 −0.0149 (−1.37 %), extrapolated −0.0144 (−1.32 %), with order 2 −0.0136 (−1.24 %). CD:
   L3 −1.9 counts, extrapolated −4.4, with order 2 −5.6.
 - **So L2's +2.8 counts at 10° is a crossing, not agreement.** Refined, the drag passes CFL3D's between L2 and L3 and
   heads for 4-6 counts below it, the size of the deficit at 0°. The lift converges to about 1.3 % below CFL3D's.
@@ -252,8 +252,8 @@ criterion at their caps (the table above), so no rerun was needed.
 | CL | 1.48166 | 1.50492 | 1.51409 | 0.0324 | +0.0092 | 2.3 | 1.5201 | 1.5214 |
 | CD | 0.032671 | 0.025365 | 0.022663 | 100.1 counts | −27.0 counts | 2.5 | 0.021077 | 0.020501 |
 
-- **Richardson applies, as an estimate.** Both change monotonically. The observed orders, 2.3 and 2.5, are near the
-  formal 2, closer to the asymptotic range than at 10° (3.7 and 2.6).
+- **Richardson applies, as an estimate.** Both change monotonically. The observed orders are 2.3 and 2.5, near the
+  formal 2 (3.7 and 2.6 at 10°). Three levels cannot show that they lie in the asymptotic range.
 - **Against CFL3D.** CL: L3 −0.0320 (−2.07 %), extrapolated −0.0260 (−1.68 %), with order 2 −0.0247 (−1.60 %).
   CD: L3 +14.3 counts, extrapolated −1.6, with order 2 −7.4.
 - **L3 is not mesh-converged at 15°.** From L2 to L3 the drag fell 27.0 counts, about twice L3's remaining
@@ -317,7 +317,7 @@ Round the suction peak the effect is larger than that factor suggests: CFL3D's p
 - **With the flow along a mesh axis, the default limiter coefficient costs pressure drag** (at 0°, and in (a): D2,
   D3). For (b) at an angle it is untested.
 - **15° has its own mesh study (2026-12-09).** Against its extrapolations a coarse mesh overstates the drag: L2 by
-  43-49 counts and L3 still by 16-22. Drag figures at high angles need the finest mesh and the extrapolation.
+  43-49 counts and L3 still by 16-22. At 15°, drag figures need the finest mesh and the extrapolation.
 - **Results are incompressible:** at M 0.15 about 1 % in CL, more round a strong suction peak.
 
 ## V-3 — Consistency of the inviscid solution fields (Bernoulli check) ⚠️ (2026-11-17)

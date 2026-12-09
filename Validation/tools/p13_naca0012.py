@@ -11,6 +11,7 @@ Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-03
   p13_naca0012.py collect NAME WORK --level L --alpha DEG --iterations N [--cfl-fixed] --evidence DIR --mesh-from FILE
                   --venkat-coeff K --crosscheck --seconds S --seconds-source TEXT
   p13_naca0012.py wall DIR NAME...
+  p13_naca0012.py wallcheck
 
 The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-08) adds:
   --evidence DIR     its own evidence folder; the options below are refused in V-7's folder.
@@ -31,6 +32,8 @@ The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-
   wall DIR NAME...   report's wall measures (Cp, Cf, self-checks, y+, Ladson, the seven codes) for named runs of DIR,
                      as report computes them for V-7's runs (added 2026-12-09 for V-7's 15° assessment): DIR/wall.json
                      and wall.md, copied to Documentation/reports/limiter-default/.
+  wallcheck          wall's own check: report.json's values for every V-7 run, recomputed by wall's code (exit 1 on
+                     any difference); nothing is written.
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
         rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
@@ -1439,8 +1442,8 @@ def study(folder):
 
 # ---------------------------------------------------------------------------------------------------- wall (2026-12-09)
 # Added 2026-12-09 with the results known, for V-7's 15° assessment: report()'s wall measures for runs outside V-7's
-# folder (the 15° mesh study's), computed as report() computes them; report() itself is unchanged. Checked by
-# requiring report.json's values for V-7's own (b) runs (SESSION_LOG 2026-12-09).
+# folder (the 15° mesh study's), computed as report() computes them; report() itself is unchanged. `wallcheck`
+# requires report.json's values for every V-7 run (2026-12-09: 11 runs, 265 values, all equal).
 SEVEN_CODES = {10: {"cl": (1.0891, 1.1000), "cd": (0.01225, 0.01245)}, 15: {"cl": (1.5446, 1.5642), "cd": (0.02073, 0.02159)},
                0: {"cl": None, "cd": (0.00812, 0.00830)}}   # as report()'s band (specification fact 12)
 
@@ -1520,6 +1523,23 @@ def wall_measures(d, refs):
         r["vs_ladson"][grit] = {"cl": cl_e, "cd": cd_e, "dcl": r["cl"] - cl_e if cl_e is not None else None,
                                 "dcd_counts": (r["cd"] - cd_e) * 1e4 if cd_e is not None else None}
     return r
+
+def wall_check():
+    """wall's own check: wall_measures must give report.json's values for every V-7 run (every key both hold).
+    Writes nothing; exits non-zero on any difference."""
+    rep = json.loads((ROOT / "Documentation/reports/validation-naca0012/report.json").read_text())
+    refs, n, bad = wall_refs(), 0, []
+    for r in rep["runs"]:
+        w = json.loads(json.dumps(wall_measures(EVIDENCE / r["name"], refs), default=str))
+        for k in w:
+            if k in r:
+                n += 1
+                if w[k] != r[k]:
+                    bad.append(f"{r['name']}: {k}")
+    print(f"p13: wallcheck: {len(rep['runs'])} runs, {n} values compared, {len(bad)} differ"
+          + (": " + "; ".join(bad) if bad else ""))
+    if bad or n == 0:
+        sys.exit(1)
 
 def wall(folder, names):
     """report()'s wall measures for named runs of a limiter-study folder: DIR/wall.json and wall.md, copied to
@@ -1604,6 +1624,8 @@ def main(argv):
         select(argv[1])
     elif len(argv) >= 3 and argv[0] == "wall":
         wall(argv[1], argv[2:])
+    elif argv == ["wallcheck"]:
+        wall_check()
     else:
         sys.exit(__doc__)
 

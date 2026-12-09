@@ -1160,3 +1160,16 @@ A design session, separate from the solver work; no code under `Source/` changed
   passed 19 of 19, and the rerun 54 of 54 (V-9 ✅). B's CL (0.276, then 0.2836) against V-2's 0.2975 is Gmsh's
   scatter: the regression's meshes give 0.2845 and 0.3013, the same at 4 and at 8 orders. Step 5 goes to a fresh
   session; the 5-hour window stood at 23 % and the weekly limit at 76 % at 08:50.
+
+## 2026-12-09 — P13's side session, continued: the advisor's final review
+
+- **09:45-10:05.** The advisor recomputed the 15° figures from the tool's output; the result stands. Its fixes:
+  - `wallcheck` commits the exactness test (11 runs, 265 values, 0 differ);
+  - the limiter report's section 9 had wrong times (amendment A 12:29 not 13:30, B 12:34 not 13:55, the selection
+    13:29 not about 15:20, the 15° runs 13:30 not about 15:25, G4 13:36 not about 16:00). A dated correction gives
+    them from the commits and files, and the order each entry states holds;
+  - V-7: the 10° order-2 ΔCL is −0.0136 (was −0.0135); the asymptotic-range claim is dropped; "high angles" becomes
+    15°; the specification's review section has a 2026-12-09 entry.
+- `graphify update .` was killed in the worktree (exit 137, probably the symlinked data folders); the main
+  checkout's post-merge hook rebuilds the graph. No review workflow ran (weekly 79 %): the user decides
+  (NEXT_SESSION item 0).

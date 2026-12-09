@@ -525,3 +525,19 @@ for a review workflow, so none ran. The advisor reviewed the results twice inste
 - **The 15° rerun's other mesh instance** was found and bounded (4.2).
 - **The records in 4.5** now give the timing of the Cf measures, the tolerance change and the later additions.
 - **The limiter statements** are scoped to flow along a mesh axis.
+
+**The 15° extension's review, 2026-12-09** (P13's side session). The weekly limit stood at 79 % and the 5-hour window
+at 45 %. CLAUDE.md's 50 % condition was met, but no review workflow ran: the advisor advised keeping the weekly budget
+for the tilt conversion's remaining steps, and the user was told. The advisor reviewed the plan and the result. What it
+changed:
+- **Every new number comes from the tool.** `study` gained the order-2 extrapolation and the figures against CFL3D,
+  additions only. The wall measures come from the new `wall` subcommand; `wallcheck` holds its code to `report.json`
+  on all of V-7's runs.
+- **The L2 coincidence was checked.** The study's L2 run and V-7's rerun, on two mesh instances, agree to 1.4e-8 in CL;
+  they are not bit-identical.
+- **Statements the new runs contradict** were changed: friction "within about 1 % everywhere", "no mesh study at 15°".
+- **L3 is called not mesh-converged at 15°,** and Richardson stays an estimate. The claim that orders near 2 show the
+  asymptotic range was dropped.
+- **Times.** The limiter report's section 9 had wrong times; a dated correction there gives them from the commits and
+  files.
+- **A rounding slip** in the 10° order-2 ΔCL (−0.0135 for −0.01356) was corrected to −0.0136.
