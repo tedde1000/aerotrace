@@ -1096,9 +1096,10 @@ runs). The 5-hour window stood at 67 % at the start; the advisor once before cod
   was rewritten. 12 % to 22 % of the window.
 - **22:35-22:55: the review workflow** (Ultracode, the user's choice for this turn; 22 % left of the window's 50 %
   rule met): physics and integration reviewers at max effort, a verifier per finding, and an inventory of the remaining
-  work. Four findings survived; all fixed in `dee15fc` (specification section 14), 11 of 11 suites green. **Cost: the
-  window went from 22 % to 93 % and weekly from 58 % to 68 %** (1.47 M subagent tokens): far above session 19's two
-  Sonnet reviewers (13 %). Section 9's rule for `aero_case_mesh_to_wind_matrix` was amended to the as-built reading,
+  work. Four findings survived; all fixed in `dee15fc` (specification section 14), 11 of 11 suites green. **Cost not
+  separable:** the window went from 22 % to 93 % and weekly from 58 % to 68 % while it ran, but the user's own Claude
+  work (graphics and a logo for AeroTrace) used the same window, so the review's share is unknown. Its agents used
+  1.47 M subagent tokens (9 agents, 19 minutes). Section 9's rule for `aero_case_mesh_to_wind_matrix` was amended to the as-built reading,
   which both reviewers confirmed.
 
 

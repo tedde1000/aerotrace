@@ -605,7 +605,8 @@ names; the plan says what each step covers and what it needs from the user first
          add one rotated viscous run opened with its record. **Then step 5** (app: help text, kept-mesh previews drawn
          with `aero_case_mesh_to_wind_matrix`, the self-test's pitch pair; package tests wait for item 20) and **step
          6** (documents). Cost: steps 1-2 about 22 % of a window; step 3 about 10 %; the review workflow (two max
-         reviewers, six verifiers, one inventory agent, 1.47 M subagent tokens) about 70 % of a window and 10 % weekly.
+         reviewers, six verifiers, one inventory agent) used 1.47 M subagent tokens; its share of the window is unknown,
+         because the user's own Claude work ran in the same window (22 % to 93 % in all).
        - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). There is
          no install and no `Scripts/aerotrace.sh` until L3's evidence is collected, because both restage the shared
          CLI that `collect`'s `solve status` uses.
