@@ -55,9 +55,9 @@ later additions, dated.
     `ARCHITECTURE.md` frames and the new `Documentation/CFD_METHODS.md` are written, its V-entry waits for step 4.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
-- **Internal disk:** 15 GB free (2026-12-09 08:45). The P13 runs' temp folders hold 1.5 GB:
-  - V-7's 902 MB, evidence copied out, which may go once the user agrees;
-  - the limiter study's `s1-*` and `s2-*` (682 MB), the only second copy of its evidence.
+- **Internal disk:** 13 GB free (2026-12-09 10:15). The P13 temp folder holds the limiter study's `s1-*` and `s2-*`
+  (682 MB), the only second copy of its evidence. V-7's 25 working folders (902 MB, evidence copied out) were moved
+  to the Trash on 2026-12-09 with the user's agreement. Emptying it frees the space and makes the deletion permanent.
 
 **The workspace is the T7 copy again (D-034, 2026-12-08; reverses D-029).** The user deleted
 `/Users/theodor/Documents/aerotrace` at about 17:33. The workspace and repository is

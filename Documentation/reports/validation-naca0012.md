@@ -528,7 +528,7 @@ for a review workflow, so none ran. The advisor reviewed the results twice inste
 
 **The 15° extension's review, 2026-12-09** (P13's side session). The weekly limit stood at 79 % and the 5-hour window
 at 45 %. CLAUDE.md's 50 % condition was met, but no review workflow ran: the advisor advised keeping the weekly budget
-for the tilt conversion's remaining steps, and the user was told. The advisor reviewed the plan and the result. What it
+for the tilt conversion's remaining steps. The user was told and answered "Do what you recommend." The advisor reviewed the plan and the result. What it
 changed:
 - **Every new number comes from the tool.** `study` gained the order-2 extrapolation and the figures against CFL3D,
   additions only. The wall measures come from the new `wall` subcommand; `wallcheck` holds its code to `report.json`

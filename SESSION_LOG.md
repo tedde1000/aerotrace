@@ -1173,3 +1173,8 @@ A design session, separate from the solver work; no code under `Source/` changed
 - `graphify update .` was killed in the worktree (exit 137, probably the symlinked data folders); the main
   checkout's post-merge hook rebuilds the graph. No review workflow ran (weekly 79 %): the user decides
   (NEXT_SESSION item 0).
+- **10:10-10:20.** The user answered "Do what you recommend." to both open questions:
+  - no review workflow for the 15° extension;
+  - V-7's 25 working folders (902 MB) moved to the Trash with `/usr/bin/trash`, after checking what only they held:
+    volume files of most V-7 runs, the diagnostics and the probes, and the stopped L3 (a) run, none of it registered
+    evidence. The limiter study's `s1-*` and `s2-*` stay. The space is freed when the Trash is emptied.

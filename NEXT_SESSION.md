@@ -602,9 +602,9 @@ names; the plan says what each step covers and what it needs from the user first
        - `study` gained additions only: the order-2 extrapolation and the figures against CFL3D;
        - `wall` is a new read-only subcommand, which reproduces `report.json` exactly on V-7's runs (`wallcheck`).
 
-       **Open for the user:** a two-reviewer review of this extension. CLAUDE.md allows one for validation results,
-       and its 5-hour condition was met at 09:45, but it was skipped on the advisor's call to save the weekly budget
-       (79 %).
+       **No review workflow, by the user's choice.** CLAUDE.md allows one for validation results, and its 5-hour
+       condition was met at 09:45. The advisor recommended skipping it to save the weekly budget (79 %), and the user
+       answered "Do what you recommend." (2026-12-09).
      - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
        hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).
@@ -638,10 +638,14 @@ names; the plan says what each step covers and what it needs from the user first
      - **A 15° mesh study** (L1 and L3 at 15°) before the 15° figures are relied on. L3 at 10° took about 5 hours.
    - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` (430 MB) is git-ignored and mirrored to the T7 as data.
      Its `attempts/` holds the three diverged no-limiter runs and `diagnostics/` holds D1-D4.
-   - **Temp folders.** `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/` holds 1.5 GB. V-7's working copies (902 MB,
-     evidence copied out) may go once the user agrees; they have not been asked yet. Keep the limiter study's `s1-*`
-     (424 MB) and `s2-*` (258 MB) folders: its evidence is on the T7 alone, and they are its only second copy. The
-     internal disk had 15 GB free on 2026-12-09 at 08:45.
+   - **Temp folders.** `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/` holds the limiter study's `s1-*` (424 MB) and
+     `s2-*` (258 MB) folders. Keep them: the study's evidence is on the T7 alone, and they are its only second copy.
+     - **V-7's 25 working folders (902 MB) are in the Trash** (2026-12-09, the user: "Do what you recommend.").
+       Emptying the Trash frees the space and makes the deletion permanent.
+     - **What only they held:** the volume files (`flow.vtu`) of V-7's runs other than the four in the study's
+       `v7-volume/`, of the diagnostics and of the probes, and the stopped L3 (a) run. None is registered evidence;
+       the runs can be repeated.
+     - The internal disk had 13 GB free on 2026-12-09 at 10:15.
    **Also: item 20** (the user's DeepGuard rule for `xctest` on the T7). Item 21 lapsed with D-034.
    - Then come the user's look at Results and Analysis (P12) and P14 (validation 2), in a fresh session in the T7
      copy.
