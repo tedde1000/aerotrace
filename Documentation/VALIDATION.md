@@ -5,6 +5,43 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
+## V-9 — Tilt as flow angle: a rotation in placement equals the same attitude through α and β (3-D inviscid, verification) ✅ (2026-12-09)
+
+**Purpose.** Step 4 of `Documentation/reports/tilt-as-flow-angle.md` (D-032): with real SU2 on one kept mesh, a
+rotation in placement must compute and report like the same attitude given by α and β. Script: `Scripts/tilt-e2e.sh`
+(through the CLI, 53 s). Evidence: `Validation/runs/tilt-e2e-2026-12-09/` (git-ignored: `summary.json`,
+`console.txt`, every case, mesh and run).
+
+**Setup.** The draft wing (`Validation/runs/gmsh-dev/wing.stl`), inviscid, the default case with a residual target of
+8 orders; one kept mesh per body (two Gmsh runs: pair 3's translation moves the model frame). Tolerances: 2e-6 for
+breakdown values (6 decimals); 1e-6 of each field's range for VTU values (single precision; a field constant
+everywhere against its magnitude); CL/CD by propagating the 2e-6 on CL and CD.
+
+**Results.** 43 of 43 checks pass; every SU2 run converged to 8 orders (74 to 88 iterations).
+1. **Pitch pair**, rotation (0, 5, 0) at α 0 (A) against α 5 (B):
+   - `surface.stl` and `domain.geo` byte-identical; the configs identical apart from comment lines; SU2's
+     `history.csv` (apart from its time columns) and `forces_breakdown.dat` identical;
+   - reported CL 0.275974 (A, recomputed: 0.2759739), CD −0.014052 (A: −0.0140528), CSF, CFy and CMy within 2e-6;
+     CL/CD −19.6391 against −19.6384 (propagated tolerance 0.0029);
+   - A's CFx, CFz, CMx and CMz equal B's turned by Ry(5°) within 2e-6.
+2. **Pitch-and-yaw pair, the oracle for the projection rule**, rotation (0, 8, 6) at α = β = 0 against α 8, β −6
+   (rotation 0): reported CL 0.436362, CD 0.017619 and CSF 0.000829, equal to the last digit. On SU2's own axes B has
+   CD 0.017618 and CSF 0.000848: the old pass-through would have reported a CSF 2 % off. The moment components differ,
+   as they should: each run reports them on its own case's wind axes.
+3. **General rotation**, R = Rz(20°)·Ry(10°)·Rx(15°) about t = (0.3, −0.2, 0.1) m with α −10.6276° and β 19.6835°,
+   so the mesh sees +X, and a manual moment origin mapped by W, against the zero-attitude baseline at the same
+   translation:
+   - forces and moments equal the baseline's turned by R (worst 3.5e-18), and the drag along the free stream equals
+     the baseline's;
+   - two probes, in the wake and above the wing, give every field equal to the baseline's with vectors turned by R,
+     within 1e-6 of the range (worst 2e-8).
+4. **A rotated laminar run** (25 iterations) opens with its record: its 29 fields include SU2's Vorticity and the
+   skin friction, turned, and a probe works.
+
+**Verdict.** ✅ for what it tests: the conversion is exact to the precision of SU2's files, and one attitude now has
+one set of coefficients however it is given. It buys agreement, not correctness: on this coarse inviscid mesh the
+pressure drag is negative (V-2), and α's own answer still depends on the flow's angle to the mesh axes (V-8).
+
 ## V-8 — Frame dependence and the limiter coefficient (2-D RANS-SA, verification) ⚠️ (2026-12-08)
 
 **Purpose.** Whether the answer depends on how the flow meets the mesh axes, and whether SU2's Venkatakrishnan
