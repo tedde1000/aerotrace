@@ -1234,4 +1234,8 @@ A design session, separate from the solver work; no code under `Source/` changed
   on the plate (P_K 0.011 % on L3, fading about 6.5 times per level). Domain effect 0.015 %.
 - **Stopped at 19:10 at the user's cap** (weekly 97 %; it rose from 94 % while the session waited, partly from other
   use). Not done: the independent recomputation, V-10, Part B (NEXT_SESSION section 7 item P14).
+- **19:15-19:25.** The user allowed going past the cap to 100 % with everything saved first. V-10 written and pushed
+  (`8a26a48`): ⚠️ by the registered rule; the limiter-free runs converge at order 2.0 to +0.32-0.42 % above Blasius,
+  the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
+  before the independent recomputation (NEXT_SESSION section 7 item P14).
 

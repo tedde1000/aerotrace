@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 19:10 (**P14 Part A's runs done, verdict ⚠️ by the registered rules; V-10 not yet written; stopped at the user's 97 % weekly cap**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-09 19:25 (**P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -586,7 +586,8 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
    - **Next, in this order** (after the weekly reset on Mon 14 Dec 19:00, or now if the user raises the cap):
      1. one independent agent recomputes Part A's numbers from the evidence (its own Blasius, Cf, stations, P_K), and
         the advisor reads the outcome adversarially;
-     2. VALIDATION.md's **V-10** from `report.md` (verdict ⚠️ with the reasons above), the checkpoint and the push;
+     2. **V-10 is written** (8a26a48, 19:20, with the user's yes to go past the cap): it says "independent check:
+        pending"; replace that line with the recomputation's outcome (and fix anything it finds), then push;
      3. Part B (spec section 4: the wing's mesh, far-field and limiter studies and V-5), then V-4, V-5, V-6 and the
         summary (spec section 5).
    - **What is left after P14 (the user asked for this list):**
