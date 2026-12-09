@@ -9,38 +9,47 @@ Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
 **Purpose.** Step 4 of `Documentation/reports/tilt-as-flow-angle.md` (D-032): with real SU2 on one kept mesh, a
 rotation in placement must compute and report like the same attitude given by α and β. Script: `Scripts/tilt-e2e.sh`
-(through the CLI, 53 s). Evidence: `Validation/runs/tilt-e2e-2026-12-09/` (git-ignored: `summary.json`,
-`console.txt`, every case, mesh and run).
+(through the CLI, 54 s). Evidence: `Validation/runs/tilt-e2e-2026-12-09/` (git-ignored: `summary.json`,
+`console.txt`, every case and run; the kept meshes are in `mesh0/` and `mesht/`, and the runs' `mesh.su2` are links
+into the temp folder; `regression-cli-e2e/` holds the zero-rotation regression below).
 
 **Setup.** The draft wing (`Validation/runs/gmsh-dev/wing.stl`), inviscid, the default case with a residual target of
 8 orders; one kept mesh per body (two Gmsh runs: pair 3's translation moves the model frame). Tolerances: 2e-6 for
-breakdown values (6 decimals); 1e-6 of each field's range for VTU values (single precision; a field constant
-everywhere against its magnitude); CL/CD by propagating the 2e-6 on CL and CD.
+breakdown values (6 decimals); 1e-9 of the force or moment vector's size for history and status values (10
+significant digits); 1e-6 of each field's range for VTU values (single precision; a field constant everywhere
+against its magnitude); CL/CD by propagating the 2e-6 on CL and CD.
 
-**Results.** 43 of 43 checks pass; every SU2 run converged to 8 orders (74 to 88 iterations).
+**Results.** 54 of 54 checks pass. The six runs of the three pairs converged to 8 orders (75 to 92 iterations).
 1. **Pitch pair**, rotation (0, 5, 0) at α 0 (A) against α 5 (B):
    - `surface.stl` and `domain.geo` byte-identical; the configs identical apart from comment lines; SU2's
      `history.csv` (apart from its time columns) and `forces_breakdown.dat` identical;
-   - reported CL 0.275974 (A, recomputed: 0.2759739), CD −0.014052 (A: −0.0140528), CSF, CFy and CMy within 2e-6;
-     CL/CD −19.6391 against −19.6384 (propagated tolerance 0.0029);
+   - reported CL 0.283609 (A, recomputed: 0.2836083), CD −0.012542 (A: −0.0125416), CSF, CFy and CMy within 2e-6;
+     CL/CD −22.6135 against −22.6133 (propagated tolerance 0.0038); the status values within 2.8e-10;
    - A's CFx, CFz, CMx and CMz equal B's turned by Ry(5°) within 2e-6.
 2. **Pitch-and-yaw pair, the oracle for the projection rule**, rotation (0, 8, 6) at α = β = 0 against α 8, β −6
-   (rotation 0): reported CL 0.436362, CD 0.017619 and CSF 0.000829, equal to the last digit. On SU2's own axes B has
-   CD 0.017618 and CSF 0.000848: the old pass-through would have reported a CSF 2 % off. The moment components differ,
-   as they should: each run reports them on its own case's wind axes.
+   (rotation 0): reported CL 0.445184, CD 0.019733 and CSF 0.0010825, equal to the last digit in the forces and in the
+   status. On SU2's own axes B has CD 0.019731 and CSF 0.001103: the old pass-through would have reported a CSF 1.9 %
+   off. The moment components differ, as they should: each run reports them on its own case's wind axes.
 3. **General rotation**, R = Rz(20°)·Ry(10°)·Rx(15°) about t = (0.3, −0.2, 0.1) m with α −10.6276° and β 19.6835°,
    so the mesh sees +X, and a manual moment origin mapped by W, against the zero-attitude baseline at the same
    translation:
-   - forces and moments equal the baseline's turned by R (worst 3.5e-18), and the drag along the free stream equals
-     the baseline's;
+   - forces and moments, from the breakdown and from the history's last row, equal the baseline's turned by R (worst
+     1.7e-18), and the drag along the free stream equals the baseline's;
    - two probes, in the wake and above the wing, give every field equal to the baseline's with vectors turned by R,
-     within 1e-6 of the range (worst 2e-8).
-4. **A rotated laminar run** (25 iterations) opens with its record: its 29 fields include SU2's Vorticity and the
-   skin friction, turned, and a probe works.
+     within 1e-6 of the range (worst 4.7e-8). Fields derived from velocity gradients are reported, not judged.
+4. **A rotated laminar run**, stopped at its 25-iteration cap (not converged; it is there only for its files), opens
+   with its record: `results info` lists 29 fields, SU2's Vorticity and the skin friction among them, and a probe
+   answers.
+
+**The zero-rotation regression.** `Scripts/cli-e2e.sh` passes 19 of 19, the 1e-5 cross-check of the core's integration
+against SU2 included. B's CL here (0.2836; 0.2760 in an earlier run of the script) and the regression's two fresh
+meshes (0.2845 and 0.3013) lie inside D-020's 10 % band around V-2's 0.2975. Solved again at 8 orders, the
+regression's meshes give the same CL to all six decimals, so the residual target plays no part: the spread is Gmsh's
+mesh-to-mesh scatter (V-2).
 
 **Verdict.** ✅ for what it tests: the conversion is exact to the precision of SU2's files, and one attitude now has
 one set of coefficients however it is given. It buys agreement, not correctness: on this coarse inviscid mesh the
-pressure drag is negative (V-2), and α's own answer still depends on the flow's angle to the mesh axes (V-8).
+drag keeps the wrong sign (V-2), and α's own answer still depends on the flow's angle to the mesh axes (V-8).
 
 ## V-8 — Frame dependence and the limiter coefficient (2-D RANS-SA, verification) ⚠️ (2026-12-08)
 

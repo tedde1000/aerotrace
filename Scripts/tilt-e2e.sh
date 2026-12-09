@@ -9,8 +9,9 @@
 #      manual moment origin (A's is the baseline's mapped by W). R is written out here, not taken from the core.
 #   4. One rotated laminar run (Vorticity, Skin_Friction_Coefficient): its results must open with their record.
 # Setup per the specification: the draft wing, inviscid, a residual target of 8 orders. Tolerances: 2e-6 for
-# breakdown values (6 decimals), 1e-6 of the range for VTU values (single precision); CL/CD by propagation of the
-# 2e-6 on CL and CD. Inputs and outputs live on the internal disk (D-012, D-018).
+# breakdown values (6 decimals), 1e-9 of the force (or moment) vector's size for history and status values (10
+# significant digits), 1e-6 of the range for VTU values (single precision); CL/CD by propagation of the 2e-6 on CL
+# and CD. Inputs and outputs live on the internal disk (D-012, D-018).
 #
 #   Scripts/tilt-e2e.sh [WORK]   # several minutes; WORK defaults to a folder in the user temp dir
 #
@@ -106,6 +107,7 @@ done
 for c in gBase gA; do
   step "run-$c" solve run --case "$W/$c.json" --mesh "$W/mesht/mesh.su2" --dir "$W/run-$c"
 done
+for c in pA pB yA yB gBase gA; do step "history-$c" solve history "$W/run-$c"; done
 for c in gBase gA lam; do step "info-$c" results info "$W/run-$c"; done
 while read -r name run x y z; do step "probe-$name" results probe "$run" "$x" "$y" "$z"; done < "$W/probes.txt"
 step probe-lam results probe "$W/run-lam" 1.5 0.3 0.3
@@ -279,6 +281,28 @@ for name in setup["points"]:
     check(compared >= 8 and worst <= 1e-6,
           f"probe {name}: {compared} fields equal the baseline's (vectors turned by R) within 1e-6 of their range "
           f"(worst {worst:.2g})")
+
+print("== history and status: the same rule in every reader")
+def last_row(run, key):
+    series = dig(load(f"history-{run}"), "series", key)
+    return series[-1] if series else None
+def size(values):
+    return math.sqrt(sum(v * v for v in values))
+for a, b, label in (("pA", "pB", "pitch pair"), ("yA", "yB", "pitch-and-yaw pair")):
+    tol = 1e-9 * size([last_row(b, k) for k in ("cfx", "cfy", "cfz")])
+    for k in ("cl", "cd", "csf"):
+        sa, sb = dig(load(f"run-{a}"), "status", "coefficients", k), dig(load(f"run-{b}"), "status", "coefficients", k)
+        check(sa is not None and sb is not None and abs(sa - sb) <= tol,
+              f"{label}, status {k}: A {sa} equals B {sb} within 1e-9 of |F| ({tol:.2g})")
+for keys, label in ((("cfx", "cfy", "cfz"), "force"), (("cmx", "cmy", "cmz"), "moment")):
+    a, e = [last_row("gA", k) for k in keys], turn([last_row("gBase", k) for k in keys])
+    worst = max(abs(x - y) for x, y in zip(a, e))
+    summary[f"general_history_{label}_worst"] = worst
+    check(worst <= 1e-9 * size(e), f"general rotation, history's last row, {label}: A equals R x baseline within 1e-9 "
+                                   f"of its size (worst {worst:.2g})")
+for run in ("pA", "yB", "gA"):
+    check(all(dig(load(f"run-{run}"), "status", "coefficients", k) == last_row(run, k) for k in ("cl", "cd", "csf")),
+          f"{run}: status and history give the same CL, CD and CSF")
 
 print("== 4. a rotated laminar run opens with its record")
 check(code("run-lam") in (0, 4), f"laminar run: exit {code('run-lam')} (0 or 4)")

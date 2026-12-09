@@ -412,3 +412,11 @@ As built, beyond section 12's list: three tests checked an old sideslip note (th
 `solver.log` screen columns (LIFT, DRAG, MOMENT_Y) are on its own mesh-frame axes and are not read by the core; and the
 end-to-end pairs are inviscid, so step 4 should also open one rotated viscous run's results with its record.
 
+**Step 4 as built** (2026-12-09, `Scripts/tilt-e2e.sh`, V-9): 54 of 54 checks. Beyond section 12's text:
+- CL/CD is judged by propagating the 2e-6 on CL and CD, not by 2e-6 itself (a ratio of 6-decimal values);
+- history and status values are judged against 1e-9 of the force or moment vector's size, not of each coefficient;
+- a field constant everywhere (density) is judged against its magnitude, since its range is 0; fields derived from
+  velocity gradients are reported, not judged;
+- pair 3's baseline carries the same translation, so it shares A's kept mesh (M = T·A·S includes t);
+- one rotated laminar run checks that viscous results open with their record (the review's note).
+
