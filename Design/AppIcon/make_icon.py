@@ -8,7 +8,7 @@ Writes into Design/AppIcon/:
   layer-2-lines.png       the flow lines (drawn fresh, behind the wing)
   layer-3-wing.png        the wing, cut out of the base image
   preview.png             all layers flattened (full-bleed, as Icon Composer wants)
-  AeroTrace.icon          the Icon Composer file (open it in Icon Composer, or add it to Xcode)
+  (and Source/App/AeroTrace/AeroTrace.icon, the Icon Composer file the app target uses as its icon)
   preview-light.png, preview-dark.png, preview-clearlight.png, preview-tinteddark.png
                           rendered by Apple's ictool: the real macOS shape and glass
 """
@@ -19,6 +19,8 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
+# The app target compiles this bundle as its icon (ASSETCATALOG_COMPILER_APPICON_NAME = AeroTrace).
+ICON_BUNDLE = HERE.parent.parent / "Source" / "App" / "AeroTrace" / "AeroTrace.icon"
 SOURCE = HERE.parent.parent / "ChatGPT Image Dec 8, 2026, 10_34_53 PM.png"
 N = 1024
 SS = 4  # supersampling for drawn shapes
@@ -211,7 +213,7 @@ def grid_layer():
 def write_icon_bundle(grid, lines, wing):
     """AeroTrace.icon for Icon Composer / Xcode: background fill + 3 groups (top first)."""
     import json
-    bundle = HERE / "AeroTrace.icon"
+    bundle = ICON_BUNDLE
     assets = bundle / "Assets"
     assets.mkdir(parents=True, exist_ok=True)
     wing.save(assets / "wing.png")
@@ -257,7 +259,7 @@ def main():
     import subprocess
     ictool = "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
     for appearance in ("Light", "Dark", "ClearLight", "TintedDark"):
-        subprocess.run([ictool, str(HERE / "AeroTrace.icon"), "--export-preview", "macOS", appearance,
+        subprocess.run([ictool, str(ICON_BUNDLE), "--export-preview", "macOS", appearance,
                         "1024", "1024", "1", "-45", str(HERE / f"preview-{appearance.lower()}.png")],
                        check=True, capture_output=True)
 

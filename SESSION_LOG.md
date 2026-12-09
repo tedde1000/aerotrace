@@ -1187,3 +1187,18 @@ A design session, separate from the solver work; no code under `Source/` changed
   (`build-for-testing`); the new one (W follows a rotation edit, the wall is not reloaded) waits for item 20. The
   tilt conversion is complete. Weekly limit 82 %, 5-hour window 69 % at 09:12 (other sessions ran too).
 
+
+## 2026-12-09 11:20-11:45 — The app icon enabled; storage rules checked (session 23's conversation)
+
+- The user asked whether the Icon Composer logo was in use (it was not: `Design/AppIcon/AeroTrace.icon`, `509872f`,
+  was in no target) and to enable it and update the rules. The internal-disk copy is gone; D-034 and CLAUDE.md
+  already make the T7 copy the workspace with GitHub as the off-site copy.
+- **Icon.** `AeroTrace.icon` moved (`git mv`) into the app's synchronized group `Source/App/AeroTrace/`, and both
+  configurations set `ASSETCATALOG_COMPILER_APPICON_NAME = AeroTrace`. `make_icon.py` writes the bundle there. The
+  built app has `AeroTrace.icns` and `Assets.car` and `CFBundleIconName` AeroTrace; the icon looked right.
+- **Stale core in the main checkout.** The first app build failed to link: `Build/core/install` was from
+  2026-11-18 and lacked `aero_case_mesh_to_wind_matrix` (the tilt work was built in a worktree). `build-core.sh`
+  rebuilt and installed it (11 of 11), then `build-app.sh --no-test` passed: self-test 26 of 26.
+- **Rules.** CLAUDE.md gains the user's rule: build and keep everything on the T7; copy to the internal disk only what
+  cannot run from the T7, and only while there is room. `doctor.sh` no longer calls the T7 a mirror (D-029): it shows
+  the GitHub remote and unpushed commits, and points DeepGuard at item 20.

@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 09:45 (P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-09 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;

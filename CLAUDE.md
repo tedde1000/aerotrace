@@ -70,6 +70,8 @@ Conditions: commit first; at least 50 % of the 5-hour window left; at most two r
     T7. `Scripts/sync-t7.sh` is retired.
   - **The CLI, SU2 and test binaries run from the internal disk's temp folder** (DeepGuard, D-018, D-023):
     `Scripts/aerotrace.sh` and the build scripts stage them there, and the CLI's inputs and outputs must be there too.
+    The user's rule (2026-12-09): build and keep everything on the T7; copy to the internal disk only what cannot run
+    from the T7, and only while there is room ("internal disk free" in `Scripts/doctor.sh`). Clean it up afterwards.
   - **Nothing large outside the workspace.** Everything stays inside it: no `brew install` of big formulae, no default
     DerivedData, no default pip cache. Source `Scripts/env.sh` before build commands; it redirects caches.
   - **Free space.** The internal disk had 5.4 GB free on 2026-12-08; `Scripts/doctor.sh` shows it ("internal disk free").

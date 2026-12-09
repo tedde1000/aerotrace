@@ -20,13 +20,12 @@ echo "== drive and space"
 line "workspace" "$AEROTRACE_ROOT"
 line "build alias" "$AEROTRACE_NOSPACE_ROOT"
 line "workspace disk free" "$(df -h "$AEROTRACE_ROOT" | awk 'NR==2 {print $4}')"
-T7_MIRROR="${AEROTRACE_T7_MIRROR:-/Volumes/Samsung T7 SSD/aerotrace}"
-if [ "$(cd "$T7_MIRROR" 2>/dev/null && pwd -P)" = "$(cd "$AEROTRACE_ROOT" && pwd -P)" ]; then
-  line "T7 mirror" "this is the T7 copy: work in the primary, ~/Documents/aerotrace (D-029)"
-elif [ -d "$T7_MIRROR/.git" ]; then
-  line "T7 mirror" "$T7_MIRROR at $(git -C "$T7_MIRROR" rev-parse --short HEAD 2>/dev/null), $(df -h "$T7_MIRROR" | awk 'NR==2 {print $4}') free"
+# D-034: the T7 copy is the workspace; GitHub (origin) keeps the off-site copy of what git tracks.
+if git -C "$ROOT" remote get-url origin >/dev/null 2>&1; then
+  ahead="$(git -C "$ROOT" rev-list --count origin/develop..develop 2>/dev/null || echo '?')"
+  line "github (origin)" "$(git -C "$ROOT" remote get-url origin); develop $ahead commit(s) not pushed (last fetch)"
 else
-  line "T7 mirror" "not connected (Scripts/sync-t7.sh mirrors after commits)"
+  line "github (origin)" "no remote 'origin' (D-034 expects tedde1000/aerotrace)"
 fi
 line "internal disk free" "$(df -h / | awk 'NR==2 {print $4}') (treat as full below ~10G)"
 
@@ -53,7 +52,7 @@ have "staged app" "$STAGE"
 
 echo "== file access (D-023)"
 if pgrep -x fscxfenced >/dev/null 2>&1; then
-  line "DeepGuard" "running: the staged app has a rule for the T7 prefix only; the primary needs the user's (NEXT_SESSION item 21)"
+  line "DeepGuard" "running: the staged app is allowed under the T7 prefix (D-023); xctest on the T7 waits for the user's rule (NEXT_SESSION item 20)"
 else
   line "DeepGuard" "not running"
 fi
