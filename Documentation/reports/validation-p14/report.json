@@ -1,0 +1,1452 @@
+{
+  "specification": "Documentation/reports/validation-p14.md",
+  "blasius": {
+    "kappa": 0.3320573362152005,
+    "beta": 1.7207876575207486,
+    "cf_coeff": 0.664114672430401,
+    "cd_side_coeff": 1.328229344860802,
+    "checks": {
+      "fp_end_minus_1": 0.0,
+      "fpp_end": 1.2332446510429678e-37
+    }
+  },
+  "blasius_literature": {
+    "kappa": 0.3320573362151963,
+    "source": "Boyd 2008, SIAM Review 50(4):791-804",
+    "agrees_9_digits": true
+  },
+  "runs": [
+    {
+      "run": "A-L1",
+      "level": "L1",
+      "limiter": "default",
+      "domain2": false,
+      "cells": 15360,
+      "rows": 12342,
+      "seconds": 218.1,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 12342,
+        "last_relrms_p": -9.973179856,
+        "su2_stopped_at_target": true,
+        "branch": "target reached",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": true,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.931548042,
+          "CL": {
+            "span": 4.522358814e-15,
+            "last_window_change": 3.235467610735522e-16,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01420949396,
+      "cl_history": 6.876259457e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 32,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014209493946755929,
+        "cd_history": 0.01420949396,
+        "node_match_max_dx": 1.1836628877048838e-07,
+        "quadrature_rel": 9.320578767911973e-10,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 32,
+        "rms": 0.0021700654250143554,
+        "max_abs": 0.0036739173934847713,
+        "max_at_x": 0.7529488801956177,
+        "mean": 0.0019209969144354314
+      },
+      "cf_beyond": {
+        "nodes": 15,
+        "mean": 0.006410173051673536,
+        "at": [
+          [
+            0.802,
+            0.0038383493675020475
+          ],
+          [
+            0.8542,
+            0.004019229592191698
+          ],
+          [
+            0.9098,
+            0.0042209634854621925
+          ],
+          [
+            0.9689,
+            0.004446945456571649
+          ],
+          [
+            1.0319,
+            0.004700085738969406
+          ],
+          [
+            1.0989,
+            0.004984041365492242
+          ],
+          [
+            1.1703,
+            0.005305442093056945
+          ],
+          [
+            1.2462,
+            0.005673695972527204
+          ],
+          [
+            1.3271,
+            0.0061009123968043255
+          ],
+          [
+            1.4132,
+            0.006601366168634382
+          ],
+          [
+            1.5048,
+            0.0071954509479181805
+          ],
+          [
+            1.6023,
+            0.007922913699149436
+          ],
+          [
+            1.7061,
+            0.008872659588755605
+          ],
+          [
+            1.8167,
+            0.010205054188185292
+          ],
+          [
+            1.9343,
+            0.01206548571388244
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005392873659729958,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.0009339255778262334
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.00378276314586401,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.002112568511707602
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.0029344381764531136,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.0028916702937411554
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.0024291423615068197,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0036739336725473137
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01420949396,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 0.9765959474216469
+      },
+      "cp_range_plate": [
+        -0.04430539533495903,
+        0.0972222313284874
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 18,
+        "max_abs_u_error": 0.005287526708309898,
+        "at_eta": 2.6910132128534903,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8624202323590813,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998518824577332,
+          0.999966561794281
+        ]
+      }
+    },
+    {
+      "run": "A-L2",
+      "level": "L2",
+      "limiter": "default",
+      "domain2": false,
+      "cells": 61440,
+      "rows": 40000,
+      "seconds": 2628.7,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 40000,
+        "last_relrms_p": -9.876366427,
+        "su2_stopped_at_target": false,
+        "branch": "cap",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": false,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.856407457,
+          "CL": {
+            "span": 2.8734112018e-15,
+            "last_window_change": 1.7237850644243214e-16,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01445255245,
+      "cl_history": -4.230847317e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 64,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014452552453378413,
+        "cd_history": 0.01445255245,
+        "node_match_max_dx": 1.1905831076575168e-07,
+        "quadrature_rel": 2.3375897647095405e-10,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 64,
+        "rms": 0.002668528180362634,
+        "max_abs": 0.003774033362917706,
+        "max_at_x": 0.7770867347717285,
+        "mean": 0.00262313099425103
+      },
+      "cf_beyond": {
+        "nodes": 30,
+        "mean": 0.006537522049224531,
+        "at": [
+          [
+            0.802,
+            0.0038514549302335332
+          ],
+          [
+            0.8815,
+            0.004111663498367113
+          ],
+          [
+            0.9689,
+            0.004422827864960288
+          ],
+          [
+            1.0649,
+            0.004799953143219016
+          ],
+          [
+            1.1703,
+            0.00526406487275044
+          ],
+          [
+            1.286,
+            0.0058464811787684035
+          ],
+          [
+            1.4132,
+            0.006594249324458623
+          ],
+          [
+            1.5528,
+            0.007582346741510593
+          ],
+          [
+            1.7061,
+            0.008936811307190373
+          ],
+          [
+            1.8746,
+            0.010883233668811831
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005399477668106556,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.0021596498291280852
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.003784489119425416,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.0025698056508332012
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.002934916177764535,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.003055034966904513
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.002429207321256399,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0037007737657521744
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01445255245,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 0.9933009713295091
+      },
+      "cp_range_plate": [
+        -0.01782854273915291,
+        0.16732442378997803
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 36,
+        "max_abs_u_error": 0.0028138143034558416,
+        "at_eta": 3.009084239702097,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8593426387676691,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998505115509033,
+          0.9999734163284302
+        ]
+      }
+    },
+    {
+      "run": "A-L3",
+      "level": "L3",
+      "limiter": "default",
+      "domain2": false,
+      "cells": 245760,
+      "rows": 80000,
+      "seconds": 17194.5,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 80000,
+        "last_relrms_p": -9.723361408,
+        "su2_stopped_at_target": false,
+        "branch": "cap",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": false,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.717721165,
+          "CL": {
+            "span": 2.6325435523999998e-15,
+            "last_window_change": 8.354096374588717e-17,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01459633048,
+      "cl_history": 4.324794653e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 129,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014596330464257479,
+        "cd_history": 0.01459633048,
+        "node_match_max_dx": 1.1905831076575168e-07,
+        "quadrature_rel": 1.078525877190083e-09,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 129,
+        "rms": 0.0031621482999424993,
+        "max_abs": 0.0041082338121520845,
+        "max_at_x": 0.7894414663314819,
+        "mean": 0.0031440847323292213
+      },
+      "cf_beyond": {
+        "nodes": 59,
+        "mean": 0.006843725584216789,
+        "at": [
+          [
+            0.802,
+            0.004146528660827986
+          ],
+          [
+            0.8955,
+            0.0044497518046271445
+          ],
+          [
+            0.9999,
+            0.004828650673921242
+          ],
+          [
+            1.1163,
+            0.005310079259788658
+          ],
+          [
+            1.2462,
+            0.005935273225962101
+          ],
+          [
+            1.3911,
+            0.0067703782163826
+          ],
+          [
+            1.5528,
+            0.007928069380025216
+          ],
+          [
+            1.7331,
+            0.00961583699295021
+          ],
+          [
+            1.9343,
+            0.012256528540260936
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005403303541243076,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.0028697436416154076
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.0037861517630517483,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.003010265708906168
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.002935910364612937,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.0033948143894115823
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.002429931191727519,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0039998628330424335
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01459633048,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 1.0031826069332495
+      },
+      "cp_range_plate": [
+        -0.016120677813887596,
+        0.2667953372001648
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 72,
+        "max_abs_u_error": 0.0022612792463879705,
+        "at_eta": 3.009084239702097,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8587423608411817,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998509883880615,
+          0.9999784231185913
+        ]
+      }
+    },
+    {
+      "run": "D-L2",
+      "level": "L2",
+      "limiter": "default",
+      "domain2": true,
+      "cells": 71482,
+      "rows": 40000,
+      "seconds": 2998.4,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 40000,
+        "last_relrms_p": -9.52754468,
+        "su2_stopped_at_target": false,
+        "branch": "cap",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": false,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.515461449,
+          "CL": {
+            "span": 3.50635411e-15,
+            "last_window_change": 1.0790537183687934e-16,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01444961354,
+      "cl_history": 6.74865037e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 64,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014449613483347843,
+        "cd_history": 0.01444961354,
+        "node_match_max_dx": 1.1905831076575168e-07,
+        "quadrature_rel": 3.920669349885201e-09,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 64,
+        "rms": 0.0025196475656584206,
+        "max_abs": 0.0035920584635869,
+        "max_at_x": 0.7770867347717285,
+        "mean": 0.0024743019710601957
+      },
+      "cf_beyond": {
+        "nodes": 30,
+        "mean": 0.0063101278162623455,
+        "at": [
+          [
+            0.802,
+            0.0036674806291598916
+          ],
+          [
+            0.8815,
+            0.003921382227604742
+          ],
+          [
+            0.9689,
+            0.004225412827742803
+          ],
+          [
+            1.0649,
+            0.004594594426072129
+          ],
+          [
+            1.1703,
+            0.005049922765917314
+          ],
+          [
+            1.286,
+            0.005622501119656009
+          ],
+          [
+            1.4132,
+            0.006359129879838221
+          ],
+          [
+            1.5528,
+            0.007334642169739558
+          ],
+          [
+            1.7061,
+            0.00867506360725634
+          ],
+          [
+            1.8746,
+            0.010605455505488415
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005398748908191919,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.0020243897492178142
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.0037839356809854507,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.0024231912329588656
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.002934442600235343,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.0028931821928108725
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.0024287712294608355,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0035205891973910663
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01444961354,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 0.9930989847138059
+      },
+      "cp_range_plate": [
+        -0.017846353352069855,
+        0.16728757321834564
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 36,
+        "max_abs_u_error": 0.0027120095701794744,
+        "at_eta": 3.009084239702097,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8593819562055868,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998894333839417,
+          0.9999886751174927
+        ]
+      }
+    },
+    {
+      "run": "N-L1",
+      "level": "L1",
+      "limiter": "none",
+      "domain2": false,
+      "cells": 15360,
+      "rows": 4589,
+      "seconds": 79.4,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 4589,
+        "last_relrms_p": -9.985889744,
+        "su2_stopped_at_target": true,
+        "branch": "target reached",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": true,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -7.835837261,
+          "CL": {
+            "span": 1.7219949848e-14,
+            "last_window_change": 3.8674144809959637e-13,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 3.650002175503708e-12,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01403139204,
+      "cl_history": -1.585296276e-17,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 32,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014031391986427923,
+        "cd_history": 0.01403139204,
+        "node_match_max_dx": 1.1836628877048838e-07,
+        "quadrature_rel": 3.818015858803625e-09,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 32,
+        "rms": 0.002976144442468509,
+        "max_abs": 0.004237697185068057,
+        "max_at_x": 0.10209179669618607,
+        "mean": -0.002889263464691816
+      },
+      "cf_beyond": {
+        "nodes": 15,
+        "mean": 0.0010616988970420331,
+        "at": [
+          [
+            0.802,
+            -0.0014155913039606283
+          ],
+          [
+            0.8542,
+            -0.0012494200921118193
+          ],
+          [
+            0.9098,
+            -0.0010635657116604413
+          ],
+          [
+            0.9689,
+            -0.000854559522987075
+          ],
+          [
+            1.0319,
+            -0.0006178190572276865
+          ],
+          [
+            1.0989,
+            -0.000347905073619037
+          ],
+          [
+            1.1703,
+            -3.8395926047263274e-05
+          ],
+          [
+            1.2462,
+            0.0003191904111472521
+          ],
+          [
+            1.3271,
+            0.0007348899878785176
+          ],
+          [
+            1.4132,
+            0.0012223499058907628
+          ],
+          [
+            1.5048,
+            0.0018020139965160276
+          ],
+          [
+            1.6023,
+            0.002513349840435053
+          ],
+          [
+            1.7061,
+            0.0034445263747469035
+          ],
+          [
+            1.8167,
+            0.004771157718078012
+          ],
+          [
+            1.9343,
+            0.006705261908551918
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005368656478822231,
+          "cf_blasius": 0.005387841816448294,
+          "err": -0.0035608576271658476
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.003764272667467594,
+          "cf_blasius": 0.0037747886462316292,
+          "err": -0.0027858457120594204
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.0029194762464612722,
+          "cf_blasius": 0.0029259772150601604,
+          "err": -0.0022218110809022473
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.0024164628703147173,
+          "cf_blasius": 0.0024202505216194417,
+          "err": -0.0015649831581030504
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01403139204,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 0.9643552853833195
+      },
+      "cp_range_plate": [
+        -0.1562652438879013,
+        0.17489194869995117
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 18,
+        "max_abs_u_error": 0.004447772543563544,
+        "at_eta": 4.190009277212549,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8624459683701914,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998526573181152,
+          0.9999667406082153
+        ]
+      }
+    },
+    {
+      "run": "N-L2",
+      "level": "L2",
+      "limiter": "none",
+      "domain2": false,
+      "cells": 61440,
+      "rows": 40000,
+      "seconds": 2445.9,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 40000,
+        "last_relrms_p": -9.888126992,
+        "su2_stopped_at_target": false,
+        "branch": "cap",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": false,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.862296392,
+          "CL": {
+            "span": 2.661613631e-15,
+            "last_window_change": 1.010841053346032e-16,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01438713156,
+      "cl_history": -8.785612076e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 64,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014387131605873895,
+        "cd_history": 0.01438713156,
+        "node_match_max_dx": 1.1905831076575168e-07,
+        "quadrature_rel": 3.1885365591575e-09,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 64,
+        "rms": 0.001926753359179552,
+        "max_abs": 0.0028544835091028897,
+        "max_at_x": 0.7770867347717285,
+        "mean": 0.0018929269798315697
+      },
+      "cf_beyond": {
+        "nodes": 30,
+        "mean": 0.005594769023986035,
+        "at": [
+          [
+            0.802,
+            0.002929101310711113
+          ],
+          [
+            0.8815,
+            0.003181804312524239
+          ],
+          [
+            0.9689,
+            0.003486497837693614
+          ],
+          [
+            1.0649,
+            0.0038581631936069893
+          ],
+          [
+            1.1703,
+            0.004318085669364091
+          ],
+          [
+            1.286,
+            0.0048975047621637735
+          ],
+          [
+            1.4132,
+            0.005643755246766968
+          ],
+          [
+            1.5528,
+            0.006631868518540918
+          ],
+          [
+            1.7061,
+            0.007988437483197552
+          ],
+          [
+            1.8746,
+            0.009937953061109006
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.005396375898271799,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.0015839518148901277
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.0037815289106220007,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.0017856004725191887
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.0029323608614504337,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.0021817143200624223
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.0024269884452223778,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0027839777505460628
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01438713156,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 0.9888046974839685
+      },
+      "cp_range_plate": [
+        -0.11927634477615356,
+        0.24266383051872253
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 36,
+        "max_abs_u_error": 0.002903178470992862,
+        "at_eta": 3.362282780810484,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8593148417618295,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998503923416138,
+          0.9999733567237854
+        ]
+      }
+    },
+    {
+      "run": "N-L3",
+      "level": "L3",
+      "limiter": "none",
+      "domain2": false,
+      "cells": 245760,
+      "rows": 80000,
+      "seconds": 16063.2,
+      "config_checks_pass": true,
+      "binaries": {
+        "aerotrace": "32e344edf8e00eb4203305586aa70f09f2ab9cf3b591f779b324ca1ff160f38d",
+        "libAeroCore": "db99af77c88a9c20ece3c0ed75a2b8ed517ba34c95c868ce7a5bbdd7308f0600",
+        "SU2_CFD": "1bb05d4f610bf1872bc8ffd02182d55c1ba1f87ff8e67a0a476f39460ef8e72c"
+      },
+      "core_status": "maxIterations",
+      "criterion": {
+        "pass": true,
+        "rows": 80000,
+        "last_relrms_p": -9.72665286,
+        "su2_stopped_at_target": false,
+        "branch": "cap",
+        "cd_span_last_100": 0.0,
+        "target_branch_pass": false,
+        "cap_branch_pass": true,
+        "p13": {
+          "window": 1000,
+          "pass": true,
+          "band_worst_relrms_p": -9.719192285,
+          "CL": {
+            "span": 2.2815365533000002e-15,
+            "last_window_change": 2.96406370101404e-16,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          },
+          "CD": {
+            "span": 0.0,
+            "last_window_change": 0.0,
+            "remaining_extrapolated": 0.0,
+            "pass": true
+          }
+        }
+      },
+      "state": "converged",
+      "cd_history": 0.01456848222,
+      "cl_history": 1.125865076e-16,
+      "self_checks": {
+        "sides": {
+          "upper_count": true,
+          "lower_count": true,
+          "cells_one_side": true,
+          "two_end_nodes": true
+        },
+        "sides_pass": true,
+        "symmetry_max_rel": 0.0,
+        "symmetry_pairs": 129,
+        "symmetry_pass": true,
+        "cf_quadrature_cd": 0.014568482219345176,
+        "cd_history": 0.01456848222,
+        "node_match_max_dx": 1.1905831076575168e-07,
+        "quadrature_rel": 4.494795050185572e-11,
+        "quadrature_pass": true,
+        "pass": true
+      },
+      "cf_window": {
+        "nodes": 129,
+        "rms": 0.003060847544906006,
+        "max_abs": 0.003951906825174989,
+        "max_at_x": 0.7894414663314819,
+        "mean": 0.0030457520885971232
+      },
+      "cf_beyond": {
+        "nodes": 59,
+        "mean": 0.006690153608701248,
+        "at": [
+          [
+            0.802,
+            0.003989956900011249
+          ],
+          [
+            0.8955,
+            0.00429143373938401
+          ],
+          [
+            0.9999,
+            0.0046691216490490905
+          ],
+          [
+            1.1163,
+            0.005150186166248183
+          ],
+          [
+            1.2462,
+            0.00577604959854594
+          ],
+          [
+            1.3911,
+            0.006613267244291787
+          ],
+          [
+            1.5528,
+            0.007775205404194407
+          ],
+          [
+            1.7331,
+            0.00947075998776592
+          ],
+          [
+            1.9343,
+            0.012125466068572788
+          ]
+        ]
+      },
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "x_node": 0.15193451941013336,
+          "cf": 0.0054030348546803,
+          "cf_blasius": 0.005387841816448294,
+          "err": 0.00281987458978894
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "x_node": 0.309528648853302,
+          "cf": 0.0037857098504900932,
+          "cf_blasius": 0.0037747886462316292,
+          "err": 0.002893196224208916
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "x_node": 0.5151625275611877,
+          "cf": 0.002935489872470498,
+          "cf_blasius": 0.0029259772150601604,
+          "err": 0.003251104404154548
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "x_node": 0.7529488801956177,
+          "cf": 0.0024295554030686617,
+          "cf_blasius": 0.0024202505216194417,
+          "err": 0.0038445943368679014
+        }
+      },
+      "cd_total_vs_blasius": {
+        "cd": 0.01456848222,
+        "blasius_both_sides": 0.014550023474411396,
+        "ratio": 1.0012686402617197
+      },
+      "cp_range_plate": [
+        -0.07955853641033173,
+        0.3340573012828827
+      ],
+      "profile": {
+        "x": 0.5151625340740092,
+        "nodes_eta_le_8": 72,
+        "max_abs_u_error": 0.0023142249759672273,
+        "at_eta": 3.362282780810484,
+        "v_edge": {
+          "eta": 8.021073616635858,
+          "v_sqrtRex": 0.8587402998464522,
+          "blasius": 0.8603793821803589
+        },
+        "u_on_upstream_boundary": [
+          0.9998505711555481,
+          0.9999783039093018
+        ]
+      }
+    }
+  ],
+  "studies": {
+    "default": {
+      "levels_converged": [
+        true,
+        true,
+        true
+      ],
+      "self_checks_pass": true,
+      "rms_by_level": [
+        0.0021700654250143554,
+        0.002668528180362634,
+        0.0031621482999424993
+      ],
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "cf": [
+            0.005392873659729958,
+            0.005399477668106556,
+            0.005403303541243076
+          ],
+          "blasius": 0.005387841816448294,
+          "valid": true,
+          "mesh_converged": false,
+          "p": 0.7875529145405472,
+          "extrapolated": 0.005408572293118646,
+          "gci_fine": 0.0012188728236703006,
+          "err_extrapolated": 0.003847640182579992,
+          "spread_L1_L3_rel": 0.0019358180637890738
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "cf": [
+            0.00378276314586401,
+            0.003784489119425416,
+            0.0037861517630517483
+          ],
+          "blasius": 0.0037747886462316292,
+          "valid": false,
+          "reason": "order 0.054 outside 0.5-4",
+          "p": 0.05393139315291027,
+          "spread_L1_L3_rel": 0.0008976971971983847
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "cf": [
+            0.0029344381764531136,
+            0.002934916177764535,
+            0.002935910364612937
+          ],
+          "blasius": 0.0029259772150601604,
+          "valid": false,
+          "reason": "order -1.057 outside 0.5-4",
+          "p": -1.0565024423992508,
+          "spread_L1_L3_rel": 0.0005031440956703241
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "cf": [
+            0.0024291423615068197,
+            0.002429207321256399,
+            0.002429931191727519
+          ],
+          "blasius": 0.0024202505216194417,
+          "valid": false,
+          "reason": "order -3.478 outside 0.5-4",
+          "p": -3.4781135895118767,
+          "spread_L1_L3_rel": 0.0003259291604951239
+        }
+      }
+    },
+    "none": {
+      "levels_converged": [
+        true,
+        true,
+        true
+      ],
+      "self_checks_pass": true,
+      "rms_by_level": [
+        0.002976144442468509,
+        0.001926753359179552,
+        0.003060847544906006
+      ],
+      "stations": {
+        "49": {
+          "x": 0.15193452671888355,
+          "cf": [
+            0.005368656478822231,
+            0.005396375898271799,
+            0.0054030348546803
+          ],
+          "blasius": 0.005387841816448294,
+          "valid": true,
+          "mesh_converged": false,
+          "p": 2.0575290412615255,
+          "extrapolated": 0.005405140302236882,
+          "gci_fine": 0.00048709836536561243,
+          "err_extrapolated": 0.003210652127124014,
+          "spread_L1_L3_rel": 0.006380732216954905
+        },
+        "60": {
+          "x": 0.30952866200026774,
+          "cf": [
+            0.003764272667467594,
+            0.0037815289106220007,
+            0.0037857098504900932
+          ],
+          "blasius": 0.0037747886462316292,
+          "valid": true,
+          "mesh_converged": false,
+          "p": 2.0452192112515717,
+          "extrapolated": 0.0037870467417114926,
+          "gci_fine": 0.00044142686385030045,
+          "err_extrapolated": 0.0032473594229178726,
+          "spread_L1_L3_rel": 0.005679041936268358
+        },
+        "68": {
+          "x": 0.5151625340740092,
+          "cf": [
+            0.0029194762464612722,
+            0.0029323608614504337,
+            0.002935489872470498
+          ],
+          "blasius": 0.0029259772150601604,
+          "valid": true,
+          "mesh_converged": false,
+          "p": 2.041870783309276,
+          "extrapolated": 0.002936493471017005,
+          "gci_fine": 0.00042735565020976025,
+          "err_extrapolated": 0.0035941004265913623,
+          "spread_L1_L3_rel": 0.005472915485056705
+        },
+        "74": {
+          "x": 0.7529489046204869,
+          "cf": [
+            0.0024164628703147173,
+            0.0024269884452223778,
+            0.0024295554030686617
+          ],
+          "blasius": 0.0024202505216194417,
+          "valid": true,
+          "mesh_converged": false,
+          "p": 2.0357675257818966,
+          "extrapolated": 0.002430383344975375,
+          "gci_fine": 0.00042597397947158507,
+          "err_extrapolated": 0.004186683678164549,
+          "spread_L1_L3_rel": 0.005409577494971017
+        }
+      }
+    }
+  },
+  "verdict": {
+    "verdict": "\u26a0\ufe0f",
+    "conditions": {
+      "L3_rms_le_1pct": true,
+      "L3_max_le_2pct": true,
+      "3_of_4_stations_valid": false,
+      "valid_stations_within_1pct": true,
+      "L3_profile_le_0.01": true
+    }
+  },
+  "limiter": {
+    "per_level": {
+      "L1": {
+        "A": "converged",
+        "N": "converged",
+        "P_K_pct": 0.4819454163238165,
+        "delta_K_pp": -0.08060790174541535,
+        "rms_A_pct": 0.21700654250143553,
+        "rms_N_pct": 0.2976144442468509
+      },
+      "L2": {
+        "A": "converged",
+        "N": "converged",
+        "P_K_pct": 0.07455489442105093,
+        "delta_K_pp": 0.0741774821183082,
+        "rms_A_pct": 0.2668528180362634,
+        "rms_N_pct": 0.1926753359179552
+      },
+      "L3": {
+        "A": "converged",
+        "N": "converged",
+        "P_K_pct": 0.010964736229820173,
+        "delta_K_pp": 0.010130075503649331,
+        "rms_A_pct": 0.31621482999424994,
+        "rms_N_pct": 0.3060847544906006
+      }
+    },
+    "rule": {
+      "level": "L3",
+      "P_K_pct": 0.010964736229820173,
+      "costs_accuracy": false,
+      "fading": true,
+      "ratios": {
+        "L1/L2": 6.464302847805213,
+        "L2/L3": 6.799515543136204
+      }
+    }
+  },
+  "domain": {
+    "rms_rel": 0.00014910693734546856,
+    "nodes": 64
+  }
+}

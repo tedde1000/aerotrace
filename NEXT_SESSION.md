@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 14:16 (**P14 in progress**: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-09 19:10 (**P14 Part A's runs done, verdict ⚠️ by the registered rules; V-10 not yet written; stopped at the user's 97 % weekly cap**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -574,6 +574,21 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      `report.json`/`report.md` to the evidence folder and `Documentation/reports/validation-p14/`; then VALIDATION.md's
      V-10, the checkpoint and the push. A run that misses its cap is rerun once with the cap doubled (spec 3.4); an L3
      rerun that cannot finish before the budget stop waits here with its command.
+   - **Part A's outcome (all seven runs done 19:02; `report` run at 19:02, `Documentation/reports/validation-p14/`):**
+     every run converged (3.5) and passed every self-check (sides, symmetry exact, Cf-to-CD quadrature within 4e-9).
+     **Verdict ⚠️** by 3.6: L3's Cf error over 0.1-0.8 m is 0.316 % RMS and 0.411 % at most (both pass), the profile
+     error 0.0023 (passes), but only 1 of 4 stations has a valid Richardson order (station 49: p 0.79, extrapolated
+     +0.39 %); at stations 60, 68 and 74 the L2-L3 change is larger than the L1-L2 change. The station errors rise with
+     refinement on every level (L1 0.09-0.37 %, L3 0.29-0.40 %): the solution approaches a value about 0.3 % above
+     Blasius, inside the estimated finite-plate offset (+0.14 to +0.39 %, spec 3.3). **The limiter default does not cost
+     accuracy on the plate** (3.7): P_K 0.48 % on L1, 0.075 % on L2, 0.011 % on L3, fading about 6.5 times per level.
+     The doubled domain changes Cf by 0.015 % RMS. Total CD (reported only): 1.0032 times Blasius' integral on L3.
+   - **Next, in this order** (after the weekly reset on Mon 14 Dec 19:00, or now if the user raises the cap):
+     1. one independent agent recomputes Part A's numbers from the evidence (its own Blasius, Cf, stations, P_K), and
+        the advisor reads the outcome adversarially;
+     2. VALIDATION.md's **V-10** from `report.md` (verdict ⚠️ with the reasons above), the checkpoint and the push;
+     3. Part B (spec section 4: the wing's mesh, far-field and limiter studies and V-5), then V-4, V-5, V-6 and the
+        summary (spec section 5).
    - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
      VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
    - **Known:** the core's verdict says "diverged" on the slit plate (its first residual is 1e-17 because the free

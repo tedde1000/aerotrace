@@ -1224,4 +1224,14 @@ A design session, separate from the solver work; no code under `Source/` changed
   verdict's order and station rule are fixed, convergence is tightened, Part B has failure rules and pooled statistics.
   Boyd (2008) confirms f''(0) = 0.33205733621519630; the tool's own solve gives 0.3320573362.
 - **Part A running** since 14:15: A-L1, N-L1, A-L2, N-L2, D-L2, A-L3, N-L3 (NEXT_SESSION section 7, item P14).
+- **15:05 and 19:02.** The L1/L2 group (A-L1 218 s, N-L1 79 s, A-L2, N-L2 and D-L2 41-50 minutes at their 40,000
+  caps) and the L3 pair (A-L3 4.8 h, N-L3 4.5 h, at their 80,000 caps) finished; every run converged and passed every
+  self-check. 3.5 was clarified at 15:06 after the L1/L2 results (SU2 stopped the L1 runs at its target one row before
+  the history's last; no outcome changed; spec section 9 item 10).
+- **Outcome (report at 19:02):** verdict ⚠️ by the registered rules. L3: Cf 0.316 % RMS and 0.411 % largest above
+  Blasius over 0.1-0.8 m, profile 0.0023; only 1 of 4 stations with a valid Richardson order (the solution approaches
+  a value about 0.3 % above Blasius, inside the estimated finite-plate offset). The limiter default costs no accuracy
+  on the plate (P_K 0.011 % on L3, fading about 6.5 times per level). Domain effect 0.015 %.
+- **Stopped at 19:10 at the user's cap** (weekly 97 %; it rose from 94 % while the session waited, partly from other
+  use). Not done: the independent recomputation, V-10, Part B (NEXT_SESSION section 7 item P14).
 
