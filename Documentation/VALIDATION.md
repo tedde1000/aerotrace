@@ -5,6 +5,85 @@ Nothing here is a claim of research-grade accuracy. Every entry states its limit
 
 Status legend: ✅ run and assessed · 🚧 partly done · ⬜ planned.
 
+## V-10 — Laminar flat plate against Blasius (2-D, the app's laminar numerics) ⚠️ (2026-12-09)
+
+**Purpose.** P14 Part A, registered before any run: `Documentation/reports/validation-p14.md` (sections 3 and 9;
+reviewed by two independent reviewers and amended before any run). Report: `Documentation/reports/validation-p14/`
+(`report.md`, `report.json`). Evidence: `Validation/runs/p14-2026-12-09/` (git-ignored). Tool:
+`Validation/tools/p14_validation.py`. Also the independent check of the limiter default that D-033 kept.
+
+**Setup.**
+- A zero-thickness plate, 3 m long, wetted on both sides, at α 0 in an all-far-field rectangle (x −10 to 13 m,
+  y ±10 m). Re 1e5 per metre (30 m/s, manual viscosity), so Re_x 1e4 to 8e4 over the judged window x = 0.1-0.8 m.
+- The core's laminar config **as written**: `INC_NAVIER_STOKES`, FDS with MUSCL, Green-Gauss gradients,
+  Venkatakrishnan with K 0.05; CLI `aerotrace` `32e344ed…`, `libAeroCore` `db99af77…`, SU2 8.6.0 `1bb05d4f…`.
+- Three nested structured meshes written by the tool, r = 2: L1 15,360, L2 61,440, L3 245,760 quadrilaterals (12, 24
+  and 48 cells inside δ99 at x = 0.1 m). Each level ran with the default limiter (A) and with none (N); L2 also ran with
+  every outer distance doubled (D).
+- **Reference:** Blasius from the tool's own RK4 solve, f''(0) = 0.3320573362 (Boyd, SIAM Review 50(4), 2008:
+  0.33205733621519630), so Cf = 0.664115/√Re_x.
+- **What Blasius leaves out:** a finite plate's displacement interaction lifts Cf. Estimated before the runs at +0.14 to
+  +0.39 % over the window (`Validation/tools/p14_displacement_estimate.py`, three wake models), and larger near the
+  trailing edge. The 3 m length keeps the trailing edge far from the window.
+
+**Convergence and self-checks.** All seven runs converged (spec 3.5). The L1 runs stopped at the residual target
+(4,589 and 12,342 iterations); L2 and L3 ran to their caps (40,000 and 80,000; 0.7 to 4.8 hours) with CD constant to
+ten digits over the last 1,000. Every self-check passed: the sides found by count; upper and lower Cf identical; Cf
+integrated along both sides reproduces SU2's CD within 4e-9. The core's own verdict says "maxIterations" for every run;
+it is not used here (spec fact 3).
+
+**Results** (Cf against Blasius over x = 0.1-0.8 m on the upper side; the profile is u/U against f'(η) at x = 0.515 m,
+η ≤ 8):
+
+| Run | Cells | Cf RMS error | largest | mean | profile, largest \|Δu/U\| |
+|---|---|---|---|---|---|
+| A-L1 | 15,360 | 0.217 % | 0.367 % | +0.192 % | 0.0053 |
+| A-L2 | 61,440 | 0.267 % | 0.377 % | +0.262 % | 0.0028 |
+| **A-L3** | 245,760 | **0.316 %** | **0.411 %** | +0.314 % | **0.0023** |
+| N-L1 | 15,360 | 0.298 % | 0.424 % | −0.289 % | 0.0044 |
+| N-L2 | 61,440 | 0.193 % | 0.285 % | +0.189 % | 0.0029 |
+| N-L3 | 245,760 | 0.306 % | 0.395 % | +0.305 % | 0.0023 |
+| D-L2 (domain ×2) | 71,482 | 0.252 % | 0.359 % | +0.247 % | 0.0027 |
+
+**Stations** (Cf error against Blasius on L1, L2, L3):
+
+| x (m) | A (default limiter) | its order | N (no limiter) | its order, extrapolated |
+|---|---|---|---|---|
+| 0.152 | +0.093, +0.216, +0.287 % | 0.79 (valid), extrapolated +0.39 % | −0.356, +0.158, +0.282 % | 2.06, +0.32 % |
+| 0.310 | +0.211, +0.257, +0.301 % | 0.05 (not valid) | −0.279, +0.179, +0.289 % | 2.05, +0.32 % |
+| 0.515 | +0.289, +0.306, +0.339 % | −1.06 (not valid) | −0.222, +0.218, +0.325 % | 2.04, +0.36 % |
+| 0.753 | +0.367, +0.370, +0.400 % | −3.48 (not valid) | −0.156, +0.278, +0.384 % | 2.04, +0.42 % |
+
+**The limiter default (spec 3.7).** The paired difference RMS (Cf_A − Cf_N)/Cf_Blasius is 0.48 % on L1, 0.075 % on
+L2 and **0.011 % on L3**, fading about 6.5 times per level: **K 0.05 costs no accuracy on the plate** by the registered
+rule (0.5 %). On L1's resolution it is 0.5 %. The plate's flow runs along the mesh axes, so it says nothing about
+D-033's frame dependence.
+
+**Other figures, reported only.** Domain: doubling every outer distance changes Cf by 0.015 % RMS. Total drag on L3:
+1.0032 (A) and 1.0013 (N) times Blasius' integral over both sides; the leading and trailing edges are not modelled by
+that integral. Beyond the window (0.8-2.0 m), Cf lies +0.68 % above Blasius on L3, growing toward the trailing edge as
+the displacement estimate expects. The normal velocity at the boundary layer's edge is 0.2 % below Blasius' 0.8604.
+
+**Verdict ⚠️, by the rule fixed before the runs** (spec 3.6). L3's RMS error (0.316 % ≤ 1 %), its largest error
+(0.411 % ≤ 2 %) and the profile (0.0023 ≤ 0.01) pass. The mesh study does not: only 1 of the 4 stations has a valid
+order in the A runs (3 are needed).
+
+**Assessment.**
+- **The likely reason, an interpretation.** The limiter-free runs converge at order 2.0 at every station, to values
+  0.32 to 0.42 % above Blasius: the sign and size of the finite-plate effect estimated before the runs. The A runs lie
+  within 0.02 % of them on L3. The A runs' irregular orders then come from the limiter's own contribution, which fades
+  faster than second order, mixed with the scheme's error. On this reading the numerical error of A-L3 is about 0.02 to
+  0.035 % (A-L3 against N's extrapolated values), and most of the 0.32 % difference from Blasius is physics that Blasius
+  leaves out. That is consistent with the evidence, not proven: the displacement estimate is an order-of-magnitude
+  model.
+- **What the app can claim.** Laminar skin friction from the app's numerics on a well-resolved structured mesh is within
+  about half a percent of the boundary-layer reference. That covers 12 or more cells across the boundary layer and
+  aspect ratios as here. Nothing here measures the app's own tetrahedral meshes without prism layers (V-5).
+- **The core's verdict on this case is wrong** ("diverged" on the probe, "maxIterations" here): the first residual is
+  machine zero because the free stream already solves the equations on a zero-thickness plate. It affects only
+  zero-thickness bodies, never a closed STL; a follow-up.
+- **Independent check:** pending. One agent recomputes these numbers from the evidence; its outcome will be added here.
+
 ## V-9 — Tilt as flow angle: a rotation in placement equals the same attitude through α and β (3-D inviscid, verification) ✅ (2026-12-09)
 
 **Purpose.** Step 4 of `Documentation/reports/tilt-as-flow-angle.md` (D-032): with real SU2 on one kept mesh, a
@@ -448,7 +527,7 @@ output for unit tests (`Source/Core/tests/data/su2-tiny/`). Not a result.
 | ID | Case | Reference | Status |
 |---|---|---|---|
 | V-7 | NACA 0012, 2-D RANS (SA), M 0.15, Re 6 million, α = 0, 10, 15° | NASA Turbulence Modeling Resource 2DN00 (CL, CD, Cp, Cf) | ✅ written above, 2026-12-08 (was planned as V-2, which the finished repeatability case already uses) |
-| V-3 | Laminar flat plate | Blasius skin friction | ⬜ |
+| V-3 | Laminar flat plate | Blasius skin friction | ⚠️ done as **V-10**, 2026-12-09 (V-3 is the finished Bernoulli check) |
 | V-4 | Wing of V-1 with leading-edge refinement and a larger far field | V-1, lifting-surface theory | ⬜ |
 | V-5 | Wing of V-1, RANS-SA without prism layers | to quantify how wrong viscous drag is on tetrahedra | ⬜ config exists, not run |
 | V-6 | Independent surface integration of forces vs the solver's own | SU2 forces breakdown | ⬜ (needs the results module) |
