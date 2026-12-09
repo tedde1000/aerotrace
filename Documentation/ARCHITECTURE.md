@@ -79,15 +79,19 @@ ranges. The viewport knows nothing about solvers or VTK.
    and duplicate triangles, components, enclosed volume).
 2. **Prepare.** User sets unit scale, orientation (which model axis is forward / up),
    position; the app previews through the same transform the core will apply.
-3. **Domain.** Core computes the far-field box from the transformed bounds and the
-   upstream / downstream / lateral / vertical distances.
-4. **Mesh.** Core writes the watertight STL and the `.geo` script; the host runs Gmsh; the
-   core reads the mesh and reports counts and quality, flagging unsuitable elements.
-5. **Solve.** Core writes the SU2 config from `case.json`; the host runs `SU2_CFD`, tails
-   `history.csv` through the core's parser and shows residuals and force coefficients live.
-6. **Results.** Core opens the VTU files, lists the available fields with units and ranges,
-   and produces surfaces, slices, streamlines and probes on request. Forces come from the
-   solver's breakdown and are cross-checked by an independent surface integration.
+3. **Domain.** Core computes the far-field box from the body's bounds in the model frame
+   (the placement without its rotation, D-032) and the upstream / downstream / lateral /
+   vertical distances.
+4. **Mesh.** Core writes the watertight STL (model frame) and the `.geo` script; the host runs
+   Gmsh; the core reads the mesh and reports counts and quality, flagging unsuitable elements.
+5. **Solve.** Core writes the SU2 config from `case.json`, with the free stream turned into the
+   mesh frame when the case has a rotation; the host runs `SU2_CFD`, tails `history.csv`
+   through the core's parser and shows residuals and force coefficients live, on the case's
+   wind axes.
+6. **Results.** Core opens the VTU files (turned to wind axes when the run records a
+   rotation), lists the available fields with units and ranges, and produces surfaces,
+   slices, streamlines and probes on request. Forces come from the solver's breakdown and
+   are cross-checked by an independent surface integration.
 7. **Persist.** Every run folder is immutable and self-describing (exact config, engine
    versions, timings, convergence verdict), so results reopen without rerunning.
 
@@ -96,6 +100,16 @@ ranges. The viewport knows nothing about solvers or VTK.
 - **Units:** SI internally and on disk. Display units are a presentation setting.
 - **Axes:** X downstream, Y spanwise, Z up; right-handed. Angle of attack rotates the
   freestream in the X–Z plane, sideslip in the X–Y plane.
+- **Frames (D-032, `Documentation/CFD_METHODS.md` section 1):** two frames.
+  - *Wind axes* hold everything shown to the user: the case's α, β and moment origin, the
+    placed surface (P = T·R·A·S, `aero_case_placement_matrix`), forces, coefficients and
+    results.
+  - *The model frame* (= the mesh frame, M = T·A·S: the placement without its rotation R)
+    holds `surface.stl`, `domain.geo`, the mesh and SU2's own files. The rotation is the
+    model's attitude, computed as a flow angle: SU2 gets the free stream turned by Rᵀ.
+  - W = T·R·T⁻¹ maps the mesh frame to wind axes. The core applies it to the domain box and
+    to results at open; hosts apply it to kept-mesh previews (`aero_case_mesh_to_wind_matrix`).
+    At zero rotation the frames coincide and nothing is converted.
 - **Coefficients:** forces are non-dimensionalised with ½ρV²·S_ref; moments additionally with
   L_ref about the stated origin. `S_ref`, `L_ref` and the origin are stored with every result.
 - **Honesty flags:** every result carries the physics model, the convergence verdict and,

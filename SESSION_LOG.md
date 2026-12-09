@@ -1115,3 +1115,9 @@ A design session, separate from the solver work; no code under `Source/` changed
   matching colours that dip behind the wing and sweep up after it; the lower gold arc removed; the base image's
   doubled leading edge (outline plus a white stripe) repainted as one outline.
 - **Not done:** the icon is not yet wired into the app's Xcode project (`Source/App`).
+- **2026-12-09 08:20: step 6, the parts that need no run.** L3 has ended (no SU2 process) but `NEXT_SESSION` does not
+  yet say its evidence was collected, so no install and no end-to-end run: steps 4 and 5 wait (`build-app.sh` needs
+  an installed core, and an install restages the shared CLI). `ARCHITECTURE.md` gained the two frames (sections 4
+  and 5); `Documentation/CFD_METHODS.md`, planned by D-011 but never written, now holds the attitude-as-flow-angle
+  method and the projection rule as built. The weekly limit stood at 73 %.
+

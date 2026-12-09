@@ -600,7 +600,10 @@ names; the plan says what each step covers and what it needs from the user first
        - **Steps 1-3 are built in the core and reviewed** (the tilt build's side session, worktree
          `focused-elgamal-133f30`): `8a4dbd4` model frame and checks, `babadff` forces/history/status on the case's
          wind axes, `a6b9bb0` results and display frames (the refusal is gone), `dee15fc` the review's four fixes
-         (specification section 14). **Next: step 4**, the CLI end-to-end pairs with real SU2 on one kept mesh. It
+         (specification section 14). **Step 6 is half done** (2026-12-09 morning): `ARCHITECTURE.md` has the frames
+         and the new `Documentation/CFD_METHODS.md` (D-011 planned it; it never existed) has the attitude and
+         projection methods; the V-entry waits for step 4, the app's texts for step 5. **Next: step 4**, the CLI
+         end-to-end pairs with real SU2 on one kept mesh. It
          needs an installed core, so it waits for L3's collection or uses its own install prefix and stage folder;
          add one rotated viscous run opened with its record. **Then step 5** (app: help text, kept-mesh previews drawn
          with `aero_case_mesh_to_wind_matrix`, the self-test's pitch pair; package tests wait for item 20) and **step

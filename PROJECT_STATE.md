@@ -44,7 +44,8 @@ later additions, dated.
     `momentOriginModel`, the frame check and D-025 in the model frame, the mesh-frame config and `meshToWind` in
     `run-inputs.json`. **`aero_solver_prepare` refuses a rotation** (AERO_ERR_UNSUPPORTED) until step 3 turns forces,
     history, status and results to wind axes. At R = I nothing SU2 or Gmsh reads changed; two key-list tests gained
-    the documented keys; steps 2-3 rewrote three sideslip-note tests. Steps 4-6 (CLI end-to-end, app, documents) are next.
+    the documented keys; steps 2-3 rewrote three sideslip-note tests. Steps 4-6 (CLI end-to-end, app, documents) are next; step 6's
+    `ARCHITECTURE.md` frames and the new `Documentation/CFD_METHODS.md` are written, its V-entry waits for step 4.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
 - **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence
