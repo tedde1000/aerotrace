@@ -9,9 +9,12 @@ later additions, dated.
   - **At 10° on L3** (323,470 cells): CL −1.37 % and CD −1.9 counts. Extrapolated, CL is about −1.3 % and CD 4-6
     counts low. The mesh study is monotone, but its observed orders, 3.7 and 2.6, are above the formal 2.
   - **At 0° (L2):** CD −5.8 counts (−7.1 %), all of it pressure drag.
-  - **At 15° (L2 only):** CL −2.7 % and CD +41 counts (+19 %), all of it pressure drag. No cause is shown.
-  - **Friction** is within about 1 % everywhere. Cf is within 1.3 % between x/c 0.05 and 0.9 at 0° and 10°, and
-    4.9 % low at 15°.
+  - **At 15°:** on L2, CL −2.7 % and CD +41 counts (+19 %), all of it pressure drag. On L3 (the 15° mesh study,
+    2026-12-09) the differences are −2.1 % and +14 counts. Extrapolated, CL is about 1.6-1.7 % low and CD 2-7 counts
+    low, so most of L2's excess is discretization error.
+  - **Friction** is within about 1 % at 0° and 10°. At 15° it moves with the mesh: −7.4 %, −1.1 % and +1.5 % on L1,
+    L2 and L3. Cf is within 1.3 % between x/c 0.05 and 0.9 at 0° and 10°; at 15° it is 4.9 % low on L2 and 0.7 %
+    high on L3.
   - **The seven codes:** the result lies outside their range at every angle.
 - **Not converged, so no error figures:** both 40,000-iteration 15° runs and `L2-a10-xcheck`. The 15° cap was raised
   to 60,000 before any 15° comparison; the criterion is unchanged.
@@ -31,7 +34,8 @@ later additions, dated.
   - **the 15° mesh study at 0.05 is done** (L1, L2, L3; caps 60,000, 60,000 and 120,000; `stage2.sh 0.05 15`,
     2026-12-08 13:30 to 23:14; L3 took 9.7 hours). All three levels pass P13's criterion at their caps. CL is
     1.48166, 1.50492 and 1.51409 and CD 0.032671, 0.025365 and 0.022663 on L1, L2 and L3: monotone, with observed
-    orders 2.3 and 2.5 (`Documentation/reports/limiter-default/study.md`). V-7's 15° assessment is being extended;
+    orders 2.3 and 2.5 (`Documentation/reports/limiter-default/study.md`, `wall.md`). V-7's 15° assessment is
+    extended (2026-12-09): most of L2's +41 counts at 15° is discretization error;
   - **G4 at 0.05, for information:** the app's default physics (3-D inviscid, draft wing, α 5°) shows the frame
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);

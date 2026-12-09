@@ -1138,6 +1138,20 @@ A design session, separate from the solver work; no code under `Source/` changed
   28 ns older). This is harmless: the bytes are identical.
 - Usage at 08:30: 5-hour window 17 %, weekly 75 %. The advisor reviewed the plan. No review workflow ran, to save the
   weekly budget.
+- **08:50-09:40: V-7's 15° assessment extended** (`VALIDATION.md`, the specification's 4.2 and 4.5, the limiter
+  report's section 9). Every new number comes from the tool:
+  - `study` gained additions only (order-2 extrapolation, mesh studies and drag split against CFL3D). Its 10° values
+    reproduce V-7's 1.0774, 0.011750, −4.4 and −5.6 counts.
+  - The new read-only `wall` subcommand computes `report`'s wall measures for the study's runs. On V-7's 11 runs it
+    reproduces `report.json` exactly (265 values). On the study's L2 run it gives V-7's L2 values (0.858, −10.62,
+    0.251).
+- **The result at 15°.** On L3 CL is −2.07 % and CD +14.3 counts; extrapolated, CL is −1.68 % (−1.60 % with order 2)
+  and CD −1.6 (−7.4) counts. Most of L2's +41 counts is discretization error. L3's reversal point moved to x/c 0.886
+  (L2 0.858, CFL3D 0.916), and its suction peak is 3.7 % weak (L2 4.8 %). Friction at 15° moves with the mesh: +1.5 %
+  on L3.
+
+## 2026-12-09 — the tilt build's side session: step 4
+
 - **08:25-09:10: step 4** (after the coordinating session's "collected": L3's 15° evidence, 14 of 14 copies matching).
   An install from the worktree (11 of 11 suites), then `Scripts/tilt-e2e.sh`: the pitch pair, the pitch-and-yaw pair
   and the general rotation with real SU2 on one kept mesh per body, plus a rotated laminar run opened with its record.
@@ -1146,4 +1160,3 @@ A design session, separate from the solver work; no code under `Source/` changed
   passed 19 of 19, and the rerun 54 of 54 (V-9 ✅). B's CL (0.276, then 0.2836) against V-2's 0.2975 is Gmsh's
   scatter: the regression's meshes give 0.2845 and 0.3013, the same at 4 and at 8 orders. Step 5 goes to a fresh
   session; the 5-hour window stood at 23 % and the weekly limit at 76 % at 08:50.
-

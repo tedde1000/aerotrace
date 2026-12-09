@@ -141,7 +141,8 @@
         "l2_to_l3": 0.0016942640000001674,
         "extrapolated": 1.0765020558301919,
         "order": 3.6554144903593873,
-        "richardson": 1.0765020558301919
+        "richardson": 1.0765020558301919,
+        "richardson_order2": 1.0773595012000001
       },
       "cd": {
         "L1": 0.01389985663,
@@ -152,7 +153,8 @@
         "l2_to_l3": 0.0004656142500000012,
         "extrapolated": 0.011866510150264959,
         "order": 2.553857688092911,
-        "richardson": 0.011866510150264959
+        "richardson": 0.011866510150264959,
+        "richardson_order2": 0.011750341619999998
       }
     },
     "K=0.05 alpha=15": {
@@ -171,7 +173,8 @@
         "l2_to_l3": 0.009170987999999936,
         "extrapolated": 1.5200594406643129,
         "order": 2.29452213160658,
-        "richardson": 1.5200594406643129
+        "richardson": 1.5200594406643129,
+        "richardson_order2": 1.5214231753999998
       },
       "cd": {
         "L1": 0.03267118471,
@@ -182,7 +185,8 @@
         "l2_to_l3": 0.0027019856400000014,
         "extrapolated": 0.021077188700978272,
         "order": 2.453398314004694,
-        "richardson": 0.021077188700978272
+        "richardson": 0.021077188700978272,
+        "richardson_order2": 0.020501183808
       }
     },
     "K=0.1 alpha=10": {
@@ -1563,6 +1567,362 @@
       "alpha": 10.0,
       "dcl_pct": -1.3667959234859572,
       "dcd_counts": -1.8771172700000025
+    }
+  ],
+  "mesh_studies_vs_cfl3d_not_used_to_choose": {
+    "K=0.05 alpha=10": {
+      "cfl3d": {
+        "cl": 1.0909146672,
+        "cd": 0.012310544747
+      },
+      "columns": {
+        "L1": {
+          "cl": 1.066851049,
+          "cd": 0.01389985663,
+          "dcl": -0.024063618200000025,
+          "dcl_pct": -2.2058203930618143,
+          "dcd_counts": 15.893118830000008
+        },
+        "L2": {
+          "cl": 1.074309826,
+          "cd": 0.01258844727,
+          "dcl": -0.016604841200000164,
+          "dcl_pct": -1.5221026629533763,
+          "dcd_counts": 2.7790252300000096
+        },
+        "L3": {
+          "cl": 1.07600409,
+          "cd": 0.01212283302,
+          "dcl": -0.014910577199999997,
+          "dcl_pct": -1.3667959234859572,
+          "dcd_counts": -1.8771172700000025
+        },
+        "richardson": {
+          "cl": 1.0765020558301919,
+          "cd": 0.011866510150264959,
+          "dcl": -0.014412611369808204,
+          "dcl_pct": -1.3211492890457126,
+          "dcd_counts": -4.44034596735041
+        },
+        "richardson_order2": {
+          "cl": 1.0773595012000001,
+          "cd": 0.011750341619999998,
+          "dcl": -0.013555165999999952,
+          "dcl_pct": -1.24255053191203,
+          "dcd_counts": -5.602031270000012
+        }
+      }
+    },
+    "K=0.05 alpha=15": {
+      "cfl3d": {
+        "cl": 1.5460981214,
+        "cd": 0.021236647158
+      },
+      "columns": {
+        "L1": {
+          "cl": 1.481663338,
+          "cd": 0.03267118471,
+          "dcl": -0.06443478340000008,
+          "dcl_pct": -4.167574005047885,
+          "dcd_counts": 114.34537552000003
+        },
+        "L2": {
+          "cl": 1.504915397,
+          "cd": 0.02536475796,
+          "dcl": -0.04118272440000004,
+          "dcl_pct": -2.6636552900477533,
+          "dcd_counts": 41.28110802000002
+        },
+        "L3": {
+          "cl": 1.514086385,
+          "cd": 0.02266277232,
+          "dcl": -0.0320117364000001,
+          "dcl_pct": -2.070485434068913,
+          "dcd_counts": 14.261251620000005
+        },
+        "richardson": {
+          "cl": 1.5200594406643129,
+          "cd": 0.021077188700978272,
+          "dcl": -0.02603868073568716,
+          "dcl_pct": -1.684154477343844,
+          "dcd_counts": -1.5945845702172723
+        },
+        "richardson_order2": {
+          "cl": 1.5214231753999998,
+          "cd": 0.020501183808,
+          "dcl": -0.024674946000000197,
+          "dcl_pct": -1.5959495492858438,
+          "dcd_counts": -7.354633499999999
+        }
+      }
+    }
+  },
+  "drag_split_vs_cfl3d_not_used_to_choose": [
+    {
+      "name": "s1-L1-a10-b-K0.05",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.007841,
+      "cd_friction": 0.006059,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 17.181069944668533,
+      "dcd_friction_counts": -1.2865174146685192,
+      "dcd_friction_pct": -2.079169074831506
+    },
+    {
+      "name": "s1-L1-a10-b-K0.1",
+      "K": 0.1,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.007493,
+      "cd_friction": 0.006053,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 13.70106994466852,
+      "dcd_friction_counts": -1.3465174146685184,
+      "dcd_friction_pct": -2.176136393786945
+    },
+    {
+      "name": "s1-L1-a10-b-K0.3",
+      "K": 0.3,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.006767,
+      "cd_friction": 0.006069,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 6.441069944668519,
+      "dcd_friction_counts": -1.1865174146685233,
+      "dcd_friction_pct": -1.917556876572446
+    },
+    {
+      "name": "s1-L1-a10-b-K1.0",
+      "K": 1.0,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.005001,
+      "cd_friction": 0.006188,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -11.218930055331475,
+      "dcd_friction_counts": 0.003482585331478563,
+      "dcd_friction_pct": 0.00562828271045031
+    },
+    {
+      "name": "s1-L1-a10-q90-K0.05",
+      "K": 0.05,
+      "frame": "t90",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.007841,
+      "cd_friction": 0.006059,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 17.181069944668533,
+      "dcd_friction_counts": -1.2865174146685192,
+      "dcd_friction_pct": -2.079169074831506
+    },
+    {
+      "name": "s1-L1-a10-r-K0.05",
+      "K": 0.05,
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.002274,
+      "cd_friction": 0.006055,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -38.48893005533148,
+      "dcd_friction_counts": -1.3265174146685246,
+      "dcd_friction_pct": -2.1438139541351413
+    },
+    {
+      "name": "s1-L1-a10-r-K0.1",
+      "K": 0.1,
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.001367,
+      "cd_friction": 0.006071,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -47.55893005533147,
+      "dcd_friction_counts": -1.1665174146685207,
+      "dcd_friction_pct": -1.8852344369206282
+    },
+    {
+      "name": "s1-L1-a10-r-K0.3",
+      "K": 0.3,
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.003991,
+      "cd_friction": 0.006104,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -21.318930055331478,
+      "dcd_friction_counts": -0.8365174146685201,
+      "dcd_friction_pct": -1.3519141826657075
+    },
+    {
+      "name": "s1-L1-a10-r-K1.0",
+      "K": 1.0,
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.004467,
+      "cd_friction": 0.006156,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -16.55893005533148,
+      "dcd_friction_counts": -0.31651741466852057,
+      "dcd_friction_pct": -0.5115307517185615
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.05",
+      "K": 0.05,
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.01304,
+      "cd_friction": 0.006065,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 69.17106994466852,
+      "dcd_friction_counts": -1.2265174146685198,
+      "dcd_friction_pct": -1.9822017558760672
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.1",
+      "K": 0.1,
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.013992,
+      "cd_friction": 0.006065,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 78.69106994466851,
+      "dcd_friction_counts": -1.2265174146685198,
+      "dcd_friction_pct": -1.9822017558760672
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.3",
+      "K": 0.3,
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.011053,
+      "cd_friction": 0.006146,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 49.30106994466853,
+      "dcd_friction_counts": -0.41651741466851644,
+      "dcd_friction_pct": -0.6731429499776217
+    },
+    {
+      "name": "s1-L1-a10-t45-K1.0",
+      "K": 1.0,
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.010494,
+      "cd_friction": 0.006306,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 43.71106994466852,
+      "dcd_friction_counts": 1.183482585331479,
+      "dcd_friction_pct": 1.9126522221674378
+    },
+    {
+      "name": "s2-L1-a15-b-K0.05",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 15.0,
+      "cd_pressure": 0.027882,
+      "cd_friction": 0.004789,
+      "cfl3d_cd_pressure": 0.016064088295626,
+      "cfl3d_cd_friction": 0.005172558862373999,
+      "dcd_pressure_counts": 118.17911704374,
+      "dcd_friction_counts": -3.8355886237399948,
+      "dcd_friction_pct": -7.4152633653735
+    },
+    {
+      "name": "s2-L2-a15-b-K0.05",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L2",
+      "alpha": 15.0,
+      "cd_pressure": 0.020251,
+      "cd_friction": 0.005114,
+      "cfl3d_cd_pressure": 0.016064088295626,
+      "cfl3d_cd_friction": 0.005172558862373999,
+      "dcd_pressure_counts": 41.86911704374002,
+      "dcd_friction_counts": -0.5855886237399969,
+      "dcd_friction_pct": -1.1321062540238256
+    },
+    {
+      "name": "s2-L3-a15-b-K0.05",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L3",
+      "alpha": 15.0,
+      "cd_pressure": 0.017415,
+      "cd_friction": 0.005248,
+      "cfl3d_cd_pressure": 0.016064088295626,
+      "cfl3d_cd_friction": 0.005172558862373999,
+      "dcd_pressure_counts": 13.509117043739998,
+      "dcd_friction_counts": 0.7544113762600075,
+      "dcd_friction_pct": 1.4584877549634352
+    },
+    {
+      "name": "L1-a10-xcheck",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "cd_pressure": 0.007841,
+      "cd_friction": 0.006059,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 17.181069944668533,
+      "dcd_friction_counts": -1.2865174146685192,
+      "dcd_friction_pct": -2.079169074831506
+    },
+    {
+      "name": "L2-a10-b",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L2",
+      "alpha": 10.0,
+      "cd_pressure": 0.006416,
+      "cd_friction": 0.006173,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": 2.931069944668522,
+      "dcd_friction_counts": -0.146517414668524,
+      "dcd_friction_pct": -0.23679001467815383
+    },
+    {
+      "name": "L3-a10-b",
+      "K": 0.05,
+      "frame": "b",
+      "level": "L3",
+      "alpha": 10.0,
+      "cd_pressure": 0.005903,
+      "cd_friction": 0.00622,
+      "cfl3d_cd_pressure": 0.006122893005533148,
+      "cfl3d_cd_friction": 0.006187651741466852,
+      "dcd_pressure_counts": -2.198930055331474,
+      "dcd_friction_counts": 0.32348258533147767,
+      "dcd_friction_pct": 0.5227873171394621
     }
   ]
 }

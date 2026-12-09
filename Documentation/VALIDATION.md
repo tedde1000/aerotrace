@@ -105,6 +105,10 @@ figures fixed before any result (specification `Documentation/reports/validation
 - the L3 row against the references;
 - the local Mach numbers.
 
+Added on 2026-12-09, with the results known: **the 15° mesh study.** L1, L2 and L3 at 15° ran in the limiter study's
+stage 2 (V-8) with V-7's setup. `p13_naca0012.py study` and `wall` read them as `report` reads V-7's runs; `wall`
+reproduces `report.json` exactly on V-7's own runs (`Documentation/reports/limiter-default/study.md` and `wall.md`).
+
 **Case.** TMR's 2DN00: the NACA 0012 with TMR's sharp trailing edge (11.894 % thick), M 0.15, Re 6 million per chord,
 α = 0, 10 and 15°.
 - **Solver.** The core's own SU2 config: SU2 8.6.0, `INC_RANS`, SA without ft2, free-stream ν̃/ν 3, FDS with MUSCL
@@ -146,9 +150,17 @@ A run that is not converged gets no error figure. The core's own verdict is show
 | L3, 10° | 60,000 / 60,000 | −10.9 | 1.1e-8 | 2.4e-10 | converged | maxIterations / converged |
 | L2, 15° | 40,000 / 40,000 | −7.39 | 4.6e-5 | 2.3e-6 | **NOT converged** | maxIterations / converged |
 | L2, 15°, rerun | 60,000 / 60,000 | −8.67 | 2.4e-6 | 1.1e-7 | converged | maxIterations / converged |
+| L1, 15°, mesh study | 60,000 / 60,000 | −9.64 | 2.3e-7 | 1.9e-8 | converged | maxIterations / converged |
+| L2, 15°, mesh study | 60,000 / 60,000 | −8.67 | 2.4e-6 | 1.1e-7 | converged | maxIterations / converged |
+| L3, 15°, mesh study | 120,000 / 120,000 | −10.46 | 3.7e-8 | 1.5e-9 | converged | maxIterations / converged |
 
 The 15° cap rose from 40,000 to 60,000 before any 15° value was compared with a reference, with the criterion
 unchanged (specification 4.2). The run at the old cap stays in the table; the rerun is a new run, not an extension.
+
+The mesh study's runs (2026-12-09) are the limiter study's, at K 0.05 with V-7's setup; its caps were fixed before
+they ran. Its L2 run uses the registered L2 mesh, the one the 10° runs use. V-7's rerun used its own mesh instance,
+which has two cells more far from the airfoil. At their last iteration the two runs differ by 1.4e-8 in CL and 4.7e-9
+in CD.
 
 **Against the references** ((b); 1 count = 1e-4; ΔCL in percent only where CL is not 0):
 
@@ -158,21 +170,25 @@ unchanged (specification 4.2). The run at the old cap stays in the table; the re
 | 10° | L2 | 1.07431 | −0.0166 (−1.52 %) | 0.012588 | +2.8 counts (+2.3 %) | CL 1.0891-1.1000: outside, below; CD 0.01225-0.01245: outside, above | ΔCL +0.007 to +0.016; ΔCD +6.8 to +10.9 counts |
 | 10° | L3 | 1.07600 | −0.0149 (−1.37 %) | 0.012123 | −1.9 counts (−1.5 %) | CL: outside, below; CD: outside, below | ΔCL +0.009 to +0.017; ΔCD +2.1 to +6.3 counts |
 | 15° | L2 | 1.50492 | −0.0412 (−2.66 %) | 0.025365 | +41.3 counts (+19.4 %) | CL 1.5446-1.5642: outside, below; CD 0.02073-0.02159: outside, above | ΔCL −0.003 to +0.011; ΔCD +70.5 to +79.2 counts |
+| 15° | L3 (2026-12-09) | 1.51409 | −0.0320 (−2.07 %) | 0.022663 | +14.3 counts (+6.7 %) | CL: outside, below; CD: outside, above | ΔCL +0.006 to +0.020; ΔCD +43.5 to +52.1 counts |
 
 At 15° Ladson's drag also lies 24 to 41 counts below the seven codes' range.
 
 - **Where the drag differs: pressure, not friction.** CFL3D's split comes from its own Cp integrated round TMR's
   airfoil; its friction part is the total minus that.
-  - Friction matches within about 1 % everywhere: 0.006874 against 0.006833 at 0°; 0.006173 (L2) and 0.006220 (L3)
-    against 0.006188 at 10°; 0.005114 against 0.005173 at 15°.
+  - Friction matches within about 1 % at 0° and 10°: 0.006874 against 0.006833 at 0°; 0.006173 (L2) and 0.006220
+    (L3) against 0.006188 at 10°. At 15° it moves with the mesh (2026-12-09): 0.004789, 0.005114 and 0.005248 on L1,
+    L2 and L3, against 0.005173. That is −7.4 %, −1.1 % and +1.5 %.
   - Pressure drag is 0.000739 against 0.001359 at 0° (−6.2 counts) and 0.020251 against 0.016064 at 15° (+41.9
-    counts). At 10° it is 0.006416 on L2 and 0.005903 on L3, against 0.006123: +2.9 counts, then −2.2.
+    counts). At 10° it is 0.006416 on L2 and 0.005903 on L3, against 0.006123: +2.9 counts, then −2.2. At 15° on L3
+    it is 0.017415, +13.5 counts (2026-12-09).
 - **Cf on the upper surface** (CFL3D gives no lower surface; x/c ≤ 0.99).
   - Between x/c 0.05 and 0.9 ours is within 1.3 % of CFL3D's on average at 0° and 10°: +0.5 % at 0°, −1.3 % on L2
-    and +0.4 % on L3 at 10°. At 15° it is 4.9 % lower.
+    and +0.4 % on L3 at 10°. At 15° it is 4.9 % lower on L2 and 0.7 % higher on L3 (2026-12-09).
   - The RMS differences (1.1e-4 at 0°, 3.5e-4 at 10° on L2, 1.1e-3 at 15°) come from the nose, where Cf peaks
-    steeply: from x/c 0.05 on they are 2.5e-5, 5.8e-5 and 1.5e-4.
-  - At 15° our flow reverses near the trailing edge from x/c 0.858, CFL3D's from 0.916.
+    steeply: from x/c 0.05 on they are 2.5e-5, 5.8e-5 and 1.5e-4. On L3 at 15° they are 1.4e-3 and 9.7e-5.
+  - At 15° our flow reverses near the trailing edge from x/c 0.858 on L2, CFL3D's from 0.916. In the mesh study
+    (2026-12-09) it reverses from 0.770, 0.858 and 0.886 on L1, L2 and L3.
 - **Cp at 10°.** Against CFL3D (x/c ≤ 0.99), on L2:
   - The upper surface's RMS difference is 0.069, all of it round the suction peak. Every difference above 0.05 lies at
     x/c ≤ 0.055. The peak is −5.52 against −5.66, 2.5 % weaker, with the largest difference, 0.153, at the nose.
@@ -189,12 +205,21 @@ At 15° Ladson's drag also lies 24 to 41 counts below the seven codes' range.
   - The lower surface's RMS is 0.048 (largest 0.239, at the nose).
   - Against Gregory & O'Reilly the RMS is 0.325, the largest difference 1.24 at x/c 0.013; between 0.05 and 0.9 the
     mean is −0.014.
+  - On L3 (2026-12-09):
+    - The upper surface's RMS falls to 0.186, and its largest difference, at the same x/c, to 0.431.
+    - The peak, −10.75, is 3.7 % weaker.
+    - Between x/c 0.05 and 0.9 the mean falls to 0.021.
+    - The lower surface's RMS falls to 0.024 (largest 0.074).
+    - Against Gregory & O'Reilly the RMS is 0.321.
 - **Cp at 0°.** Within 0.0102 of CFL3D up to x/c 0.99 (RMS 0.005). Against Gregory & O'Reilly the RMS is 0.065, the
   largest differences at x/c ≤ 0.005.
 - **Self-checks pass on every run.**
   - Cp integrated along the wall reproduces SU2's pressure forces, and Cf its friction drag within 0.4 %.
-  - The stagnation Cp is 1.0005-1.006: the test needs 1 ± 0.02, and CFL3D's is 1.005-1.006.
-  - y+ averages 0.98 on L2 and 0.66 on L3 at 10° (3.0 and 2.0 at most), and 0.95 on L2 at 15° (4.0 at most).
+  - The stagnation Cp is 1.0005-1.006: the test needs 1 ± 0.02, and CFL3D's is 1.005-1.006. In the 15° mesh study
+    it is 1.0002-1.007.
+  - y+ averages 0.98 on L2 and 0.66 on L3 at 10° (3.0 and 2.0 at most), and 0.95 on L2 at 15° (4.0 at most). On L3
+    at 15° it averages 0.64 (2.7 at most).
+  - The 15° mesh study's three runs pass all three checks too.
 
 **Mesh study at α = 10° (b).** The uncertainty is the spread between L1, L2 and L3; Richardson extrapolation is used
 only if the levels change monotonically (specification 4.5).
@@ -213,9 +238,33 @@ only if the levels change monotonically (specification 4.5).
 - **Against the uncertainty figure.** 0° and 15° borrow the 10° figure (specification 4.5).
   - The CD differences at 0° (−5.8 counts) and 10° lie inside the CD spread, 17.8 counts, most of it from L1.
   - The CL difference at 10° (−0.0166 on L2) lies outside the CL spread, 0.0092.
-  - Both differences at 15° lie outside, and no mesh study was run at 15°.
+  - Both differences at 15° on L2 lie outside. On L3 (2026-12-09) the CD difference, +14.3 counts, lies inside the
+    borrowed spread, and the CL difference, −0.0320, outside it.
 - **The seven-code range is narrower than this uncertainty in CD.** At 10° it spans 2 counts, and our CD lies above it
   on L2 and below it on L3.
+
+**Mesh study at α = 15° (b), added 2026-12-09.** L1, L2 and L3 at 15°, run in the limiter study's stage 2 with
+V-7's setup: K 0.05, CFL 10, and caps of 60,000, 60,000 and 120,000 fixed before they ran. All three pass P13's
+criterion at their caps (the table above), so no rerun was needed.
+
+| | L1 | L2 | L3 | Spread, L1-L3 | L2 to L3 | Observed order | Richardson | With order 2 |
+|---|---|---|---|---|---|---|---|---|
+| CL | 1.48166 | 1.50492 | 1.51409 | 0.0324 | +0.0092 | 2.3 | 1.5201 | 1.5214 |
+| CD | 0.032671 | 0.025365 | 0.022663 | 100.1 counts | −27.0 counts | 2.5 | 0.021077 | 0.020501 |
+
+- **Richardson applies, as an estimate.** Both change monotonically. The observed orders, 2.3 and 2.5, are near the
+  formal 2, closer to the asymptotic range than at 10° (3.7 and 2.6).
+- **Against CFL3D.** CL: L3 −0.0320 (−2.07 %), extrapolated −0.0260 (−1.68 %), with order 2 −0.0247 (−1.60 %).
+  CD: L3 +14.3 counts, extrapolated −1.6, with order 2 −7.4.
+- **L3 is not mesh-converged at 15°.** From L2 to L3 the drag fell 27.0 counts, about twice L3's remaining
+  difference. The pressure drag carries it: +41.9 counts on L2, +13.5 on L3.
+- **So most of L2's +41 counts at 15° is discretization error.** One refinement removed two thirds of it. The
+  extrapolations put the drag 2-7 counts below CFL3D's: the size of the 10° extrapolation (4-6 counts below) and of
+  the 0° deficit (5.8 counts below, on L2). The lift converges to about 1.6-1.7 % below CFL3D's, against 1.2-1.3 %
+  at 10°.
+- **Against the uncertainty figure.** The registered figure stays the borrowed 10° one. Beside it, the 15° study's own
+  spread is 0.0324 in CL and 100.1 counts in CD, most of it from L1. L3's differences lie inside it, the CL difference
+  by 0.0004.
 
 **Context, not applied: the incompressible bias.** TMR's codes are compressible at M 0.15. Prandtl-Glauert gives
 1/√(1 − 0.15²) = 1.0114, so a compressible CL would be about 1.1 % higher: the size of the −1.4 % at 10° on L3.
@@ -247,23 +296,28 @@ Round the suction peak the effect is larger than that factor suggests: CFL3D's p
   in pressure drag. Cp matches closely except round the suction peak, which is 2 % weaker.
 - **At 0° (L2),** CD is 5.8 counts (7 %) low, all of it pressure drag. With the limiter coefficient 1.0 it comes
   within 1 count (D3, a diagnostic).
-- **At 15° (L2 only),** CL is 2.7 % low and CD 41 counts (19 %) high, all of it pressure drag, outside the borrowed
-  mesh uncertainty. Four facts stand beside it; none is shown to be the cause:
-  - there is no mesh study at 15°, and at 10° L2's pressure drag was still 5 counts above L3's;
-  - our flow reverses near the trailing edge from x/c 0.858, CFL3D's from 0.916, but (a) reverses from 0.853 with 89
-    counts less drag;
-  - the suction peak is 4.8 % weaker, where the local Mach number is about 0.55;
+- **At 15°,** on L2 CL is 2.7 % low and CD 41 counts (19 %) high, all of it pressure drag, outside the borrowed mesh
+  uncertainty. **The mesh study (2026-12-09) shows that most of this is discretization error.** On L3 the differences
+  fall to −2.1 % and +14 counts. Extrapolated, CL is about 1.6-1.7 % low (1.2-1.3 % at 10°) and CD 2-7 counts low (4-6
+  at 10°). Beside the rest, none shown to be a cause:
+  - L3 is not mesh-converged at 15°: its drag still fell 27 counts from L2's;
+  - our flow reverses near the trailing edge from x/c 0.858 on L2 and 0.886 on L3, CFL3D's from 0.916; (a) reverses
+    from 0.853 on L2, with 89 counts less drag;
+  - the suction peak is 4.8 % weaker on L2 and 3.7 % on L3, where the local Mach number is about 0.55;
   - V-8 (added 2026-12-08): in (b) the flow's angle to the mesh axes equals α, and on L1 at 10° the pressure drag rises
     with that angle (23, 78 and 130 counts at 0°, 10° and 45°). At 15° the same effect may add drag; that is a
     hypothesis.
-- **The seven codes.** None of our CL or CD values lies inside their range, at any angle or mesh level.
+- **The seven codes.** None of our CL or CD values lies inside their range, at any angle or mesh level. At 15° the
+  extrapolated CD, 0.0205-0.0211, straddles the range's lower end (0.02073); the extrapolated CL, 1.520-1.521, stays
+  below it.
 
 **Consequences for the product** (the user's decisions; follow-ups).
 - **The result depends on how the flow meets the mesh axes.** A body pitched through its placement, instead of by α,
   gets (a)'s answer: about 3 % less CL and 35 % less CD, at 10° and at 15° alike.
 - **With the flow along a mesh axis, the default limiter coefficient costs pressure drag** (at 0°, and in (a): D2,
   D3). For (b) at an angle it is untested.
-- **15° needs its own mesh study** before its figures can be relied on.
+- **15° has its own mesh study (2026-12-09).** Against its extrapolations a coarse mesh overstates the drag: L2 by
+  43-49 counts and L3 still by 16-22. Drag figures at high angles need the finest mesh and the extrapolation.
 - **Results are incompressible:** at M 0.15 about 1 % in CL, more round a strong suction peak.
 
 ## V-3 — Consistency of the inviscid solution fields (Bernoulli check) ⚠️ (2026-11-17)

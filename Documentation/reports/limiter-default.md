@@ -374,6 +374,24 @@ before any 15° coefficient was read.
   - `Scripts/aerotrace.sh` copies `SU2_CFD` again on every call from the T7: the staged copy's modification time is
     28 ns older than the source's. The bytes are identical (the SHA-256 above), so the staged build did not change.
 
+**Outcome of the 15° mesh study, 2026-12-09 about 08:30** (`study`, `68c8b5c`). Added afterwards, additions only:
+order-2 extrapolations and figures against CFL3D in `study`, and `wall` for the Cp and Cf measures.
+- **All three levels pass P13's criterion at their caps:**
+  - worst relative residual −9.64, −8.67 and −10.46;
+  - CL spans 2.3e-7, 2.4e-6 and 3.7e-8.
+
+  So the rerun rule does not apply. The core's verdict is maxIterations with the run's 14-order target, and converged
+  with the default 4.
+- **CL is 1.48166, 1.50492 and 1.51409, and CD 0.032671, 0.025365 and 0.022663, on L1, L2 and L3.** Both change
+  monotonically, with observed orders 2.3 and 2.5. Richardson gives 1.52006 and 0.021077; with order 2, 1.52142 and
+  0.020501.
+- **C1 and C2 pass on all three.** The study's own L2 run is now the 0.05 baseline at 15°. C2's limit for V-7's
+  `L2-a15-b-60k` is therefore twice the baseline's largest excess, 0.0763, instead of 0.1; its verdict is unchanged.
+- **The frame check on L2 at 15°** ((b) against (r)) was not run. No K qualified, so stage 2's matrix did not run
+  (section 6, rule 3).
+- **What it means for V-7** is written there (2026-12-09). Most of L2's +41 counts at 15° is discretization error:
+  L3 has +14, and the extrapolations are 2-7 counts below CFL3D's.
+
 ## 10. Review
 
 **The advisor reviewed the plan, then this registration and the driver before the commit.** Changes made before the

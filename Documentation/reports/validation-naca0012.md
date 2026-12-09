@@ -317,6 +317,13 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     differ, all between 163 and 494 chords away. Bound: `L2-a15-b`, NOT converged, on the shared mesh, differs from
     it by 2.7e-4 in CL and 0.13 counts in CD, inside that run's extrapolated leftover drift (3.1e-4 and 0.15 counts).
     The 10° mesh study is untouched: its L2 run uses the shared mesh.
+  - **The 15° mesh study, 2026-12-09** (the limiter study's stage 2 with this setup; caps 60,000, 60,000 and 120,000,
+    fixed before it ran). L1, L2 and L3 at 15° in (b) all pass at their caps:
+    - worst residual −9.64, −8.67 and −10.46;
+    - CL spans 2.3e-7, 2.4e-6 and 3.7e-8;
+    - CD spans 1.9e-8, 1.1e-7 and 1.5e-9.
+
+    Its L2 run uses the shared mesh. It differs from the rerun on the other instance by 1.4e-8 in CL and 4.7e-9 in CD.
 - **If a run does not converge,** the first change is `limiter: none` (a case option). It is recorded per run as a
   difference from the defaults.
 
@@ -357,6 +364,10 @@ results at the end of P13 is still due under CLAUDE.md, and is decided then.
     - Its Richardson value with the formal order 2, beside the observed one.
     - L3's comparison with the references.
     - The local Mach number round CFL3D's suction peak, as context.
+  - **Added 2026-12-09, with the results known** (P13's side session): the 15° mesh study, with the same columns as at
+    10°. It gives 15° its own spread, reported beside the borrowed 10° figure, which stays the registered one. It ran
+    in the limiter study's stage 2 with this specification's setup (`limiter-default.md`, section 7). `study` and
+    `wall` read it; `wall` reproduces `report`'s measures exactly on V-7's own runs.
 - **Cp.**
   - It is compared point by point against x/c in the airfoil's own axes.
   - The tool checks itself: its Cp, integrated along the wall, must reproduce SU2's pressure part of the force

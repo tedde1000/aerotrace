@@ -2,7 +2,7 @@
 
 _Rewritten at every checkpoint. Last update: 2026-12-09 08:50 (P13's side session: **P13 done**, V-7 ✅; the limiter
 study is done, D-033; **the 15° mesh study is done**: L3 collected at 08:24, all three levels pass P13's criterion, and
-V-7's 15° assessment is being extended; the tilt conversion is being built, section 7 item 0, and may install again.
+V-7's 15° assessment is extended; the tilt conversion is being built, section 7 item 0, and may install again.
 **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy; GitHub keeps a private copy.
 The DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
 
@@ -567,8 +567,10 @@ names; the plan says what each step covers and what it needs from the user first
      - **At 10° on L3:** CL −1.37 % and CD −1.9 counts. Extrapolated, CL is about −1.3 % and CD 4-6 counts low; the
        observed orders, 3.7 and 2.6, are above the formal 2, so the levels are not yet asymptotic.
      - **At 0° (L2):** CD −5.8 counts, all of it pressure drag.
-     - **At 15° (L2 only):** CL −2.7 % and CD +41 counts, all of it pressure drag. No cause is shown.
-     - **Friction** is within about 1 % everywhere.
+     - **At 15°:** CL −2.7 % and CD +41 counts on L2, all of it pressure drag. On L3 (the 15° mesh study,
+       2026-12-09) they are −2.1 % and +14 counts. Extrapolated, CL is about 1.6-1.7 % low and CD 2-7 counts low, so
+       most of L2's excess is discretization error.
+     - **Friction** is within about 1 % at 0° and 10°; at 15° it moves with the mesh (+1.5 % on L3).
      - **The seven codes:** the result lies outside their range at every angle.
    - **Not converged, so no error figures:** both 40,000-iteration 15° runs and `L2-a10-xcheck`. The 15° cap was
      raised to 60,000 before any 15° comparison (the leading session's decision); the criterion is unchanged.
@@ -594,8 +596,11 @@ names; the plan says what each step covers and what it needs from the user first
 
        `study` (`9d5214a`): **all three levels pass P13's criterion at their caps**, so the rerun rule does not apply.
        CL is 1.48166, 1.50492 and 1.51409 on L1, L2 and L3, and CD 0.032671, 0.025365 and 0.022663. Both change
-       monotonically, with observed orders 2.3 and 2.5. **Next, in P13's side session:** extend V-7's 15° assessment
-       (`VALIDATION.md`, the specification's 4.5, the limiter report's section 9), every new number from the tool.
+       monotonically, with observed orders 2.3 and 2.5. **V-7's 15° assessment is extended** (2026-12-09) in
+       `VALIDATION.md`, the specification's 4.2 and 4.5, and the limiter report's section 9. Every new number comes
+       from `study` or `wall`:
+       - `study` gained additions only: the order-2 extrapolation and the figures against CFL3D;
+       - `wall` is a new read-only subcommand, which reproduces `report.json` exactly on V-7's runs.
      - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
        hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).

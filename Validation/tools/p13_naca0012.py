@@ -10,6 +10,7 @@ Specification: Documentation/reports/validation-naca0012.md (decisions A-C, D-03
   p13_naca0012.py study DIR
   p13_naca0012.py collect NAME WORK --level L --alpha DEG --iterations N [--cfl-fixed] --evidence DIR --mesh-from FILE
                   --venkat-coeff K --crosscheck --seconds S --seconds-source TEXT
+  p13_naca0012.py wall DIR NAME...
 
 The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-08) adds:
   --evidence DIR     its own evidence folder; the options below are refused in V-7's folder.
@@ -27,6 +28,9 @@ The limiter study (Documentation/reports/limiter-default.md, registered 2026-12-
                      was lost or never written (2026-12-08: the primary was deleted during stage 2). It checks the
                      run's own files against the options first; run.json's "recovered" says what nobody kept.
                      --seconds: SU2's time as the driver printed it, or from file times (--seconds-source says which).
+  wall DIR NAME...   report's wall measures (Cp, Cf, self-checks, y+, Ladson, the seven codes) for named runs of DIR,
+                     as report computes them for V-7's runs (added 2026-12-09 for V-7's 15° assessment): DIR/wall.json
+                     and wall.md, copied to Documentation/reports/limiter-default/.
 
 run     Meshes Validation/tracer/naca0012_2d.geo in the temp folder (TMR's airfoil, 500-chord far field, the airfoil
         rotated nose-up by alpha about the quarter chord, D-030), writes the case through the core's own defaults,
@@ -1288,6 +1292,10 @@ def mesh_study(entries, k, alpha):
             entry["order"] = p
             if p > 0:
                 entry["richardson"] = entry["extrapolated"] = f3 + (f3 - f2) / (1.5 ** p - 1)
+            # Added 2026-12-09 with the results known (validation-naca0012.md 4.5's addition of 2026-12-08): the
+            # extrapolation with the scheme's formal order 2, beside the observed one. Information only: g3 and the
+            # selection read "extrapolated".
+            entry["richardson_order2"] = f3 + (f3 - f2) / (1.5 ** 2 - 1)
         s[q] = entry
     return s
 
@@ -1331,10 +1339,46 @@ def study(folder):
             context.append({"name": e["name"], "K": e["K"], "frame": e["frame"], "level": e["level"], "alpha": e["alpha"],
                             "dcl_pct": 100 * (e["cl"] - ref["cl"]) / ref["cl"] if ka else None,
                             "dcd_counts": 1e4 * (e["cd"] - ref["cd"])})
+    # Added 2026-12-09 with the results known, for V-7's 15° assessment; context too, never used to choose:
+    # - each evaluated mesh study's levels and extrapolations against CFL3D;
+    # - each accepted run's drag parts against CFL3D's own split: its Cp integrated round TMR's airfoil gives the
+    #   pressure part, and the total minus that the friction part (the documented calculation report() uses).
+    against = {}
+    for k in ks:
+        for a in (10.0, 15.0):
+            s, ka = studies[f"K={k!r} alpha={a:g}"], int(round(a))
+            if not s["evaluated"] or ka not in cfl3d:
+                continue
+            ref = cfl3d[ka]
+            cols = {}
+            for col in ("L1", "L2", "L3", "richardson", "richardson_order2"):
+                cl, cd = s["cl"].get(col), s["cd"].get(col)
+                cols[col] = {"cl": cl, "cd": cd, "dcl": None if cl is None else cl - ref["cl"],
+                             "dcl_pct": None if cl is None else 100 * (cl - ref["cl"]) / ref["cl"],
+                             "dcd_counts": None if cd is None else 1e4 * (cd - ref["cd"])}
+            against[f"K={k!r} alpha={a:g}"] = {"cfl3d": ref, "columns": cols}
+    cp_ref = {int(t.split("=")[1]): split_surfaces(r) for t, r in zones(REF / "n0012cp_cfl3d_sa.dat").items()}
+    split_ref = {}
+    for ka, (up, lo) in cp_ref.items():
+        if ka in cfl3d:
+            cdp = cfl3d_pressure(up, lo, ka)[1]
+            split_ref[ka] = {"cd_pressure": cdp, "cd_friction": cfl3d[ka]["cd"] - cdp}
+    split = []
+    for e in entries:
+        ka = int(round(e["alpha"]))
+        if e["status"] == "pass" and not e["setup_problems"] and ka in split_ref:
+            ref = split_ref[ka]
+            split.append({"name": e["name"], "K": e["K"], "frame": e["frame"], "level": e["level"], "alpha": e["alpha"],
+                          "cd_pressure": e["cd_pressure"], "cd_friction": e["cd_friction"],
+                          "cfl3d_cd_pressure": ref["cd_pressure"], "cfl3d_cd_friction": ref["cd_friction"],
+                          "dcd_pressure_counts": 1e4 * (e["cd_pressure"] - ref["cd_pressure"]),
+                          "dcd_friction_counts": 1e4 * (e["cd_friction"] - ref["cd_friction"]),
+                          "dcd_friction_pct": 100 * (e["cd_friction"] - ref["cd_friction"]) / ref["cd_friction"]})
     doc = {"registration": "Documentation/reports/limiter-default.md", "selection": decision,
            "frame_differences_L1_10": {repr(k): v for k, v in fds.items()}, "frame_differences_L2_15": frames15,
            "mesh_studies": studies, "g3": gates3, "cost_gates": costs, "runs": entries,
-           "context_vs_cfl3d_not_used_to_choose": context}
+           "context_vs_cfl3d_not_used_to_choose": context,
+           "mesh_studies_vs_cfl3d_not_used_to_choose": against, "drag_split_vs_cfl3d_not_used_to_choose": split}
     (folder / "study.json").write_text(json.dumps(doc, indent=2, default=str) + "\n")
     g = lambda v, n=6: "–" if v is None else f"{v:.{n}f}"
     L = ["# The limiter study: report", "",
@@ -1364,6 +1408,9 @@ def study(folder):
             L.append(f"  - {q.upper()}: L1 {g(e['L1'], 7)}, L2 {g(e['L2'], 7)}, L3 {g(e['L3'], 7)}; spread {g(e['spread'], 7)}; "
                      f"{'monotone' if e['monotone'] else 'not monotone'}"
                      + (f"; observed order {e['order']:.2f}, Richardson {g(e.get('richardson'), 7)}" if "order" in e else ""))
+        if "richardson_order2" in s["cl"] or "richardson_order2" in s["cd"]:
+            L.append(f"  - With the formal order 2 (added 2026-12-09): CL {g(s['cl'].get('richardson_order2'), 7)}, "
+                     f"CD {g(s['cd'].get('richardson_order2'), 7)}")
     L += ["", "## G3 (amendment A7)", ""] + [f"- **{k}:** {json.dumps(v, default=str)}" for k, v in gates3.items()]
     L += ["", "## Cost gates C1 and C2 (A6, B1)", ""] + [f"- {k}: {json.dumps(v, default=str)}" for k, v in costs.items()]
     L += ["", "## Context, not used to choose: against CFL3D", "", "| Run | K | Frame | Level | α | ΔCL | ΔCD (counts) |",
@@ -1371,11 +1418,151 @@ def study(folder):
     for c in context:
         L.append(f"| {c['name']} | {c['K']} | {c['frame']} | {c['level']} | {c['alpha']:g} | "
                  f"{'–' if c['dcl_pct'] is None else format(c['dcl_pct'], '+.2f') + ' %'} | {c['dcd_counts']:+.2f} |")
+    L += ["", "## Added 2026-12-09: the mesh studies and the drag split against CFL3D (context, not used to choose)", "",
+          "| Mesh study | Column | CL | ΔCL | CD | ΔCD (counts) |", "|---|---|---|---|---|---|"]
+    for key, v in against.items():
+        for col, c in v["columns"].items():
+            dcl = "–" if c["dcl"] is None else f"{c['dcl']:+.4f} ({c['dcl_pct']:+.2f} %)"
+            dcd = "–" if c["dcd_counts"] is None else f"{c['dcd_counts']:+.2f}"
+            L.append(f"| {key} | {col} | {g(c['cl'], 7)} | {dcl} | {g(c['cd'], 7)} | {dcd} |")
+    L += ["", "| Run | K | Frame | Level | α | CD pressure | CFL3D's | Δ (counts) | CD friction | CFL3D's | Δ (counts) | Δ friction |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for c in split:
+        L.append(f"| {c['name']} | {c['K']} | {c['frame']} | {c['level']} | {c['alpha']:g} | {g(c['cd_pressure'])} | "
+                 f"{g(c['cfl3d_cd_pressure'])} | {c['dcd_pressure_counts']:+.2f} | {g(c['cd_friction'])} | "
+                 f"{g(c['cfl3d_cd_friction'])} | {c['dcd_friction_counts']:+.2f} | {c['dcd_friction_pct']:+.2f} % |")
     (folder / "study.md").write_text("\n".join(L) + "\n")
     STUDY_PUB.mkdir(exist_ok=True)
     for f in ("study.json", "study.md"):
         shutil.copy2(folder / f, STUDY_PUB / f)
     print(f"p13: study of {len(entries)} run(s) in {folder} (copied to {STUDY_PUB})")
+
+# ---------------------------------------------------------------------------------------------------- wall (2026-12-09)
+# Added 2026-12-09 with the results known, for V-7's 15° assessment: report()'s wall measures for runs outside V-7's
+# folder (the 15° mesh study's), computed as report() computes them; report() itself is unchanged. Checked by
+# requiring report.json's values for V-7's own (b) runs (SESSION_LOG 2026-12-09).
+SEVEN_CODES = {10: {"cl": (1.0891, 1.1000), "cd": (0.01225, 0.01245)}, 15: {"cl": (1.5446, 1.5642), "cd": (0.02073, 0.02159)},
+               0: {"cl": None, "cd": (0.00812, 0.00830)}}   # as report()'s band (specification fact 12)
+
+def wall_refs():
+    return {"cfl3d": {int(round(r[0])): {"cl": r[1], "cd": r[2]} for r in zones_or_rows(REF / "n0012clcd_cfl3d_sa.dat")},
+            "cp_cfl3d": {int(t.split("=")[1]): split_surfaces(r) for t, r in zones(REF / "n0012cp_cfl3d_sa.dat").items()},
+            "cp_greg": {int(t.split("=")[1]): sorted((r[0], r[1]) for r in rows)
+                        for t, rows in zones(REF / "CP_Gregory_expdata.dat").items()},
+            "cf_cfl3d": {int(t.split("=")[1].split(",")[0]): sorted((r[0], r[1]) for r in rows)
+                         for t, rows in zones(REF / "n0012cf_cfl3d_sa.dat").items()},
+            "ladson": {t: sorted(rows) for t, rows in zones(REF / "CLCD_Ladson_expdata.dat").items()}}
+
+def wall_measures(d, refs):
+    """One run's measures, as report() computes them (its keys and its code, step by step)."""
+    meta = json.loads((d / "run.json").read_text())
+    hist = read_history(d / "history.csv")
+    last = hist[-1]
+    alpha = meta["alpha_deg"]
+    a = math.radians(alpha)
+    cl_rot, cl_xy = -last["CFx"] * math.sin(a) + last["CFy"] * math.cos(a), last["CFy"]
+    r = {"name": d.name, "level": meta["level"], "alpha": alpha, "crosscheck": meta["crosscheck"],
+         "iterations": int(last["Inner_Iter"]) + 1, "limit": meta["iterations_limit"], "cl": last["CL"], "cd": last["CD"],
+         "cmz": last.get("CMz")}
+    bd = read_breakdown(d / "forces_breakdown.dat")
+    r["breakdown"] = bd
+    r["p13_convergence"] = p13_criterion(hist)
+    r["converged"] = r["p13_convergence"]["pass"]
+    r["cl_axes"] = ("turned by AOA" if abs(last["CL"] - cl_rot) < 1e-9 else
+                    "plain Y" if abs(last["CL"] - cl_xy) < 1e-9 else "neither")
+    w = wall_cp(d, 0.0 if meta["crosscheck"] else alpha)
+    b = math.radians(alpha if (meta["crosscheck"] and r["cl_axes"] == "turned by AOA") else 0.0)
+    cl_p = -w["cfx_pressure"] * math.sin(b) + w["cfy_pressure"] * math.cos(b)
+    cd_p = w["cfx_pressure"] * math.cos(b) + w["cfy_pressure"] * math.sin(b)
+    cp_max = max(c for x, c in w["upper"] + w["lower"])
+    r["cp_selfcheck"] = {"cl_pressure_from_cp": cl_p, "cl_pressure_su2": bd["CL"]["pressure"],
+                         "cd_pressure_from_cp": cd_p, "cd_pressure_su2": bd["CD"]["pressure"],
+                         "integral_pass": abs(cl_p - bd["CL"]["pressure"]) <= max(0.01 * abs(bd["CL"]["pressure"]), 1e-3)
+                         and abs(cd_p - bd["CD"]["pressure"]) <= max(0.01 * abs(bd["CD"]["pressure"]), 1e-4),
+                         "cp_max": cp_max, "stagnation_pass": abs(cp_max - 1.0) <= 0.02}
+    r["cp_selfcheck"]["pass"] = r["cp_selfcheck"]["integral_pass"] and r["cp_selfcheck"]["stagnation_pass"]
+    cl_f = -w["cfx_friction"] * math.sin(b) + w["cfy_friction"] * math.cos(b)
+    cd_f = w["cfx_friction"] * math.cos(b) + w["cfy_friction"] * math.sin(b)
+    r["cf_selfcheck"] = {"cl_friction_from_cf": cl_f, "cl_friction_su2": bd["CL"]["friction"],
+                         "cd_friction_from_cf": cd_f, "cd_friction_su2": bd["CD"]["friction"],
+                         "pass": bool(w["cf_upper"]) and abs(cd_f - bd["CD"]["friction"]) <= 0.01 * abs(bd["CD"]["friction"])}
+    r["yplus_max"], r["yplus_mean"], r["wall_points"] = w["yplus_max"], w["yplus_mean"], w["points"]
+    ka = int(round(alpha))
+    if ka in refs["cp_cfl3d"]:
+        r["cp_max_cfl3d"] = max(c for x, c in refs["cp_cfl3d"][ka][0] + refs["cp_cfl3d"][ka][1])
+    if not r["converged"]:
+        return r   # no figures for a run P13's criterion does not accept (section 4.2)
+    if ka in refs["cfl3d"]:
+        ref = refs["cfl3d"][ka]
+        r["vs_cfl3d"] = {"dcl": r["cl"] - ref["cl"], "dcd_counts": (r["cd"] - ref["cd"]) * 1e4,
+                         "dcl_pct": 100 * (r["cl"] - ref["cl"]) / ref["cl"] if ka else None,
+                         "dcd_pct": 100 * (r["cd"] - ref["cd"]) / ref["cd"]}
+        bb = SEVEN_CODES[ka]
+        r["band"] = bb
+        r["in_band"] = {"cl": (bb["cl"][0] <= r["cl"] <= bb["cl"][1]) if bb["cl"] else None,
+                        "cd": bb["cd"][0] <= r["cd"] <= bb["cd"][1]}
+    if ka in refs["cp_cfl3d"]:
+        up, lo = refs["cp_cfl3d"][ka]
+        r["cp_vs_cfl3d"] = {"upper": cp_compare(w["upper"], up), "lower": cp_compare(w["lower"], lo),
+                            "cp_min_ours": min(c for x, c in w["upper"]), "cp_min_cfl3d": min(c for x, c in up)}
+    if ka in refs["cp_greg"]:
+        r["cp_vs_gregory_upper"] = cp_compare(w["upper"], refs["cp_greg"][ka], xmax=1.0)
+    cf_ref = refs["cf_cfl3d"]
+    if ka in cf_ref and w["cf_upper"]:
+        r["cf_vs_cfl3d_upper"] = cp_compare(w["cf_upper"], cf_ref[ka])
+        r["cf_vs_cfl3d_upper"]["cfl3d_mean_mid"] = (sum(c for x, c in cf_ref[ka] if 0.05 < x < 0.9) /
+                                                   sum(1 for x, c in cf_ref[ka] if 0.05 < x < 0.9))
+        r["cf_vs_cfl3d_upper"]["reversed_from"] = {"ours": reversed_from(w["cf_upper"]), "cfl3d": reversed_from(cf_ref[ka])}
+    r["vs_ladson"] = {}
+    for grit, rows in refs["ladson"].items():
+        curve_cl, curve_cd = [(x[0], x[1]) for x in rows], [(x[0], x[2]) for x in rows]
+        cl_e, cd_e = interp(curve_cl, alpha), interp(curve_cd, alpha)
+        r["vs_ladson"][grit] = {"cl": cl_e, "cd": cd_e, "dcl": r["cl"] - cl_e if cl_e is not None else None,
+                                "dcd_counts": (r["cd"] - cd_e) * 1e4 if cd_e is not None else None}
+    return r
+
+def wall(folder, names):
+    """report()'s wall measures for named runs of a limiter-study folder: DIR/wall.json and wall.md, copied to
+    Documentation/reports/limiter-default/. Reads SU2's own files; nothing else is written."""
+    folder = Path(folder).resolve()
+    if inside(folder, EVIDENCE):
+        sys.exit("p13: wall reads a limiter-study folder; V-7's runs are report()'s")
+    refs = wall_refs()
+    runs = [wall_measures(folder / n, refs) for n in names]
+    (folder / "wall.json").write_text(json.dumps({"added": "2026-12-09, with the results known (V-7's 15° assessment)",
+                                                   "runs": runs}, indent=2, default=str) + "\n")
+    f = lambda v, n=4: "–" if v is None else f"{v:.{n}f}"
+    L = ["# Wall measures of the limiter study's runs (added 2026-12-09)", "",
+         "Written by `p13_naca0012.py wall`, as `report` computes them for V-7's runs: SU2's own files against TMR's.",
+         "Figures only for runs P13's criterion accepts. Self-checks: Cp integral and stagnation, Cf integral.", "",
+         "| Run | Level | α | P13 | Cp checks | Cf check | y+ mean / max | CL | CD | vs CFL3D | Seven codes | "
+         "Cp upper RMS, largest (x/c) | Cp min, ours / CFL3D | Cp upper mean 0.05-0.9 | Cp lower RMS | "
+         "Cf mean 0.05-0.9 vs CFL3D | Cf reversed from, ours / CFL3D | Ladson ΔCL | Ladson ΔCD (counts) |",
+         "|" + "---|" * 19]
+    for r in runs:
+        cpu = (r.get("cp_vs_cfl3d") or {}).get("upper") or {}
+        cpl = (r.get("cp_vs_cfl3d") or {}).get("lower") or {}
+        cf = r.get("cf_vs_cfl3d_upper") or {}
+        vs, band = r.get("vs_cfl3d") or {}, r.get("in_band") or {}
+        lad = [v for v in (r.get("vs_ladson") or {}).values() if v["dcl"] is not None]
+        rng = lambda k, s=1.0, n=3: "–" if not lad else f"{min(v[k] for v in lad) * s:+.{n}f} to {max(v[k] for v in lad) * s:+.{n}f}"
+        L.append(f"| {r['name']} | {r['level']} | {r['alpha']:g} | {'pass' if r['converged'] else 'NOT converged'} | "
+                 f"{'pass' if r['cp_selfcheck']['pass'] else 'FAIL'} (max Cp {f(r['cp_selfcheck']['cp_max'])}) | "
+                 f"{'pass' if r['cf_selfcheck']['pass'] else 'FAIL'} | {f(r['yplus_mean'], 2)} / {f(r['yplus_max'], 1)} | "
+                 f"{f(r['cl'], 6)} | {f(r['cd'], 7)} | "
+                 + ("–" if not vs else f"ΔCL {vs['dcl']:+.4f} ({vs['dcl_pct']:+.2f} %), ΔCD {vs['dcd_counts']:+.1f} counts")
+                 + f" | CL {'in' if band.get('cl') else 'outside'}, CD {'in' if band.get('cd') else 'outside'} | "
+                 f"{f(cpu.get('rms'), 3)}, {f(cpu.get('max_abs'), 3)} ({f(cpu.get('x_at_max'), 3)}) | "
+                 f"{f((r.get('cp_vs_cfl3d') or {}).get('cp_min_ours'), 2)} / {f((r.get('cp_vs_cfl3d') or {}).get('cp_min_cfl3d'), 2)} | "
+                 f"{f(cpu.get('mean_mid'), 3)} | {f(cpl.get('rms'), 3)} | "
+                 + ("–" if cf.get("mean_mid") is None else f"{cf['mean_mid']:+.2e} ({100 * cf['mean_mid'] / cf['cfl3d_mean_mid']:+.1f} %)")
+                 + f" | {f((cf.get('reversed_from') or {}).get('ours'), 3)} / {f((cf.get('reversed_from') or {}).get('cfl3d'), 3)} | "
+                 f"{rng('dcl')} | {rng('dcd_counts', 1.0, 1)} |")
+    (folder / "wall.md").write_text("\n".join(L) + "\n")
+    STUDY_PUB.mkdir(exist_ok=True)
+    for name in ("wall.json", "wall.md"):
+        shutil.copy2(folder / name, STUDY_PUB / name)
+    print(f"p13: wall measures of {len(runs)} run(s) in {folder} (copied to {STUDY_PUB})")
 
 def main(argv):
     if len(argv) >= 2 and argv[0] == "run":
@@ -1415,6 +1602,8 @@ def main(argv):
         study(argv[1])
     elif len(argv) == 2 and argv[0] == "select":
         select(argv[1])
+    elif len(argv) >= 3 and argv[0] == "wall":
+        wall(argv[1], argv[2:])
     else:
         sys.exit(__doc__)
 
