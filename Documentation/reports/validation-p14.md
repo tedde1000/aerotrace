@@ -1,6 +1,6 @@
 # P14 — Laminar flat plate against Blasius; the 3-D wing's mesh and far-field studies
 
-_Specification, registered before any run that is judged (2026-12-09 13:56, `3911192`), amended after its independent
+_Specification, registered before any run that is judged (2026-12-09 13:58, `3911192`), amended after its independent
 review and still before any run (section 9). The advisor reviewed the approach before it was written (section 8).
 Order of work: the flat plate end to end (runs, report, VALIDATION.md, push), then the wing. The wing waits for the
 weekly window if the budget stops the session first (the user's cap: 97 % weekly)._
@@ -321,7 +321,7 @@ are made in the worktree.
   total drag, unless the finite-plate corrections are sourced (3.6 item 4); no self-written vortex-lattice reference;
   the limiter comparison on every level (3.4, 3.7); the Cf-to-CD self-check (3.6); the plate end to end before any wing
   run.
-- **Independent review (2026-12-09 14:00-14:10, two read-only reviewers at high effort, 355k tokens):** eleven
+- **Independent review (2026-12-09 13:59-14:07, two read-only reviewers at high effort, 355k tokens):** eleven
   findings, all taken (section 9). Both recomputed the Blasius numbers, the mesh counts, the stations and the case
   limits, and confirmed the self-check's exactness from SU2's source.
 

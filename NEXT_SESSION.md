@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 14:35 (**P14 in progress**: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:31-14:32 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-09 14:16 (**P14 in progress**: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -561,12 +561,12 @@ Scripts/sync-t7.sh        # after each commit: mirror to the T7
 names; the plan says what each step covers and what it needs from the user first.
 
 P14. **In progress (2026-12-09, in P13's side-session conversation, at the user's request "Do it here").**
-   - **Specification:** `Documentation/reports/validation-p14.md`, registered at 13:56 (`3911192`), reviewed by two
+   - **Specification:** `Documentation/reports/validation-p14.md`, registered at 13:58 (`3911192`), reviewed by two
      read-only reviewers (eleven findings, all taken) and amended at 14:15 (`47b332b`), before any run. Section 9 lists
      the changes; the main one moved the plate's trailing edge to 3 m.
    - **The user's decisions:** P14 may use the weekly window up to **97 %**; V-5 (the wing in RANS-SA on tetrahedra)
      is **in, minimal** (one Draft and one Balanced run, spec 4.6).
-   - **Part A, the laminar flat plate against Blasius:** seven runs started 14:31 (L1/L2 group) and 14:32 (L3 pair),
+   - **Part A, the laminar flat plate against Blasius:** seven runs started 14:15:18 (L1/L2 group) and 14:15:39 (L3 pair),
      from the main checkout: `/usr/bin/python3 -I Validation/tools/p14_validation.py run NAME --level L --limiter
      default|none [--domain2] --cap N` for A-L1, N-L1 (cap 20,000), A-L2, N-L2, D-L2 (40,000), A-L3, N-L3 (80,000).
      Evidence: `Validation/runs/p14-2026-12-09/NAME/`; working folders `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14/`.
