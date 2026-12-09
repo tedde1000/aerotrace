@@ -1101,3 +1101,16 @@ runs). The 5-hour window stood at 67 % at the start; the advisor once before cod
   Sonnet reviewers (13 %). Section 9's rule for `aero_case_mesh_to_wind_matrix` was amended to the as-built reading,
   which both reviewers confirmed.
 
+
+## 2026-12-08/09 — the app icon (Liquid Glass, Icon Composer)
+
+A design session, separate from the solver work; no code under `Source/` changed.
+- **Base:** the user's ChatGPT image (`ChatGPT Image Dec 8, 2026, 10_34_53 PM.png`, repository root, now committed).
+- **Built:** `Design/AppIcon/make_icon.py` cuts the wing out of the base image, redraws the flow lines and writes
+  `Design/AppIcon/AeroTrace.icon` (Icon Composer bundle: automatic-gradient navy fill; groups Wing (glass, neutral
+  shadow), Flow lines, Grid (no glass)) plus previews rendered by Icon Composer's own
+  `Contents/Executables/ictool --export-preview` (Light, Dark, ClearLight, TintedDark). `xcrun ictool` lacks that option.
+- **The user's choices:** full-bleed square, 5 × 5 blueprint grid like Xcode's icon; three lines (teal, gold, teal) in
+  matching colours that dip behind the wing and sweep up after it; the lower gold arc removed; the base image's
+  doubled leading edge (outline plus a white stripe) repainted as one outline.
+- **Not done:** the icon is not yet wired into the app's Xcode project (`Source/App`).
