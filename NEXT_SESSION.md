@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-09 14:35 (**P14 in progress**: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:31-14:32 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -559,6 +559,26 @@ Scripts/sync-t7.sh        # after each commit: mirror to the T7
 
 **All remaining work, prompt by prompt: `Documentation/PROMPT_PLAN.md`** (2026-11-18). Do the step the user's prompt
 names; the plan says what each step covers and what it needs from the user first.
+
+P14. **In progress (2026-12-09, in P13's side-session conversation, at the user's request "Do it here").**
+   - **Specification:** `Documentation/reports/validation-p14.md`, registered at 13:56 (`3911192`), reviewed by two
+     read-only reviewers (eleven findings, all taken) and amended at 14:15 (`47b332b`), before any run. Section 9 lists
+     the changes; the main one moved the plate's trailing edge to 3 m.
+   - **The user's decisions:** P14 may use the weekly window up to **97 %**; V-5 (the wing in RANS-SA on tetrahedra)
+     is **in, minimal** (one Draft and one Balanced run, spec 4.6).
+   - **Part A, the laminar flat plate against Blasius:** seven runs started 14:31 (L1/L2 group) and 14:32 (L3 pair),
+     from the main checkout: `/usr/bin/python3 -I Validation/tools/p14_validation.py run NAME --level L --limiter
+     default|none [--domain2] --cap N` for A-L1, N-L1 (cap 20,000), A-L2, N-L2, D-L2 (40,000), A-L3, N-L3 (80,000).
+     Evidence: `Validation/runs/p14-2026-12-09/NAME/`; working folders `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14/`.
+     When all have finished: `/usr/bin/python3 -I Validation/tools/p14_validation.py report` (main checkout) writes
+     `report.json`/`report.md` to the evidence folder and `Documentation/reports/validation-p14/`; then VALIDATION.md's
+     V-10, the checkpoint and the push. A run that misses its cap is rerun once with the cap doubled (spec 3.4); an L3
+     rerun that cannot finish before the budget stop waits here with its command.
+   - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
+     VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
+   - **Known:** the core's verdict says "diverged" on the slit plate (its first residual is 1e-17 because the free
+     stream already satisfies the equations); the plate is judged on SU2's own history (spec fact 3). A possible core
+     fix (ignore iteration 0 in the divergence test) is a follow-up, not part of P14.
 
 0. **P13 done (2026-12-08, P13's side session): V-7 ✅ in `Documentation/VALIDATION.md`.** The specification is
    `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with

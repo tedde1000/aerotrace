@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: V-7's 15° assessment extended with the 15° mesh study, all three levels passing P13's criterion; the tilt build's side session: the tilt conversion complete, steps 1-6, V-9 ✅; earlier: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 14:35 (**P14 in progress**: specification `Documentation/reports/validation-p14.md` registered, reviewed and amended before any run; the flat plate's seven runs started 14:31; the wing registered, not run; NEXT_SESSION section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: V-7's 15° assessment extended with the 15° mesh study, all three levels passing P13's criterion; the tilt build's side session: the tilt conversion complete, steps 1-6, V-9 ✅; earlier: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the

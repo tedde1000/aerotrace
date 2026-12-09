@@ -1202,3 +1202,26 @@ A design session, separate from the solver work; no code under `Source/` changed
 - **Rules.** CLAUDE.md gains the user's rule: build and keep everything on the T7; copy to the internal disk only what
   cannot run from the T7, and only while there is room. `doctor.sh` no longer calls the T7 a mirror (D-029): it shows
   the GitHub remote and unpushed commits, and points DeepGuard at item 20.
+
+
+## 2026-12-09 12:40-14:35 — P14 started in P13's side-session conversation (the user: "Do it here")
+
+- **Start.** A new session for P14 could not be started from this session over Remote Control, so the user asked for
+  it here, with Opus 5.5 at max effort, the Fable advisor and ultracode. Weekly usage 87 % at 12:40; the user set
+  P14's cap at **97 %** and put V-5 (RANS-SA on tetrahedra) **in, minimal**.
+- **Orientation and a probe.** `doctor.sh` clean apart from the worktree's missing build (the tools run from the main
+  checkout, whose core was rebuilt at 11:39). A throwaway 864-cell slit plate, laminar 2-D through the CLI: no NaN, zero
+  Cf at the shared end nodes, upper and lower Cf equal; the core's verdict says "diverged" because the first residual is
+  1e-17 (spec fact 3); `solve run` exits 1 on 2-D breakdowns as in P13.
+- **Advisor, before the specification:** ask the user first (done); probe first (done); register the wing's far field as
+  a trend plus a bound and allow "not mesh-independent beyond the scatter"; keep `wing.stl`; judge local Cf, not total
+  drag; no self-written vortex-lattice reference; the limiter comparison on every level; the plate end to end first.
+- **Specification** `Documentation/reports/validation-p14.md` registered at 13:56 (`3911192`). **Review workflow**
+  (two read-only reviewers, high effort, 355k subagent tokens, about 8 minutes): eleven findings, one a blocker: on a
+  1 m plate the finite plate's displacement interaction lifts Cf above Blasius by up to about 1.3 % in the window, so an
+  exact solver could fail. All taken in an amendment before any run (`47b332b`): the plate is 3 m long (estimate now
+  +0.14 to +0.39 %, `Validation/tools/p14_displacement_estimate.py`), the limiter rule uses the paired measure, the
+  verdict's order and station rule are fixed, convergence is tightened, Part B has failure rules and pooled statistics.
+  Boyd (2008) confirms f''(0) = 0.33205733621519630; the tool's own solve gives 0.3320573362.
+- **Part A running** since 14:31: A-L1, N-L1, A-L2, N-L2, D-L2, A-L3, N-L3 (NEXT_SESSION section 7, item P14).
+
