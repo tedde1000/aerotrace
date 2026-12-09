@@ -1,10 +1,10 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 08:50 (P13's side session: **P13 done**, V-7 ✅; the limiter
-study is done, D-033; **the 15° mesh study is done**: L3 collected at 08:24, all three levels pass P13's criterion, and
-V-7's 15° assessment is extended; the tilt conversion is being built, section 7 item 0, and may install again.
-**The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy; GitHub keeps a private copy.
-The DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
+_Rewritten at every checkpoint. Last update: 2026-12-09 09:45 (P13's side session: **P13 done**, V-7 ✅, its 15°
+assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
+study is done, D-033; the tilt conversion's steps 1-4 are built (V-9 ✅) and step 5, the app, is next in a fresh
+session, section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
+GitHub keeps a private copy. The DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
 
 ## 0. Read this first: usage is the schedule
 

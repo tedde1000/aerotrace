@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 08:50 (P13's side session: the 15° mesh study is done, L3 collected, all three levels pass P13's criterion; before that the tilt build's side session: steps 1-3 of the tilt conversion in the core, reviewed; P13's side session: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 09:45 (P13's side session: V-7's 15° assessment extended with the 15° mesh study, all three levels passing P13's criterion; the tilt build's side session: steps 1-4 built, V-9 ✅, step 5 next; earlier: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
