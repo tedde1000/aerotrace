@@ -40,8 +40,9 @@ later additions, dated.
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);
   - **the tilt conversion** (`Documentation/reports/tilt-as-flow-angle.md`, amended `470d6ca`; the user: "Yes, build
-    it"). It makes a tilt and the same α agree, not right (V-8). **Steps 1-4 are built**: step 4 (`Scripts/tilt-e2e.sh`, real SU2
-    on one kept mesh, 54 of 54 checks) is **V-9** ✅; step 5 (the app) is next, then step 6's rest. Steps 1-3: step 3
+    it"). It makes a tilt and the same α agree, not right (V-8). **The conversion is complete (steps 1-6)**: step 4 (`Scripts/tilt-e2e.sh`,
+    real SU2 on one kept mesh, 54 of 54 checks) is **V-9** ✅; step 5 (`e92fae1`) draws kept-mesh walls with W in the app
+    and adds the self-test's pitch pair (26 of 26); its package test waits for item 20. Steps 1-3: step 3
     (`a6b9bb0`) turns results by W and R at open, draws the box with W and adds `aero_case_mesh_to_wind_matrix`; the
     refusal is gone; the build review's four findings are fixed (`dee15fc`, section 14 of the specification). Step 2
     (`babadff`): forces, history and status report CL, CD and CSF on the case's wind axes; SU2's values pass through

@@ -420,3 +420,10 @@ end-to-end pairs are inviscid, so step 4 should also open one rotated viscous ru
 - pair 3's baseline carries the same translation, so it shares A's kept mesh (M = T·A·S includes t);
 - one rotated laminar run checks that viscous results open with their record (the review's note).
 
+**Step 5 as built** (2026-12-09, `e92fae1`): the app computes W per kept mesh at each case refresh
+(`CaseSummary.meshToWind`, through `CoreAccess.meshToWindMatrix`), never stored with the cached wall, and shows a wall
+only with its W; the renderer draws it with view-projection × W. The Rotation help and the area labels have section 9's
+and section 5's texts. The forces notes reach the run summary and Analysis unchanged (section 10). The self-test's real
+run adds the pitch pair on the same kept mesh (CL, CD and CSF within 1e-7; 26 of 26). A package test checks that W
+follows a rotation edit while the wall is neither reloaded nor rebaked: compiled, not run (item 20).
+

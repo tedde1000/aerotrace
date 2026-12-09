@@ -614,19 +614,15 @@ names; the plan says what each step covers and what it needs from the user first
          with real SU2 on one kept mesh, 54 of 54 checks, **V-9** ✅ (evidence `Validation/runs/tilt-e2e-2026-12-09`).
          The zero-rotation regression `Scripts/cli-e2e.sh` passes 19 of 19. Step 6's `ARCHITECTURE.md` frames, the new
          `Documentation/CFD_METHODS.md` and V-9 are written.
-       - **Next: step 5, the app, in a fresh session** (this conversation is long): the Rotation help text
-         (specification section 9), the area labels "projected on the model's X-Y / Y-Z" (`CaseDomain.swift:62`),
-         kept-mesh previews drawn with `aero_case_mesh_to_wind_matrix` (a new `CoreAccess` call beside
-         `placementMatrix`; W recomputed whenever the case or the selected kept mesh changes, **never stored with the
-         cached wall**: `AppMeshing.swift:446-481`, `ViewportRenderer.swift:400-415`), a check whether the viewport's
-         ray cast (`ViewportView.swift:392`) uses the wall's geometry, and the self-test's pitch-pair coefficient
-         check (`AeroTrace/App/SelfTest.swift`, `RealRunCheck.swift`). Run `Scripts/build-app.sh --no-test` as a
-         baseline before any edit. **The shared CLI is now staged from this worktree's install**; the main
-         checkout's `Build/core/install` predates the tilt, so run `Scripts/build-core.sh` (an install) before
-         `build-app.sh` there. Package tests wait for item 20. No review workflow ran for step 4 (weekly 76 %).
+       - **Step 5 is built** (`e92fae1`): kept-mesh walls drawn with W (per kept mesh, recomputed at each case refresh,
+         never stored with the cached wall), the Rotation help and the area labels, the self-test's pitch pair on one kept
+         mesh (within 1e-7; self-test 26 of 26). **The tilt conversion is complete (steps 1-6).** Open: the package tests
+         (one new, compiled) wait for item 20; the user's look should include a rotated case (Rotation help, the box and
+         a kept mesh's wall drawn tilted). The shared CLI is staged from this worktree's install; the main checkout's
+         install predates the tilt, so run `Scripts/build-core.sh` there before `build-app.sh`.
        - Cost: steps 1-2 about 22 % of a window; step 3 about 10 %; the review workflow used 1.47 M subagent tokens
          (its share of the window unknown: the user's own work shared it); step 4 and the documents about 15 % of a
-         window, weekly 73 % to about 78 %.
+         window; step 5 in the same long conversation, weekly 78 % to 82 % (other sessions ran too).
        - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). Since
          L3's collection (2026-12-09 08:24), an install and `Scripts/aerotrace.sh` are allowed again; both restage the
          shared CLI.

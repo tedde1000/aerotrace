@@ -1178,3 +1178,12 @@ A design session, separate from the solver work; no code under `Source/` changed
   - V-7's 25 working folders (902 MB) moved to the Trash with `/usr/bin/trash`, after checking what only they held:
     volume files of most V-7 runs, the diagnostics and the probes, and the stopped L3 (a) run, none of it registered
     evidence. The limiter study's `s1-*` and `s2-*` stay. The space is freed when the Trash is emptied.
+- **09:00-09:15: step 5, in this conversation** (the user asked to start it now; a side session could not be started
+  over Remote Control). Baseline `build-app.sh --no-test` 26 of 26 first. Then: `CoreAccess.meshToWindMatrix` bound to
+  `aero_case_mesh_to_wind_matrix`; W per kept mesh in `CaseSummary.meshToWind`, recomputed at every case refresh and
+  never stored with the cached wall; a wall shown only with its W, drawn with view-projection × W; the Rotation help
+  and the area labels; the forces notes already reach the run summary. The self-test's real run gained the pitch pair
+  on the same kept mesh (CL, CD and CSF within 1e-7), and passed 26 of 26. The package tests compile
+  (`build-for-testing`); the new one (W follows a rotation edit, the wall is not reloaded) waits for item 20. The
+  tilt conversion is complete. Weekly limit 82 %, 5-hour window 69 % at 09:12 (other sessions ran too).
+
