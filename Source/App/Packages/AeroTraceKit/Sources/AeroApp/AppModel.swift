@@ -601,12 +601,27 @@ public final class AppModel {
             allRuns += runNames.map { RunItem(caseName: entry.name, caseID: entry.id, runID: $0) }
             // Newest first: run IDs begin with their UTC start time (app-solving.md, section 3.5).
             let runEntries = runNames.reversed().map { RunEntry.load(caseDirectory.appendingPathComponent("runs/\($0)")) }
+            // D-032: W for each kept mesh, with the case as it is now; the cached walls stay in the mesh frame.
+            let meshStore = CaseMeshStore(caseDirectory: caseDirectory)
+            let keptMeshes = meshStore.keptMeshes()
+            var meshToWind: [String: [Double]] = [:]
+            if let data {
+                for kept in keptMeshes {
+                    let directory = meshStore.meshDirectory(kept.id)
+                    if let w = try? await Task.detached(operation: {
+                        try core.meshToWindMatrix(caseJSON: data, meshDirectory: directory)
+                    }).value {
+                        meshToWind[kept.id] = w
+                    }
+                }
+            }
             summaries.append(CaseSummary(entry: entry, missing: !exists, readError: readError, validation: validation,
-                                         meshes: CaseMeshStore(caseDirectory: caseDirectory).keptMeshes(), runs: runNames,
+                                         meshes: keptMeshes, runs: runNames,
                                          geometry: geometry, geometryFailure: geometryFailure, placement: placement,
                                          placementFailure: placementFailure, domain: domain, reference: reference,
                                          mesh: mesh, settings: settings, conditions: conditions,
-                                         conditionsFailure: conditionsFailure, runEntries: runEntries))
+                                         conditionsFailure: conditionsFailure, runEntries: runEntries,
+                                         meshToWind: meshToWind))
         }
         // Closed, replaced or refreshed again meanwhile: a later refresh has the newer state.
         guard generation == refreshGeneration, self.project?.url == project.url else { return }

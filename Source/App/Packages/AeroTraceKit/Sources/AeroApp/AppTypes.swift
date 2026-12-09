@@ -136,6 +136,10 @@ public struct CaseSummary: Identifiable, Equatable, Sendable {
     public var conditionsFailure: String? = nil
     /// The case's runs, newest first, read from their `run.json`, `status.json`, `forces.json` (app-solving.md, 3.5).
     public var runEntries: [RunEntry] = []
+    /// W for each kept mesh, by kept-mesh id (`aero_case_mesh_to_wind_matrix`, column-major): the mesh frame to wind
+    /// axes, recomputed with the case (D-032). A kept mesh's wall is drawn with it, never baked into the cached wall,
+    /// which a rotation edit keeps (same mesh, same key).
+    public var meshToWind: [String: [Double]] = [:]
     public var id: String { entry.id }
 }
 

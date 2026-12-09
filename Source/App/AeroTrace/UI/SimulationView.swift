@@ -84,7 +84,7 @@ struct SimulationView: View {
         if let file = summary.geometry?.file, !file.isEmpty, model.models.contains(where: { $0.id == file }),
            model.selectedModel == file {
             ViewportPanel(domainBox: model.domainPreview(summary.id), meshWall: model.meshWallPreview(summary.id),
-                          showsPlacementPicker: false)
+                          meshWallMatrix: model.meshWallMatrix(summary.id) ?? .identity, showsPlacementPicker: false)
         } else {
             ZStack {
                 Rectangle().fill(.background.secondary)

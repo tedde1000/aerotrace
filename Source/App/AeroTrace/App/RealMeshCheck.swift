@@ -111,8 +111,12 @@ enum RealMeshCheck {
         else { throw Failed(description: "no wall buffers or placed box") }
         let (w, h) = (480, 320)
         let camera = ViewCamera(box: box, view: .isometric, aspect: Double(w) / Double(h))
+        guard let wallMatrix = model.meshWallMatrix(caseID) else {
+            throw Failed(description: "no mesh-to-wind matrix for the wall")
+        }
         let image = try renderer.renderImage(width: w, height: h, camera: camera, placement: placement,
-                                             options: ViewportRenderer.Options(), marker: nil, wall: buffers)
+                                             options: ViewportRenderer.Options(), marker: nil, wall: buffers,
+                                             wallMatrix: wallMatrix.matrix)
         try image.writePNG(to: directory.appendingPathComponent("viewport-mesh-wall.png"))
         // The wall's brown, blended by the anti-aliasing: red well above blue. The background, the blue-grey body
         // and the triad's red X axis (red, but at most a few dozen pixels) are told apart by these bounds.

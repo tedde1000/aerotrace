@@ -55,6 +55,14 @@ struct FakeCore: CoreAccess {
         return try FakeCore.meshes(file: file, gate: gate)
     }
     func placementMatrix(caseJSON: Data) throws -> [Double] { try FakeCore.placement(caseJSON) }
+    /// The fake's W: the identity with the case's Y rotation in the translation column, so that a test sees W follow
+    /// the case (D-032).
+    func meshToWindMatrix(caseJSON: Data, meshDirectory: URL?) throws -> [Double] {
+        counter?.add("meshToWind")
+        let object = try JSONSerialization.jsonObject(with: caseJSON) as? [String: Any]
+        let rotation = ((object?["geometry"] as? [String: Any])?["rotationDeg"] as? [Double]) ?? []
+        return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rotation.count == 3 ? rotation[1] : 0, 0, 0, 1]
+    }
     func meshingPrepare(file: URL, caseJSON: Data, workDirectory: URL, toolsJSON: String) throws -> Data {
         counter?.add("prepare " + file.lastPathComponent)
         return try FakeCore.prepare(caseJSON: caseJSON, workDirectory: workDirectory, script: meshScript)

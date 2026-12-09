@@ -145,6 +145,19 @@ struct CoreBridge: CoreAccess {
         return matrix
     }
 
+    func meshToWindMatrix(caseJSON: Data, meshDirectory: URL?) throws -> [Double] {
+        var matrix = [Double](repeating: 0, count: 16)
+        let text = try caseText(caseJSON)
+        let status = text.withCString { input in
+            matrix.withUnsafeMutableBufferPointer { out in
+                guard let meshDirectory else { return aero_case_mesh_to_wind_matrix(input, nil, out.baseAddress) }
+                return meshDirectory.path.withCString { aero_case_mesh_to_wind_matrix(input, $0, out.baseAddress) }
+            }
+        }
+        guard status == AERO_OK else { throw lastError(status) }
+        return matrix
+    }
+
     /// A render mesh's arrays copied out (`aero_render_mesh_get_view`); indices are checked against the vertex count,
     /// since the GPU must never read past a buffer.
     private static func copy(_ mesh: OpaquePointer, expecting primitive: aero_primitive) throws -> RenderMeshData {

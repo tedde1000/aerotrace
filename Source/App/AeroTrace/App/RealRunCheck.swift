@@ -83,6 +83,36 @@ enum RealRunCheck {
         let entry = model.cases.first { $0.id == id }?.runEntries.first
         try require(entry?.id == result.record.runID && entry?.labels?.indicative == true, "the run is not listed with its labels")
 
+        // 1b. D-032's pitch pair (tilt-as-flow-angle.md, sections 12 and 13, step 5): the same attitude through the
+        // placement, rotation (0, 5, 0) at α 0. The mesher's inputs no longer depend on the rotation, so the kept mesh is
+        // reused, and CL, CD and CSF must equal run 1's within the breakdown's precision (2e-6, V-9).
+        let keptBefore = model.cases.first { $0.id == id }?.meshes.count ?? 0
+        await model.changeCaseSettings(id, CaseSettingsChange(.alphaDeg, 0))
+        await model.changeCaseGeometry(id, CaseGeometryChange(rotationDeg: [1: 5]))
+        try require(model.cases.first { $0.id == id }?.geometry?.rotationDeg == [0, 5, 0]
+                    && model.cases.first { $0.id == id }?.settings?.number(.alphaDeg) == 0,
+                    "rotation (0, 5, 0) at α 0 not written: \(model.caseEditFailure(id, .flow) ?? "?")")
+        if let blocker = model.runBlocker(id) { throw Failed(description: "the pitched run cannot start: \(blocker)") }
+        await model.runCase(id)
+        guard case .ended(let pitched)? = model.runResults[id]?.phase else {
+            throw Failed(description: "pitched run: \(String(describing: model.runResults[id]?.phase))")
+        }
+        try require(pitched.moved && pitched.record.outcome == .finished,
+                    "pitched run: \(pitched.record.outcome.rawValue): \(pitched.record.outcomeDetail ?? "")")
+        try require((model.cases.first { $0.id == id }?.meshes.count ?? 0) == keptBefore,
+                    "the pitched run made a new mesh instead of reusing the kept one")
+        let pitchedForces = try SolverForces.parse(Data(contentsOf: pitched.folder.appendingPathComponent(RunRecord.forcesFile)))
+        var pitchWorst = 0.0
+        for key in ["cl", "cd", "csf"] {
+            guard let a = pitchedForces.total(key), let b = forces.total(key) else {
+                throw Failed(description: "pitch pair: no \(key)")
+            }
+            pitchWorst = max(pitchWorst, abs(a - b))
+        }
+        try require(pitchWorst <= 2e-6, "pitch pair: CL, CD and CSF differ by up to \(pitchWorst)")
+        await model.changeCaseGeometry(id, CaseGeometryChange(rotationDeg: [1: 0]))
+        await model.changeCaseSettings(id, CaseSettingsChange(.alphaDeg, 5))
+
         // 2. A second run, cancelled while SU2 runs (residual reduction 14, so it does not converge first). The mesh
         // stage reuses the kept mesh: solver settings are not mesh inputs.
         await model.changeCaseSettings(id, CaseSettingsChange(.residualReduction, 14))
@@ -141,8 +171,9 @@ enum RealRunCheck {
         }
         return ("SU2 \(result.record.engine.version ?? "?"): converged in \(status.iterations) iterations, CL "
                 + String(format: "%.4f", statusCL) + String(format: " (%.1f s with Gmsh); ", seconds)
-                + "the run in the project with the core's files, no mesh.su2, temporary folder gone; a second run "
-                + "cancelled: \(answered), " + String(format: "%.1f s", stopSeconds) + " from cancel to the end, kept as "
+                + "the run in the project with the core's files, no mesh.su2, temporary folder gone; the pitch pair "
+                + String(format: "(rotation (0, 5, 0) at α 0, the same kept mesh): CL, CD and CSF within %.1g; ", pitchWorst)
+                + "a second run cancelled: \(answered), " + String(format: "%.1f s", stopSeconds) + " from cancel to the end, kept as "
                 + "cancelled; project \(removed)", statusCL, results, slice, analysis)
     }
 

@@ -27,6 +27,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
     /// A kept mesh's wall edges (app-meshing.md, section 4.5); inside the box, so it never changes the framing.
     private var meshWall: RenderMeshData?
     private var wallBuffers: ViewportRenderer.LineBuffers?
+    /// W: the wall is in its mesh's frame and drawn with it (D-032).
+    private var wallMatrix = Placement.identity
 
     var renderer: ViewportRenderer? { try? ViewportRenderer.shared.get() }
 
@@ -48,7 +50,8 @@ final class ViewportController: NSObject, MTKViewDelegate {
 
     /// New meshes or a new placement frame the model again, keeping the direction (advisor, slice 2).
     func update(meshes: ViewMeshes, placement: Placement, marker: SIMD3<Double>?, wireframe: Bool, defects: Bool,
-                domainBox: RenderMeshData? = nil, meshWall: RenderMeshData? = nil) {
+                domainBox: RenderMeshData? = nil, meshWall: RenderMeshData? = nil,
+                meshWallMatrix: Placement = .identity) {
         guard let renderer else { return }
         if renderer.meshes !== meshes {
             renderer.setMeshes(meshes)
@@ -67,6 +70,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
             self.meshWall = meshWall
             wallBuffers = meshWall.flatMap { renderer.lineBuffers($0) }
         }
+        wallMatrix = meshWallMatrix
         if needsFit || box == nil {
             // With a domain box the view frames the box (it encloses the body); otherwise the placed model.
             if let b = domainBox?.bounds, b.count == 6, boxBuffers != nil {
@@ -253,7 +257,7 @@ final class ViewportController: NSObject, MTKViewDelegate {
               let commands = renderer.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         renderer.draw(encoder, pixelSize: SIMD2(size.width, size.height), camera: camera, placement: placement,
-                      options: options, marker: marker, box: boxBuffers, wall: wallBuffers,
+                      options: options, marker: marker, box: boxBuffers, wall: wallBuffers, wallMatrix: wallMatrix.matrix,
                       model: drawsModel, fields: fieldLayers)
         encoder.endEncoding()
         commands.present(drawable)
@@ -320,6 +324,7 @@ private struct ViewportRepresentable: NSViewRepresentable {
     let defects: Bool
     let domainBox: RenderMeshData?
     let meshWall: RenderMeshData?
+    var meshWallMatrix: Placement = .identity
     let onPick: (SIMD3<Double>, SIMD3<Double>) -> Void
 
     func makeNSView(context: Context) -> ViewportMTKView { controller.makeView() }
@@ -327,7 +332,7 @@ private struct ViewportRepresentable: NSViewRepresentable {
     func updateNSView(_ view: ViewportMTKView, context: Context) {
         controller.onPick = onPick
         controller.update(meshes: meshes, placement: placement, marker: marker, wireframe: wireframe, defects: defects,
-                          domainBox: domainBox, meshWall: meshWall)
+                          domainBox: domainBox, meshWall: meshWall, meshWallMatrix: meshWallMatrix)
     }
 }
 
@@ -336,8 +341,10 @@ struct ViewportPanel: View {
     @Environment(AppModel.self) private var model
     /// The Simulation section's domain box (wind axes), drawn with the model.
     var domainBox: RenderMeshData? = nil
-    /// The selected kept mesh's wall edges (wind axes), when shown.
+    /// The selected kept mesh's wall edges (its mesh's frame), when shown.
     var meshWall: RenderMeshData? = nil
+    /// W: the wall's mesh frame to wind axes (`aero_case_mesh_to_wind_matrix`, D-032).
+    var meshWallMatrix: Placement = .identity
     /// The Geometry section picks the placing case here; the Simulation section shows its own case.
     var showsPlacementPicker = true
     @State private var controller = ViewportController()
@@ -389,7 +396,7 @@ struct ViewportPanel: View {
                 if let placement = model.viewPlacement.placement {
                     ViewportRepresentable(controller: controller, meshes: meshes, placement: placement, marker: marker,
                                           wireframe: wireframe, defects: defects, domainBox: domainBox,
-                                          meshWall: meshWall) { origin, direction in
+                                          meshWall: meshWall, meshWallMatrix: meshWallMatrix) { origin, direction in
                         Task { await model.pick(origin: origin, direction: direction) }
                     }
                 } else if case .unavailable(let name, let reason) = model.viewPlacement {

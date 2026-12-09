@@ -473,10 +473,18 @@ extension AppModel {
         if case .failed(let why) = state { log.log(.warning, "mesh", "\(caseID)/\(kept.id): \(why)") }
     }
 
-    /// The wall's edges for the 3D view, when the view shows the case's model placed by the case.
+    /// The wall's edges for the 3D view, when the view shows the case's model placed by the case. In the mesh frame:
+    /// drawn with `meshWallMatrix`, and only when it is known (D-032).
     public func meshWallPreview(_ caseID: String) -> RenderMeshData? {
         guard case .byCase(let id, _, _) = viewPlacement, id == caseID,
-              case .loaded(let wall)? = meshWallState(caseID) else { return nil }
+              case .loaded(let wall)? = meshWallState(caseID), meshWallMatrix(caseID) != nil else { return nil }
         return wall
+    }
+
+    /// W for the selected kept mesh's wall: the mesh frame to wind axes, from the case's refresh (D-032).
+    public func meshWallMatrix(_ caseID: String) -> Placement? {
+        guard let kept = selectedKeptMesh(caseID),
+              let numbers = cases.first(where: { $0.id == caseID })?.meshToWind[kept.id] else { return nil }
+        return Placement(columnMajor: numbers)
     }
 }

@@ -59,7 +59,9 @@ public enum ReferenceMode: String, CaseIterable, Identifiable, Sendable {
 public enum ReferenceAreaKind: String, CaseIterable, Identifiable, Sendable {
     case planform, frontal
     public var id: String { rawValue }
-    public var label: String { self == .planform ? "Planform (projected on X-Y)" : "Frontal (projected on Y-Z)" }
+    public var label: String {
+        self == .planform ? "Planform (projected on the model's X-Y)" : "Frontal (projected on the model's Y-Z)"
+    }
 }
 
 /// The case's `reference` section as the core reads it.

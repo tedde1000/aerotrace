@@ -199,7 +199,7 @@ private struct CaseGeometryRows: View {
                 }
                 axisPicker("Up", current: g.upAxis, other: g.forwardAxis) { CaseGeometryChange(up: $0) }
                 vectorRow("Rotation (° about X, Y, Z)", values: g.rotationDeg,
-                          help: "Turns the placed model about the wind axes' origin: X first, then Y, then Z, after units, scale and axes.") {
+                          help: "The model's attitude to the wind, in degrees about X, Y and Z. AeroTrace meshes the model unrotated and turns the flow instead, so a rotation computes like α and β (D-032). To orient a model, use Forward and Up.") {
                     CaseGeometryChange(rotationDeg: [$0: $1])
                 }
                 vectorRow("Translation (m: X, Y, Z)", values: g.translation,

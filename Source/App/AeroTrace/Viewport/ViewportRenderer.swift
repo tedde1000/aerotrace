@@ -344,7 +344,7 @@ final class ViewportRenderer {
     /// in wind axes.
     func draw(_ encoder: MTLRenderCommandEncoder, pixelSize: SIMD2<Double>, camera: ViewCamera, placement: Placement,
               options: Options, marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil,
-              model: Bool = true, fields: [FieldLayer] = []) {
+              wallMatrix: simd_double4x4 = matrix_identity_double4x4, model: Bool = true, fields: [FieldLayer] = []) {
         let aspect = pixelSize.x / Swift.max(pixelSize.y, 1)
         let viewProjection = camera.viewProjection(aspect: aspect)
         let mvp = Self.float(viewProjection * placement.matrix)
@@ -406,10 +406,11 @@ final class ViewportRenderer {
                                           indexBufferOffset: 0)
         }
         if let wall {
-            // A kept mesh's wall: wind axes already, on the model's surface, which the depth bias keeps behind it.
+            // A kept mesh's wall: its mesh's frame, taken to wind axes by W (D-032), on the model's surface, which the
+            // depth bias keeps behind it.
             encoder.setDepthStencilState(depthReadOnly)
             lines(encoder, positions: wall.positions, colors: wall.positions, perVertex: false,
-                  mvp: Self.float(viewProjection), color: Self.meshWallColor)
+                  mvp: Self.float(viewProjection * wallMatrix), color: Self.meshWallColor)
             encoder.drawIndexedPrimitives(type: .line, indexCount: wall.count, indexType: .uint32,
                                           indexBuffer: wall.indices, indexBufferOffset: 0)
         }
@@ -447,12 +448,14 @@ final class ViewportRenderer {
 
     /// One frame without a window, through the same draw path (section 8).
     func renderImage(width: Int, height: Int, camera: ViewCamera, placement: Placement, options: Options,
-                     marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil, model: Bool = true,
+                     marker: SIMD3<Double>?, box: LineBuffers? = nil, wall: LineBuffers? = nil,
+                     wallMatrix: simd_double4x4 = matrix_identity_double4x4, model: Bool = true,
                      fields: [FieldLayer] = []) throws -> OffscreenImage {
         try OffscreenTarget(device: device, width: width, height: height)
             .render(queue: queue, clear: clearColor(options)) { encoder in
                 draw(encoder, pixelSize: SIMD2(Double(width), Double(height)), camera: camera, placement: placement,
-                     options: options, marker: marker, box: box, wall: wall, model: model, fields: fields)
+                     options: options, marker: marker, box: box, wall: wall, wallMatrix: wallMatrix, model: model,
+                     fields: fields)
             }
     }
 

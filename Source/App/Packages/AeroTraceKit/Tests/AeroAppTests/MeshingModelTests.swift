@@ -312,6 +312,12 @@ private func until(_ condition: @MainActor () -> Bool) async -> Bool {
     let wall = try #require(model.meshWallPreview(id))
     #expect(wall.indices.count == 12 && wall.vertexCount == 4 && counter.count("meshWall") == 1)  // 6 edges, once
     #expect(model.meshWallState(id) == .loaded(wall))
+    // D-032: the wall stays in its mesh's frame and is drawn with W, which follows the case at each refresh. A rotation
+    // edit keeps the mesh and its key, so the cached wall is neither reloaded nor rebaked.
+    #expect(model.meshWallMatrix(id)?.matrix.columns.3.x == 0)
+    await model.changeCaseGeometry(id, CaseGeometryChange(rotationDeg: [1: 5]))
+    #expect(model.meshWallMatrix(id)?.matrix.columns.3.x == 5)
+    #expect(model.meshWallPreview(id) == wall && counter.count("meshWall") == 1)
 }
 
 // MARK: - Review, session 20

@@ -30,6 +30,10 @@ public protocol CoreAccess: MeshingCore, SolverCore {
     func viewMeshes(file: URL) throws -> ViewMeshes
     /// `aero_case_placement_matrix`: 16 numbers, column-major, file coordinates to wind axes in metres.
     func placementMatrix(caseJSON: Data) throws -> [Double]
+    /// `aero_case_mesh_to_wind_matrix`: 16 numbers, column-major, W from a kept mesh's frame to wind axes (D-032): the
+    /// identity without a rotation, and for a mesh made before D-032 with its rotation applied. `meshDirectory` nil:
+    /// the case's own W.
+    func meshToWindMatrix(caseJSON: Data, meshDirectory: URL?) throws -> [Double]
     /// `aero_volume_mesh_open` and `aero_volume_mesh_boundary` with the marker `wall`: a kept mesh's wall as triangles,
     /// copied out. The mesh is in metres and wind axes, like the domain box (`app-meshing.md`, section 4.5).
     func meshWall(meshFile: URL) throws -> RenderMeshData
