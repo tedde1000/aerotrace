@@ -313,26 +313,28 @@ def run(name, level, limiter, domain2, cap):
           f"evidence in {out}", flush=True)
 
 # ------------------------------------------------------------------------------------------------- report (3.5-3.7)
-def criterion(hist):
-    """Section 3.5. Reached the target: relrms[P] <= -10 on the last row and CD varying by <= 1e-9 over the last 100
-    rows. Stopped at the cap: P13's criterion, n = 1000, with CD's span and extrapolated drift tightened to 1e-8."""
+def criterion(hist, log=""):
+    """Section 3.5, with the clarification of section 9 (item 10). Target branch: SU2 stopped at its target (its log
+    says "All convergence criteria satisfied"; the history's last row is written one iteration after SU2's test, so
+    the target is read on the last two rows) or the last row is at relrms[P] <= -10, and CD varies by <= 1e-9 over the
+    last 100 rows. Cap branch: P13's criterion, n = 1000, with CD's span and extrapolated drift tightened to 1e-8.
+    A run is converged if the branch for how it stopped passes; both branches are computed and shown for every run."""
     out = {"pass": False, "rows": len(hist)}
     if not hist:
         out["reason"] = "no history"
         return out
-    last = hist[-1]["relrms[P]"]
-    out["last_relrms_p"] = last
-    if last <= -RESIDUAL_TARGET:
-        tail = hist[-100:]
-        span = max(h["CD"] for h in tail) - min(h["CD"] for h in tail)
-        out.update({"branch": "target reached", "cd_span_last_100": span, "pass": len(tail) == 100 and span <= 1e-9})
-        return out
+    out["last_relrms_p"] = hist[-1]["relrms[P]"]
+    out["su2_stopped_at_target"] = "All convergence criteria satisfied" in log
+    reached = out["su2_stopped_at_target"] or min(h["relrms[P]"] for h in hist[-2:]) <= -RESIDUAL_TARGET
+    tail = hist[-100:]
+    span = max(h["CD"] for h in tail) - min(h["CD"] for h in tail)
+    target_ok = reached and len(tail) == 100 and span <= 1e-9
     c = P13.p13_criterion(hist, 1000)
-    out["branch"] = "cap"
-    out["p13"] = c
     cd = c.get("CD", {})
-    tight = cd.get("span", math.inf) <= 1e-8 and cd.get("remaining_extrapolated", math.inf) <= 1e-8
-    out["pass"] = bool(c.get("pass")) and tight
+    cap_ok = bool(c.get("pass")) and cd.get("span", math.inf) <= 1e-8 and cd.get("remaining_extrapolated", math.inf) <= 1e-8
+    out.update({"branch": "target reached" if reached else "cap", "cd_span_last_100": span,
+                "target_branch_pass": target_ok, "cap_branch_pass": cap_ok, "p13": c})
+    out["pass"] = target_ok if reached else cap_ok
     return out
 
 def wall_nodes(d, n_plate):
@@ -422,7 +424,7 @@ def evaluate(d):
     if "Exit Success (SU2_CFD)" not in log or not finite:
         r["state"] = "DIVERGED" if (hist and not finite) else "INTERRUPTED"
         return r
-    crit = criterion(hist)
+    crit = criterion(hist, log)
     r["criterion"] = crit
     r["state"] = "converged" if crit["pass"] else "NOT converged"
     r["cd_history"] = hist[-1]["CD"]

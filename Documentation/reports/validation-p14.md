@@ -349,3 +349,11 @@ No run had been made except the throwaway probe; nothing below was chosen with a
    reported only, and the far-field size scaled with the domain (4.2-4.3).
 8. **Cost** states the worst case the caps allow, and what waits (3.4, 7).
 9. **V-6** says "CL only" (method reviewer, 5).
+10. **A clarification of 3.5, after A-L1, N-L1, A-L2, N-L2 and D-L2 had finished and their results had been read
+    (15:10).** The two L1 runs stopped before their caps: SU2's relrms[P] reached −10.002 (A-L1, row 12,340) and SU2
+    printed "All convergence criteria satisfied", but the history's last row, written one iteration after SU2's test,
+    shows −9.97. Neither branch of 3.5 named that case. Reading: a run SU2 stopped at its target is judged by the
+    target branch (the target read on the last two rows); both branches are computed and shown for every run. Both
+    L1 runs pass under either branch, and the L2 runs, which ran to their caps, pass the cap branch, so no outcome
+    changes.
+
