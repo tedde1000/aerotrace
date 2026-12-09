@@ -1121,3 +1121,20 @@ A design session, separate from the solver work; no code under `Source/` changed
   and 5); `Documentation/CFD_METHODS.md`, planned by D-011 but never written, now holds the attitude-as-flow-angle
   method and the projection rule as built. The weekly limit stood at 73 %.
 
+
+## 2026-12-09 — P13's side session: the 15° mesh study's L3 collected
+
+- **08:22-08:50.** L3 ended at 23:14 on 2026-12-08 (Exit Success, 120,000 iterations). Its driver had been started
+  from the deleted primary, so it failed at its evidence step. The placeholder file kept
+  `/Users/theodor/Documents/aerotrace` from being recreated (checked: only the file was there); it was removed at 08:35.
+- `collect` rebuilt L3's evidence at 08:24 with the same staged CLI (hashes checked before and after). Seconds are
+  35039.1, from file times, and 14 of 14 copies match the temp folder. The build session had asked at 08:19 whether it
+  may install; it was told yes.
+- `study` (`9d5214a`): all three 15° levels pass P13's criterion at their caps, so no rerun. CL is 1.48166, 1.50492 and
+  1.51409, CD 0.032671, 0.025365 and 0.022663 (L1, L2, L3); observed orders 2.3 and 2.5.
+- The study's L2 run (the registered mesh) and V-7's `L2-a15-b-60k` (its own mesh instance, 2 cells more far from the
+  airfoil) differ by 1.4e-8 in CL and 4.7e-9 in CD at their last rows: not bit-identical, as expected.
+- Found in passing: `Scripts/aerotrace.sh` restages `SU2_CFD` on every call from the T7 (the staged copy's time is
+  28 ns older). This is harmless: the bytes are identical.
+- Usage at 08:30: 5-hour window 17 %, weekly 75 %. The advisor reviewed the plan. No review workflow ran, to save the
+  weekly budget.

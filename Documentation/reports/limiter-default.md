@@ -362,6 +362,17 @@ before any 15° coefficient was read.
   - `status.json` and `status-default.json` were made again by the same CLI from the same files.
 - **The T7 copy is now the only copy of this folder.** Both SHA-256 lists (`v7-volume/SHA256.txt`,
   `stage1-volume-SHA256.txt`) were checked against it at 18:05: all 10 `flow.vtu` files match.
+- **L3, collected 2026-12-09 at 08:24,** in the same way and before any L3 coefficient was read.
+  - SU2 ended at 23:14:04 on 2026-12-08 with "Exit Success" after 120,000 iterations. The driver then failed at its
+    evidence step, as expected. A placeholder file kept it from recreating the deleted folder, and nothing was
+    written there; the file was removed at 08:35.
+  - `seconds` is 35039.1, from file times read with `stat`. It is `run/solver.log`'s last modification
+    (23:14:04.461, SU2's last write) minus `derived.json`'s (13:30:05.312). `derived.json` was written just before
+    the driver's timer started.
+  - The staged CLI's three SHA-256 were the same before and after the collect. All 14 copies match the temp
+    folder's files.
+  - `Scripts/aerotrace.sh` copies `SU2_CFD` again on every call from the T7: the staged copy's modification time is
+    28 ns older than the source's. The bytes are identical (the SHA-256 above), so the staged build did not change.
 
 ## 10. Review
 

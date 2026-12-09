@@ -1,9 +1,10 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-08 18:00 (P13's side session: **P13 done**, V-7 ✅; the limiter
-study is done, D-033; the 15° mesh study's L3 still runs; the tilt conversion is being built, section 7 item 0. **The
-workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy; GitHub keeps a private copy. The
-DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
+_Rewritten at every checkpoint. Last update: 2026-12-09 08:50 (P13's side session: **P13 done**, V-7 ✅; the limiter
+study is done, D-033; **the 15° mesh study is done**: L3 collected at 08:24, all three levels pass P13's criterion, and
+V-7's 15° assessment is being extended; the tilt conversion is being built, section 7 item 0, and may install again.
+**The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy; GitHub keeps a private copy.
+The DeepGuard rule for `xctest` on the T7 is still the user's, item 20)._
 
 ## 0. Read this first: usage is the schedule
 
@@ -582,18 +583,19 @@ names; the plan says what each step covers and what it needs from the user first
        `tedde1000/aerotrace`, private) after each commit.
      - **The limiter study is done: K stays 0.05** (D-033; V-8; `limiter-default.md` section 9 has the outcome). G4 at
        0.05 is information only: the app's default physics shows the frame dependence (1.26 % in CL at 5°).
-     - **The 15° mesh study at 0.05** (`stage2.sh 0.05 15`, from 13:30). L1 and L2 ended at their cap, as the run rule
-       intends (the core's verdict "maxIterations"); `collect` rebuilt their evidence after the deletion.
-       **L3** (cap 120,000; 49,770 iterations at 17:25, about 0.29 s each) still runs in
-       `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/s2-L3-a15-b-K0.05-20261208T133005`. Its driver was started from
-       the deleted folder, so it fails when SU2 ends. A placeholder file, `/Users/theodor/Documents/aerotrace`, stops
-       it recreating that folder; remove the file afterwards. Then, in the T7 copy:
-       `/usr/bin/python3 -I Validation/tools/p13_naca0012.py collect s2-L3-a15-b-K0.05 "$W" --level L3 --alpha 15
-       --iterations 120000 --cfl-fixed --evidence Validation/runs/limiter-study-2026-12-08 --mesh-from
-       Validation/runs/p13-naca0012-2026-12-07/L3-a10-b/mesh.su2 --venkat-coeff 0.05 --crosscheck --seconds S
-       --seconds-source TEXT`. S comes from the file times: the run folder's `solver.log` was written last, and the
-       work folder was made at 13:30:05. TEXT says so. Then run `study Validation/runs/limiter-study-2026-12-08` and
-       extend V-7's 15° assessment. If a run misses the criterion, the rerun rule applies (section 4).
+     - **The 15° mesh study at 0.05 is done** (`stage2.sh 0.05 15`, 2026-12-08 13:30 to 23:14). L1 and L2 ended at
+       their cap, as the run rule intends (the core's verdict "maxIterations"); `collect` rebuilt their evidence after
+       the deletion. **L3** (cap 120,000) ended at 23:14 with Exit Success, and its driver failed at its evidence step,
+       as expected; the placeholder file kept the deleted folder from being recreated and is removed. `collect` rebuilt
+       L3's evidence on 2026-12-09 at 08:24, before any L3 coefficient was read:
+       - seconds 35039.1, from file times;
+       - 14 of 14 copies match the temp folder;
+       - the staged CLI's three hashes are unchanged.
+
+       `study` (`9d5214a`): **all three levels pass P13's criterion at their caps**, so the rerun rule does not apply.
+       CL is 1.48166, 1.50492 and 1.51409 on L1, L2 and L3, and CD 0.032671, 0.025365 and 0.022663. Both change
+       monotonically, with observed orders 2.3 and 2.5. **Next, in P13's side session:** extend V-7's 15° assessment
+       (`VALIDATION.md`, the specification's 4.5, the limiter report's section 9), every new number from the tool.
      - **The tilt conversion** (`tilt-as-flow-angle.md`, amended `470d6ca`). The user said "Yes, build it" after
        hearing that it buys agreement, not correctness (V-8). The two-reviewer review found 12 problems, all adopted;
        the advisor chose CL, CD and CSF on the case's wind axes for every run (section 7).
@@ -604,15 +606,15 @@ names; the plan says what each step covers and what it needs from the user first
          and the new `Documentation/CFD_METHODS.md` (D-011 planned it; it never existed) has the attitude and
          projection methods; the V-entry waits for step 4, the app's texts for step 5. **Next: step 4**, the CLI
          end-to-end pairs with real SU2 on one kept mesh. It
-         needs an installed core, so it waits for L3's collection or uses its own install prefix and stage folder;
-         add one rotated viscous run opened with its record. **Then step 5** (app: help text, kept-mesh previews drawn
+         needs an installed core; L3's evidence was collected on 2026-12-09 at 08:24, so installing is allowed again.
+         Add one rotated viscous run opened with its record. **Then step 5** (app: help text, kept-mesh previews drawn
          with `aero_case_mesh_to_wind_matrix`, the self-test's pitch pair; package tests wait for item 20) and **step
          6** (documents). Cost: steps 1-2 about 22 % of a window; step 3 about 10 %; the review workflow (two max
          reviewers, six verifiers, one inventory agent) used 1.47 M subagent tokens; its share of the window is unknown,
          because the user's own Claude work ran in the same window (22 % to 93 % in all).
-       - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). There is
-         no install and no `Scripts/aerotrace.sh` until L3's evidence is collected, because both restage the shared
-         CLI that `collect`'s `solve status` uses.
+       - **Building:** use a worktree and `Scripts/build-core.sh --tree NAME` (CLAUDE.md's recipe, tested). Since
+         L3's collection (2026-12-09 08:24), an install and `Scripts/aerotrace.sh` are allowed again; both restage the
+         shared CLI.
      The questions were:
      - **The frame dependence.** A body pitched through its placement, instead of by α, gets (a)'s answer: about 3 %
        less CL and 35 % less CD, at 10° and 15° (D4: one mesh, a different answer).
@@ -621,9 +623,10 @@ names; the plan says what each step covers and what it needs from the user first
      - **A 15° mesh study** (L1 and L3 at 15°) before the 15° figures are relied on. L3 at 10° took about 5 hours.
    - **Evidence.** `Validation/runs/p13-naca0012-2026-12-07/` (430 MB) is git-ignored and mirrored to the T7 as data.
      Its `attempts/` holds the three diverged no-limiter runs and `diagnostics/` holds D1-D4.
-   - **Temp folders.** `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/` holds 1.5 GB: V-7's working copies (907 MB,
-     evidence copied out) and stage 2's. Keep them until L3's evidence is collected; then remove them once the user
-     agrees. The internal disk had 5.4 GB free at 17:30.
+   - **Temp folders.** `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p13/` holds 1.5 GB. V-7's working copies (902 MB,
+     evidence copied out) may go once the user agrees; they have not been asked yet. Keep the limiter study's `s1-*`
+     (424 MB) and `s2-*` (258 MB) folders: its evidence is on the T7 alone, and they are its only second copy. The
+     internal disk had 15 GB free on 2026-12-09 at 08:45.
    **Also: item 20** (the user's DeepGuard rule for `xctest` on the T7). Item 21 lapsed with D-034.
    - Then come the user's look at Results and Analysis (P12) and P14 (validation 2), in a fresh session in the T7
      copy.

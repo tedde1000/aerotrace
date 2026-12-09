@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-08 23:00 (the tilt build's side session: steps 1-3 of the tilt conversion in the core, reviewed; before that P13's side session: D-033, the limiter stays 0.05; the 15° study's L3 running; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 08:50 (P13's side session: the 15° mesh study is done, L3 collected, all three levels pass P13's criterion; before that the tilt build's side session: steps 1-3 of the tilt conversion in the core, reviewed; P13's side session: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -28,8 +28,10 @@ later additions, dated.
       its choice is coded in `p13_naca0012.py select`, tested on fabricated runs.
     - K 0.1 enlarges the frame difference; K 0.3 and 1.0 overshoot total pressure (cost gate C2).
     - No K removes the frame difference: at 45° CD is still 55 % off at 1.0. Quarter turns are exact.
-  - **the 15° mesh study at 0.05** (L1, L2, L3; caps 60,000, 60,000 and 120,000) runs from `stage2.sh 0.05 15`,
-    started about 15:25, about 10 hours for L3;
+  - **the 15° mesh study at 0.05 is done** (L1, L2, L3; caps 60,000, 60,000 and 120,000; `stage2.sh 0.05 15`,
+    2026-12-08 13:30 to 23:14; L3 took 9.7 hours). All three levels pass P13's criterion at their caps. CL is
+    1.48166, 1.50492 and 1.51409 and CD 0.032671, 0.025365 and 0.022663 on L1, L2 and L3: monotone, with observed
+    orders 2.3 and 2.5 (`Documentation/reports/limiter-default/study.md`). V-7's 15° assessment is being extended;
   - **G4 at 0.05, for information:** the app's default physics (3-D inviscid, draft wing, α 5°) shows the frame
     dependence too: the flow turned 5° and the mesh turned 5° differ by 1.26 % in CL. SA and SST miss P13's residual
     test (−3.75);
@@ -48,15 +50,16 @@ later additions, dated.
     `ARCHITECTURE.md` frames and the new `Documentation/CFD_METHODS.md` are written, its V-entry waits for step 4.
 - **2-D in the core.** It refuses 2-D output in `solve forces` and `results` (no CSF; "not supported"), so P13 reads
   SU2's own files. Its Cp and Cf self-checks reproduce SU2's pressure force and friction drag.
-- **Internal disk:** 5.4 GB free (2026-12-08 17:30). The P13 runs' temp folders hold 1.5 GB (V-7's 907 MB, evidence
-  copied, and stage 2's).
+- **Internal disk:** 15 GB free (2026-12-09 08:45). The P13 runs' temp folders hold 1.5 GB:
+  - V-7's 902 MB, evidence copied out, which may go once the user agrees;
+  - the limiter study's `s1-*` and `s2-*` (682 MB), the only second copy of its evidence.
 
 **The workspace is the T7 copy again (D-034, 2026-12-08; reverses D-029).** The user deleted
 `/Users/theodor/Documents/aerotrace` at about 17:33. The workspace and repository is
 `/Volumes/Samsung T7 SSD/aerotrace` on `develop`; the private GitHub repository `tedde1000/aerotrace` (remote `origin`,
 default branch `develop`) gets every commit. `Scripts/sync-t7.sh` is retired.
-- **Nothing committed was lost** (the T7 had `16e82f7`). The 15° study's L1 and L2 evidence was rebuilt from the temp
-  folder by `p13_naca0012.py collect`; L3, still running, needs the same when it ends.
+- **Nothing committed was lost** (the T7 had `16e82f7`). The 15° study's evidence was rebuilt from the temp
+  folders by `p13_naca0012.py collect`: L1 and L2 on 2026-12-08, and L3 on 2026-12-09 at 08:24, after it ended.
 - **DeepGuard on the T7:** `xctest` is blocked (NEXT_SESSION item 20), so the package tests cannot run until the user
   adds a rule; the staged app and its self-test are allowed here (D-023).
 
