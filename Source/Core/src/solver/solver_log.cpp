@@ -11,8 +11,9 @@
 namespace aero {
 namespace {
 
-// SU2's log texts (CDriver.cpp, mpi_structure.cpp).
+// SU2's log texts (CDriver.cpp, CSinglezoneDriver.cpp, mpi_structure.cpp).
 constexpr const char* kSuccessLine = "Exit Success (SU2_CFD)";
+constexpr const char* kCriteriaSatisfiedLine = "All convergence criteria satisfied.";
 constexpr const char* kErrorExitLine = "Error Exit";
 
 std::vector<std::string_view> lines_of(std::string_view text) {
@@ -62,6 +63,7 @@ SolverLog read_solver_log(const std::string& runDir) {
     if (!file_exists(path)) return solverLog;
     const std::string text = read_file(path);
     solverLog.finished = text.find(kSuccessLine) != std::string::npos;
+    solverLog.criteriaSatisfied = text.find(kCriteriaSatisfiedLine) != std::string::npos;
     const std::size_t errorAt = text.find(kErrorExitLine);
     if (errorAt != std::string::npos) {
         solverLog.errorExit = true;
