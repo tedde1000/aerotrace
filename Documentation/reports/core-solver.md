@@ -35,7 +35,14 @@ Ultracode workflow and corrected.
 - `run_forces`: after SU2 finished, the first "Total" line of each coefficient in
   `forces_breakdown.dat`; before that, the last history row (`"source":"history"`). Dimensional
   lift/drag/side force = coefficient × q × S of the case the run was prepared with
-  (`case.snapshot.json`). `"notes"` explain everything approximated or missing.
+  (`case.snapshot.json`). `"notes"` explain everything approximated or missing. Three-dimensional
+  runs only: a finished two-dimensional run is refused with `AERO_ERR_UNSUPPORTED` (2026-12-10; its
+  breakdown has no CSF, CMx, CMy and CFz totals, SU2 8.6.0 `CFlowOutput::WriteForcesBreakdown`), where
+  the reader used to call the file incomplete (`AERO_ERR_FORMAT`). `solve run` still exits 1 on a 2-D
+  run; reading 2-D forces is a decision of its own (`validation-naca0012.md`, facts 5 and 7). Before
+  SU2 finishes, a 2-D run's forces still come from `history.csv`: SU2 registers every coefficient
+  column whatever the dimension (`AddAerodynamicCoefficients`; read in its source, not checked on a
+  real 2-D run in this session).
 
 ## Deviations from the specification
 
