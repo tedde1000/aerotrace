@@ -1,6 +1,6 @@
 # AEROTRACE — Project State
 
-_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-09 19:25 (**P14 Part A done, V-10 ⚠️ in VALIDATION.md (independent check pending)**; 19:10: verdict ⚠️ by the registered rules (L3 Cf within 0.32 % RMS of Blasius, but 3 of 4 stations without a valid mesh order); the limiter default costs no accuracy on the plate; V-10 and Part B wait for the weekly reset**; NEXT_SESSION section 7 item P14; earlier, 14:16 (**P14 in progress**: specification `Documentation/reports/validation-p14.md` registered, reviewed and amended before any run; the flat plate's seven runs started 14:15; the wing registered, not run; NEXT_SESSION section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: V-7's 15° assessment extended with the 15° mesh study, all three levels passing P13's criterion; the tilt build's side session: the tilt conversion complete, steps 1-6, V-9 ✅; earlier: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
+_Authoritative current state. Updated at every checkpoint. Last update: 2026-12-10 (**a cloud session, branch `claude/project-thread-88b1ke`, draft PR #2 into `develop`: P14 Part A's independent recheck written, 289 of 289 figures agree from report.json, its evidence mode runs on the T7; Part B's tool `Validation/tools/p14_wing.py` written and tested against a fake CLI, its readings in spec section 10 before any wing run; the wing runs on the T7 after the advisor confirms section 10**; NEXT_SESSION section 7 item P14); earlier, 2026-12-09 19:25 (**P14 Part A done, V-10 ⚠️ in VALIDATION.md (independent check pending)**; 19:10: verdict ⚠️ by the registered rules (L3 Cf within 0.32 % RMS of Blasius, but 3 of 4 stations without a valid mesh order); the limiter default costs no accuracy on the plate; V-10 and Part B wait for the weekly reset**; NEXT_SESSION section 7 item P14; earlier, 14:16 (**P14 in progress**: specification `Documentation/reports/validation-p14.md` registered, reviewed and amended before any run; the flat plate's seven runs started 14:15; the wing registered, not run; NEXT_SESSION section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: V-7's 15° assessment extended with the 15° mesh study, all three levels passing P13's criterion; the tilt build's side session: the tilt conversion complete, steps 1-6, V-9 ✅; earlier: D-033, the limiter stays 0.05; D-034, the T7 copy is the workspace again, with a private GitHub copy)._
 
 **P13 done (2026-12-08): V-7 ✅** in `Documentation/VALIDATION.md`. The specification is
 `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with the
@@ -326,7 +326,11 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 
 ## Active tasks
 
-None running. P9 (M6 specification and slice 1) done headless in session 23 (2026-12-02 08:05); next the user's look at
+P14 (2026-12-10, a cloud session; draft PR #2 into `develop`): Part A's independent recheck and Part B's tool are
+written and tested in the cloud; both run on the T7 (NEXT_SESSION section 7 item P14). Weekly allowance 99 % at the
+start (the user's cap 97 %; the user chose to continue in the cloud).
+
+Earlier: None running. P9 (M6 specification and slice 1) done headless in session 23 (2026-12-02 08:05); next the user's look at
 the Results section (and at P7/P8's groups), then P10 in a fresh session. Weekly allowance about 59 %, 5-hour window
 about 60 % (2026-12-02 08:05).
 
