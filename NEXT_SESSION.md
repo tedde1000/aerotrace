@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-10 (**a cloud session, branch `claude/project-thread-88b1ke`, draft PR into `develop`: P14 Part A's independent recheck written (`Validation/tools/p14_recheck_a.py`); its `derived` mode agrees with report.json on 289 of 289 figures; its `evidence` mode runs on the T7**, section 7 item P14; earlier, 2026-12-09 19:25: **P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-10 (**a cloud session, branch `claude/project-thread-88b1ke`, draft PR #2 into `develop`: P14 Part A's independent recheck written (`Validation/tools/p14_recheck_a.py`); its `derived` mode agrees with report.json on 289 of 289 figures; its `evidence` mode runs on the T7. P14 Part B's tool written (`Validation/tools/p14_wing.py`, tested here against a fake CLI) with its readings in spec section 10, before any wing run; the wing runs on the T7 after the advisor confirms section 10**, section 7 item P14; earlier, 2026-12-09 19:25: **P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -588,7 +588,7 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         the advisor reads the outcome adversarially. **Written on 2026-12-10 in a cloud session** (which cannot reach
         the evidence, SU2 or Gmsh): `Validation/tools/p14_recheck_a.py`, from the specification alone (the tool's
         computing code unread), with Toepfer's Blasius (f''(0) within 5e-16 of Boyd), its own VTU reader (tested on
-        `Source/Core/tests/data/su2-tiny`) and its own reading of 3.5. Tests: `test_p14_recheck_a.py SCRATCH` (85 checks,
+        `Source/Core/tests/data/su2-tiny`) and its own reading of 3.5. Tests: `test_p14_recheck_a.py SCRATCH` (81 checks,
         fabricated evidence included). Its `derived` mode, from the tracked report.json alone, agrees on **289 of 289**
         figures (`Documentation/reports/validation-p14/recheck-derived.md`); it found only that the specification leaves
         the L1-L3 spread's normalization open (the report divides by Blasius; nothing is judged on it). **To do on the
@@ -598,7 +598,31 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      2. **V-10 is written** (8a26a48, 19:20, with the user's yes to go past the cap): it says "independent check:
         pending"; replace that line with the recomputation's outcome (and fix anything it finds), then push;
      3. Part B (spec section 4: the wing's mesh, far-field and limiter studies and V-5), then V-4, V-5, V-6 and the
-        summary (spec section 5).
+        summary (spec section 5). **Its tool was written on 2026-12-10 in the same cloud session:**
+        `Validation/tools/p14_wing.py` (`plan`, `status`, `all`, `mesh NAME`, `run NAME`, `report`, `selftest`), with
+        its readings recorded in spec **section 10** before any wing run. The main reading: a run SU2 ended at its
+        target counts as converged although the core, which reads only the history's last row, may say
+        "maxIterations" (section 9 item 10's case); the literal 4.1 test is reported beside it. Tests: `p14_wing.py
+        selftest SCRATCH` (54 checks: t quantiles, Celik et al.'s published example, the far-field fit, the studies
+        and the report on fabricated evidence, SU2's own VTU files) and `test_p14_wing.py SCRATCH` (33 checks: the
+        whole plan against a fake CLI: evidence and its SHA-256 records, cleanup, a failed mesh, reruns, STOP, the
+        free-space guard, the lock). **To do on the T7**, after PR #2 is merged into `develop` and pulled:
+        - the advisor reads spec section 10 first (the cloud session had no advisor tool);
+        - `cd "/Volumes/Samsung T7 SSD/aerotrace"`, then
+          `/usr/bin/python3 -I Validation/tools/p14_wing.py selftest "$(mktemp -d)"` and
+          `/usr/bin/python3 -I Validation/tools/test_p14_wing.py "$(mktemp -d)"` (seconds; both exit 0);
+        - one run first, to see the real CLI's evidence: `/usr/bin/python3 -I Validation/tools/p14_wing.py run D1-inv`,
+          then `... p14_wing.py status` and a look at `Validation/runs/p14-wing/runs/D1-inv/run.json`
+          (`snapshot_checks` all true, `su2_target_reached`);
+        - the rest: `nohup /usr/bin/python3 -I Validation/tools/p14_wing.py all --workers 2 >
+          "$(getconf DARWIN_USER_TEMP_DIR)p14-wing-all.log" 2>&1 &` (about 3-6 hours; **2 workers**: a Fine run is
+          about 3.4 M cells and 5.3 GB); `status` any time; it resumes where it stopped;
+          `touch "$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing/STOP"` stops it after the running steps (delete
+          the file to go on). A folder under `Validation/runs/p14-wing/` without its `mesh.json` or `run.json` (an
+          interrupted copy) stops that mesh's chain until someone looks at it;
+        - `/usr/bin/python3 -I Validation/tools/p14_wing.py report` writes `wing-report.json`/`.md` to the evidence and
+          to `Documentation/reports/validation-p14/`; then VALIDATION.md's V-4, V-5, V-6 and the summary (spec
+          section 5), with V-5's flat-plate friction estimate from sources fetched then (4.6).
    - **What is left after P14 (the user asked for this list):**
      - P14 itself: the independent recomputation and V-10 (Part A), then Part B and V-4, V-5, V-6 and the summary;
      - P12, the user's pass through the whole app; P15 packaging (the user decides on the Apple Developer Program
@@ -610,8 +634,8 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); a fix
        would ignore iteration 0 in the divergence test (only zero-thickness bodies, never a closed STL, are affected);
        and `solve run` exits 1 on 2-D runs because the force reader expects a 3-D breakdown (known since P13).
-   - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
-     VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
+   - **Part B, the wing (spec section 4):** registered, not run; its tool is written (step 3 above, spec section 10).
+     Then VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
    - **Known:** the core's verdict says "diverged" on the slit plate (its first residual is 1e-17 because the free
      stream already satisfies the equations); the plate is judged on SU2's own history (spec fact 3). A possible core
      fix (ignore iteration 0 in the divergence test) is a follow-up, not part of P14.

@@ -1253,3 +1253,12 @@ A design session, separate from the solver work; no code under `Source/` changed
   recomputed. Found: the L1-L3 spread's normalization is not fixed by the specification (the report divides by
   Blasius). `evidence` waits for the T7 (NEXT_SESSION section 7 item P14, step 1).
 
+- **Part B's tool** (`Validation/tools/p14_wing.py`, with `test_p14_wing.py`): the plan of spec section 4 (31 meshes,
+  38 runs) with its evidence, reruns and cleanup, and the studies (pooled scatter, Celik et al.'s Richardson, the
+  weighted far-field fit, the limiter pairs, Bernoulli, V-5) and the report. Its readings are spec section 10, written
+  before any wing run, for the advisor to confirm first. The main one: 4.1 asks for SU2's target and the core's
+  "converged", but the core reads only the history's last row, one iteration after SU2's test, so a run SU2 ended at
+  its target is judged by SU2's log and the last two rows; the literal test is reported beside it. Reading the core
+  also showed that `solve run` in auto reference mode refuses a mesh without its `mesh-inputs.json`, so the tool
+  restages both. `selftest` 54 checks and the fake-CLI test 33 checks pass here (Python 3.13; `vermin` and the 3.9
+  grammar find nothing newer than 3.9 in the three new scripts). Not run: anything with the real CLI, SU2 or Gmsh.
