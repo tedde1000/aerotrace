@@ -1239,3 +1239,16 @@ A design session, separate from the solver work; no code under `Source/` changed
   the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
   before the independent recomputation (NEXT_SESSION section 7 item P14).
 
+
+## 2026-12-10 — The false "diverged" on zero-thickness bodies fixed (cloud session, pull request)
+
+- **Cause** (P14's known item): `status.cpp` measured the divergence rise from the lowest `rms[P]` over every row, and a
+  zero-thickness body's first row is machine zero (1e-17), so a normal run read as a 10-order rise.
+- **Fix** (D-035): the first row is left out of the lowest only when the second lies more than 3 orders above it.
+  The first version left it out always; the review on pull request 1 showed that this weakened the test on closed
+  bodies (the tiny wing starts 0.66 orders below its peak), so it was narrowed. Tests: the slit-plate cases (two rows,
+  running, converged, a real divergence caught, the message), and a closed body's start (still flagged; the accepted
+  cost of a >3-order first jump pinned).
+- **Tested on Linux only** (cloud container, no VTK): test_solver 55/55 and the other seven module suites without VTK
+  pass; test_cli needs VTK and was not run. Before merging: the T7 build and tests, and `solve status` on the probe and
+  V-10's runs.
