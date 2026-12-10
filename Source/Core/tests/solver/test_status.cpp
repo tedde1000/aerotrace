@@ -172,10 +172,44 @@ TEST_CASE("a zero-thickness body's machine-zero first residual is not divergence
         CHECK(status.at("state") == "diverged");
         CHECK(contains(status.at("message"), "risen 3.50 orders of magnitude"));
     }
-    {  // one row: the starting state alone gives no rise
-        write_file(join_path(runDir, "history.csv"), history_with_relative({-17}));
+    {  // two rows, the first moment the old measure went wrong (a rise of 14.8 orders)
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17, -2.2}));
         const json status = run_status(value, runDir);
+        INFO(status["message"]);
         CHECK(status.at("state") == "running");
+    }
+    {  // the message names the measure used
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17, -2.2, -3.5, -5.0, -1.5}));
+        const json status = run_status(value, runDir);
+        CHECK(contains(status.at("message"), "above its lowest value after the first iteration."));
+    }
+}
+
+TEST_CASE("a closed body's first row stays in the divergence test") {
+    // Only a first row more than 3 orders below the second is left out (D-035); a closed
+    // body's start keeps the old sensitivity.
+    const std::string runDir = fresh_dir("solver-status-closed-start");
+    {  // a first row 3 orders or less below the second stays in: 3.2 above it
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-2.8, 0.1, 0.3, 0.4}));
+        const json status = run_status(tracer_case(), runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "diverged");
+        CHECK(contains(status.at("message"), "risen 3.20 orders of magnitude above its lowest value."));
+    }
+    {  // D-035's accepted cost: a jump of more than 3 orders in the first iteration, then a
+       // plateau, reads like a machine-zero start; it is not flagged, and it cannot read as
+       // converged while it stays near its largest residual
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-2.8, 0.5, 0.7, 0.9}));
+        const json status = run_status(tracer_case(), runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "running");
+    }
+    {  // a steady climb from the start, flagged at the fifth row as before
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-2.5, -1.8, -1.0, -0.2, 0.7}));
+        const json status = run_status(tracer_case(), runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "diverged");
+        CHECK(contains(status.at("message"), "risen 3.20 orders"));
     }
 }
 

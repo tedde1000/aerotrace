@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 19:25 (**P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-10 14:45 (pull request 1, D-035: the false "diverged" on zero-thickness bodies, to be tested on the T7 before merging; earlier, 2026-12-09 19:25: **P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -598,15 +598,16 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      - a second copy of `Validation/runs` (git-ignored, so only on the T7) and emptying the Trash (902 MB of V-7's
        working folders), both the user's;
      - `Scripts/aerotrace.sh` recopies SU2_CFD on every call (a 28 ns mtime difference; byte-identical);
-     - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); fixed
-       on branch `claude/project-thread-taa1tg` (D-035: the divergence test leaves out the first row), to be built and
-       tested on the T7 before merging into `develop`;
+     - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate). Pull
+       request 1 (D-035) leaves that first row out of the divergence test. Before merging: build and test it on the T7;
+       run `solve status` on the probe and V-10's seven runs; add the probe's first `history.csv` rows as a fixture;
+       write the outcome here, in V-10 and in D-035. V-10's "maxIterations" is not explained by this change;
        and `solve run` exits 1 on 2-D runs because the force reader expects a 3-D breakdown (known since P13).
    - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
      VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).
    - **Known:** the core's verdict says "diverged" on the slit plate (its first residual is 1e-17 because the free
-     stream already satisfies the equations); the plate is judged on SU2's own history (spec fact 3). A possible core
-     fix (ignore iteration 0 in the divergence test) is a follow-up, not part of P14.
+     stream already satisfies the equations); the plate is judged on SU2's own history (spec fact 3). A core fix is in
+     pull request 1 (D-035), not merged; see the list above.
 
 0. **P13 done (2026-12-08, P13's side session): V-7 ✅ in `Documentation/VALIDATION.md`.** The specification is
    `Documentation/reports/validation-naca0012.md`: section 4.2 has every run's outcome, and 4.5 the error figures with

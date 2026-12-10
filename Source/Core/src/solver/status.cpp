@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <vector>
 
 #include "common/error.hpp"
 #include "common/text.hpp"
@@ -12,7 +13,8 @@
 namespace aero {
 namespace {
 
-constexpr double kDivergingRise = 3.0;  ///< orders of magnitude above the lowest pressure residual
+constexpr double kDivergingRise = 3.0;  ///< orders of magnitude above the lowest pressure residual (see
+                                         ///< measure_residual for when the first row is left out)
 constexpr std::size_t kMinRowsForCoefficients = 10;
 
 const char* const kCoefficientColumns[] = {"cl", "cd", "csf", "cmx", "cmy", "cmz", "cfx", "cfy", "cfz"};
@@ -21,7 +23,8 @@ struct Measures {
     std::size_t rows = 0;
     std::optional<double> residualDrop;
     bool dropFromLargest = false;          ///< from SU2's relrms[P]; otherwise first minus latest
-    std::optional<double> residualRise;    ///< latest minus lowest
+    std::optional<double> residualRise;    ///< latest minus lowest (from row 1 when firstRowSkipped)
+    bool firstRowSkipped = false;          ///< row 0 was a machine-zero start, left out of the lowest
     std::size_t window = 0;                ///< min(coefficientWindow, rows)
     bool coefficientsJudged = false;       ///< rows >= max(coefficientWindow, 10)
     std::optional<double> clChange;        ///< over `window`
@@ -62,19 +65,22 @@ void measure_residual(const History& history, Measures& m) {
                std::isfinite(pressure->values.back())) {
         m.residualDrop = pressure->values.front() - pressure->values.back();
     }
-    // The rise is measured from the lowest residual after the first row. The first row
-    // measures the starting state, not progress of the solution: on a zero-thickness body
-    // the free stream already satisfies the discrete equations, so its residual is
-    // machine zero (1e-17 on P14's slit plate) and every later row would read as a rise
-    // of 10 or more orders. A closed body's first residual is at or near its largest, so
-    // leaving it out of the lowest changes nothing there.
-    if (pressure != nullptr && pressure->values.size() >= 2 && std::isfinite(pressure->values.back())) {
-        double lowest = pressure->values.back();
-        for (std::size_t row = 1; row < pressure->values.size(); ++row) {
-            const double v = pressure->values[row];
-            if (std::isfinite(v)) lowest = std::min(lowest, v);
+    // The rise is the latest residual minus the lowest. The first row is left out of the
+    // lowest only when it is a start-up anomaly: when the second row lies more than
+    // kDivergingRise above it. On a zero-thickness body the free stream already satisfies
+    // the discrete equations, so the first residual is machine zero (1e-17 on P14's slit
+    // plate) and every later row would otherwise read as a rise of 10 or more orders. A
+    // closed body's first rows differ by less (the tiny wing: -2.82, then -2.16), so its
+    // first row stays in the lowest and the test is as sensitive as before (D-035).
+    if (pressure != nullptr && std::isfinite(pressure->values.back())) {
+        const std::vector<double>& values = pressure->values;
+        m.firstRowSkipped = values.size() >= 2 && std::isfinite(values[0]) && std::isfinite(values[1]) &&
+                            values[1] - values[0] > kDivergingRise;
+        double lowest = values.back();
+        for (std::size_t row = m.firstRowSkipped ? 1 : 0; row < values.size(); ++row) {
+            if (std::isfinite(values[row])) lowest = std::min(lowest, values[row]);
         }
-        m.residualRise = pressure->values.back() - lowest;
+        m.residualRise = values.back() - lowest;
     }
 }
 
@@ -199,7 +205,8 @@ Verdict judge(const History& history, const SolverLog& solverLog, const Measures
     }
     if (m.residualRise && *m.residualRise > kDivergingRise) {
         return {"diverged", "The solution is diverging: the pressure residual has risen " + orders(*m.residualRise) +
-                                " orders of magnitude above its lowest value." + unusable};
+                                " orders of magnitude above its lowest value" +
+                                (m.firstRowSkipped ? " after the first iteration" : "") + "." + unusable};
     }
     const bool residualMet = m.residualDrop && *m.residualDrop >= target.residualReduction;
     const bool steady = !m.coefficientsJudged || (m.clChange && m.cdChange && *m.clChange < target.coefficientTolerance &&
