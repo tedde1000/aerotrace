@@ -597,6 +597,11 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      - item 20, the user's DeepGuard rule for `xctest` on the T7 (the app's package tests wait for it);
      - a second copy of `Validation/runs` (git-ignored, so only on the T7) and emptying the Trash (902 MB of V-7's
        working folders), both the user's;
+     - **draft PR 3 (2026-12-10, a cloud session; branch `claude/project-thread-06v09b`), to be checked on the T7
+       before merging:** the launcher's recopy and the 2-D force reader's message (both named below) and session
+       21's finding 5 (the quality histogram, not compiled). `solve run` still exits 1 on 2-D runs: reading 2-D
+       forces is the user's decision. SESSION_LOG 2026-12-10 has the T7 checks and what was left alone. Once it is
+       merged, drop the launcher line below and reword the 2-D one;
      - `Scripts/aerotrace.sh` recopies SU2_CFD on every call (a 28 ns mtime difference; byte-identical);
      - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); a fix
        would ignore iteration 0 in the divergence test (only zero-thickness bodies, never a closed STL, are affected);
