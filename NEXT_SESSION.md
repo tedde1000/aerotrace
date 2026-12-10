@@ -1,6 +1,6 @@
 # AEROTRACE — Handover for the next session
 
-_Rewritten at every checkpoint. Last update: 2026-12-09 19:25 (**P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
+_Rewritten at every checkpoint. Last update: 2026-12-10 (**a cloud session, branch `claude/project-thread-88b1ke`, draft PR into `develop`: P14 Part A's independent recheck written (`Validation/tools/p14_recheck_a.py`); its `derived` mode agrees with report.json on 289 of 289 figures; its `evidence` mode runs on the T7**, section 7 item P14; earlier, 2026-12-09 19:25: **P14 Part A done: V-10 ⚠️ written (8a26a48), its independent check pending; Part B not run; stopped at 99 % weekly**; see section 7 item P14; earlier, 14:16: its specification `Documentation/reports/validation-p14.md` registered, reviewed by two independent reviewers and amended before any run; Part A's seven flat-plate runs started 14:15 in the background; Part B, the wing, registered and not run; the user's cap is 97 % weekly; section 7 item P14; earlier, 11:45 (the app uses the Icon Composer icon, `Source/App/AeroTrace/AeroTrace.icon`; the main checkout's core rebuilt, self-test 26/26; earlier, 09:45: P13's side session: **P13 done**, V-7 ✅, its 15°
 assessment extended with the 15° mesh study: most of L2's +41 counts at 15° is discretization error; the limiter
 study is done, D-033; the tilt conversion is complete (steps 1-6; V-9 ✅; the app's package test waits for item
 20), section 7 item 0. **The workspace is the T7 copy again (D-034)**: the user deleted the internal-disk copy;
@@ -585,7 +585,16 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      The doubled domain changes Cf by 0.015 % RMS. Total CD (reported only): 1.0032 times Blasius' integral on L3.
    - **Next, in this order** (after the weekly reset on Mon 14 Dec 19:00, or now if the user raises the cap):
      1. one independent agent recomputes Part A's numbers from the evidence (its own Blasius, Cf, stations, P_K), and
-        the advisor reads the outcome adversarially;
+        the advisor reads the outcome adversarially. **Written on 2026-12-10 in a cloud session** (which cannot reach
+        the evidence, SU2 or Gmsh): `Validation/tools/p14_recheck_a.py`, from the specification alone (the tool's
+        computing code unread), with Toepfer's Blasius (f''(0) within 5e-16 of Boyd), its own VTU reader (tested on
+        `Source/Core/tests/data/su2-tiny`) and its own reading of 3.5. Tests: `test_p14_recheck_a.py SCRATCH` (85 checks,
+        fabricated evidence included). Its `derived` mode, from the tracked report.json alone, agrees on **289 of 289**
+        figures (`Documentation/reports/validation-p14/recheck-derived.md`); it found only that the specification leaves
+        the L1-L3 spread's normalization open (the report divides by Blasius; nothing is judged on it). **To do on the
+        T7**, main checkout, after pulling: `/usr/bin/python3 -I Validation/tools/p14_recheck_a.py evidence` (minutes;
+        writes `recheck.json`/`.md` beside the report; exit 0 when every figure agrees), then the advisor's adversarial
+        read, then step 2 with its outcome. A disagreement is investigated in both codes before anything is changed;
      2. **V-10 is written** (8a26a48, 19:20, with the user's yes to go past the cap): it says "independent check:
         pending"; replace that line with the recomputation's outcome (and fix anything it finds), then push;
      3. Part B (spec section 4: the wing's mesh, far-field and limiter studies and V-5), then V-4, V-5, V-6 and the

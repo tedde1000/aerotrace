@@ -1239,3 +1239,17 @@ A design session, separate from the solver work; no code under `Source/` changed
   the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
   before the independent recomputation (NEXT_SESSION section 7 item P14).
 
+## 2026-12-10 — P14 continued in a cloud session (the user: "Do it through cloud sessions")
+
+- **Where.** A claude.ai cloud container (Linux x86_64, 4 cores, 15 GB), branch `claude/project-thread-88b1ke`, a draft
+  PR into `develop`; the user syncs the T7 from GitHub. The container cannot run P14's runs: its network policy blocks
+  gmsh.info and VTK's hosts, SU2's source is outside its GitHub access, its processes stop a few minutes after each
+  reply, Part A's evidence is only on the T7, and the specification validates the app's own macOS build. So the code
+  is written here and run on the Mac. `doctor.sh` and the core's tests were not run (macOS only).
+- **Weekly usage** stood at 99 % (the user's cap 97 %) after the last session; the user chose to continue in the cloud.
+  No usage tool and no advisor tool are available in this session.
+- **Part A's independent recheck** (`Validation/tools/p14_recheck_a.py`, with `test_p14_recheck_a.py`): written from the
+  specification alone. `derived` (from report.json): 289 of 289 figures agree, verdict ⚠️ recomputed, limiter rule
+  recomputed. Found: the L1-L3 spread's normalization is not fixed by the specification (the report divides by
+  Blasius). `evidence` waits for the T7 (NEXT_SESSION section 7 item P14, step 1).
+

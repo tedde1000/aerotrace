@@ -1,0 +1,2844 @@
+{
+ "mode": "derived",
+ "report": "/home/user/aerotrace/Documentation/reports/validation-p14/report.json",
+ "blasius": {
+  "kappa": 0.3320573362151968,
+  "beta": 1.7207876575219783,
+  "cf_coeff": 0.6641146724303936,
+  "cd_side_coeff": 1.3282293448607871,
+  "kappa_step_halved": 0.3320573362151967,
+  "step_halving_diff": 1.1102230246251565e-16,
+  "kappa_literature": 0.3320573362151963,
+  "literature_diff": 4.996003610813204e-16,
+  "agrees_9_digits": true,
+  "fp_20_minus_1": 0.0,
+  "g2_at_end": 8.626089167478341e-189,
+  "momentum_integral": 0.6641146724303825,
+  "momentum_minus_2kappa": -1.1102230246251565e-14,
+  "method": "Toepfer scaling, Taylor series order 30, step 0.02 in xi, to xi 30"
+ },
+ "studies": {
+  "default": {
+   "49": {
+    "cf": [
+     0.005392873659729958,
+     0.005399477668106556,
+     0.005403303541243076
+    ],
+    "spread_L1_L3_rel_to_L3": 0.0019302786588812036,
+    "range_rel": 0.0019302786588812036,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 0.7875529145405472,
+    "valid": true,
+    "extrapolated": 0.005408572293118646,
+    "gci_fine": 0.0012188728236703006,
+    "x": 0.15193452671888355,
+    "blasius": 0.0053878418164482345,
+    "spread_L1_L3_rel_blasius": 0.0019358180637890953,
+    "err_judged": 0.0038476401825913165
+   },
+   "60": {
+    "cf": [
+     0.00378276314586401,
+     0.003784489119425416,
+     0.0037861517630517483
+    ],
+    "spread_L1_L3_rel_to_L3": 0.0008950030003570419,
+    "range_rel": 0.0008950030003570419,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 0.05393139315291027,
+    "valid": false,
+    "x": 0.30952866200026774,
+    "blasius": 0.0037747886462315867,
+    "spread_L1_L3_rel_blasius": 0.0008976971971983948
+   },
+   "68": {
+    "cf": [
+     0.0029344381764531136,
+     0.002934916177764535,
+     0.002935910364612937
+    ],
+    "spread_L1_L3_rel_to_L3": 0.0005014417938530992,
+    "range_rel": 0.0005014417938530992,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": -1.0565024423992508,
+    "valid": false,
+    "x": 0.5151625340740092,
+    "blasius": 0.0029259772150601274,
+    "spread_L1_L3_rel_blasius": 0.0005031440956703297
+   },
+   "74": {
+    "cf": [
+     0.0024291423615068197,
+     0.002429207321256399,
+     0.002429931191727519
+    ],
+    "spread_L1_L3_rel_to_L3": 0.0003246306822945487,
+    "range_rel": 0.0003246306822945487,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": -3.4781135895118767,
+    "valid": false,
+    "x": 0.7529489046204869,
+    "blasius": 0.002420250521619415,
+    "spread_L1_L3_rel_blasius": 0.00032592916049512747
+   }
+  },
+  "none": {
+   "49": {
+    "cf": [
+     0.005368656478822231,
+     0.005396375898271799,
+     0.0054030348546803
+    ],
+    "spread_L1_L3_rel_to_L3": 0.006362789947262454,
+    "range_rel": 0.006362789947262454,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 2.0575290412615255,
+    "valid": true,
+    "extrapolated": 0.005405140302236882,
+    "gci_fine": 0.00048709836536561243,
+    "x": 0.15193452671888355,
+    "blasius": 0.0053878418164482345,
+    "spread_L1_L3_rel_blasius": 0.006380732216954976,
+    "err_judged": 0.0032106521271353383
+   },
+   "60": {
+    "cf": [
+     0.003764272667467594,
+     0.0037815289106220007,
+     0.0037857098504900932
+    ],
+    "spread_L1_L3_rel_to_L3": 0.005662658753344199,
+    "range_rel": 0.005662658753344199,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 2.0452192112515717,
+    "valid": true,
+    "extrapolated": 0.0037870467417114926,
+    "gci_fine": 0.00044142686385030045,
+    "x": 0.30952866200026774,
+    "blasius": 0.0037747886462315867,
+    "spread_L1_L3_rel_blasius": 0.005679041936268421,
+    "err_judged": 0.003247359422929197
+   },
+   "68": {
+    "cf": [
+     0.0029194762464612722,
+     0.0029323608614504337,
+     0.002935489872470498
+    ],
+    "spread_L1_L3_rel_to_L3": 0.005455180124927099,
+    "range_rel": 0.005455180124927099,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 2.041870783309276,
+    "valid": true,
+    "extrapolated": 0.002936493471017005,
+    "gci_fine": 0.00042735565020976025,
+    "x": 0.5151625340740092,
+    "blasius": 0.0029259772150601274,
+    "spread_L1_L3_rel_blasius": 0.0054729154850567665,
+    "err_judged": 0.0035941004266026866
+   },
+   "74": {
+    "cf": [
+     0.0024164628703147173,
+     0.0024269884452223778,
+     0.0024295554030686617
+    ],
+    "spread_L1_L3_rel_to_L3": 0.005388859516192885,
+    "range_rel": 0.005388859516192885,
+    "monotone": true,
+    "mesh_converged": false,
+    "p": 2.0357675257818966,
+    "valid": true,
+    "extrapolated": 0.002430383344975375,
+    "gci_fine": 0.00042597397947158507,
+    "x": 0.7529489046204869,
+    "blasius": 0.002420250521619415,
+    "spread_L1_L3_rel_blasius": 0.005409577494971077,
+    "err_judged": 0.004186683678175651
+   }
+  }
+ },
+ "verdict": {
+  "verdict": "\u26a0\ufe0f",
+  "conditions": {
+   "L3_rms_le_1pct": true,
+   "L3_max_le_2pct": true,
+   "3_of_4_stations_valid": false,
+   "valid_stations_within_1pct": true,
+   "L3_profile_le_0.01": true
+  },
+  "stations_counted": [
+   49
+  ]
+ },
+ "limiter": {
+  "per_level": {
+   "L1": {
+    "A": "converged",
+    "N": "converged",
+    "rms_A_pct": 0.21700654250143553,
+    "rms_N_pct": 0.2976144442468509,
+    "delta_K_pp": -0.08060790174541538,
+    "P_K_pct": 0.4819454163238165
+   },
+   "L2": {
+    "A": "converged",
+    "N": "converged",
+    "rms_A_pct": 0.2668528180362634,
+    "rms_N_pct": 0.1926753359179552,
+    "delta_K_pp": 0.07417748211830819,
+    "P_K_pct": 0.07455489442105093
+   },
+   "L3": {
+    "A": "converged",
+    "N": "converged",
+    "rms_A_pct": 0.31621482999424994,
+    "rms_N_pct": 0.3060847544906006,
+    "delta_K_pp": 0.01013007550364936,
+    "P_K_pct": 0.010964736229820173
+   }
+  },
+  "rule": {
+   "level": "L3",
+   "P_K_pct": 0.010964736229820173,
+   "costs_accuracy": false,
+   "ratios": {
+    "L1/L2": 6.464302847805213,
+    "L2/L3": 6.799515543136204
+   },
+   "fading": true
+  }
+ },
+ "not_recomputed_here": [
+  "every window node's Cf (RMS, largest error, mean), the sides, symmetry and quadrature checks, P_K, the domain check, the profile and convergence: they need SU2's files (the evidence mode)"
+ ],
+ "comparisons": [
+  {
+   "quantity": "Blasius kappa",
+   "report": 0.3320573362152005,
+   "recheck": 0.3320573362151968,
+   "abs_diff": 3.7192471324942744e-15,
+   "rtol": 1e-11,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "Blasius beta",
+   "report": 1.7207876575207486,
+   "recheck": 1.7207876575219783,
+   "abs_diff": 1.2296830220748234e-12,
+   "rtol": 1e-11,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "Blasius cf_coeff",
+   "report": 0.664114672430401,
+   "recheck": 0.6641146724303936,
+   "abs_diff": 7.438494264988549e-15,
+   "rtol": 1e-11,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "Blasius cd_side_coeff",
+   "report": 1.328229344860802,
+   "recheck": 1.3282293448607871,
+   "abs_diff": 1.4876988529977098e-14,
+   "rtol": 1e-11,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "Blasius agrees with the literature to 9 digits",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 49 error",
+   "report": 0.0009339255778262334,
+   "recheck": 0.0009339255778373357,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 60 error",
+   "report": 0.002112568511707602,
+   "recheck": 0.0021125685117189263,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 68 error",
+   "report": 0.0028916702937411554,
+   "recheck": 0.0028916702937524796,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 station 74 error",
+   "report": 0.0036739336725473137,
+   "recheck": 0.003673933672558416,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 total drag ratio",
+   "report": 0.9765959474216469,
+   "recheck": 0.9765959474216581,
+   "abs_diff": 1.1213252548714081e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 CD in the table equals the history's",
+   "report": 0.01420949396,
+   "recheck": 0.01420949396,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 window nodes",
+   "report": 32,
+   "recheck": 32,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 beyond-window nodes",
+   "report": 15,
+   "recheck": 15,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 symmetry pairs",
+   "report": 32,
+   "recheck": 32,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 quadrature rel",
+   "report": 9.320578767911973e-10,
+   "recheck": 9.320578767911973e-10,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L1 plate nodes on the level",
+   "report": 97,
+   "recheck": 97,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 49 error",
+   "report": 0.0021596498291280852,
+   "recheck": 0.0021596498291391875,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 60 error",
+   "report": 0.0025698056508332012,
+   "recheck": 0.0025698056508443035,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 68 error",
+   "report": 0.003055034966904513,
+   "recheck": 0.003055034966915837,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 station 74 error",
+   "report": 0.0037007737657521744,
+   "recheck": 0.0037007737657634987,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 total drag ratio",
+   "report": 0.9933009713295091,
+   "recheck": 0.9933009713295206,
+   "abs_diff": 1.1435297153639112e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 CD in the table equals the history's",
+   "report": 0.01445255245,
+   "recheck": 0.01445255245,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 window nodes",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 beyond-window nodes",
+   "report": 30,
+   "recheck": 30,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 symmetry pairs",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 quadrature rel",
+   "report": 2.3375897647095405e-10,
+   "recheck": 2.3375897647095405e-10,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L2 plate nodes on the level",
+   "report": 193,
+   "recheck": 193,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 49 error",
+   "report": 0.0028697436416154076,
+   "recheck": 0.00286974364162651,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 60 error",
+   "report": 0.003010265708906168,
+   "recheck": 0.00301026570891727,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 68 error",
+   "report": 0.0033948143894115823,
+   "recheck": 0.0033948143894229066,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 station 74 error",
+   "report": 0.0039998628330424335,
+   "recheck": 0.003999862833053536,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 total drag ratio",
+   "report": 1.0031826069332495,
+   "recheck": 1.0031826069332608,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 CD in the table equals the history's",
+   "report": 0.01459633048,
+   "recheck": 0.01459633048,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 window nodes",
+   "report": 129,
+   "recheck": 129,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 beyond-window nodes",
+   "report": 59,
+   "recheck": 59,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 symmetry pairs",
+   "report": 129,
+   "recheck": 129,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 quadrature rel",
+   "report": 1.078525877190083e-09,
+   "recheck": 1.078525877190083e-09,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "A-L3 plate nodes on the level",
+   "report": 385,
+   "recheck": 385,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 49 error",
+   "report": 0.0020243897492178142,
+   "recheck": 0.0020243897492289165,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 60 error",
+   "report": 0.0024231912329588656,
+   "recheck": 0.00242319123297019,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 68 error",
+   "report": 0.0028931821928108725,
+   "recheck": 0.002893182192822197,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 station 74 error",
+   "report": 0.0035205891973910663,
+   "recheck": 0.0035205891974023906,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 total drag ratio",
+   "report": 0.9930989847138059,
+   "recheck": 0.9930989847138172,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 CD in the table equals the history's",
+   "report": 0.01444961354,
+   "recheck": 0.01444961354,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 window nodes",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 beyond-window nodes",
+   "report": 30,
+   "recheck": 30,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 symmetry pairs",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 quadrature rel",
+   "report": 3.920669349885201e-09,
+   "recheck": 3.920669349885201e-09,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "D-L2 plate nodes on the level",
+   "report": 193,
+   "recheck": 193,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 49 error",
+   "report": -0.0035608576271658476,
+   "recheck": -0.0035608576271547454,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 60 error",
+   "report": -0.0027858457120594204,
+   "recheck": -0.002785845712048207,
+   "abs_diff": 1.1213252548714081e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 68 error",
+   "report": -0.0022218110809022473,
+   "recheck": -0.002221811080891034,
+   "abs_diff": 1.1213252548714081e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 station 74 error",
+   "report": -0.0015649831581030504,
+   "recheck": -0.0015649831580919482,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 total drag ratio",
+   "report": 0.9643552853833195,
+   "recheck": 0.9643552853833306,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 CD in the table equals the history's",
+   "report": 0.01403139204,
+   "recheck": 0.01403139204,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 window nodes",
+   "report": 32,
+   "recheck": 32,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 beyond-window nodes",
+   "report": 15,
+   "recheck": 15,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 symmetry pairs",
+   "report": 32,
+   "recheck": 32,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 quadrature rel",
+   "report": 3.818015858803625e-09,
+   "recheck": 3.818015858803625e-09,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L1 plate nodes on the level",
+   "report": 97,
+   "recheck": 97,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 49 error",
+   "report": 0.0015839518148901277,
+   "recheck": 0.001583951814901452,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 60 error",
+   "report": 0.0017856004725191887,
+   "recheck": 0.001785600472530513,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 68 error",
+   "report": 0.0021817143200624223,
+   "recheck": 0.0021817143200737465,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 station 74 error",
+   "report": 0.0027839777505460628,
+   "recheck": 0.002783977750557165,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 total drag ratio",
+   "report": 0.9888046974839685,
+   "recheck": 0.9888046974839798,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 CD in the table equals the history's",
+   "report": 0.01438713156,
+   "recheck": 0.01438713156,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 window nodes",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 beyond-window nodes",
+   "report": 30,
+   "recheck": 30,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 symmetry pairs",
+   "report": 64,
+   "recheck": 64,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 quadrature rel",
+   "report": 3.1885365591575e-09,
+   "recheck": 3.1885365591575e-09,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L2 plate nodes on the level",
+   "report": 193,
+   "recheck": 193,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 49 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 49 error",
+   "report": 0.00281987458978894,
+   "recheck": 0.002819874589800264,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 60 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 60 error",
+   "report": 0.002893196224208916,
+   "recheck": 0.0028931962242202403,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 68 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 68 error",
+   "report": 0.003251104404154548,
+   "recheck": 0.00325110440416565,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 74 node x (Float32) near x",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 station 74 error",
+   "report": 0.0038445943368679014,
+   "recheck": 0.0038445943368792257,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 total drag reference",
+   "report": 0.014550023474411396,
+   "recheck": 0.01455002347441123,
+   "abs_diff": 1.6653345369377348e-16,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 total drag ratio",
+   "report": 1.0012686402617197,
+   "recheck": 1.001268640261731,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-10,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 CD in the table equals the history's",
+   "report": 0.01456848222,
+   "recheck": 0.01456848222,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 window nodes",
+   "report": 129,
+   "recheck": 129,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 beyond-window nodes",
+   "report": 59,
+   "recheck": 59,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 symmetry pairs",
+   "report": 129,
+   "recheck": 129,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 quadrature rel",
+   "report": 4.494795050185572e-11,
+   "recheck": 4.494795050185572e-11,
+   "abs_diff": 0.0,
+   "rtol": 1e-06,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "N-L3 plate nodes on the level",
+   "report": 385,
+   "recheck": 385,
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 Cf L1",
+   "report": 0.005392873659729958,
+   "recheck": 0.005392873659729958,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 Cf L2",
+   "report": 0.005399477668106556,
+   "recheck": 0.005399477668106556,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 Cf L3",
+   "report": 0.005403303541243076,
+   "recheck": 0.005403303541243076,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 order p",
+   "report": 0.7875529145405472,
+   "recheck": 0.7875529145405472,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 valid",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 L1-L3 spread (relative to Blasius)",
+   "report": 0.0019358180637890738,
+   "recheck": 0.0019358180637890953,
+   "abs_diff": 2.1467203015212988e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 extrapolated",
+   "report": 0.005408572293118646,
+   "recheck": 0.005408572293118646,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 GCI fine",
+   "report": 0.0012188728236703006,
+   "recheck": 0.0012188728236703006,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 error of the extrapolated value",
+   "report": 0.003847640182579992,
+   "recheck": 0.0038476401825913165,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "default station 49 mesh-converged",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 Cf L1",
+   "report": 0.00378276314586401,
+   "recheck": 0.00378276314586401,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 Cf L2",
+   "report": 0.003784489119425416,
+   "recheck": 0.003784489119425416,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 Cf L3",
+   "report": 0.0037861517630517483,
+   "recheck": 0.0037861517630517483,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 order p",
+   "report": 0.05393139315291027,
+   "recheck": 0.05393139315291027,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 valid",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 60 L1-L3 spread (relative to Blasius)",
+   "report": 0.0008976971971983847,
+   "recheck": 0.0008976971971983948,
+   "abs_diff": 1.0083080204115191e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 Cf L1",
+   "report": 0.0029344381764531136,
+   "recheck": 0.0029344381764531136,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 Cf L2",
+   "report": 0.002934916177764535,
+   "recheck": 0.002934916177764535,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 Cf L3",
+   "report": 0.002935910364612937,
+   "recheck": 0.002935910364612937,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 order p",
+   "report": -1.0565024423992508,
+   "recheck": -1.0565024423992508,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 valid",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 68 L1-L3 spread (relative to Blasius)",
+   "report": 0.0005031440956703241,
+   "recheck": 0.0005031440956703297,
+   "abs_diff": 5.637851296924623e-18,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 Cf L1",
+   "report": 0.0024291423615068197,
+   "recheck": 0.0024291423615068197,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 Cf L2",
+   "report": 0.002429207321256399,
+   "recheck": 0.002429207321256399,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 Cf L3",
+   "report": 0.002429931191727519,
+   "recheck": 0.002429931191727519,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 order p",
+   "report": -3.4781135895118767,
+   "recheck": -3.4781135895118767,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 valid",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default station 74 L1-L3 spread (relative to Blasius)",
+   "report": 0.0003259291604951239,
+   "recheck": 0.00032592916049512747,
+   "abs_diff": 3.577867169202165e-18,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 x",
+   "report": 0.15193452671888355,
+   "recheck": 0.15193452671888355,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 Blasius Cf",
+   "report": 0.005387841816448294,
+   "recheck": 0.0053878418164482345,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 Cf L1",
+   "report": 0.005368656478822231,
+   "recheck": 0.005368656478822231,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 Cf L2",
+   "report": 0.005396375898271799,
+   "recheck": 0.005396375898271799,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 Cf L3",
+   "report": 0.0054030348546803,
+   "recheck": 0.0054030348546803,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 order p",
+   "report": 2.0575290412615255,
+   "recheck": 2.0575290412615255,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 valid",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 L1-L3 spread (relative to Blasius)",
+   "report": 0.006380732216954905,
+   "recheck": 0.006380732216954976,
+   "abs_diff": 7.112366251504909e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 extrapolated",
+   "report": 0.005405140302236882,
+   "recheck": 0.005405140302236882,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 GCI fine",
+   "report": 0.00048709836536561243,
+   "recheck": 0.00048709836536561243,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 error of the extrapolated value",
+   "report": 0.003210652127124014,
+   "recheck": 0.0032106521271353383,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 49 mesh-converged",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 x",
+   "report": 0.30952866200026774,
+   "recheck": 0.30952866200026774,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 Blasius Cf",
+   "report": 0.0037747886462316292,
+   "recheck": 0.0037747886462315867,
+   "abs_diff": 4.2500725161431774e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 Cf L1",
+   "report": 0.003764272667467594,
+   "recheck": 0.003764272667467594,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 Cf L2",
+   "report": 0.0037815289106220007,
+   "recheck": 0.0037815289106220007,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 Cf L3",
+   "report": 0.0037857098504900932,
+   "recheck": 0.0037857098504900932,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 order p",
+   "report": 2.0452192112515717,
+   "recheck": 2.0452192112515717,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 valid",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 L1-L3 spread (relative to Blasius)",
+   "report": 0.005679041936268358,
+   "recheck": 0.005679041936268421,
+   "abs_diff": 6.331740687315346e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 extrapolated",
+   "report": 0.0037870467417114926,
+   "recheck": 0.0037870467417114926,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 GCI fine",
+   "report": 0.00044142686385030045,
+   "recheck": 0.00044142686385030045,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 error of the extrapolated value",
+   "report": 0.0032473594229178726,
+   "recheck": 0.003247359422929197,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 60 mesh-converged",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 x",
+   "report": 0.5151625340740092,
+   "recheck": 0.5151625340740092,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 Blasius Cf",
+   "report": 0.0029259772150601604,
+   "recheck": 0.0029259772150601274,
+   "abs_diff": 3.2959746043559335e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 Cf L1",
+   "report": 0.0029194762464612722,
+   "recheck": 0.0029194762464612722,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 Cf L2",
+   "report": 0.0029323608614504337,
+   "recheck": 0.0029323608614504337,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 Cf L3",
+   "report": 0.002935489872470498,
+   "recheck": 0.002935489872470498,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 order p",
+   "report": 2.041870783309276,
+   "recheck": 2.041870783309276,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 valid",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 L1-L3 spread (relative to Blasius)",
+   "report": 0.005472915485056705,
+   "recheck": 0.0054729154850567665,
+   "abs_diff": 6.158268339717665e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 extrapolated",
+   "report": 0.002936493471017005,
+   "recheck": 0.002936493471017005,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 GCI fine",
+   "report": 0.00042735565020976025,
+   "recheck": 0.00042735565020976025,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 error of the extrapolated value",
+   "report": 0.0035941004265913623,
+   "recheck": 0.0035941004266026866,
+   "abs_diff": 1.1324274851176597e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 68 mesh-converged",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 x",
+   "report": 0.7529489046204869,
+   "recheck": 0.7529489046204869,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 Blasius Cf",
+   "report": 0.0024202505216194417,
+   "recheck": 0.002420250521619415,
+   "abs_diff": 2.688821387764051e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 Cf L1",
+   "report": 0.0024164628703147173,
+   "recheck": 0.0024164628703147173,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 Cf L2",
+   "report": 0.0024269884452223778,
+   "recheck": 0.0024269884452223778,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 Cf L3",
+   "report": 0.0024295554030686617,
+   "recheck": 0.0024295554030686617,
+   "abs_diff": 0.0,
+   "rtol": 1e-12,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 order p",
+   "report": 2.0357675257818966,
+   "recheck": 2.0357675257818966,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 valid",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 L1-L3 spread (relative to Blasius)",
+   "report": 0.005409577494971017,
+   "recheck": 0.005409577494971077,
+   "abs_diff": 5.984795992119984e-17,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 extrapolated",
+   "report": 0.002430383344975375,
+   "recheck": 0.002430383344975375,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 GCI fine",
+   "report": 0.00042597397947158507,
+   "recheck": 0.00042597397947158507,
+   "abs_diff": 0.0,
+   "rtol": 1e-09,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 error of the extrapolated value",
+   "report": 0.004186683678164549,
+   "recheck": 0.004186683678175651,
+   "abs_diff": 1.1102230246251565e-14,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "none station 74 mesh-converged",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "default RMS by level equals the runs'",
+   "report": [
+    0.0021700654250143554,
+    0.002668528180362634,
+    0.0031621482999424993
+   ],
+   "recheck": [
+    0.0021700654250143554,
+    0.002668528180362634,
+    0.0031621482999424993
+   ],
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "none RMS by level equals the runs'",
+   "report": [
+    0.002976144442468509,
+    0.001926753359179552,
+    0.003060847544906006
+   ],
+   "recheck": [
+    0.002976144442468509,
+    0.001926753359179552,
+    0.003060847544906006
+   ],
+   "abs_diff": 0.0,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict",
+   "report": "\u26a0\ufe0f",
+   "recheck": "\u26a0\ufe0f",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict condition L3_rms_le_1pct",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict condition L3_max_le_2pct",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict condition 3_of_4_stations_valid",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict condition valid_stations_within_1pct",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "verdict condition L3_profile_le_0.01",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 A state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 N state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 P_K_pct",
+   "report": 0.4819454163238165,
+   "recheck": 0.4819454163238165,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 delta_K_pp",
+   "report": -0.08060790174541535,
+   "recheck": -0.08060790174541538,
+   "abs_diff": 2.7755575615628914e-17,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 rms_A_pct",
+   "report": 0.21700654250143553,
+   "recheck": 0.21700654250143553,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L1 rms_N_pct",
+   "report": 0.2976144442468509,
+   "recheck": 0.2976144442468509,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 A state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 N state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 P_K_pct",
+   "report": 0.07455489442105093,
+   "recheck": 0.07455489442105093,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 delta_K_pp",
+   "report": 0.0741774821183082,
+   "recheck": 0.07417748211830819,
+   "abs_diff": 1.3877787807814457e-17,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 rms_A_pct",
+   "report": 0.2668528180362634,
+   "recheck": 0.2668528180362634,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L2 rms_N_pct",
+   "report": 0.1926753359179552,
+   "recheck": 0.1926753359179552,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 A state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 N state",
+   "report": "converged",
+   "recheck": "converged",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 P_K_pct",
+   "report": 0.010964736229820173,
+   "recheck": 0.010964736229820173,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 delta_K_pp",
+   "report": 0.010130075503649331,
+   "recheck": 0.01013007550364936,
+   "abs_diff": 2.949029909160572e-17,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 rms_A_pct",
+   "report": 0.31621482999424994,
+   "recheck": 0.31621482999424994,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter L3 rms_N_pct",
+   "report": 0.3060847544906006,
+   "recheck": 0.3060847544906006,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 1e-12,
+   "agree": true
+  },
+  {
+   "quantity": "limiter rule level",
+   "report": "L3",
+   "recheck": "L3",
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter rule P_K %",
+   "report": 0.010964736229820173,
+   "recheck": 0.010964736229820173,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter costs accuracy",
+   "report": false,
+   "recheck": false,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter fading",
+   "report": true,
+   "recheck": true,
+   "abs_diff": null,
+   "rtol": 0.0,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter ratio L1/L2",
+   "report": 6.464302847805213,
+   "recheck": 6.464302847805213,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 0.0,
+   "agree": true
+  },
+  {
+   "quantity": "limiter ratio L2/L3",
+   "report": 6.799515543136204,
+   "recheck": 6.799515543136204,
+   "abs_diff": 0.0,
+   "rtol": 1e-07,
+   "atol": 0.0,
+   "agree": true
+  }
+ ],
+ "agreeing": 289,
+ "compared": 289
+}
