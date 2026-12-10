@@ -17,3 +17,6 @@ Smoke test, forces breakdown, history header, volume field names, and sections a
 
 ## Build script
 Scripts/build-su2.sh (UNTESTED; execution was blocked). Uses bundled meson.py, serial release, cpu-arch empty for a portable arm64 binary.
+
+_Later (2026-12-10, P16): the script was rewritten and run to the end on Linux; see
+`Documentation/reports/housekeeping-p16.md`. The note above is the state of 2026-11-11._

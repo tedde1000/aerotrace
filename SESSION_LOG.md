@@ -1239,3 +1239,36 @@ A design session, separate from the solver work; no code under `Source/` changed
   the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
   before the independent recomputation (NEXT_SESSION section 7 item P14).
 
+
+## 2026-12-10 14:21-14:55 CET — P16 housekeeping in a cloud session (Linux; no Mac, no T7, no VTK, no Gmsh)
+
+- **Start.** The user asked for P16's code and documents part, "with fable at least high effort". Fable 5.2 at high
+  effort, written directly: no advisor tool exists in a cloud session (the session's own model is the advisor's), and no
+  review workflow ran. `Scripts/doctor.sh`, VTK and the engines do not exist here; the start checks were the documents
+  and a Linux build. Branch `claude/project-thread-7um16m`, a draft pull request into `develop`. Not touched:
+  `status.cpp`, `Validation/`, `Documentation/DECISIONS.md` (the two open pull requests change them).
+- **Item 3, `Scripts/build-su2.sh` rewritten.** Read in SU2 v8.6.0's source: the include that forces the build folder
+  into the source root (`CFlowTractionInterface.cpp` line 34), and that `meson.py` fetches every submodule while
+  `preconfigure.py` can be told which. The script builds in a scratch folder in the temp folder and refuses to
+  replace an installed solver without `--replace`. Built to the end on Linux four times (GCC 13.3, 4 jobs, 202-300 s,
+  scratch 329 MB): `--build-only`, a first install, and `--replace` twice (the second after the install step was
+  changed to copy and check before renaming); the refusal builds nothing. Every build has the same SHA-256. The
+  built solver ran the `su2-tiny` fixture: 38 iterations, every coefficient equal to the fixture's history in all
+  printed digits.
+- **Item 4, `Scripts/gmsh-run.py`.** It is now the tracked master and finds the SDK from `Scripts/` and from
+  `MeshingTools/`; `setup-workspace.sh` installs it where none is installed, `doctor.sh` compares the two copies.
+  Checked with a stand-in `gmsh.py` (`gmsh.info` is outside this session's network).
+- **Item 6, the linker warning.** `CMakeLists.txt` sets CMP0156 and CMP0179. With LLD the two link lines that named
+  five libraries twice name each once and 8 of 8 suites pass; with GNU ld nothing changes (8 of 8). Also: without VTK
+  the CLI and `test_cli` are skipped, so a partial core builds whole.
+- **Items 7-9.** Read against the code: the sideslip question is settled by D-032's projection, the 2-D wall marker
+  in practice by P13; the other ten questions and a suggestion for each are in
+  `Documentation/reports/housekeeping-p16.md` section 5.
+- **Documents corrected where they disagreed with the code:** NEXT_SESSION section 6 still named the internal-disk
+  primary and `sync-t7.sh` (D-034); `ARCHITECTURE.md` and `.gitignore` named a `bootstrap-toolchain.sh` that does
+  not exist; `PROJECT_STATE.md` said Gmsh runs through `Scripts/gmsh-run.py`.
+- **Left for the Mac:** the three checks in `housekeeping-p16.md` section 4 (the core build without the warning,
+  the wrapper copied after a diff, `build-su2.sh --build-only`). **Left for the user:** items 7-9, and whether the
+  installed solver is ever rebuilt.
+- **When merging:** the two open pull requests also append to this log and edit the handover's header and P14
+  section; this branch left those parts alone, but the appended entries will meet at the end of this file.

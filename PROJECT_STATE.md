@@ -187,7 +187,7 @@ domain box in the 3D view. Not looked at on the Mac.
 | CMake | 4.4.4 | `Dependencies/toolchain-venv` | works (Developer-ID signed). Generator: Unix Makefiles |
 | Ninja | 1.13.2 | same venv | **unusable on the T7** (blocked by DeepGuard, see below) |
 | VTK | 9.7.2, static, headless, 39 modules | `Libraries/vtk` | built, smoke-tested, linked by the core |
-| Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `Scripts/gmsh-run.py` (Apple Python host) |
+| Gmsh | 4.15.2 official SDK | `MeshingTools/gmsh` | works through `MeshingTools/gmsh-run.py` (Apple Python host); its tracked master is `Scripts/gmsh-run.py` |
 | SU2 | 8.6.0, arm64, serial, built from source | `Solvers/su2/bin/SU2_CFD` | built 2026-11-11; runs (on internal-disk files only, see below) |
 | Graphify | 0.9.106 | user tool (`~/.local/bin`) | code graph in `graphify-out/` (git-ignored). **Works again (2026-11-16)**: `graphify query` reads the graph, and the commit hook's rebuild completed (1,731 nodes). It does not index `Scripts/workflows/*.js`. Git hooks, `## graphify` section in `CLAUDE.md`, PreToolUse hook in `.claude/settings.json`. **Session 13 (2026-11-17 23:50):** `graphify query` fails with EPERM reading `graph.json` (Apple's `head` reads it); `graphify update .` was killed (exit 137); the commit hook's rebuild logged "no topology changes"; a second `graphify update .` after the code changes: exit 137 again |
 
@@ -203,7 +203,7 @@ user's free Apple Development certificate (in the keychain since 2026-11-17, tea
 app (and only it) use the T7 workspace (D-023, confirmed with a rebuild).
 
 Interim measures in force:
-- Gmsh runs inside `/usr/bin/python3` via `Scripts/gmsh-run.py`.
+- Gmsh runs inside `/usr/bin/python3` via `MeshingTools/gmsh-run.py` (the installed copy of `Scripts/gmsh-run.py`).
 - Core unit tests stage temp files and `tests/data` on the internal disk (`build-core.sh`).
 - SU2 was built in, and runs in, a scratch directory on the internal disk; results are copied
   to the T7 with Apple's `cp`. A 195k-cell run needs ~10 MB of scratch.
@@ -373,10 +373,12 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 ## Known bugs
 
 - SU2 8.6.0 build fails unless the build directory is inside the source root
-  (`CFlowTractionInterface.cpp` include path). Worked around with symlinks; `Scripts/build-su2.sh`
-  still describes the old, untested procedure and must be rewritten from the scratch script.
-- `Scripts/gmsh-run.py` is a copy of `MeshingTools/gmsh-run.py`; its SDK path lookup has not
-  been checked from the new location (use the `MeshingTools/` one until fixed).
+  (`CFlowTractionInterface.cpp` line 34: an include one `../` short). `Scripts/build-su2.sh` was rewritten for
+  it in P16 (2026-12-10) and run to the end on Linux; its first run on the Mac (`--build-only`) is open
+  (`Documentation/reports/housekeeping-p16.md`, NEXT_SESSION section 4 item 3).
+- `Scripts/gmsh-run.py` is the tracked master of `MeshingTools/gmsh-run.py` since P16 and finds the SDK from
+  both places (checked with a stand-in SDK on Linux). The installed copy on the T7 is still the old one until a
+  Mac session compares and copies them (NEXT_SESSION section 4 item 4).
 
 ## Build status
 
@@ -398,7 +400,10 @@ warnings.
 2026-11-30 (session 18): `build-core.sh` 11/11 (20:34); `cli-e2e.sh` 19/19 (20:35); `build-app.sh` 118 package tests, self-test 14/14 (20:54).
 
 `Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker
-warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings.
+warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings. P16 (2026-12-10) set CMake's
+policies CMP0156 and CMP0179 against it; whether the warning is gone waits for a build on the Mac.
+2026-12-10 (P16, a cloud session on Linux, no VTK): the eight non-VTK modules build and pass 8 of 8 suites with CMake
+3.28.3 + GCC + GNU ld and with CMake 4.5.1 + clang + LLD; the CLI and `test_cli` are skipped without VTK.
 
 ## Last successful test
 
