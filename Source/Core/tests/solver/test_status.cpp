@@ -129,6 +129,56 @@ TEST_CASE("diverging runs") {
     CHECK(contains(status["message"], "SU2 has diverged (NaN detected)."));
 }
 
+namespace {
+
+/// A history.csv with rms[P] and SU2's relrms[P] (rms[P] minus its running largest value,
+/// COutput.cpp), as SU2 writes it, CL and CD constant.
+std::string history_with_relative(const std::vector<double>& rmsPressure) {
+    std::string text = "\"Inner_Iter\",\"rms[P]\",\"relrms[P]\",\"CD\",\"CL\"\n";
+    double largest = rmsPressure.front();
+    for (std::size_t i = 0; i < rmsPressure.size(); ++i) {
+        largest = std::max(largest, rmsPressure[i]);
+        text += std::to_string(i) + ", " + format_number(rmsPressure[i]) + ", " +
+                format_number(rmsPressure[i] - largest) + ", 0.0013, 0\n";
+    }
+    return text;
+}
+
+} // namespace
+
+TEST_CASE("a zero-thickness body's machine-zero first residual is not divergence") {
+    // P14's slit plate: the free stream already satisfies the discrete equations at
+    // iteration 0, so SU2's first rms[P] is 1e-17; the run then behaves normally.
+    const std::string runDir = fresh_dir("solver-status-zero-thickness");
+    Case value = tracer_case();  // 4 orders, 1000 iterations
+
+    {  // still running, residual falling normally after the start
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17, -2.2, -2.6, -3.1, -3.8, -4.5}));
+        const json status = run_status(value, runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "running");
+    }
+    {  // the target reached: 4.1 orders below SU2's largest, -2.2
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17, -2.2, -2.6, -3.1, -4.5, -6.3}));
+        const json status = run_status(value, runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "converged");
+        CHECK(status.at("residualDrop").get<double>() == doctest::Approx(4.1));
+    }
+    {  // the same body diverging after its residual first fell is still caught
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17, -2.2, -3.5, -5.0, -1.5}));
+        const json status = run_status(value, runDir);
+        INFO(status["message"]);
+        CHECK(status.at("state") == "diverged");
+        CHECK(contains(status.at("message"), "risen 3.50 orders of magnitude"));
+    }
+    {  // one row: the starting state alone gives no rise
+        write_file(join_path(runDir, "history.csv"), history_with_relative({-17}));
+        const json status = run_status(value, runDir);
+        CHECK(status.at("state") == "running");
+    }
+}
+
 TEST_CASE("a stalled residual is not converged") {
     std::vector<double> rms;
     for (int i = 0; i < 50; ++i) rms.push_back(i < 10 ? -3.0 - 0.1 * i : -4.0);  // one order, then flat

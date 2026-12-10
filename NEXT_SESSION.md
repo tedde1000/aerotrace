@@ -598,8 +598,9 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      - a second copy of `Validation/runs` (git-ignored, so only on the T7) and emptying the Trash (902 MB of V-7's
        working folders), both the user's;
      - `Scripts/aerotrace.sh` recopies SU2_CFD on every call (a 28 ns mtime difference; byte-identical);
-     - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); a fix
-       would ignore iteration 0 in the divergence test (only zero-thickness bodies, never a closed STL, are affected);
+     - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate); fixed
+       on branch `claude/project-thread-taa1tg` (D-035: the divergence test leaves out the first row), to be built and
+       tested on the T7 before merging into `develop`;
        and `solve run` exits 1 on 2-D runs because the force reader expects a 3-D breakdown (known since P13).
    - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
      VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).

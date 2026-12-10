@@ -62,9 +62,16 @@ void measure_residual(const History& history, Measures& m) {
                std::isfinite(pressure->values.back())) {
         m.residualDrop = pressure->values.front() - pressure->values.back();
     }
-    if (pressure != nullptr && std::isfinite(pressure->values.back())) {
+    // The rise is measured from the lowest residual after the first row. The first row
+    // measures the starting state, not progress of the solution: on a zero-thickness body
+    // the free stream already satisfies the discrete equations, so its residual is
+    // machine zero (1e-17 on P14's slit plate) and every later row would read as a rise
+    // of 10 or more orders. A closed body's first residual is at or near its largest, so
+    // leaving it out of the lowest changes nothing there.
+    if (pressure != nullptr && pressure->values.size() >= 2 && std::isfinite(pressure->values.back())) {
         double lowest = pressure->values.back();
-        for (double v : pressure->values) {
+        for (std::size_t row = 1; row < pressure->values.size(); ++row) {
+            const double v = pressure->values[row];
             if (std::isfinite(v)) lowest = std::min(lowest, v);
         }
         m.residualRise = pressure->values.back() - lowest;

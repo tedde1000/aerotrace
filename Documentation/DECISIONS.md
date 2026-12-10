@@ -716,3 +716,27 @@ and push `develop` and `main`, the user answered "Yes, create it".
   driver's own evidence step. Each `run.json` says so under "recovered".
 - **The L3 run** was started from the deleted folder, so its driver cannot write its evidence when SU2 ends. `collect`
   repeats that step (NEXT_SESSION).
+
+## D-035 — The divergence test leaves out the first history row (amends the `SOLVER` status rules)
+*2026-12-10 · Proposed in a cloud session, for the user's review in a pull request*
+
+**Finding.** P14's probe (`Documentation/reports/validation-p14.md` fact 3) gave "diverged" on a zero-thickness plate
+that SU2 ran without trouble. The free stream satisfies the discrete equations on a body with no thickness, so SU2's
+first `rms[P]` is machine zero (1e-17). The core measured the rise as the latest `rms[P]` minus its lowest value over
+every row, so each later, normal residual read as a rise of 10 or more orders, above the 3-order limit.
+
+**Decision.** The rise is the latest `rms[P]` minus the lowest finite `rms[P]` from the second history row on. The
+first row is the starting state's residual, not a value the solution fell to; a closed body's first residual is at or
+near its largest, so leaving it out changes nothing there. A history of one row has no rise. Nothing else changes:
+`residualDrop` still comes from SU2's `relrms[P]` (D-015), which runs from SU2's largest residual and was never
+affected.
+
+**What it costs.** A rise counted only against the first row is no longer seen: a run whose residual climbs more than
+3 orders above its first value but not above its second. Such a run cannot meet the residual target (its `relrms[P]`
+stays near 0), so it is still reported as not converged, never as converged; SU2's own NaN and 1e20 checks still
+apply.
+
+**Not covered.** The fallback without `relrms[P]` (first minus latest, D-015) still starts from the first row, so a
+zero-thickness body without that column would never read as converged; SU2 writes the column in every config the core
+writes. A body on which the free stream stays the exact solution (an inviscid plate at α 0) has only round-off
+residuals, and no residual test means anything there.

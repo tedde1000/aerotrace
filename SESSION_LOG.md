@@ -1239,3 +1239,14 @@ A design session, separate from the solver work; no code under `Source/` changed
   the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
   before the independent recomputation (NEXT_SESSION section 7 item P14).
 
+
+## 2026-12-10 — The false "diverged" on zero-thickness bodies fixed (cloud session, pull request)
+
+- **Cause** (P14's known item): `status.cpp` measured the divergence rise from the lowest `rms[P]` over every row, and a
+  zero-thickness body's first row is machine zero (1e-17), so a normal run read as a 10-order rise.
+- **Fix** (D-035): the lowest is taken from the second row on. New test "a zero-thickness body's machine-zero first
+  residual is not divergence" (running, converged, a real divergence still caught, one row). It failed before the fix
+  (12.5 orders reported) and passes after.
+- **Tested on Linux only** (cloud container, no VTK): the core modules without VTK, test_solver 54/54 and the other
+  seven module suites pass; test_cli needs VTK and was not run. The macOS build and tests on the T7 are still to run
+  before merging.

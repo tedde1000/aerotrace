@@ -21,7 +21,9 @@ namespace aero {
 ///   failed         solver.log has SU2's error block and no success line
 ///   notStarted     no complete history row
 ///   diverged       a non-finite residual or coefficient, or the pressure residual
-///                  more than 3 orders of magnitude above its lowest value
+///                  more than 3 orders of magnitude above its lowest value after the
+///                  first row (the first row is the starting state's residual, machine
+///                  zero on a zero-thickness body; D-035)
 ///   converged      residualDrop >= residualReduction and, when judged, CL and CD
 ///                  changes below coefficientTolerance (the message says when not)
 ///   maxIterations  iteration limit reached, or the solver finished without
