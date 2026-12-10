@@ -40,7 +40,14 @@ line "cmake" "$(cmake --version 2>/dev/null | head -1)"
 line "python3" "$(/usr/bin/python3 --version 2>&1)"
 have "vtk" "$AEROTRACE_VTK_PREFIX/lib/cmake"
 have "gmsh sdk" "$AEROTRACE_MESHING/gmsh"
-have "gmsh wrapper" "$AEROTRACE_MESHING/gmsh-run.py"
+# The installed wrapper is a copy of the tracked Scripts/gmsh-run.py (MeshingTools/ is not versioned).
+if [ ! -e "$AEROTRACE_MESHING/gmsh-run.py" ]; then
+  line "gmsh wrapper" "MISSING: $AEROTRACE_MESHING/gmsh-run.py (Scripts/setup-workspace.sh installs it)"
+elif cmp -s "$ROOT/Scripts/gmsh-run.py" "$AEROTRACE_MESHING/gmsh-run.py"; then
+  line "gmsh wrapper" "ok ($AEROTRACE_MESHING/gmsh-run.py, same as Scripts/gmsh-run.py)"
+else
+  line "gmsh wrapper" "ok ($AEROTRACE_MESHING/gmsh-run.py), DIFFERS from the tracked Scripts/gmsh-run.py: diff them"
+fi
 have "su2" "$AEROTRACE_SU2"
 line "graphify" "$(command -v graphify >/dev/null 2>&1 && echo "ok ($(command -v graphify))" || echo "not on PATH")"
 

@@ -12,12 +12,24 @@ the file I/O.
 Usage: /usr/bin/python3 -I R/MeshingTools/gmsh-run.py <normal gmsh arguments>
 e.g.   gmsh-run.py wing_domain.geo -3 -nt 8 -log run.log
 Exit code: 0 on success, 1 if Gmsh reported any error (or raised), 2 on usage.
+
+Two copies: the tracked master is R/Scripts/gmsh-run.py; the app, the CLI launcher
+and the validation tools start the installed copy R/MeshingTools/gmsh-run.py
+(MeshingTools/ is not versioned). Scripts/setup-workspace.sh installs the master
+when no copy is installed and never replaces one; Scripts/doctor.sh says whether
+the two are the same. Change the master, then copy it over the installed one.
 """
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The SDK's Python module sits beside the installed wrapper (MeshingTools/gmsh/lib).
+# Run from Scripts/ (the tracked master, see above) there is none beside it, and the
+# SDK is found through the workspace root instead.
 sys.path.insert(0, os.path.join(HERE, "gmsh", "lib"))
+if not os.path.isfile(os.path.join(HERE, "gmsh", "lib", "gmsh.py")):
+    sys.path.insert(1, os.path.join(os.path.dirname(HERE), "MeshingTools",
+                                    "gmsh", "lib"))
 
 # Storage rule: keep Gmsh's home-directory files (.gmshrc etc.) and temp
 # files on the SSD.
