@@ -1239,3 +1239,46 @@ A design session, separate from the solver work; no code under `Source/` changed
   the estimated finite-plate offset, and the default runs lie within 0.02 % of them on L3. Stopped at 99 % weekly
   before the independent recomputation (NEXT_SESSION section 7 item P14).
 
+
+## 2026-12-10 14:21-15:00 — Cloud session: the handover's small bugs (PR 3)
+
+- **Where and how.** A Claude Code cloud session started from the user's project ("Yes do all three with fable
+  atleast high effort"): Linux, no VTK, Gmsh, SU2, Xcode or graphify; Fable 5.2 at max effort; no advisor tool and no
+  review workflow. Branch `claude/project-thread-06v09b` from `4e9248b`, draft PR 3 into `develop`; nothing pushed to
+  `develop`. The core's eight non-VTK suites build and pass there (common, physics, model, render, domain, meshing,
+  volmesh, solver). Geometry, results, the CLI, `test_cli` and the app cannot be built there.
+- **Scope.** The small known bugs of NEXT_SESSION and the reports, without the two that other sessions took (the
+  "diverged" verdict, PR 1; the "maxIterations" verdict on the plate runs) and without P16's items (section 4, items
+  3, 4, 6 and 7-9).
+- **`solve forces` on a 2-D run (`bc2c088`).** The reader said "forces_breakdown.dat has no total for CSF; the file
+  is incomplete or was not written by SU2". The file was complete: SU2 8.6.0 writes CSF, CMx, CMy and CFz only for a
+  3-D mesh (`CFlowOutput::WriteForcesBreakdown`, read in SU2's source at tag v8.6.0). A breakdown with the other six
+  totals and none of those four is now `AERO_ERR_UNSUPPORTED` with a message naming the two-dimensional run; any other
+  missing total stays `AERO_ERR_FORMAT`. Two new test cases, red before the fix; `test_solver` 55 of 55. The 2-D text
+  in the test is the real tiny breakdown without the four lines, not a real 2-D run's file. **`solve run` still exits
+  1 on 2-D runs:** reading 2-D forces is the user's decision (below).
+- **`Scripts/aerotrace.sh` (`5ff8607`).** A staged file is copied again only when its source is a whole second newer
+  (`stat`, GNU form first, then macOS's; staged again when a time cannot be read). `AEROTRACE_CLI_STAGE` names another
+  staging folder for the new `Scripts/test-aerotrace-staging.sh` (14 checks in a throwaway workspace; 10 of 14 with
+  the old `-nt` put back). **Not confirmed on macOS:** the recopy was reproduced with bash 5.2, whose `-nt` sees
+  nanoseconds. macOS's `/bin/bash` is 3.2, whose `-nt` compares whole seconds by this session's reading of its
+  source; if so the recopy of 2026-12-09 had another cause, or did not happen on every call. The new comparison acts
+  like a seconds-only `-nt`, so it is safe either way. The test prints which case the Mac is.
+- **The mesh report's histogram (`92c202d`, session 21's finding 5).** `RectangleMark(xStart:xEnd:yStart:yEnd:)` from
+  zero to the count, because `BarMark` has no initializer with an interval on both axes (Apple's Charts
+  documentation, read today). **Not compiled, not seen, no test.**
+- **To check on the T7 before merging PR 3:** `Scripts/build-core.sh` and `Scripts/cli-e2e.sh`;
+  `Scripts/test-aerotrace-staging.sh` (read its `note` line); two launcher calls with `ls -i` on the staged `SU2_CFD`
+  after each (the same number twice: no copy), also on `develop`; `Scripts/aerotrace.sh solve forces RUN --case CASE`
+  on one P14 plate run in the temp folder (exit 1, the two-dimensional message); `Scripts/build-app.sh --no-test` and
+  a kept mesh's report in the app.
+- **Left alone, the user's decisions:** 2-D runs in the core (`solve prepare` takes a 2-D mesh without checking
+  `NDIME` and at α ≠ 0 writes a velocity SU2 reads as α = 0 at lower speed, `validation-naca0012.md` fact 5; refuse it
+  there, or support 2-D with its own frame); glTF/GLB parse errors on stderr (section 4, item 13); session 21's
+  findings 3 and 4; a fractional number in an integer key failing `aero_case_validate_json` as a whole (the header's
+  contract, copied by the app's fake core).
+- **Left alone, they need the Mac:** finding 6 and Geometry's status line at 820 × 572; the flaky package tests (item
+  19); the parked `results` items (`core-results.md`).
+- **Seen in passing, not changed:** `Scripts/run-app.sh` decides with the same `-nt` after `cp -Rp`; CLAUDE.md and
+  D-011 name `Documentation/DEVELOPMENT.md`, `STORAGE.md` and `PORTABILITY.md`, which do not exist; NEXT_SESSION
+  section 6 still starts in `~/Documents/aerotrace` and ends with `Scripts/sync-t7.sh` (before D-034).

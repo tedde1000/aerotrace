@@ -13,11 +13,29 @@
 #
 # AEROTRACE_TOOLS (tools_json of aerocore.h) is set for this machine unless it is already set:
 # Gmsh through Apple's Python and the gmsh-run.py wrapper (D-012), SU2 from the staged copy.
+# AEROTRACE_CLI_STAGE names another staging folder. It is for Scripts/test-aerotrace-staging.sh:
+# the tools that look for the staged CLI (cli-e2e.sh, the validation tools) expect the default.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 INSTALL="$ROOT/Build/core/install"
-STAGE="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp/)aerotrace-cli"
+STAGE="${AEROTRACE_CLI_STAGE:-$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || echo /tmp/)aerotrace-cli}"
+
+# Modification time in whole seconds (GNU stat's form first; macOS's stat refuses -c).
+mtime_seconds() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
+
+# newer SOURCE TARGET: SOURCE was modified in a later second than TARGET. Whole seconds on
+# purpose: `cp -p` keeps a time only to the microsecond, so the staged copy of a file whose
+# time has nanoseconds (SU2_CFD on the T7) stays 28 ns "older" than its source, and a test
+# that sees nanoseconds (-nt in newer bash versions) staged it again on every call. When a
+# time cannot be read the answer is yes: staging again is the safe side.
+newer() {
+  local a b
+  a="$(mtime_seconds "$1")" && b="$(mtime_seconds "$2")" || return 0
+  case "$a" in ''|*[!0-9]*) return 0 ;; esac
+  case "$b" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$a" -gt "$b" ]
+}
 
 # stage SOURCE TARGET: copy when missing or older; never overwrite a signed binary in place.
 stage() {
@@ -26,7 +44,7 @@ stage() {
     echo "aerotrace.sh: $source is missing: build and install the core first (Scripts/build-core.sh)." >&2
     exit 1
   fi
-  if [ ! -f "$target" ] || [ "$source" -nt "$target" ]; then
+  if [ ! -f "$target" ] || newer "$source" "$target"; then
     mkdir -p "$(dirname "$target")"
     /bin/cp -p "$source" "$target.tmp.$$"
     /bin/mv -f "$target.tmp.$$" "$target"
