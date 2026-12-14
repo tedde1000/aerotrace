@@ -1262,3 +1262,13 @@ A design session, separate from the solver work; no code under `Source/` changed
   also showed that `solve run` in auto reference mode refuses a mesh without its `mesh-inputs.json`, so the tool
   restages both. `selftest` 54 checks and the fake-CLI test 33 checks pass here (Python 3.13; `vermin` and the 3.9
   grammar find nothing newer than 3.9 in the three new scripts). Not run: anything with the real CLI, SU2 or Gmsh.
+
+## 2026-12-14 — Part B's tool follows D-036 (cloud session; a follow-up commit on pull request 2)
+
+- D-036 (pull request 5) makes the core judge a run SU2 stopped at its target on the row SU2's test read, when the last
+  row lies at most 0.1 orders short of the target. `test_p14_wing.py`'s fake core now follows that rule and the CLI's
+  exit codes (0 converged, 3 unusable, 4 not converged): D2's one-row lag is "converged" to it, and D3, a new case
+  (last row 0.5 orders short), keeps the literal-test path tested. Docstrings no longer say the core reads only the
+  last row. Spec section 10's reading is unchanged; its note of 2026-12-14 lists where the core can still differ.
+- `test_p14_wing.py` 34 of 34 checks and `selftest` 54 checks pass (Linux, Python 3.13); `vermin` and the 3.9 grammar
+  find nothing newer than 3.9. Not run: the real CLI, SU2 or Gmsh.

@@ -380,6 +380,15 @@ No wing run had been made; nothing below was chosen with a wing result in view. 
    rows, and the last row is finite. The core's verdict is recorded and shown, not used; P13's criterion with n = a third
    of the rows is shown beside it (4.1). The literal 4.1 test is computed for every run, and when any run is classified
    differently, every study is also reported under the literal test.
+
+   *Note of 2026-12-14, before any wing run (no wing result in view).* D-036 (pull request 5) makes the core judge a
+   run SU2 stopped at its target on the row SU2's test read, when the last row lies at most 0.1 orders short of the
+   target and the log has no interrupt signal. The one-row lag above then no longer makes the core say
+   "maxIterations". **The reading is unchanged**, and so is the dual reporting. Once SU2 has printed its sentence, the
+   literal test can still differ from the reading when the last row lies more than 0.1 orders short (the reading has
+   no such limit), when the core's CL/CD test fails, when its divergence rules fire (a 3-order rise, or a non-finite
+   value anywhere in the history, where the reading checks the last row), or when SU2 ends with an error after the
+   sentence. The tool's fake core (`test_p14_wing.py`) follows D-036's residual rule; its CL/CD test is not modelled.
 3. **Reruns (4.1).** A run SU2 took to its cap (every iteration done, SU2's normal exit) without meeting its target is
    run once more from scratch on the same mesh with the cap doubled (6,000 inviscid, 8,000 RANS), whatever the core's
    verdict, a "diverged" by its residual-rise rule included. Not rerun: a run SU2 ended at its target (the same mesh
