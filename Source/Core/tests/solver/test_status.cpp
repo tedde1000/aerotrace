@@ -508,7 +508,7 @@ TEST_CASE("the last row may lie at most 0.1 orders short of the target SU2 stopp
 }
 
 TEST_CASE("after a signal SU2's sentence does not say it stopped at its target") {
-    // SU2 8.2 to 8.5 answer a signal by setting their convergence flag (COutput::
+    // SU2 8.1 to 8.5 answer a signal by setting their convergence flag (COutput::
     // ConvergenceMonitoring: "if (STOP) convergence = true;") and print "All convergence
     // criteria satisfied." after the signal handler's line. A 12-order run cancelled so and
     // judged with 10 orders must not read as stopped at its target.

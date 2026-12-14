@@ -9,12 +9,13 @@ struct SolverLog {
     bool finished = false;     ///< "Exit Success (SU2_CFD)" (CDriver.cpp)
     /// "All convergence criteria satisfied." in the Solver Exit block
     /// (CSinglezoneDriver.cpp): SU2 stopped because its stop test passed, not at its
-    /// iteration limit and not on a signal (it prints another sentence for each).
+    /// iteration limit and not on a signal (8.6.0 prints another sentence for each; for a
+    /// signal 8.1 to 8.5 print this one too, see `interrupted`).
     bool criteriaSatisfied = false;
     /// SU2's signal handler ran: "Interrupt signal (15) received, saving files and exiting."
-    /// (COutput.cpp; SU2 8.6.0's exit sentence for a signal starts the same way). SU2 8.2 to
-    /// 8.5 then print "All convergence criteria satisfied." although their stop test did
-    /// not pass, so the two together do not say that SU2 stopped at its target (D-036).
+    /// (COutput.cpp; SU2 8.6.0's exit sentence for a signal starts the same way). SU2 8.1 to
+    /// 8.5 then print "All convergence criteria satisfied." whether or not their stop test
+    /// passed, so the two together do not say that SU2 stopped at its target (D-036).
     bool interrupted = false;
     bool errorExit = false;    ///< SU2's error block (mpi_structure.cpp)
     std::string errorMessage;  ///< the text between its dashed line and "Error Exit"

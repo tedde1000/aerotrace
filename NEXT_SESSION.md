@@ -601,7 +601,8 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
      - found by P14: the core's verdict misreads a run whose first residual is machine zero (the slit plate). Pull
        request 1 (D-035) leaves that first row out of the divergence test. Before merging: build and test it on the T7;
        run `solve status` on the probe and V-10's seven runs; add the probe's first `history.csv` rows as a fixture;
-       write the outcome here, in V-10 and in D-035. V-10's "maxIterations" is not explained by this change;
+       write the outcome here, in V-10 and in D-035. V-10's wrong "maxIterations" (A-L1, N-L1) is pull request 5
+       (D-036; stacked on 1, so merging 5 brings 1; its T7 checklist is in its description);
        and `solve run` exits 1 on 2-D runs because the force reader expects a 3-D breakdown (known since P13).
    - **Part B, the wing (spec section 4):** registered, not run; its tool commands are still to be written. Then
      VALIDATION.md's V-4, V-5 and V-6 and the summary (spec section 5).

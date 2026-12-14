@@ -1252,3 +1252,19 @@ A design session, separate from the solver work; no code under `Source/` changed
 - **Tested on Linux only** (cloud container, no VTK): test_solver 55/55 and the other seven module suites without VTK
   pass; test_cli needs VTK and was not run. Before merging: the T7 build and tests, and `solve status` on the probe and
   V-10's runs.
+
+## 2026-12-10 and 2026-12-14 — The false "maxIterations" on runs SU2 stopped at its target (cloud sessions, pull request 5)
+
+- **Cause** (V-10's A-L1 and N-L1): SU2 tests its stop criterion on the row before the one it writes last
+  (`COutput.cpp` 209-211: `ConvergenceMonitoring` before `PostprocessHistoryData`; 8.0.0 to 8.6.0). The core read only
+  the last row (D-015). A-L1: −10.002, then −9.973.
+- **Fix** (D-036): the row before the last counts when SU2's log says "All convergence criteria satisfied." and has no
+  "Interrupt signal", that row meets the caller's target, and the last row lies at most 0.1 orders short of it.
+  2026-12-10: the rule and five tests; that session hit its usage limit, and its docs never reached the branch.
+  2026-12-14: an Opus advisor (Fable out of credits until 1 Jan) found two holes, no limit on the last row's rise and
+  SU2 8.1-8.5's convergence sentence after SIGTERM. Both closed, four tests added, docs written.
+- **Tested on Linux only:** test_solver 64/64, also under ASan and UBSan; six deliberate breaks, each caught by a test;
+  the other seven suites that build without VTK pass. Not run: test_cli, the CLI, the app, real SU2. The T7 checklist is
+  in pull request 5.
+- **Pull request 2** got a follow-up commit: its fake core follows D-036; spec section 10's reading is unchanged and has
+  a dated note.

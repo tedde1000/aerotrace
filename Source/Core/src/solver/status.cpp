@@ -169,7 +169,7 @@ enum class StopRow {
 
 /// SU2 applies its stop test one row late (measure_residual), so when the latest row misses
 /// the target, the row before it decides whether SU2 stopped at the target. That row counts
-/// only on SU2's own statement in solver.log, never after a signal (SU2 8.2 to 8.5 make the
+/// only on SU2's own statement in solver.log, never after a signal (SU2 8.1 to 8.5 make the
 /// same statement when a signal stops them), and only when it meets the caller's target:
 /// a run SU2 stopped at its own 10 orders is not converged at 12. The latest row may then
 /// lie at most kStopRowAllowance short of the target: a larger rise in the last iteration

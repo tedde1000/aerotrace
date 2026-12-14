@@ -31,7 +31,8 @@ Ultracode workflow and corrected.
   case or a missing mesh.
 - `parse_history` / `history_json`: complete rows only; a last line SU2 is still writing is ignored;
   malformed complete rows fail with the line number; `nan`/`inf` become `null` in JSON.
-- `run_status`: the verdict documented in `src/solver/status.hpp` (D-015).
+- `run_status`: the verdict documented in `src/solver/status.hpp` (D-015; D-035 for a machine-zero first row,
+  D-036 for a run SU2 stopped at its target on the row before the last).
 - `run_forces`: after SU2 finished, the first "Total" line of each coefficient in
   `forces_breakdown.dat`; before that, the last history row (`"source":"history"`). Dimensional
   lift/drag/side force = coefficient × q × S of the case the run was prepared with
