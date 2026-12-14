@@ -304,10 +304,12 @@ TEST_CASE("SU2 tests its residual target one row late (the real tiny run)") {
     // SU2 says why it stopped, in one of three sentences; only the first is its stop test.
     CHECK(read_solver_log(runDir).criteriaSatisfied);
     CHECK(read_solver_log(runDir).finished);
+    CHECK_FALSE(read_solver_log(runDir).interrupted);
     for (const char* reason : {kInterrupted, kLimitReached}) {
         write_file(join_path(runDir, "solver.log"), su2_exit(reason, "      -9.97300", "         < -10", "          No"));
         CHECK_FALSE(read_solver_log(runDir).criteriaSatisfied);
         CHECK(read_solver_log(runDir).finished);
+        CHECK(read_solver_log(runDir).interrupted == (std::string(reason) == kInterrupted));
     }
 }
 
@@ -442,6 +444,108 @@ TEST_CASE("a run SU2 stopped at its residual target still needs steady coefficie
                       "was 10.00 orders of magnitude below its largest value at the iteration before the last, the one "
                       "SU2's stop test reads, and is 9.97 at the last (target 10.00); CL changed by 0.00990 and CD by 0 "
                       "over the last 100 iterations (tolerance 1.00e-5)."));
+}
+
+TEST_CASE("a run SU2 stopped at its target on its last allowed iteration is converged") {
+    // CSinglezoneDriver::Monitor tests the criteria before the limit, so a stop test that
+    // passes on the last allowed iteration prints SU2's sentence, not the limit's.
+    const std::string runDir = fresh_dir("solver-status-stop-at-limit");
+    write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.973)));
+    Case capped = plate_case();
+    capped.solver.iterations = 122;  // the history's rows: the limit and the stop in one iteration
+    {
+        write_file(join_path(runDir, "solver.log"), su2_exit_at_target());
+        const json status = run_status(capped, runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+        CHECK(starts_with(status.at("message").get<std::string>(),
+                          "The run converged: SU2 stopped at its residual target after 122 iterations; the pressure "
+                          "residual was 10.00 orders"));
+    }
+    {  // a 12-order run that reached its limit, judged with 10 orders: the row before the last has no say
+        write_file(join_path(runDir, "solver.log"),
+                   su2_exit("\nMaximum number of iterations reached (ITER = 122) before convergence.", "      -9.97300",
+                            "         < -12", "          No"));
+        const json status = run_status(capped, runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(starts_with(status.at("message").get<std::string>(),
+                          "The result is NOT converged: the solver reached its limit of 122 iterations and the pressure "
+                          "residual has dropped 9.97 orders of magnitude from its largest value (target 10.00)"));
+    }
+}
+
+TEST_CASE("the last row may lie at most 0.1 orders short of the target SU2 stopped at") {
+    // A larger rise in the iteration after SU2's test keeps the verdict on the last row (D-036).
+    const std::string runDir = fresh_dir("solver-status-stop-row-allowance");
+    write_file(join_path(runDir, "solver.log"), su2_exit_at_target());
+    {  // 0.09 short: within the allowance
+        write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.91)));
+        const json status = run_status(plate_case(), runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+        CHECK(contains(status.at("message"), "and is 9.91 at the last (target 10.00)."));
+    }
+    {  // 0.11 short, with CL and CD steady: NOT converged, and the message says why
+        write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.89)));
+        const json status = run_status(plate_case(), runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(status.at("residualDrop").get<double>() == doctest::Approx(9.89));
+        CHECK(status.at("message") ==
+              "The result is NOT converged: SU2 stopped after 122 of 20000 iterations and the pressure residual was "
+              "10.00 orders of magnitude below its largest value at the iteration before the last, the one SU2's stop "
+              "test reads, but is 9.89 at the last, more than 0.10 orders short of the target (10.00); CL changed by 0 "
+              "and CD by 0 over the last 100 iterations (tolerance 1.00e-5). Treat the coefficients as indicative only.");
+    }
+    for (const double last : {-9.0, -8.0}) {  // one and two orders short
+        write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, last)));
+        const json status = run_status(plate_case(), runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(contains(status.at("message"), "but is " + format_fixed(-last, 2) + " at the last, more than 0.10 orders"));
+    }
+}
+
+TEST_CASE("after a signal SU2's sentence does not say it stopped at its target") {
+    // SU2 8.2 to 8.5 answer a signal by setting their convergence flag (COutput::
+    // ConvergenceMonitoring: "if (STOP) convergence = true;") and print "All convergence
+    // criteria satisfied." after the signal handler's line. A 12-order run cancelled so and
+    // judged with 10 orders must not read as stopped at its target.
+    const std::string runDir = fresh_dir("solver-status-signal-sentence");
+    write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.973)));
+    write_file(join_path(runDir, "solver.log"),
+               "Interrupt signal (15) received, saving files and exiting.\n" +
+                   su2_exit(kCriteriaSatisfied, "      -9.97300", "         < -12", "          No"));
+    const SolverLog solverLog = read_solver_log(runDir);
+    CHECK(solverLog.criteriaSatisfied);
+    CHECK(solverLog.interrupted);
+    const json status = run_status(plate_case(), runDir);
+    INFO(status.at("message"));
+    CHECK(status.at("state") == "maxIterations");
+    CHECK(contains(status.at("message"), "NOT converged: SU2 stopped after 122 of 20000 iterations and the pressure "
+                                         "residual has dropped 9.97 orders of magnitude from its largest value "
+                                         "(target 10.00)"));
+}
+
+TEST_CASE("without relrms[P] the row before the last has no say") {
+    // The fallback measure (first minus latest rms[P], D-015) is not the one SU2's stop test
+    // reads, so SU2's sentence does not give the row before the last a say.
+    const std::string runDir = fresh_dir("solver-status-stop-row-no-relative");
+    const std::vector<double> rms = {-6.5,  -8.0,  -10.0, -12.0,   -14.0,   -15.5,
+                                     -16.0, -16.3, -16.45, -16.5, -16.502, -16.473};
+    std::string text = "\"Inner_Iter\",\"rms[P]\",\"CD\",\"CL\"\n";
+    for (std::size_t i = 0; i < rms.size(); ++i) {
+        text += std::to_string(i) + ", " + format_number(rms[i]) + ", 0.0142, 0\n";
+    }
+    write_file(join_path(runDir, "history.csv"), text);
+    write_file(join_path(runDir, "solver.log"), su2_exit_at_target());
+    const json status = run_status(plate_case(), runDir);
+    INFO(status.at("message"));
+    CHECK(status.at("state") == "maxIterations");
+    CHECK(status.at("residualDrop").get<double>() == doctest::Approx(9.973));
+    CHECK(contains(status.at("message"), "SU2 stopped after 12 of 20000 iterations and the pressure residual has dropped "
+                                         "9.97 orders of magnitude from its first value (target 10.00)"));
 }
 
 TEST_CASE("a stalled residual is not converged") {

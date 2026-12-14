@@ -16,6 +16,8 @@ namespace {
 constexpr double kDivergingRise = 3.0;  ///< orders of magnitude above the lowest pressure residual (see
                                          ///< measure_residual for when the first row is left out)
 constexpr std::size_t kMinRowsForCoefficients = 10;
+constexpr double kStopRowAllowance = 0.1;  ///< orders of magnitude the latest row may lie short of the target
+                                           ///< when SU2 stopped at it on the row before (D-036)
 
 const char* const kCoefficientColumns[] = {"cl", "cd", "csf", "cmx", "cmy", "cmz", "cfx", "cfy", "cfz"};
 
@@ -158,14 +160,40 @@ json last_coefficients(const History& history) {
     return result;
 }
 
-/// `stoppedAtTarget`: SU2 stopped at its residual target while the latest row lies above
-/// it, so the phrase gives the row SU2 judged and the latest (D-036).
-std::string residual_phrase(const Measures& m, double target, bool stoppedAtTarget) {
+/// What the row before the latest says about the residual target (D-036).
+enum class StopRow {
+    none,      ///< it has no say: the latest row decides
+    accepted,  ///< SU2 stopped at the target on it, and the latest row lies within kStopRowAllowance
+    tooHigh    ///< SU2 stopped at the target on it, but the latest row lies further short of the target
+};
+
+/// SU2 applies its stop test one row late (measure_residual), so when the latest row misses
+/// the target, the row before it decides whether SU2 stopped at the target. That row counts
+/// only on SU2's own statement in solver.log, never after a signal (SU2 8.2 to 8.5 make the
+/// same statement when a signal stops them), and only when it meets the caller's target:
+/// a run SU2 stopped at its own 10 orders is not converged at 12. The latest row may then
+/// lie at most kStopRowAllowance short of the target: a larger rise in the last iteration
+/// keeps the verdict on the latest row.
+StopRow stop_row(const Measures& m, const SolverLog& solverLog, double target) {
+    if (!m.residualDrop || *m.residualDrop >= target) return StopRow::none;
+    if (!solverLog.criteriaSatisfied || solverLog.interrupted || !m.previousDrop || *m.previousDrop < target) {
+        return StopRow::none;
+    }
+    return *m.residualDrop >= target - kStopRowAllowance ? StopRow::accepted : StopRow::tooHigh;
+}
+
+/// With a StopRow other than none the phrase gives the row SU2 judged and the latest (D-036).
+std::string residual_phrase(const Measures& m, double target, StopRow stopRow) {
     if (!m.residualDrop) return "the history has no usable pressure residual";
-    if (stoppedAtTarget) {
-        return "the pressure residual was " + orders(*m.previousDrop) + " orders of magnitude below its largest value "
-               "at the iteration before the last, the one SU2's stop test reads, and is " + orders(*m.residualDrop) +
-               " at the last (target " + orders(target) + ")";
+    if (stopRow != StopRow::none) {
+        const std::string judged = "the pressure residual was " + orders(*m.previousDrop) +
+                                   " orders of magnitude below its largest value at the iteration before the last, "
+                                   "the one SU2's stop test reads, ";
+        if (stopRow == StopRow::accepted) {
+            return judged + "and is " + orders(*m.residualDrop) + " at the last (target " + orders(target) + ")";
+        }
+        return judged + "but is " + orders(*m.residualDrop) + " at the last, more than " + orders(kStopRowAllowance) +
+               " orders short of the target (" + orders(target) + ")";
     }
     return "the pressure residual has dropped " + orders(*m.residualDrop) + " orders of magnitude from its " +
            (m.dropFromLargest ? "largest" : "first") + " value (target " + orders(target) + ")";
@@ -190,12 +218,12 @@ std::string not_judged_sentence(const Measures& m, const ConvergenceSettings& ta
 }
 
 std::string not_converged_message(const Measures& m, const SolverSettings& solver, bool limitReached,
-                                  bool stoppedAtTarget) {
+                                  StopRow stopRow) {
     std::string text = "The result is NOT converged: ";
     text += limitReached ? "the solver reached its limit of " + std::to_string(solver.iterations) + " iterations"
                          : "SU2 stopped after " + std::to_string(m.rows) + " of " +
                                std::to_string(solver.iterations) + " iterations";
-    text += " and " + residual_phrase(m, solver.convergence.residualReduction, stoppedAtTarget);
+    text += " and " + residual_phrase(m, solver.convergence.residualReduction, stopRow);
     if (m.coefficientsJudged) text += "; " + judged_phrase(m, solver.convergence.coefficientTolerance);
     return text + ". Treat the coefficients as indicative only.";
 }
@@ -228,19 +256,17 @@ Verdict judge(const History& history, const SolverLog& solverLog, const Measures
                                 (m.firstRowSkipped ? " after the first iteration" : "") + "." + unusable};
     }
     // A run SU2 stopped at its residual target is judged on the row its stop test read,
-    // the one before the latest, which can lie above the target (D-036). Only SU2's own
-    // statement in solver.log gives that row a say; without it the latest row decides.
-    const bool latestMet = m.residualDrop && *m.residualDrop >= target.residualReduction;
-    const bool stoppedAtTarget = !latestMet && solverLog.criteriaSatisfied && m.previousDrop &&
-                                 *m.previousDrop >= target.residualReduction;
-    const bool residualMet = latestMet || stoppedAtTarget;
+    // the one before the latest, which can lie above the target (D-036, stop_row).
+    const StopRow stopRow = stop_row(m, solverLog, target.residualReduction);
+    const bool stoppedAtTarget = stopRow == StopRow::accepted;
+    const bool residualMet = (m.residualDrop && *m.residualDrop >= target.residualReduction) || stoppedAtTarget;
     const bool steady = !m.coefficientsJudged || (m.clChange && m.cdChange && *m.clChange < target.coefficientTolerance &&
                                                   *m.cdChange < target.coefficientTolerance);
     if (residualMet && steady) {
         std::string text = "The run converged: ";
         text += stoppedAtTarget ? "SU2 stopped at its residual target after " + std::to_string(m.rows) + " iterations; "
                                 : "after " + std::to_string(m.rows) + " iterations ";
-        text += residual_phrase(m, target.residualReduction, stoppedAtTarget);
+        text += residual_phrase(m, target.residualReduction, stopRow);
         if (!m.coefficientsJudged) {
             text += ". " + not_judged_sentence(m, target);
         } else {
@@ -250,10 +276,10 @@ Verdict judge(const History& history, const SolverLog& solverLog, const Measures
     }
     const bool limitReached = solver.iterations > 0 && m.rows >= static_cast<std::size_t>(solver.iterations);
     if (limitReached || solverLog.finished) {
-        return {"maxIterations", not_converged_message(m, solver, limitReached, stoppedAtTarget)};
+        return {"maxIterations", not_converged_message(m, solver, limitReached, stopRow)};
     }
     return {"running", "The solver is running: " + std::to_string(m.rows) + " of " + std::to_string(solver.iterations) +
-                           " iterations done, and " + residual_phrase(m, target.residualReduction, stoppedAtTarget) +
+                           " iterations done, and " + residual_phrase(m, target.residualReduction, stopRow) +
                            "."};
 }
 

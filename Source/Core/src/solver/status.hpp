@@ -26,11 +26,13 @@ namespace aero {
 ///                  orders above it: a machine-zero start on a zero-thickness body; D-035)
 ///   converged      the residual target met and, when judged, CL and CD changes below
 ///                  coefficientTolerance (the message says when not). The target is
-///                  met when residualDrop >= residualReduction, or when solver.log has
-///                  SU2's "All convergence criteria satisfied." and the row before the
-///                  latest is at the target: SU2's stop test reads relrms[P] one row
-///                  late, so the last row can lie above the target SU2 stopped at. The
-///                  message then gives both rows; residualDrop stays the latest (D-036)
+///                  met when residualDrop >= residualReduction, or when SU2 stopped at
+///                  it on the row before the latest: SU2's stop test reads relrms[P] one
+///                  row late, so the last row can lie above the target SU2 stopped at.
+///                  That row counts when solver.log has SU2's "All convergence criteria
+///                  satisfied." and no interrupt signal, the row is at the target, and
+///                  the latest lies at most 0.1 orders short of it. The message then
+///                  gives both rows; residualDrop stays the latest (D-036)
 ///   maxIterations  iteration limit reached, or the solver finished without
 ///                  converging; the message says the result is NOT converged
 ///   running        otherwise
