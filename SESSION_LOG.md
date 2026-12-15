@@ -1455,3 +1455,22 @@ A design session, separate from the solver work; no code under `Source/` changed
   warning, as for meshes poor on cell quality today. In D-037 ("what it costs") and NEXT_SESSION item 9, for P12.
 - For the T7 before merging: `Scripts/build-core.sh` (11 of 11), `Scripts/build-app.sh --no-test` (the caution line
   compiles; self-test 26 of 26), and a look at the line under Advanced with "Re-mesh the surface" off.
+
+## 2026-12-15 16:20 CET — P16 / D-037: the review's five findings fixed (cloud session, same thread)
+
+- One read-only reviewer at max effort (Opus; Fable out of credits) on PR 6. Status change: correct. Five findings on
+  the wall check, all taken:
+  1. Kept triangles (`plan.remeshSurface` false in `mesh-inputs.json`) are the wall itself (0.000002 %,
+     `core-meshing.md`), so no wall size explains 2-10 %: their limit stays 2 % (unusable beyond). `read_expected_wall`
+     reads the flag; only an explicit false tightens.
+  2. A wall >10 % larger got the leak message, but a fill or a lost part takes whole closed parts out of the wall, so
+     it can only shrink it. New code `wall_larger_than_surface` (unusable): another surface in `mesh-inputs.json`, or
+     a wall far too coarse for concave parts. The leak message names a far too coarse wall too (remeshed only).
+  3. Next to a limit the message printed "-2 %, more than 2 %": `wall_percent` adds digits (-2.0004 %).
+  4. Spec item 6's test list and a lost space in item 3 (`core-modules.workflow.js`).
+  5. The CLI went on silently with a 2-10 % mesh ("verdict poor" only): `pipelines.cpp` prints the report's warnings
+     and errors ("mesh: report warning: …"). Syntax-checked with clang and GCC only (no VTK here); in D-037's costs.
+- Tests: `test_volmesh` 32 cases, 15,598 assertions; new subcases (kept triangles, larger wall, digits at the limits)
+  fail on the old `mesh_report.cpp` and pass on the new. Two `INFO` captures in the wall case were scoped (one pointed
+  into a reassigned report: a failure there crashed instead of reporting). 8 of 8 suites; clang `-Wall -Wextra
+  -Wpedantic` clean on the changed files.

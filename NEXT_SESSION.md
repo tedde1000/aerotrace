@@ -400,10 +400,11 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 7. Solver questions (`core-solver.md`): **answered by the user 2026-12-15, D-037.** D-015 confirmed; no `stalled`
    state; status takes the iteration limit from the run's snapshot and the targets from the caller. In the pull
    request that adds D-037; its T7 checks are in D-037 and the PR. Settled before: sideslip (D-032).
-8. Volmesh questions (`core-volmesh.md`): **answered, D-037.** A wall volume more than 2 % off is a warning
-   (`wall_volume_differs`, verdict poor), more than 10 % a leak (unusable); the specification's text says what the
-   parser does; consistently mirrored meshes stay unusable (revisit if other tools' meshes are imported). Settled
-   before: the 2-D wall marker (P13).
+8. Volmesh questions (`core-volmesh.md`): **answered, D-037.** A remeshed wall volume more than 2 % off is a
+   warning (`wall_volume_differs`, verdict poor), more than 10 % unusable (`leaky_wall` smaller,
+   `wall_larger_than_surface` larger); kept triangles (`remeshSurface` off) keep the 2 % limit; the CLI prints the
+   report's warnings on stderr; the specification's text says what the parser does; consistently mirrored meshes
+   stay unusable (revisit if other tools' meshes are imported). Settled before: the 2-D wall marker (P13).
 9. Domain + meshing questions (`core-meshing.md`): **answered, D-037.** The estimate stays until P12 shows whether
    it misleads; the default distances are decided after P14 Part B's far-field study (V-6); `AbortOnError` stays in
    the script; "Re-mesh the surface" off gets a caution line (a Mac build and a look). For P12: the results views

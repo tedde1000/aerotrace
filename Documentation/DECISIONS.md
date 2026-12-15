@@ -828,10 +828,17 @@ code; six record what stays.
    a finished run's message the wrong limit. The app passes the run's snapshot in every call (`CaseSolver`,
    `AppResults`, `AppAnalysis`, `RunOrphans`, the self-test), so its verdicts do not change; `aerotrace solve status
    --case OTHER` does.
-4. **Two levels for the wall volume** (`mesh_report.cpp`). More than 10 % away from the volume of the surface given to
-   the mesher, or not a number: `leaky_wall`, unusable, as before. More than 2 % and at most 10 %:
-   `wall_volume_differs`, a warning that makes the verdict `poor` (the mesh is kept and shown orange; the message asks
-   to check the wall and to treat results on the mesh as indicative). At most 2 %: nothing, as before.
+4. **Two levels for the wall volume** (`mesh_report.cpp`). For a remeshed wall (the default): more than 10 % away from
+   the volume of the surface given to the mesher, or not a number, is unusable: `leaky_wall` when the wall is smaller
+   (a leak fills the body, a part is missing, or the wall size is far too coarse), `wall_larger_than_surface` when it
+   is larger (a leak or a lost part takes whole closed parts out of the wall, so it cannot do that:
+   `mesh-inputs.json` describes another surface, or the wall is far too coarse for concave parts). More than 2 % and
+   at most 10 %: `wall_volume_differs`, a warning that makes the verdict `poor` (the mesh is kept and shown orange;
+   the message asks to check the wall and to treat results on the mesh as indicative). At most 2 %: nothing, as
+   before. **With the triangles kept** (`plan.remeshSurface` false in `mesh-inputs.json`) the wall is the given
+   surface itself (the one Gmsh run: 0.000002 %, `core-meshing.md`), so no wall size can explain a difference: more
+   than 2 % stays unusable, as before this entry. Messages print a difference next to a limit with the digits that
+   tell it from the limit (−2.0004 %, not −2 %).
 5. **The specification says what the parser does** (`Scripts/workflows/core-modules.workflow.js`): blanks before a
    keyword or its "=", and blank or comment lines inside a block, are read, recorded (`su2MisreadLine`) and make the
    mesh unusable (`su2_would_misread`), as the code has done since the volmesh review. Its text had allowed them.
@@ -859,9 +866,18 @@ the 10 % limit and, at any tolerance, by `marker_faces_not_on_boundary`.
   (`RunLabels` knows the preset, the physics and the case's issues, not the mesh report), so its results carry only
   the labels any Manual mesh gets. The same holds already for meshes judged `poor` on cell quality. Carrying the mesh
   verdict into the run labels is a follow-up for P12.
-- Between 2 and 10 % a lost part is only a warning.
+- Between 2 and 10 % a lost part is only a warning (on a remeshed wall).
+- `aerotrace mesh run` and `aerotrace run` go on with a mesh 2-10 % off (exit 0, or the solver's exit) where they
+  stopped with exit 3; a script that relied on exit 3 must read the report's verdict. The CLI now prints the
+  report's warnings and errors under its "mesh: done … verdict" line (`cli/pipelines.cpp`). The P14 wing studies
+  mesh at the presets' sizes (draft-like meshes −0.2 to −0.4 %), so their meshes should be judged as before; their
+  mesh reports on the T7 show it.
 - `aerotrace solve status --case OTHER` on a run with a snapshot ignores OTHER's `iterations` (it uses OTHER's targets).
 
-**To check on the T7 before merging:** `Scripts/build-core.sh` (the status and volmesh suites), `Scripts/build-app.sh
---no-test` (the caution line compiles; self-test 26/26), and a look at the line under Advanced with "Re-mesh the
-surface" off.
+**To check on the T7 before merging:** `Scripts/build-core.sh` (the status and volmesh suites, and the CLI with its
+new stderr lines, which the cloud cannot build without VTK), `Scripts/build-app.sh --no-test` (the caution line
+compiles; self-test 26/26), and a look at the line under Advanced with "Re-mesh the surface" off.
+
+**Reviewed** before merging by one read-only reviewer at max effort (2026-12-15): the status change was found correct;
+its five findings on the wall check (kept triangles, a larger wall's message, limits printed as the limit, the
+specification's test list, the CLI's silence) are answered in item 4 and the costs above.

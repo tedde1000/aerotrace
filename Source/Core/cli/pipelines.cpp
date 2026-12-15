@@ -190,6 +190,18 @@ Step mesh_step(const aero_geometry* geometry, const std::string& caseText, const
         context.err << "mesh: done in " << seconds_text(result.seconds) << " s: "
                     << number_text(member(step.value["report"], "cells")) << " cells, verdict "
                     << (verdict.is_string() ? verdict.get<std::string>() : std::string("-")) << '\n';
+        // Why the verdict is what it is: the report's warnings and errors. Since D-037 a wall
+        // volume 2-10 % off is a warning that lets the pipeline go on, so it must be seen here.
+        const json issues = member(step.value["report"], "issues");
+        if (issues.is_array()) {
+            for (const json& issue : issues) {
+                const json severity = member(issue, "severity");
+                const json message = member(issue, "message");
+                if (!severity.is_string() || !message.is_string() || severity == "info") continue;
+                context.err << "mesh: report " << severity.get<std::string>() << ": " << message.get<std::string>()
+                            << '\n';
+            }
+        }
     } else {
         context.err << "mesh: " << ending(spec, result) << '\n';
     }

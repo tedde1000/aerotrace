@@ -101,8 +101,10 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         const std::string message = (*leak)["message"].get<std::string>();
         INFO(message);
         CHECK(contains(message, "The wall encloses a volume of 0.3186, but the surface given to the mesher "
-                                "encloses 0.3586 (-11.2 %; more than 10 % is taken for a leak)."));
-        CHECK(contains(message, "filled the inside of the body with cells, or part of the body is missing"));
+                                "encloses 0.3586 (-11.2 %; more than 10 % makes the mesh unusable). The surface "
+                                "probably leaks, and the mesher has filled the inside of the body with cells, or "
+                                "part of the body is missing from the mesh, or the wall size is far too coarse for "
+                                "the body's curves."));
         CHECK_FALSE(has_issue(report, "wall_volume_differs"));
         CHECK_FALSE(has_issue(report, "mesh_inputs_missing"));
     }
@@ -126,11 +128,13 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         REQUIRE(differs != nullptr);
         CHECK((*differs)["severity"] == "warning");
         CHECK((*differs)["path"] == "mesh.su2");
-        const std::string message = (*differs)["message"].get<std::string>();
-        INFO(message);
-        CHECK(contains(message, "(-2.1 %, more than 2 %). A coarse wall size changes the enclosed volume"));
-        CHECK(contains(message, "a part of the body missing from the mesh would look the same"));
-        CHECK(contains(message, "treat results on this mesh as indicative"));
+        {
+            const std::string message = (*differs)["message"].get<std::string>();
+            INFO(message);  // scoped: it must not label the checks below
+            CHECK(contains(message, "(-2.1 %, more than 2 %). A coarse wall size changes the enclosed volume"));
+            CHECK(contains(message, "a part of the body missing from the mesh would look the same"));
+            CHECK(contains(message, "treat results on this mesh as indicative"));
+        }
 
         write_mesh_inputs(dir, kTinyWallVolume / 0.901);
         report = mesh_report(dir);
@@ -162,10 +166,10 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         CHECK_FALSE(has_issue(report, "leaky_wall"));
         const json* differs = find_issue(report, "wall_volume_differs");
         REQUIRE(differs != nullptr);
-        INFO((*differs)["message"]);
-        CHECK(contains((*differs)["message"].get<std::string>(), "encloses 0.3267 (-2.49 %, more than 2 %)"));
+        const std::string message = (*differs)["message"].get<std::string>();
+        CHECK_MESSAGE(contains(message, "encloses 0.3267 (-2.49 %, more than 2 %)"), message);
     }
-    SUBCASE("a wall larger than the surface is judged the same way, and a zero expected volume is refused") {
+    SUBCASE("a wall larger than the surface: poor up to 10 %, then not taken for a leak; a zero volume is refused") {
         const std::string dir = work_dir_with_tiny_mesh("report-larger", true);
         write_mesh_inputs(dir, kTinyWallVolume / 1.03);
         json report = mesh_report(dir);
@@ -173,21 +177,31 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         CHECK(report["verdict"] == "poor");
         const json* differs = find_issue(report, "wall_volume_differs");
         REQUIRE(differs != nullptr);
-        INFO((*differs)["message"]);
-        CHECK(contains((*differs)["message"].get<std::string>(), "(3 %, more than 2 %)"));
+        const std::string differsMessage = (*differs)["message"].get<std::string>();
+        CHECK_MESSAGE(contains(differsMessage, "(3 %, more than 2 %)"), differsMessage);
         // A missing part makes the wall smaller, never larger: that clause is left out.
-        CHECK_FALSE(contains((*differs)["message"].get<std::string>(), "missing"));
+        CHECK_MESSAGE(!contains(differsMessage, "missing"), differsMessage);
         CHECK_FALSE(has_issue(report, "leaky_wall"));
 
+        // A filled body or a missing part leaves fewer wall faces on the boundary, so a wall
+        // 11 % too large is no leak: it has its own code and says what it can be instead.
         write_mesh_inputs(dir, kTinyWallVolume / 1.11);
         report = mesh_report(dir);
         CHECK(report["wall"]["relativeDifference"].get<double>() == doctest::Approx(0.11).epsilon(1e-9));
+        CHECK(report["ok"] == false);
         CHECK(report["verdict"] == "unusable");
-        const json* leak = find_issue(report, "leaky_wall");
-        REQUIRE(leak != nullptr);
-        INFO((*leak)["message"]);
-        CHECK(contains((*leak)["message"].get<std::string>(), "(11 %; more than 10 % is taken for a leak)"));
-        CHECK_FALSE(contains((*leak)["message"].get<std::string>(), "missing"));
+        const json* larger = find_issue(report, "wall_larger_than_surface");
+        REQUIRE(larger != nullptr);
+        CHECK((*larger)["severity"] == "error");
+        CHECK((*larger)["path"] == "mesh.su2");
+        const std::string message = (*larger)["message"].get<std::string>();
+        CHECK_MESSAGE(contains(message, "(11 %; more than 10 % makes the mesh unusable). A leak or a missing part "
+                                        "would make the wall smaller, not larger: mesh-inputs.json probably describes "
+                                        "another surface than the one meshed, or the wall size is far too coarse for "
+                                        "the body's concave parts."),
+                      message);
+        CHECK_MESSAGE(!contains(message, "leaks,"), message);
+        CHECK_FALSE(has_issue(report, "leaky_wall"));
         CHECK_FALSE(has_issue(report, "wall_volume_differs"));
 
         write_mesh_inputs(dir, 0.0);
@@ -195,6 +209,83 @@ TEST_CASE("mesh report: wall volume against the volume of the surface given to t
         CHECK(has_issue(report, "mesh_inputs_invalid_volume"));
         CHECK(report["wall"]["expectedVolume"].is_null());
         CHECK_FALSE(has_issue(report, "leaky_wall"));
+        CHECK_FALSE(has_issue(report, "wall_larger_than_surface"));
+    }
+    SUBCASE("kept triangles (plan.remeshSurface false) are the wall itself: 2 % is the limit (D-037)") {
+        // No coarse wall size can explain a difference here: the one Gmsh run with the triangles
+        // kept matched to 0.000002 % (core-meshing.md).
+        const std::string dir = work_dir_with_tiny_mesh("report-kept", true);
+        const auto write_inputs = [&](double volume, const std::string& remesh) {
+            write_text(join_path(dir, "mesh-inputs.json"),
+                       "{\"surface\":{\"enclosedVolume\":" + format_number(volume) +
+                           "},\"plan\":{\"preset\":\"draft\",\"remeshSurface\":" + remesh + "}}");
+        };
+        write_inputs(kTinyWallVolume / 0.981, "false");
+        json report = mesh_report(dir);
+        CHECK(report["wall"]["relativeDifference"].get<double>() == doctest::Approx(-0.019).epsilon(1e-9));
+        CHECK(report["ok"] == true);
+        CHECK(report["verdict"] == "acceptable");
+        CHECK_FALSE(has_issue(report, "leaky_wall"));
+        CHECK_FALSE(has_issue(report, "wall_volume_differs"));
+
+        write_inputs(kTinyWallVolume / 0.979, "false");
+        report = mesh_report(dir);
+        CHECK(report["ok"] == false);
+        CHECK(report["verdict"] == "unusable");
+        const json* leak = find_issue(report, "leaky_wall");
+        REQUIRE(leak != nullptr);
+        std::string message = (*leak)["message"].get<std::string>();
+        CHECK_MESSAGE(contains(message, "(-2.1 %; the mesher kept the given triangles as the wall (surface remeshing "
+                                        "off), so more than 2 % makes the mesh unusable). The surface probably leaks"),
+                      message);
+        CHECK_MESSAGE(contains(message, "or part of the body is missing from the mesh."), message);
+        CHECK_MESSAGE(!contains(message, "coarse"), message);  // kept triangles have no wall size
+        CHECK_FALSE(has_issue(report, "wall_volume_differs"));
+
+        write_inputs(kTinyWallVolume / 1.03, "false");
+        report = mesh_report(dir);
+        CHECK(report["verdict"] == "unusable");
+        const json* larger = find_issue(report, "wall_larger_than_surface");
+        REQUIRE(larger != nullptr);
+        message = (*larger)["message"].get<std::string>();
+        CHECK_MESSAGE(contains(message, "(3 %; the mesher kept the given triangles as the wall (surface remeshing "
+                                        "off), so more than 2 % makes the mesh unusable). A leak or a missing part "
+                                        "would make the wall smaller, not larger: mesh-inputs.json probably describes "
+                                        "another surface than the one meshed."),
+                      message);
+        CHECK_MESSAGE(!contains(message, "coarse"), message);
+        CHECK_FALSE(has_issue(report, "leaky_wall"));
+        CHECK_FALSE(has_issue(report, "wall_volume_differs"));
+
+        // Only an explicit false tightens the limit: true, or a value that is no boolean, is
+        // the remeshed wall of the default plan.
+        for (const char* remesh : {"true", "\"no\"", "null"}) {
+            write_inputs(kTinyWallVolume / 0.979, remesh);
+            report = mesh_report(dir);
+            CHECK_MESSAGE(report["verdict"] == "poor", remesh);
+            CHECK_MESSAGE(has_issue(report, "wall_volume_differs"), remesh);
+            CHECK_MESSAGE(!has_issue(report, "leaky_wall"), remesh);
+        }
+    }
+    SUBCASE("a difference next to a limit is printed with the digits that tell it from the limit") {
+        const std::string dir = work_dir_with_tiny_mesh("report-digits", true);
+        const auto message_for = [&](double difference, const char* code) {
+            write_mesh_inputs(dir, kTinyWallVolume / (1.0 + difference));
+            const json report = mesh_report(dir);
+            const json* issue = find_issue(report, code);
+            REQUIRE_MESSAGE(issue != nullptr, code);
+            return (*issue)["message"].get<std::string>();
+        };
+        // With 3 digits these would read "-2 %, more than 2 %" and "-10 %; more than 10 %".
+        std::string message = message_for(-0.020004, "wall_volume_differs");
+        CHECK_MESSAGE(contains(message, "(-2.0004 %, more than 2 %)"), message);
+        message = message_for(-0.099996, "wall_volume_differs");
+        CHECK_MESSAGE(contains(message, "(-9.9996 %, more than 2 %)"), message);
+        message = message_for(-0.100004, "leaky_wall");
+        CHECK_MESSAGE(contains(message, "(-10.0004 %; more than 10 % makes the mesh unusable)"), message);
+        // Away from the limits, 3 digits.
+        message = message_for(-0.0612345, "wall_volume_differs");
+        CHECK_MESSAGE(contains(message, "(-6.12 %, more than 2 %)"), message);
     }
     SUBCASE("unusable mesh-inputs.json is reported and leaves the verdict alone") {
         const std::string dir = work_dir_with_tiny_mesh("report-inputs", true);

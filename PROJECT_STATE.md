@@ -361,10 +361,11 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 - Solver questions (`Documentation/reports/core-solver.md`): answered by the user 2026-12-15 (D-037): D-015
   confirmed; no `stalled` state; status takes the iteration limit from the run's snapshot, the targets from the
   caller. Sideslip: settled by D-032's projection onto the case's wind axes.
-- Volmesh questions (`Documentation/reports/core-volmesh.md`): answered (D-037): a wall volume more than 2 % off
-  is a warning (`wall_volume_differs`, poor), more than 10 % a leak (tiny coarse mesh: -2.49 %, now poor; real
-  leak: -100 %); the specification's text says what the parser does; mirrored meshes stay unusable. The 2D wall
-  name: settled by P13 (`wall_name`).
+- Volmesh questions (`Documentation/reports/core-volmesh.md`): answered (D-037): a remeshed wall volume more than
+  2 % off is a warning (`wall_volume_differs`, poor), more than 10 % unusable (`leaky_wall` if smaller,
+  `wall_larger_than_surface` if larger; tiny coarse mesh: -2.49 %, now poor; real leak: -100 %); with the triangles
+  kept (`remeshSurface` off) more than 2 % stays unusable; the specification's text says what the parser does;
+  mirrored meshes stay unusable. The 2D wall name: settled by P13 (`wall_name`).
 - Geometry (`Documentation/reports/core-geometry.md`): the user's answers are D-016 (exact row silhouettes,
   full-precision ASCII export only, reader warnings shown). A glTF with a missing texture image now loads (images are never read).
 - Domain + meshing questions (`Documentation/reports/core-meshing.md`): answered (D-037): the estimate stays
@@ -393,8 +394,9 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 2026-12-15 (a cloud session on Linux, D-037, **not yet built on the T7**): the core's eight non-VTK suites pass
 (`test_solver` with the new D-037 case, `test_volmesh` 32 cases); the changed core files and tests compile without
 warnings under clang `-Wall -Wextra -Wpedantic` (the two `-Wc++20-extensions` warnings at `test_status.cpp:570` that
-the T7 saw are fixed). Not built there: geometry, results, the CLI, `test_cli` and the app (`MeshViews.swift` gets
-the caution line, `SolverRun.swift` a comment; uncompiled).
+the T7 saw are fixed). Not built there: geometry, results, the CLI (`pipelines.cpp`'s new stderr lines: only a
+syntax check with clang and GCC), `test_cli` and the app (`MeshViews.swift` gets the caution line, `SolverRun.swift`
+a comment; uncompiled).
 2026-12-15 (T7, SESSION_LOG "Local T7 verification of the five open pull requests"): PRs 1-5 merged; core 11/11 with
 no duplicate-library warning, cli-e2e 19/19 (second run), staging 14/14, app build and self-test 26/26.
 2026-12-10 (a cloud session on Linux, draft PR 3, **not yet built on the T7**): the core's eight non-VTK suites pass
