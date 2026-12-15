@@ -30,7 +30,9 @@ Added after the audit of section 10 items 14-16 (2026-12-15):
   end, not a result;
 - `run H2-inv` on fresh evidence stops at its cap before the rerun, and `run H2-inv` again makes it;
 - the first attempt's residual floor in run.json; the report names why the literal test differs (D3: the rise);
-- an AEROTRACE_CLI_STAGE in the shell is refused.
+- an AEROTRACE_CLI_STAGE in the shell is refused;
+- the core's mesh verdict: a wall volume 2-10 % off (D-037's "poor", CLI exit 0) counts as a failed mesh, a mesh poor
+  for its cells is used, and the report names both.
 
   /usr/bin/python3 -I Validation/tools/test_p14_wing.py SCRATCH_DIR
 
@@ -189,8 +191,18 @@ if args[:2] == ["mesh", "run"]:
     cells = int(round(3000 / case["mesh"]["surfaceSize"] ** 2))
     (d / "mesh.su2").write_text(f"NDIME= 3\nNELEM= {cells}\nNPOIN= {cells // 5}\nNMARK= 2\nMARKER_TAG= wall\n"
                                 "MARKER_TAG= farfield\n")
-    sys.stderr.write(f"mesh: done in 0.1 s: {cells} cells, verdict usable\n")
-    print(job_json("gmsh", argv, 0, events={"warnings": [], "errors": []}, report={"cells": cells, "verdict": "usable"}))
+    # the core's mesh report (mesh_report.cpp): D-037's wall-volume band (wall5: 2-10 % off, "poor", exit 0) and a
+    # cell-quality "poor" (poorcells), both usable to the CLI
+    rel = -0.05 if what == "wall5" else -0.003
+    issues = ([{"severity": "warning", "code": "wall_volume_differs", "path": "mesh.su2", "message": "fake"}]
+              if what == "wall5" else
+              [{"severity": "warning", "code": "many_poor_cells", "path": "mesh.su2", "message": "fake"}]
+              if what == "poorcells" else [])
+    verdict = "poor" if issues else "acceptable"
+    report = {"ok": True, "verdict": verdict, "cells": cells, "issues": issues,
+              "wall": {"enclosedVolume": 0.1 * (1 + rel), "expectedVolume": 0.1, "relativeDifference": rel}}
+    sys.stderr.write(f"mesh: done in 0.1 s: {cells} cells, verdict {verdict}\n")
+    print(job_json("gmsh", argv, 0, events={"warnings": [], "errors": []}, report=report))
     end(0)
 
 if args[:2] == ["solve", "run"]:
@@ -405,6 +417,10 @@ def main(scratch):
           "every mesh's own record (mesh-inputs.json, domain.geo) says 4 threads and agrees with the plan, the failed one too")
     check(all(mrecs[n]["report_cells"] == mrecs[n]["cells"] for n in good),
           "the cell count nested under `report` in the CLI's JSON is read (it was always null)")
+    check(all(mrecs[n]["report_verdict"] == "acceptable" and mrecs[n]["wall_relative_difference"] == -0.003
+              and mrecs[n]["report_issues"] == [] and mrecs[n]["failed_because"] is None for n in good)
+          and mrecs["f0125-3"]["failed_because"].startswith("the CLI's exit 3"),
+          "every mesh records the core's verdict, issues and wall-volume difference; the failed one says why")
     check(mrecs["F1"]["preset"] == "custom" and abs(mrecs["F1"]["sizes"]["surfaceSize"] - 0.01 / 2 ** 0.5) < 1e-15
           and mrecs["F1"]["cells"] == int(round(3000 / (0.01 / 2 ** 0.5) ** 2)),
           f"Fine is made as custom at High over sqrt 2 ({mrecs['F1']['cells']} cells)")
@@ -652,7 +668,7 @@ def main(scratch):
     os.environ.pop("FAKE_FAULT")
     check(rrec2["engine_signal"] == 11 and rrec2["rows"] == 0 and (rrec2["history_error"] or "").startswith("ValueError")
           and rrec2["relrms_p"]["lowest"] is None and not W.HALT.is_set(),
-          f"SU2's crash with its last history row unfinished: recorded, with the error ({rrec2['history_error']})")
+          f"SU2's crash with a history row that does not parse: recorded, with the error ({rrec2['history_error']})")
     os.environ["FAKE_FAULT"] = "mesh:D3:restage"
     got = stops(W.make_mesh, ms["D3"], 0.0)
     os.environ.pop("FAKE_FAULT")
@@ -687,6 +703,28 @@ def main(scratch):
     got = stops(W.make_mesh, ms["D1"], 0.0)
     check(got and "evidence made before binaries.json existed" in got and not (E / "binaries.json").exists()
           and not (T / "meshes" / "D1").exists(), "evidence made before binaries.json on another core: not started")
+    W.reset_halt()
+    E, T = fresh("wall")      # item 16 (f): D-037's band, 2-10 % of wall volume ("poor", exit 0), is a failed mesh here
+    only("D1", "D2")
+    os.environ["FAKE_FAULT"] = "mesh:D1:wall5"
+    with W.locked():
+        code = W.run_one("mesh", "D1", 0.0)
+    os.environ["FAKE_FAULT"] = "mesh:D2:poorcells"
+    with W.locked():
+        code2 = W.run_all(1, 0.0)
+    os.environ.pop("FAKE_FAULT")
+    d1, d2 = W.mesh_record("D1"), W.mesh_record("D2")
+    check(code == 0 and code2 == 0 and d1["failed"] and d1["exit"] == 0 and "5.00 % less volume" in d1["failed_because"]
+          and d1["report_issues"] == ["wall_volume_differs"] and d1["cells"] and not W.run_record("D1-inv")
+          and not W.run_record("D1-sa") and not W.HALT.is_set(),
+          f"a mesh 5 % off the wing's volume (CLI exit 0, 'poor') counts as failed; no run on it ({d1['failed_because']})")
+    check(not d2["failed"] and d2["report_verdict"] == "poor" and d2["report_issues"] == ["many_poor_cells"]
+          and W.run_record("D2-inv"), "a mesh judged poor for its cells is used, as before")
+    doc = W.report()
+    md = (W.PUB / "wing-report.md").read_text()
+    check(doc["failed_meshes"] == ["D1"] and "5.00 % less volume" in doc["failed_meshes_why"]["D1"]
+          and doc["poor_meshes_used"] == {"D2": ["many_poor_cells"]} and "D1: its wall encloses 5.00 % less volume" in md
+          and "D2 (many_poor_cells)" in md, "the report names the failed mesh's reason and the poor mesh used")
     full()
 
     # ------------------------------------------------------------------ the pause at a default-limiter run's cap

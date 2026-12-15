@@ -94,6 +94,7 @@ CRASH_SIGNALS = {getattr(signal, n) for n in ("SIGSEGV", "SIGABRT", "SIGBUS", "S
 # "Interrupt signal received, exiting before ..." (COutput.cpp, CSinglezoneDriver.cpp); SU2 then exits 0, so only its
 # log shows the signal. The core reads the same words (solver_log.cpp, D-036).
 SU2_INTERRUPT = "Interrupt signal"
+WALL_VOLUME_TOLERANCE = 0.02   # the core's wall-volume limit when 4.1 was registered (section 10 item 16 (f))
 STOP_ROW_ALLOWANCE = 0.1    # D-036's rise in the last iteration (status.cpp); the report names it, no rule here uses it
 RUN_FILES = ["case.json", "case.snapshot.json", "config.cfg", "solver.log", "history.csv", "forces_breakdown.dat",
              "surface_flow.vtu", "flow.vtu", "run-inputs.json", "status.json", "solve-run.json", "solve-run.log"]
@@ -600,21 +601,33 @@ def make_mesh(m, min_free):
         refuse(work, step, why)
     mesh = work / "mesh" / "mesh.su2"
     report = doc.get("report") if isinstance(doc.get("report"), dict) else {}
-    failed = rc != 0 or not mesh.exists()
+    wall = _dig(report, "wall", "relativeDifference")
+    wall = wall if isinstance(wall, (int, float)) and not isinstance(wall, bool) else None
+    # 4.1's failed mesh: Gmsh failed or the core judged the mesh unusable (exit 3), or its wall encloses a volume more
+    # than 2 % off the surface's, which the core judged unusable when 4.1 was registered and calls "poor" since D-037
+    # (results on it "indicative"): another body than the wing, so not a sample of the mesh study (item 16 (f))
+    failed_because = ("the CLI's exit 3 (Gmsh failed, logged errors, or the mesh is unusable)" if rc != 0 else
+                      "no mesh.su2" if not mesh.exists() else
+                      f"its wall encloses {abs(100 * wall):.2f} % {'less' if wall < 0 else 'more'} volume than the "
+                      "surface given to the mesher (more than 2 %)"
+                      if wall is not None and abs(wall) > WALL_VOLUME_TOLERANCE else None)
+    failed = failed_because is not None
     rec = {"name": m["name"], "study": m["study"], "level": m["level"], "f": m["f"], "preset": m["preset"],
            "sizes": mesh_settings(m), "domain": {k: v * m["f"] for k, v in DEFAULT_DOMAIN.items()},
            "exit": rc, "engine_exit": doc.get("exit"), "engine_signal": doc.get("signal"), "failed": failed,
            "seconds": seconds, "started": started, "finished": stamp(), "threads": values["threads"],
            "mesh_inputs_checks": checks, "binaries_before": before, "binaries_after": after,
-           "wing_sha256": sha256(wing), "report_cells": report.get("cells"), "abandoned_attempts": earlier}
-    if not failed:
+           "wing_sha256": sha256(wing), "report_cells": report.get("cells"), "report_verdict": report.get("verdict"),
+           "report_issues": [i.get("code") for i in report.get("issues") or [] if isinstance(i, dict)],
+           "wall_relative_difference": wall, "failed_because": failed_because, "abandoned_attempts": earlier}
+    if rc == 0 and mesh.exists():
         rec["header"] = P13.mesh_header(mesh)
         rec["cells"] = rec["header"].get("NELEM")
         rec["sha256"] = sha256(mesh)
     rec["files"] = copy_verified(work, MESH_FILES, out)
     (out / "mesh.json").write_text(json.dumps(rec, indent=2) + "\n")
-    say(f"mesh {m['name']}: exit {rc} in {seconds} s, {rec.get('cells')} cells"
-        + (" (FAILED: counted as a failure, never made again)" if failed else ""))
+    say(f"mesh {m['name']}: exit {rc} in {seconds} s, {rec.get('cells')} cells, verdict {rec['report_verdict']}"
+        + (f" (FAILED: {failed_because}; counted as a failure, never made again)" if failed else ""))
     if failed:
         remove_work(work, True, TEMP)
     return rec
@@ -1390,7 +1403,8 @@ def report():
     runs_dir = EVIDENCE / "runs"
     evaluated = [evaluate(d) for d in sorted(runs_dir.iterdir()) if (d / "run.json").exists()] if runs_dir.exists() else []
     meshes, plan_runs = plan()
-    failed_meshes = [m["name"] for m in meshes if (mesh_record(m["name"]) or {}).get("failed")]
+    mrecs = {m["name"]: mesh_record(m["name"]) or {} for m in meshes}
+    failed_meshes = [n for n, r in mrecs.items() if r.get("failed")]
     # one result per planned run: the rerun when there is one
     by_plan = {}
     for r in evaluated:
@@ -1412,6 +1426,9 @@ def report():
             causes.setdefault(r["differs_because"]["cause"], []).append(r["name"])
     doc = {"specification": "Documentation/reports/validation-p14.md, sections 4 and 10", "written": stamp(),
            "planned_runs": len(plan_runs), "evaluated_runs": len(evaluated), "failed_meshes": failed_meshes,
+           "failed_meshes_why": {n: mrecs[n].get("failed_because") for n in failed_meshes},
+           "poor_meshes_used": {n: r.get("report_issues") for n, r in mrecs.items()
+                                if not r.get("failed") and r.get("report_verdict") == "poor"},
            "binaries": binaries_summary(),
            "runs": evaluated, "studies": main, "classification_differs": differs,
            "classification_differs_by_cause": causes,
@@ -1517,6 +1534,13 @@ def write_markdown(doc, path):
           f"{doc['classification_differs'] or 'none'}; runs counted converged by SU2's target while P13's criterion "
           f"with n = rows/3 fails (the coefficients may not have settled): {doc['converged_but_unsettled'] or 'none'}.",
           ""]
+    if doc["failed_meshes"]:
+        md.append("Failed meshes (4.1; section 10 item 16 (f)): " + "; ".join(
+            f"{n}: {doc['failed_meshes_why'].get(n) or 'no reason recorded'}" for n in doc["failed_meshes"]) + ".")
+    if doc["poor_meshes_used"]:
+        md.append("Meshes the core judged poor, used (cell quality is part of the mesh error the study measures): "
+                  + "; ".join(f"{n} ({', '.join(c or '?' for c in codes or []) or 'no issue code'})"
+                              for n, codes in doc["poor_meshes_used"].items()) + ".")
     bn = doc["binaries"]
     md.append("Staged core (section 10 item 16 (e)): " + (
         "no reference (no binaries.json, and the records do not share one set)" if bn["reference"] is None else

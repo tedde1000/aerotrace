@@ -1460,7 +1460,10 @@ A design session, separate from the solver work; no code under `Source/` changed
   the internal disk, an unreadable history after SU2's normal end was recorded with 0 rows (its rerun skipped), and
   the message for another core named a way on the tool does not have. Six mutations of the new guards each fail
   the tests.
-- Tests: selftest 113, `test_p14_wing.py` 100, `test_p14_recheck_a.py` 89, each 0 failures on Python 3.13 and 3.9.25.
+- Item 16 (f), after the P16 thread's notice of D-037 (PR 6): a wall volume 2-10 % off becomes "poor" (CLI exit 0)
+  there; the tool keeps 4.1's meaning (the core called it unusable when 4.1 was registered): such a mesh counts as
+  failed. `mesh.json` records the verdict, issue codes, wall difference and `failed_because`.
+- Tests: selftest 113, `test_p14_wing.py` 104, `test_p14_recheck_a.py` 89, each 0 failures on Python 3.13 and 3.9.25.
   The unfixed tool (develop 4e41dad) recorded each new fake fault as a result (two SIGTERM logs, `solve status` exit 1
   and no JSON, SU2_CFD restaged mid-run) and stopped with a ValueError on the unfinished history row.
 - Not run here: Gmsh, the real CLI, the T7. No wing run made. Next: the T7 steps in NEXT_SESSION section 7 item P14,

@@ -546,3 +546,13 @@ report: `Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `
     used the binaries staged now, or a person decides. An `AEROTRACE_CLI_STAGE` set in the shell is refused (`aerotrace.sh`
     would run the CLI and SU2 from that folder while the tool records the default one). The report names the core and
     every mesh or run not made on it.
+
+    (f), the same day, after the P16 thread's notice of D-037 (pull request 6, not merged; no wing result in view):
+    **a mesh whose wall encloses a volume more than 2 % off the surface's counts as a failed mesh (4.1).** When 4.1
+    was registered, the core judged such a mesh unusable (CLI exit 3), so 4.1 counted it as a failure; D-037 makes
+    2-10 % "poor" (exit 0), and its message asks to treat results on such a mesh as indicative. Such a mesh is of
+    another body than the wing, not a sample of the mesh study, so the tool keeps 4.1's meaning whichever core runs
+    the batch. A mesh the core calls poor for its cells is used, as before: cell quality is part of the mesh error the
+    study measures. Every `mesh.json` records the core's verdict, its issue codes, the wall-volume difference and why
+    a mesh failed; the report lists the failed meshes with their reasons and the poor meshes used. Draft-like meshes
+    of the wing measured −0.2 to −0.4 % (`core-volmesh.md`), so the band is not expected.

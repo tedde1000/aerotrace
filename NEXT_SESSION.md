@@ -638,7 +638,8 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         must exit 0 with its JSON; one staged core for the whole batch (`Validation/runs/p14-wing/binaries.json`;
         `AEROTRACE_CLI_STAGE` refused); `run NAME` pauses at its own cap; every `run.json` has the residual's floor
         (`relrms_p`); the report names why the literal test differs (`classification_differs_by_cause`). Tests now:
-        selftest 113 checks, `test_p14_wing.py` 100 (Python 3.13 and 3.9.25). **To do on the T7**, after that PR is
+        selftest 113 checks, `test_p14_wing.py` 104 (Python 3.13 and 3.9.25). A mesh whose wall volume is more than
+        2 % off the wing's counts as failed whatever the core calls it (item 16 (f); D-037 in PR 6 makes it "poor"). **To do on the T7**, after that PR is
         merged into `develop` (the user's yes) and pulled:
         - `cd "/Volumes/Samsung T7 SSD/aerotrace"`, then
           `/usr/bin/python3 -I Validation/tools/p14_wing.py selftest "$(mktemp -d)"` and
@@ -649,7 +650,8 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
           `Validation/runs/p14-wing/binaries.json`, and a later step that finds others is not started (spec section 10
           item 16 (e));
         - one run first: `/usr/bin/python3 -I Validation/tools/p14_wing.py run D1-inv`, then `... p14_wing.py status`
-          and a look at `Validation/runs/p14-wing/meshes/D1/mesh.json` (`threads` 4, every `mesh_inputs_checks` true),
+          and a look at `Validation/runs/p14-wing/meshes/D1/mesh.json` (`threads` 4, every `mesh_inputs_checks` true,
+          `report_verdict`, `wall_relative_difference` within ±0.02),
           `Validation/runs/p14-wing/runs/D1-inv/run.json` (`snapshot_checks` all true, `su2_target_reached`,
           `relrms_p`, `binaries_before` equal to `binaries_after`) and `Validation/runs/p14-wing/binaries.json`;
         - then `... p14_wing.py run H1-inv` alone and a look at its history: the rows to the 10-order target and the
