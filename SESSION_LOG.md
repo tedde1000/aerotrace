@@ -1413,3 +1413,23 @@ A design session, separate from the solver work; no code under `Source/` changed
   ratio); `target_by_rows` recorded; tests 89; `derived` 289 of 289, output unchanged.
 - Not run here: the real CLI, Gmsh, SU2. Next: the advisor re-checks section 10's changes; the T7 steps in
   NEXT_SESSION section 7 item P14, step 3.
+
+## 2026-12-15 — Local T7 verification of the five open pull requests (branch `integrate/t7-verify`, not pushed)
+
+- Merged in order, normal merges: PR 1 (D-035), PR 5 (D-036), PR 3, PR 4, PR 2; conflicts only in this log and line 3
+  of `NEXT_SESSION.md` and `PROJECT_STATE.md`, resolved keeping every entry of both sides. `develop` tagged
+  `pre-cloud-sync` (4e9248b, local); `Validation/runs` copied to `/Volumes/Samsung T7 SSD/aerotrace-backups/`.
+- `Scripts/build-core.sh`: 11 of 11 suites, no duplicate-library warning (PR 4); two `-Wc++20-extensions` warnings at
+  `test_status.cpp:570`. `Scripts/cli-e2e.sh`: 19 of 19 on the second run; the first run failed one check
+  ("mesh run: verdict poor", 91148 cells), the rerun gave 91701 cells, acceptable (Gmsh's mesh varies between runs).
+  `Scripts/test-aerotrace-staging.sh` 14 of 14; the launcher does not recopy `SU2_CFD` (same inode twice).
+  `Scripts/build-app.sh --no-test`: builds, self-test 26 of 26.
+- PR 5's step 3 on V-10's seven runs with the new core (`solve status` on temp copies, evidence untouched): A-L1
+  converged (rows 12340 -10.00184014, 12341 -9.973179856, rise 0.028660284); N-L1 converged (rows 4587 -10.00890636,
+  4588 -9.985889744, rise 0.023016616); A-L2, A-L3, D-L2, N-L2, N-L3 `maxIterations`, messages unchanged. SU2
+  Release 8.6.0; both interrupt strings in the binary; both L1 logs show "No" under Converged. D-035 and D-036
+  stay proposed until the user accepts them.
+- PR 1: the first 12 rows of A-L1's `history.csv` give no "diverged" (the old rule said so at 10.97 orders). PR 3:
+  `solve forces` on A-L1 refuses with the two-dimensional message.
+- Not done: the app's package tests (`xctest` on the T7 still fails with "file system sandbox blocked open()");
+  `p14_wing.py` runs (gated, see the audit).
