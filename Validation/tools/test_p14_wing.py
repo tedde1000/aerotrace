@@ -22,11 +22,12 @@ Added after the advisor's review of PR 2 (2026-12-14):
 Added after the audit of section 10 items 14-16 (2026-12-15):
 - a SIGTERM that reaches SU2 from outside the CLI, which SU2 catches, saving its files and exiting 0 (SU2 8.6.0's
   lines, and 8.1-8.5's, which print "All convergence criteria satisfied." after any SIGTERM): not a result;
-- `solve status` that exits 1, or exits 0 without the core's JSON: not a result;
-- one staged core: the first step records it in binaries.json; a step finds another staged core: not started (no
-  working folder); the core restaged while a step runs: not a result; evidence made before binaries.json on another
-  core: refused; every record's binaries in the report;
-- SU2's crash that leaves its last history row unfinished: recorded, with the history's error;
+- `solve status` that exits 1, or exits 0 without the core's JSON or without its "state": not a result;
+- one staged core: the first step records it in binaries.json; a mesh or run finds another staged core: not started
+  (no working folder, no mesh copy); the core restaged while a mesh or run ran: not a result; evidence made before
+  binaries.json on another core: refused; every record's binaries in the report;
+- a history row that does not parse: after SU2's own crash, recorded with the history's error; after SU2's normal
+  end, not a result;
 - `run H2-inv` on fresh evidence stops at its cap before the rerun, and `run H2-inv` again makes it;
 - the first attempt's residual floor in run.json; the report names why the literal test differs (D3: the rise);
 - an AEROTRACE_CLI_STAGE in the shell is refused.
@@ -212,7 +213,7 @@ if args[:2] == ["solve", "run"]:
     (d / "run-inputs.json").write_text(json.dumps({"engine": "su2", "mesh": str(mesh)}) + "\n")
     cap, target = case["solver"]["iterations"], case["solver"]["convergence"]["residualReduction"]
     if what in ("segv", "badhistory"):
-        mode, rows = "crash", 10                       # SU2's own crash (badhistory: its last row left unfinished)
+        mode, rows = "crash", 10                       # SU2's own crash (badhistory: a last row that does not parse)
     elif what in ("sigterm", "sigterm81"):
         mode, rows = what, 75                          # a SIGTERM from outside the CLI, which SU2 catches (COutput.cpp)
     elif name == "B3" and physics == "inviscid" and limiter != "none":
@@ -235,7 +236,7 @@ if args[:2] == ["solve", "run"]:
         else:
             rel = -(target + 0.002) * (k + 1) / (rows - (1 if mode == "artifact" else 0))
         lines.append(f"{k},{rel:.6f},{cl:.8f},{0.008:.8f},{-0.01:.8f}")
-    if what == "badhistory":
+    if what in ("badhistory", "badrow"):              # badrow: the same row after SU2's normal end
         lines.append(f"{rows},-0.9,{cl:.8f},0.008,")
     (d / "history.csv").write_text("\n".join(lines) + "\n")
     log = "fake SU2\n"
@@ -277,6 +278,9 @@ if args[:2] == ["solve", "status"]:
         sys.exit(1)
     if what == "garbage":
         print("not the core's JSON")
+        sys.exit(0)
+    if what == "nostate":
+        print(json.dumps({"iterations": 1}))
         sys.exit(0)
     rows = [l.split(",") for l in (d / "history.csv").read_text().splitlines()[1:]]
     log = (d / "solver.log").read_text()
@@ -623,7 +627,9 @@ def main(scratch):
                ("solve:D1-inv:sigterm81", 'solver.log has "Interrupt signal"'),
                ("status:D1-inv:fail", "`solve status` exited 1 without the core's verdict"),
                ("status:D1-inv:garbage", "`solve status` exited 0 without the core's verdict"),
-               ("solve:D1-inv:restage", "the staged SU2_CFD changed while it ran"))
+               ("status:D1-inv:nostate", "`solve status` exited 0 without the core's verdict"),
+               ("solve:D1-inv:restage", "the staged SU2_CFD changed while it ran"),
+               ("solve:D1-inv:badrow", "SU2 ended normally, but a row of its history.csv does not parse"))
     for what, reason in refused:
         os.environ["FAKE_FAULT"] = what
         W.reset_halt()
@@ -647,6 +653,15 @@ def main(scratch):
     check(rrec2["engine_signal"] == 11 and rrec2["rows"] == 0 and (rrec2["history_error"] or "").startswith("ValueError")
           and rrec2["relrms_p"]["lowest"] is None and not W.HALT.is_set(),
           f"SU2's crash with its last history row unfinished: recorded, with the error ({rrec2['history_error']})")
+    os.environ["FAKE_FAULT"] = "mesh:D3:restage"
+    got = stops(W.make_mesh, ms["D3"], 0.0)
+    os.environ.pop("FAKE_FAULT")
+    ab = [p for p in (T / "abandoned").iterdir() if p.name.startswith("mesh-D3__")]
+    check(got and "not a result" in got and "the staged SU2_CFD changed while it ran" in got and W.HALT.is_set()
+          and W.mesh_record("D3") is None and len(ab) == 1 and "changed while it ran" in (ab[0] / "why.txt").read_text(),
+          "a mesh during which the core was restaged: nothing recorded, halt, the folder set aside with why")
+    stage_builds()
+    W.reset_halt()
     (W.STAGE / "lib" / "libAeroCore.0.dylib").write_text("fake core, build 2\n")
     got = stops(W.make_mesh, ms["D3"], 0.0)
     check(got and "was not started" in got and "libAeroCore differs from the batch's core" in got and W.HALT.is_set()
@@ -654,7 +669,17 @@ def main(scratch):
           f"a step on another staged core is not started, and nothing is made ({(got or '')[:90]}...)")
     stage_builds()
     W.reset_halt()
-    check(not W.make_mesh(ms["D3"], 0.0)["failed"], "with the batch's core staged again, the step is made")
+    mrec3 = W.make_mesh(ms["D3"], 0.0)
+    check(not mrec3["failed"], "with the batch's core staged again, the step is made")
+    shutil.rmtree(T / "meshes" / "D3")     # as `chain` leaves it after a mesh's last run: the mesh only on the T7
+    (W.STAGE / "su2" / "SU2_CFD").write_text("fake SU2_CFD, build 2\n")
+    got = stops(W.solve, rs["D3-inv"], ms["D3"], mrec3, 1, 0.0)
+    check(got and "was not started" in got and "SU2_CFD differs from the batch's core" in got and W.HALT.is_set()
+          and not (T / "runs" / "D3-inv").exists() and not (T / "meshes" / "D3").exists()
+          and W.run_record("D3-inv") is None,
+          "a run on another staged core is not started: no working folder, no mesh copy, nothing recorded")
+    stage_builds()
+    W.reset_halt()
     E, T = fresh("legacy")
     (E / "runs" / "Z1-inv").mkdir(parents=True)
     other = dict(staged0, SU2_CFD="0" * 64)

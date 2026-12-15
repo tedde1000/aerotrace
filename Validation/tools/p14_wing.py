@@ -292,9 +292,9 @@ def core_differs(hashes):
         if ref["sha256"] != hashes:
             changed = sorted(k for k in hashes if ref["sha256"].get(k) != hashes[k])
             return (f"the staged {', '.join(changed)} {'differs' if len(changed) == 1 else 'differ'} from the batch's "
-                    f"core (binaries.json, recorded "
-                    f"{ref['recorded']}): every mesh and run of the plan uses one core, and a person decides what "
-                    "follows (restore that build, or record the change in section 10 first)")
+                    f"core (binaries.json, recorded {ref['recorded']}): every mesh and run of the plan uses one core. "
+                    "Stage that build again; the tool does not carry a batch on with another core, and anything else "
+                    "is a person's decision, written in section 10 first")
         return None
 
 
@@ -656,13 +656,13 @@ def solve(r, m, mrec, attempt, min_free):
         raise RuntimeError(f"{out} exists without run.json: look at it before anything is deleted")
     may_start(min_free)
     wing = stage_wing()
-    mesh = staged_mesh(mrec)
     step = f"run-{name}"
     case = make_case(m, r["physics"], r["limiter"], cap)   # `case default` runs aerotrace.sh, which stages first
     before = staged_hashes()
     differs = core_differs(before)
     if differs:
         not_started(step, differs)
+    mesh = staged_mesh(mrec)    # after the check: a step not started leaves no copy on the internal disk
     work = TEMP / "runs" / name
     if work.exists():   # left by a run of this tool that was killed before it could set its folder aside
         set_aside(work, step, "found at the start of a new attempt: an earlier attempt never reached its evidence")
@@ -703,10 +703,15 @@ def solve(r, m, mrec, attempt, min_free):
         refuse(work, step, why)
     hist, history_error = [], None
     if (rundir / "history.csv").exists():
-        try:     # SU2 ended by its own crash may leave a row it never finished: that is its verdict, recorded as such
+        try:
             hist = P13.read_history(rundir / "history.csv")
         except (ValueError, IndexError) as e:
             history_error = f"{type(e).__name__}: {e}"
+    # A row that does not parse (P13's reader skips a short one) is SU2's own verdict only when SU2 did not end
+    # normally (its crash in mid-write): recorded so, it counts as not converged. After SU2's normal end it would
+    # record 0 rows and skip 4.1's rerun for good, so a person looks first.
+    if history_error and "Exit Success (SU2_CFD)" in log:
+        refuse(work, step, f"SU2 ended normally, but a row of its history.csv does not parse ({history_error})")
     rec = {"name": name, "plan_name": r["name"], "attempt": attempt, "mesh": mrec["name"], "mesh_sha256": mrec["sha256"],
            "mesh_sha256_used": sha256(mesh), "physics": r["physics"], "limiter": r["limiter"], "cap": cap,
            "target": TARGET, "study": r["study"], "level": m["level"], "f": m["f"], "exit": rc,

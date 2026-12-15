@@ -638,7 +638,7 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         must exit 0 with its JSON; one staged core for the whole batch (`Validation/runs/p14-wing/binaries.json`;
         `AEROTRACE_CLI_STAGE` refused); `run NAME` pauses at its own cap; every `run.json` has the residual's floor
         (`relrms_p`); the report names why the literal test differs (`classification_differs_by_cause`). Tests now:
-        selftest 113 checks, `test_p14_wing.py` 96 (Python 3.13 and 3.9.25). **To do on the T7**, after that PR is
+        selftest 113 checks, `test_p14_wing.py` 100 (Python 3.13 and 3.9.25). **To do on the T7**, after that PR is
         merged into `develop` (the user's yes) and pulled:
         - `cd "/Volumes/Samsung T7 SSD/aerotrace"`, then
           `/usr/bin/python3 -I Validation/tools/p14_wing.py selftest "$(mktemp -d)"` and

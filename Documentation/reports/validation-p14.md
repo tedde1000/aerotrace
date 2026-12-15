@@ -503,10 +503,12 @@ report: `Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `
     not rerun (item 3), so it was lost for good (8.1 to 8.5 also print "All convergence criteria satisfied", so it
     would have counted as SU2 reaching its target). Seen on a real 8.6.0 run in the cloud: killed after 75 rows, exit
     0, both "Interrupt signal" lines in its log, the core's verdict "maxIterations". Now a run whose `solver.log` has
-    "Interrupt signal" is not a result (the words the core's `solver_log.cpp` looks for). Also: `solve status` must
-    exit 0 with the core's JSON, or the run is not a result (it was recorded with no verdict); and a history SU2 left
-    unreadable (its last row unfinished at a crash) no longer stops the tool with an exception: the run is recorded
-    with `history_error` and counts as not converged.
+    "Interrupt signal" is not a result (the words the core's `solver_log.cpp` looks for; SU2 prints them only from its
+    SIGTERM handler and the exit blocks after it). Also: `solve status` must exit 0 with the core's JSON and its
+    "state", or the run is not a result (it was recorded with no verdict); and a history row that does not parse
+    (P13's reader skips a short one) no longer stops the tool with an exception: after SU2's own crash or error stop
+    the run is recorded with `history_error` and counts as not converged; after SU2's normal end it is not a result
+    (recorded with 0 rows, it would have skipped 4.1's rerun for good).
 15. **The pause at a cap, and High's and Fine's target (review of 2026-12-14).** 10 orders on High and Fine is
     unproven: V-1 went 6 orders in 59-83 iterations, and the plate's runs reached their caps. The review's worst case,
     every High and Fine run at its cap and rerun, is about 65 hours of solver time (about 33 with 2 workers), against
@@ -538,8 +540,9 @@ report: `Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `
     `aerotrace.sh` restages whatever was installed since its last call, so a core or SU2 rebuilt during the batch
     would have split it between builds unnoticed (each record kept its hashes; only a change within one run was
     flagged). The first step that starts records the three staged binaries' SHA-256 in
-    `Validation/runs/p14-wing/binaries.json`; a later step that finds others is not started (the batch halts), and a
-    step whose binaries changed while it ran is not a result. Evidence made before `binaries.json` must have used the
-    binaries staged now, or a person decides. An `AEROTRACE_CLI_STAGE` set in the shell is refused (`aerotrace.sh`
+    `Validation/runs/p14-wing/binaries.json`; a later step that finds others is not started (the batch halts; the
+    tool does not carry a batch on with another core, so what follows is a person's decision, written here first),
+    and a step whose binaries changed while it ran is not a result. Evidence made before `binaries.json` must have
+    used the binaries staged now, or a person decides. An `AEROTRACE_CLI_STAGE` set in the shell is refused (`aerotrace.sh`
     would run the CLI and SU2 from that folder while the tool records the default one). The report names the core and
     every mesh or run not made on it.

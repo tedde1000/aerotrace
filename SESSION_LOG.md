@@ -1447,14 +1447,20 @@ A design session, separate from the solver work; no code under `Source/` changed
   a core decision for the user. The report now names why the literal test differs (`classification_differs_by_cause`).
 - Item 14: a SIGTERM from outside the CLI: SU2 caught it after 75 rows, wrote its files, "Exit Success", exit 0; the
   core said `maxIterations`, so the CLI would exit 4 and the tool recorded the run for good (no rerun below the cap).
-  Now "Interrupt signal" in `solver.log` makes a run not a result; `solve status` must exit 0 with its JSON; an
-  unreadable history (a crash in mid-row) is recorded with `history_error` instead of stopping the tool.
+  Now "Interrupt signal" in `solver.log` makes a run not a result; `solve status` must exit 0 with its JSON and
+  "state"; a history row that does not parse is recorded with `history_error` after SU2's crash or error stop (it
+  stopped the tool with an exception) and is not a result after SU2's normal end.
 - Item 15: `run NAME` reran at once at its own cap (`run H1-inv` would have run 3,000 + 6,000 before a look); it now
   pauses like `all`. Every `run.json` has `relrms_p` (last, lowest and its row, first row at the target).
 - Item 16 (a)-(d) correct; added (e): one staged core for the batch (`binaries.json`, recorded by the first step; a
   step that finds others is not started; a core restaged during a step makes it not a result; evidence made before
   must match); `AEROTRACE_CLI_STAGE` in the shell refused.
-- Tests: selftest 113, `test_p14_wing.py` 96, `test_p14_recheck_a.py` 89, each 0 failures on Python 3.13 and 3.9.25.
+- An independent read-only review (one Opus max subagent) found no blocker; its four points are fixed: two guards had
+  no test (a mesh during which the core was restaged; a run on another core), a run not started left a mesh copy on
+  the internal disk, an unreadable history after SU2's normal end was recorded with 0 rows (its rerun skipped), and
+  the message for another core named a way on the tool does not have. Six mutations of the new guards each fail
+  the tests.
+- Tests: selftest 113, `test_p14_wing.py` 100, `test_p14_recheck_a.py` 89, each 0 failures on Python 3.13 and 3.9.25.
   The unfixed tool (develop 4e41dad) recorded each new fake fault as a result (two SIGTERM logs, `solve status` exit 1
   and no JSON, SU2_CFD restaged mid-run) and stopped with a ValueError on the unfinished history row.
 - Not run here: Gmsh, the real CLI, the T7. No wing run made. Next: the T7 steps in NEXT_SESSION section 7 item P14,
