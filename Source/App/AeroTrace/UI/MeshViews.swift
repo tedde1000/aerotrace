@@ -56,6 +56,13 @@ struct MeshRows: View {
                     if caps.surfaceRemeshing {
                         Toggle("Re-mesh the surface", isOn: Binding(get: { mesh.remeshSurface },
                                                                     set: { change(.flags(optimize: nil, remeshSurface: $0)) }))
+                        if !mesh.remeshSurface {
+                            // D-037 (P16 item 9): not yet validated with Gmsh (core-meshing.md, deviation 5).
+                            Text("Off: Gmsh keeps the imported triangles as the wall mesh, so the cells next to the wall "
+                                 + "take their shape. Not yet validated: the one test run gave a poor mesh. The mesh "
+                                 + "report judges the result.")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
                     }
                 }
             }

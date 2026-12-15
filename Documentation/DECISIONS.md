@@ -211,7 +211,8 @@ draft-mesh drag is presented as "not reliable", and a mesh-refinement comparison
 the validation programme before any accuracy claim is made.
 
 ## D-015 — Solver verdicts use SU2's own residual measure
-*2026-11-12 · Accepted (session 6, after review); changes the `SOLVER` specification's status rules*
+*2026-11-12 · Accepted (session 6, after review; confirmed by the user 2026-12-15, D-037); changes the `SOLVER`
+specification's status rules*
 
 **Finding.** The specification measured the residual drop as first minus latest `rms[P]` and
 judged CL/CD over min(coefficientWindow, rows) iterations. SU2 measures its relative residual
@@ -804,3 +805,63 @@ runs with the new core gives "converged" with both rows for A-L1 and N-L1 and th
 five others; SU2's exit table in the two L1 logs shows "No" for the last row's value; N-L1's row before the last lies
 between −10.086 and −10 (a rise of at most 0.1 to −9.986). If it lies below −10.086, N-L1 stays "maxIterations" by rule
 3: record that here and in V-10, do not widen the limit to fit it.
+
+## D-037 — P16 items 7-9, the user's answers: the run's own iteration limit, two-level wall-volume check, no `stalled`
+*2026-12-15 · Accepted: the user took all ten suggestions of `Documentation/reports/housekeeping-p16.md` section 5 on
+2026-12-15. In force when the pull request that adds this entry merges, after the T7 checks below. Checked on Linux
+(the core's non-VTK suites); the Swift lines are not compiled there.*
+
+**Finding.** The core reports (`core-solver.md`, `core-volmesh.md`, `core-meshing.md`) left ten questions for the user
+(NEXT_SESSION items 7-9), read against the code on 2026-12-10 and again on 2026-12-15 after pull requests 1-5: none was
+settled by later work. Two more (sideslip, the 2-D wall marker) had been settled by D-032 and P13. Four answers change
+code; six record what stays.
+
+**Decision.**
+1. **D-015 is confirmed** by the user. D-035 and D-036 amend it and wait for their own accept.
+2. **No `stalled` state.** It had no criterion and was never reported; a run that stops improving ends as
+   `maxIterations` with its "NOT converged" message. Removed from `aerocore.h`, `status.hpp` and `SolverRun.swift`.
+3. **The iteration limit is the run's own.** `run_status` takes `solver.iterations` from the run's
+   `case.snapshot.json` (written from the same case as `config.cfg`'s `ITER`), else from the caller; the convergence
+   targets (`residualReduction`, `coefficientTolerance`, `coefficientWindow`) stay the caller's, so a run can be
+   judged again by stricter ones (as D-036's rule 2 already assumes). Before, both came from the caller: a case edited
+   after the run turned a running run into "maxIterations" once it asked for fewer iterations than were done, and gave
+   a finished run's message the wrong limit. The app passes the run's snapshot in every call (`CaseSolver`,
+   `AppResults`, `AppAnalysis`, `RunOrphans`, the self-test), so its verdicts do not change; `aerotrace solve status
+   --case OTHER` does.
+4. **Two levels for the wall volume** (`mesh_report.cpp`). More than 10 % away from the volume of the surface given to
+   the mesher, or not a number: `leaky_wall`, unusable, as before. More than 2 % and at most 10 %:
+   `wall_volume_differs`, a warning that makes the verdict `poor` (the mesh is kept and shown orange; the message asks
+   to check the wall and to treat results on the mesh as indicative). At most 2 %: nothing, as before.
+5. **The specification says what the parser does** (`Scripts/workflows/core-modules.workflow.js`): blanks before a
+   keyword or its "=", and blank or comment lines inside a block, are read, recorded (`su2MisreadLine`) and make the
+   mesh unusable (`su2_would_misread`), as the code has done since the volmesh review. Its text had allowed them.
+6. **Consistently mirrored meshes stay unusable** (inverted cells). Only Gmsh's meshes reach the check, and Gmsh
+   orients consistently. To revisit if meshes from other tools are imported.
+7. **The cell estimate stays** as calibrated at the recipe's box and wake, until P12 shows whether it misleads in use.
+8. **The default domain distances stay** (multiples of the largest extent) until P14 Part B's far-field study (V-6)
+   measures what the distance does to the wing's coefficients; decided then.
+9. **`General.AbortOnError = 3` stays in the script**: a mesh with a Gmsh error must fail.
+   `AEROTRACE_GMSH_KEEPGOING` stays for scripts run by hand.
+10. **"Re-mesh the surface" off gets a caution line** under the toggle (`MeshViews.swift`): the imported triangles
+    become the wall mesh, the path is not validated, its one test run gave a poor mesh, and the mesh report judges
+    the result.
+
+**Why two levels (item 4).** Measured (`core-volmesh.md`): draft-preset meshes of the tracer wing −0.2 to −0.4 %; the
+tiny test mesh, a correct mesh at a wall size of 0.12 chords (coarser than any preset), −2.49 %; a real leak −100 %
+with 24,187 wall faces off the boundary. The 2 % rule called the correct coarse mesh leaky, and Manual mode reaches
+such wall sizes. A plain 10 % (the first suggestion, 2026-12-10) would pass without a word a mesh that lost a closed
+part of up to a tenth of the volume: a lost part leaves no wall faces off the boundary, so the volume is its only
+trace. The band keeps that trace visible without blocking a correct coarse mesh. A real leak is still caught twice: by
+the 10 % limit and, at any tolerance, by `marker_faces_not_on_boundary`.
+
+**What it costs.**
+- A mesh 2-10 % off is used. Its warning shows in the mesh step, but the results views do not carry mesh verdicts
+  (`RunLabels` knows the preset, the physics and the case's issues, not the mesh report), so its results carry only
+  the labels any Manual mesh gets. The same holds already for meshes judged `poor` on cell quality. Carrying the mesh
+  verdict into the run labels is a follow-up for P12.
+- Between 2 and 10 % a lost part is only a warning.
+- `aerotrace solve status --case OTHER` on a run with a snapshot ignores OTHER's `iterations` (it uses OTHER's targets).
+
+**To check on the T7 before merging:** `Scripts/build-core.sh` (the status and volmesh suites), `Scripts/build-app.sh
+--no-test` (the caution line compiles; self-test 26/26), and a look at the line under Advanced with "Re-mesh the
+surface" off.

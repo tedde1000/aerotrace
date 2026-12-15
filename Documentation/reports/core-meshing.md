@@ -93,6 +93,8 @@ question for when a 2D path exists (volmesh report).
 
 ## Questions for the lead
 
+_Answered by the user on 2026-12-15: `DECISIONS.md` D-037 (`housekeeping-p16.md` section 5)._
+
 - **Estimate model**: accept the calibrated-at-the-recipe estimate? A model that follows the wake and the
   box needs a short Gmsh sweep varying wake length, wake size and distances (about 5 s per run).
 - **Domain scale**: distances are multiples of the largest extent, the span for a wing, so the defaults give

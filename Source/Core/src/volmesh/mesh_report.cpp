@@ -21,18 +21,23 @@ namespace {
 // Verdict rules.
 //   unusable:   no cells; an inverted cell; a face shared by more than two cells; a
 //               marker face that is not on the boundary; a boundary face in no marker;
-//               no "wall" or no "farfield" marker; a wall volume more than 2 % away
+//               no "wall" or no "farfield" marker; a wall volume more than 10 % away
 //               from the volume of the surface given to the mesher (the signature of
 //               a leaky surface: the mesher fills the inside of the body); a log line
 //               starting with "Error"; a "Model has N non manifold mesh edges and M
 //               boundary mesh edges" log line with N or M above zero.
-//   poor:       worst cell below 0.02, or more than 0.5 % of the cells below 0.1.
+//   poor:       worst cell below 0.02, or more than 0.5 % of the cells below 0.1; a
+//               wall volume more than 2 % and at most 10 % away (D-037: a correct but
+//               coarse wall gives -2.49 % on the tiny wing, the presets -0.2 to -0.4 %; a
+//               part of the body missing from the mesh would look the same and leaves
+//               no other trace, so it is shown, not passed).
 //   acceptable: any cell below 0.1.
 //   good:       otherwise.
 constexpr double kPoorThreshold = 0.1;
 constexpr double kPoorMinimum = 0.02;
 constexpr double kPoorFractionLimit = 0.005;
-constexpr double kWallVolumeTolerance = 0.02;
+constexpr double kWallVolumeWarning = 0.02;  ///< |relative difference| above it: poor (D-037)
+constexpr double kWallVolumeLimit = 0.10;    ///< above it, or not a number: unusable, a leak
 constexpr int kHistogramBins = 20;
 
 constexpr const char* kMeshFile = "mesh.su2";
@@ -395,13 +400,22 @@ json judge_wall(const Su2Mesh& mesh, const BoundaryFaces& boundary, const std::s
     if (enclosed && expected) {
         const double difference = (*enclosed - *expected) / *expected;
         wall["relativeDifference"] = difference;
-        if (!(std::abs(difference) <= kWallVolumeTolerance)) {
+        const std::string volumes = "The wall encloses a volume of " + significant(*enclosed, 4) +
+                                    ", but the surface given to the mesher encloses " + significant(*expected, 4) +
+                                    " (" + significant(100.0 * difference, 3) + " %";
+        const bool smaller = difference < 0.0;
+        if (!(std::abs(difference) <= kWallVolumeLimit)) {
             findings.unusable("leaky_wall", kMeshFile,
-                              "The wall encloses a volume of " + significant(*enclosed, 4) +
-                                  ", but the surface given to the mesher encloses " + significant(*expected, 4) +
-                                  " (" + significant(100.0 * difference, 3) +
-                                  " %; at most 2 % is allowed). The surface probably leaks, and the mesher has "
-                                  "filled the inside of the body with cells.");
+                              volumes + "; more than 10 % is taken for a leak). The surface probably leaks, and the "
+                                        "mesher has filled the inside of the body with cells" +
+                                  (smaller ? ", or part of the body is missing from the mesh." : "."));
+        } else if (std::abs(difference) > kWallVolumeWarning) {
+            findings.add(Verdict::Poor, Severity::Warning, "wall_volume_differs", kMeshFile,
+                         volumes + ", more than 2 %). A coarse wall size changes the enclosed volume where it cuts "
+                                   "across curved surfaces" +
+                             (smaller ? ", and a part of the body missing from the mesh would look the same" : "") +
+                             ". Check the wall in the mesh view, and treat results on this mesh as indicative "
+                             "until a finer wall size brings the two volumes within 2 %.");
         }
     }
     return wall;
