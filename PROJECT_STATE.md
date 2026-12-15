@@ -380,6 +380,9 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-10 (a cloud session on Linux, draft PR 3, **not yet built on the T7**): the core's eight non-VTK suites pass
+(`test_solver` 55 cases, two new for 2-D breakdowns); `Scripts/test-aerotrace-staging.sh` 14 of 14. Not built there:
+geometry, results, the CLI, `test_cli` and the app (one line of `MeshViews.swift` changed, uncompiled).
 2026-12-02 (session 23's fork, P11 at 17:44): app build and staged self-test 26/26; package tests 212 at 17:32, blocked by
 DeepGuard (`xctest` on the T7) since the Mac's crash at about 17:38.
 2026-12-02 (session 23, P10 done at 14:31): 210 package tests (79 services, 60 model, 71 app), self-test 25/25, no warnings.

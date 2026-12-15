@@ -388,6 +388,9 @@ this section; 3-6 open):**
    are hard to read.
 5. (low) **The quality histogram draws each bin as a short floating bar at its count**, not as a column from zero
    (`BarMark(xStart:xEnd:y:)` in `MeshViews.swift`); the numbers are the core's, the shape reads as a step curve.
+   **Changed 2026-12-10 (a cloud session; not compiled, not looked at):** `RectangleMark(xStart:xEnd:yStart:yEnd:)`
+   from zero to the count. `BarMark` has no form with an interval on both axes (Apple's Charts documentation,
+   read that day). Open until `Scripts/build-app.sh --no-test` passes on the Mac and the chart has been seen.
 6. (low) **Advanced did not open on an accessibility press**, only on a real click (SwiftUI `DisclosureGroup` in a
    `Form`); VoiceOver may have the same trouble. Not checked with VoiceOver.
 

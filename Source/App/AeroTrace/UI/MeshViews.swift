@@ -284,10 +284,14 @@ private struct ReportRows: View {
             LabeledContent("Poor cells (below \(Fmt.number(q.poorThreshold)))", value: q.poorCells.formatted())
             LabeledContent("Inverted cells", value: q.invertedCells.formatted())
             if q.histogramEdges.count == q.histogramCounts.count + 1 {
+                // A column from zero up to the bin's count. BarMark(xStart:xEnd:y:) drew a short
+                // bar floating at the count (session 21, finding 5), and BarMark has no form with
+                // an interval on both axes: RectangleMark has.
                 Chart(Array(q.histogramCounts.enumerated()), id: \.offset) { item in
-                    BarMark(xStart: .value("From", q.histogramEdges[item.offset]),
-                            xEnd: .value("To", q.histogramEdges[item.offset + 1]),
-                            y: .value("Cells", item.element))
+                    RectangleMark(xStart: .value("From", q.histogramEdges[item.offset]),
+                                  xEnd: .value("To", q.histogramEdges[item.offset + 1]),
+                                  yStart: .value("Cells", 0),
+                                  yEnd: .value("Cells", item.element))
                 }
                 .chartXAxisLabel(q.measure)
                 .chartYAxisLabel("Cells")

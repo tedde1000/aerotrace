@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 
+#include <initializer_list>
 #include <string>
+#include <string_view>
 
 #include "common/files.hpp"
 #include "solver/forces.hpp"
@@ -38,6 +40,25 @@ Surface name: wall
 Total CL    (   99%):    0.111111 | Pressure (   99%):    0.111111 | Friction (    0%):    0.000000 | Momentum (    0%):    0.000000
 Total CD    (   99%):    0.222222 | Pressure (   99%):    0.222222 | Friction (    0%):    0.000000 | Momentum (    0%):    0.000000
 )";
+
+/// `text` without the "Total NAME" lines of `names`, in the totals and in every surface
+/// block. SU2 8.6.0 writes CSF, CMx, CMy and CFz only for a three-dimensional mesh
+/// (CFlowOutput::WriteForcesBreakdown puts each under `if (nDim == 3)`), so the real
+/// tiny breakdown without those four has the layout of a two-dimensional run's file.
+std::string without_totals(const std::string& text, std::initializer_list<const char*> names) {
+    std::string kept;
+    for (const std::string& line : split(text, '\n')) {
+        const std::string_view trimmed = trim(line);
+        bool drop = false;
+        for (const char* name : names) {
+            const std::string start = std::string("Total ") + name;
+            drop = drop || (starts_with(trimmed, start) && trimmed.size() > start.size() &&
+                            (trimmed[start.size()] == ':' || trimmed[start.size()] == ' '));
+        }
+        if (!drop) kept += line + "\n";
+    }
+    return kept;
+}
 
 void check_parts(const json& coefficient, double value) {
     CHECK(coefficient["total"] == value);
@@ -137,6 +158,59 @@ TEST_CASE("no forces yet, an incomplete breakdown, a malformed line") {
         CHECK(e.code() == AERO_ERR_FORMAT);
         CHECK(std::string(e.what()).find("line 1") != std::string::npos);
     }
+}
+
+TEST_CASE("a two-dimensional run's breakdown is refused as unsupported, not called incomplete") {
+    // NEXT_SESSION (P13, P14): `solve run` ended with "forces_breakdown.dat has no total for
+    // CSF; the file is incomplete or was not written by SU2" on every 2-D run, although
+    // the file was complete and SU2's.
+    const std::string full = read_file(data_path("solver/tiny/forces_breakdown.dat"));
+    const std::string planar = without_totals(full, {"CSF", "CMx", "CMy", "CFz"});
+    REQUIRE(planar.find("Total CL:") != std::string::npos);
+    REQUIRE(planar.find("Total CFy:") != std::string::npos);
+    REQUIRE(planar.find("CSF") == std::string::npos);
+    REQUIRE(planar.find("CFz") == std::string::npos);
+    try {
+        parse_forces_breakdown(planar);
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        const std::string message = e.what();
+        CHECK(e.code() == AERO_ERR_UNSUPPORTED);
+        CHECK(message.find("two-dimensional") != std::string::npos);
+        CHECK(message.find("incomplete") == std::string::npos);
+    }
+
+    // Through run_forces, once SU2 has finished: the same refusal, and no silent fall
+    // back to the history (whose CSF, CMx, CMy and CFz columns SU2 writes in 2-D too).
+    const std::string runDir = fresh_dir("solver-forces-planar");
+    copy_tiny_run(runDir, {"history.csv", "solver.log"});
+    write_file(join_path(runDir, "forces_breakdown.dat"), planar);
+    try {
+        run_forces(tracer_case(), runDir);
+        FAIL("expected an error");
+    } catch (const Error& e) {
+        CHECK(e.code() == AERO_ERR_UNSUPPORTED);
+        CHECK(std::string(e.what()).find("two-dimensional") != std::string::npos);
+    }
+}
+
+TEST_CASE("a breakdown that is neither complete nor a two-dimensional run's stays a format error") {
+    const std::string full = read_file(data_path("solver/tiny/forces_breakdown.dat"));
+    const auto missing = [&](std::initializer_list<const char*> dropped, const char* reported) {
+        try {
+            parse_forces_breakdown(without_totals(full, dropped));
+            FAIL("expected an error");
+        } catch (const Error& e) {
+            CHECK(e.code() == AERO_ERR_FORMAT);
+            CHECK(std::string(e.what()).find(std::string("no total for ") + reported) != std::string::npos);
+        }
+    };
+    missing({"CSF"}, "CSF");                              // a 3-D file short of one total
+    missing({"CSF", "CMx", "CMy"}, "CSF");                // CFz present: not a 2-D file
+    // A 2-D file short of one of its own totals is incomplete: the first missing name is reported.
+    missing({"CSF", "CMx", "CMy", "CFz", "CMz"}, "CSF");
+    missing({"CSF", "CMx", "CMy", "CFz", "CL"}, "CL");
+    CHECK(parse_forces_breakdown(without_totals(full, {})).size() == 10);  // the helper keeps the rest
 }
 
 TEST_CASE("pressure, friction and momentum parts are kept apart, from the first block") {

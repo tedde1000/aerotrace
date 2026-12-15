@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -30,6 +31,10 @@ const CoefficientKey kCoefficients[] = {
     {"cmx", "CMx", "cmx"}, {"cmy", "CMy", "cmy"}, {"cmz", "CMz", "cmz"},
     {"cfx", "CFx", "cfx"}, {"cfy", "CFy", "cfy"}, {"cfz", "CFz", "cfz"},
 };
+
+/// The totals SU2 writes only for a three-dimensional mesh (SU2 8.6.0,
+/// CFlowOutput::WriteForcesBreakdown: each under `if (nDim == 3)`).
+const char* const kThreeDimensionalOnly[] = {"CSF", "CMx", "CMy", "CFz"};
 
 bool is_breakdown_name(const std::string& name) {
     for (const char* wanted : kBreakdownNames) {
@@ -187,6 +192,17 @@ std::map<std::string, CoefficientBreakdown> parse_forces_breakdown(const std::st
                                       "Momentum (..%): <value>\".");
         }
         result[name] = parts;
+    }
+    // Every other total and none of the four of a three-dimensional mesh: a complete
+    // breakdown of a two-dimensional run, which the core does not read (its wind axes
+    // have Z up; validation-naca0012.md, facts 5 and 7).
+    std::size_t absent = 0;
+    for (const char* name : kThreeDimensionalOnly) absent += result.count(name) == 0 ? 1 : 0;
+    if (absent == std::size(kThreeDimensionalOnly) && result.size() == std::size(kBreakdownNames) - absent) {
+        fail(AERO_ERR_UNSUPPORTED,
+             "forces_breakdown.dat has no totals for CSF, CMx, CMy and CFz, which SU2 leaves out for a "
+             "two-dimensional mesh. AeroCore reads the forces of three-dimensional runs only: a two-dimensional "
+             "run is not supported. SU2's own coefficients are in that file and in history.csv.");
     }
     for (const char* name : kBreakdownNames) {
         if (result.count(name) == 0) {

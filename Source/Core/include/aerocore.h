@@ -376,7 +376,9 @@ AERO_API aero_status aero_solver_status_json(const char* case_json, const char* 
  *  "csf":{...},"cmx":{...},"cmy":{...},"cmz":{...},"cfx":{...},"cfy":{...},"cfz":{...}},
  *  "forces":{"lift","drag","side"},"liftToDrag",
  *  "reference":{"area","length","momentOrigin","dynamicPressure"},
- *  "source":"solver|history","notes":[...]}. */
+ *  "source":"solver|history","notes":[...]}.
+ * 3D runs only: a finished two-dimensional run, whose forces_breakdown.dat has no CSF,
+ * CMx, CMy and CFz totals, is AERO_ERR_UNSUPPORTED (an incomplete file AERO_ERR_FORMAT). */
 AERO_API aero_status aero_solver_forces_json(const char* case_json, const char* run_dir,
                                              char** out_json);
 
