@@ -1,11 +1,12 @@
 #!/usr/bin/python3 -I
 """Tests p14_wing.py's meshing and solving commands end to end against a fake CLI (no Gmsh, no SU2): the plan run
 with three workers, the evidence layout and its SHA-256 records, the working folders' cleanup, a mesh Gmsh fails to
-make, 4.1's rerun with the cap doubled, a run SU2 stops early, a `none` run that misses its target, the last-row
-artifact of section 10, resuming, the STOP file, the free-space guard, the lock, and evidence that is never
-overwritten. The fake CLI answers `case default`, `mesh run`, `solve run` and `solve status` as the core does (the JSON
-the real CLI prints, its exit codes 0/3/4/130, the mesher's own mesh-inputs.json), with the core's own SU2 test files
-(Source/Core/tests/data/su2-tiny) as the flow files.
+make, 4.1's rerun with the cap doubled, a run SU2 stops early, a `none` run that misses its target, section 10's
+one-row lag (the core agrees since D-036) and a last row too far above the target (the core still differs), resuming,
+the STOP file, the free-space guard, the lock, and evidence that is never overwritten. The fake CLI answers `case
+default`, `mesh run`, `solve run` and `solve status` as the core does (the JSON the real CLI prints, its exit codes
+0/3/4/130, the mesher's own mesh-inputs.json, the core's residual rule of D-015 and D-036 but not its CL/CD test), with
+the core's own SU2 test files (Source/Core/tests/data/su2-tiny) as the flow files.
 
 Added after the advisor's review of PR 2 (2026-12-14):
 - Gmsh's thread count through the repo's own Scripts/env.sh and Scripts/aerotrace.sh (a stub binary prints what
@@ -196,7 +197,7 @@ if args[:2] == ["solve", "run"]:
         mode, rows = "stop", 500                       # SU2 stops early (its divergence stop)
     elif (name == "H2" and physics == "inviscid") or (name == "B5" and limiter == "none") or physics == "ransSA" and name == "D1":
         mode, rows = ("target", 4000) if (name == "H2" and cap > 4000) else ("cap", cap)
-    elif name == "D2" and physics == "inviscid":
+    elif name in ("D2", "D3") and physics == "inviscid":
         mode, rows = "artifact", 400                   # section 10: the target's row, then one more row above it
     else:
         mode, rows = "target", 400 + (17 if physics == "ransSA" else 0)
@@ -206,7 +207,7 @@ if args[:2] == ["solve", "run"]:
         if mode in ("cap", "crash"):
             rel = -8.0 * (k + 1) / rows
         elif mode == "artifact" and k == rows - 1:
-            rel = -9.97
+            rel = -9.97 if name == "D2" else -9.5      # D-036: 0.03 short of the target (D2), or 0.5 (D3)
         else:
             rel = -(target + 0.002) * (k + 1) / (rows - (1 if mode == "artifact" else 0))
         lines.append(f"{k},{rel:.6f},{cl:.8f},{0.008:.8f},{-0.01:.8f}")
@@ -229,17 +230,25 @@ if args[:2] == ["solve", "run"]:
     if mode == "stop":
         print(job_json("su2", argv, 1, status={"state": "diverged"}, forces=None, labels={}))
         end(3)
-    print(job_json("su2", argv, 0, status={"state": "converged" if mode == "target" else "maxIterations"},
+    # the CLI's codes: 0 converged, 3 unusable (SU2 did not finish), 4 not converged; D2's last row is within
+    # D-036's 0.1 orders, so the core calls it converged
+    ok = mode == "target" or (mode, name) == ("artifact", "D2")
+    print(job_json("su2", argv, 0, status={"state": "converged" if ok else "maxIterations"},
                    forces={"coefficients": {}}, labels={}))
-    end(0 if mode == "target" else 4)
+    end(0 if ok else 4)
 
 if args[:2] == ["solve", "status"]:
     d, case = Path(args[2]), json.loads(Path(opt("--case")).read_text())
     rows = [l.split(",") for l in (d / "history.csv").read_text().splitlines()[1:]]
     log = (d / "solver.log").read_text()
+    target, rel = case["solver"]["convergence"]["residualReduction"], [float(r[1]) for r in rows]
+    # the core's residual rule: the last row (D-015), or the row before it when SU2 says it stopped at its target (no
+    # signal) and the last row lies at most 0.1 orders short of it (D-036); its CL/CD test is not modelled here
+    stopped = "All convergence criteria satisfied" in log and "Interrupt signal" not in log
+    met = rel[-1] <= -target or (stopped and len(rel) >= 2 and rel[-2] <= -target and rel[-1] <= -target + 0.1)
     if "Exit Success" not in log:
         state = "diverged"
-    elif float(rows[-1][1]) <= -case["solver"]["convergence"]["residualReduction"]:
+    elif met:
         state = "converged"
     else:
         state = "maxIterations"
@@ -365,8 +374,10 @@ def main(scratch):
     check("B5-none-r2" not in rrecs and rrecs["B5-none"]["rows"] == 3000, "a `none` run at its cap is not rerun (4.4)")
     check("B3-inv-r2" not in rrecs and rrecs["B3-inv"]["core_state"] == "diverged" and not rrecs["B3-inv"]["su2_exit_success"],
           "a run SU2 stopped early is recorded, not rerun")
-    check(rrecs["D2-inv"]["su2_target_reached"] and rrecs["D2-inv"]["core_state"] == "maxIterations",
-          "the last-row artifact: SU2's target, the core's maxIterations")
+    check(rrecs["D2-inv"]["su2_target_reached"] and rrecs["D2-inv"]["core_state"] == "converged",
+          "section 10's one-row lag: SU2's target, and the core agrees (D-036)")
+    check(rrecs["D3-inv"]["su2_target_reached"] and rrecs["D3-inv"]["core_state"] == "maxIterations",
+          "a last row 0.5 orders short: SU2's target, the core's maxIterations (D-036's 0.1 limit)")
     check(json.loads((E / "runs/B1-none/case.snapshot.json").read_text())["solver"]["numerics"]["limiter"] == "none"
           and json.loads((E / "runs/B1-sa/case.snapshot.json").read_text())["solver"]["physics"] == "ransSA",
           "the limiter and RANS runs ran with their settings")
@@ -380,9 +391,9 @@ def main(scratch):
     # the report from this evidence
     doc = W.report()
     lv = doc["studies"]["mesh"]["levels"]
-    check(doc["classification_differs"] == ["D2-inv"], f"D2 is classified differently: {doc['classification_differs']}")
+    check(doc["classification_differs"] == ["D3-inv"], f"D3 is classified differently: {doc['classification_differs']}")
     check((lv["Draft"]["CL"]["n"], lv["Balanced"]["CL"]["n"], lv["High"]["CL"]["n"], lv["Fine"]["CL"]["n"]) == (5, 4, 3, 3),
-          "the mesh study's N: Draft 5 (D2 by section 10), Balanced 4 (B3 stopped), High 3 (H2's rerun), Fine 3")
+          "the mesh study's N: Draft 5 (D3 by section 10), Balanced 4 (B3 stopped), High 3 (H2's rerun), Fine 3")
     check(doc["studies_literal"]["mesh"]["levels"]["Draft"]["CL"]["n"] == 4, "the literal test leaves Draft 4")
     check(doc["studies"]["farfield"]["f"]["0.125"]["CL"]["n"] == 4, "f 0.125 has 4 (the failed mesh counts as a failure)")
     check("fit_pooled_s" in doc["studies"]["farfield"] and doc["converged_but_unsettled"] == [],
@@ -539,7 +550,9 @@ def main(scratch):
           and "run H2-inv" in why, f"`all` pauses at H2-inv's cap before its rerun: {why[:110]}...")
     check(W.run_record("D1-sa-r2") is not None, "a RANS run at its cap is rerun at once, without a pause (V-5)")
     check("H2-inv-r2" in W.missing_runs(W.plan()[1]), "the rerun is listed as missing")
-    check(W.one("run", "H2-inv", 0.0) == 0 and W.run_record("H2-inv-r2"), "`run H2-inv` makes the rerun by hand")
+    with W.locked():     # a new `run H2-inv` command, as main() runs it: its own lock, no halt carried over
+        code = W.run_one("run", "H2-inv", 0.0)
+    check(code == 0 and W.run_record("H2-inv-r2"), "`run H2-inv` makes the rerun by hand")
     with W.locked():
         code = W.run_all(1, 0.0)
     check(code == 0, "`all` then finishes")
@@ -548,18 +561,20 @@ def main(scratch):
     # --------------------------------------------------------------------------------- Ctrl-C on a foreground `all`
     log, pids = scratch / "fake-steps.log", scratch / "pids"
 
-    def interrupt(delay, children, gap, twice):
-        """What the terminal does on Ctrl-C: SIGINT to the CLIs in flight (children) and to this process; twice = twice."""
+    def interrupt(delay, children, twice):
+        """What the terminal does on Ctrl-C: SIGINT to this process and to the CLIs in flight (children), which are in
+        its process group. The tool's main thread sees it first (a Python signal handler runs at once; a CLI first
+        stops its engine and writes its JSON), so this sends it first. twice = a second Ctrl-C 0.4 s later."""
         def go():
             time.sleep(delay)
+            os.kill(os.getpid(), signal.SIGINT)
             if children:
+                time.sleep(0.05)
                 for p in list(pids.glob("*")):
                     try:
                         os.kill(int(p.name), signal.SIGINT)
                     except (ProcessLookupError, ValueError, PermissionError):
                         pass
-                time.sleep(gap)
-            os.kill(os.getpid(), signal.SIGINT)
             if twice:
                 time.sleep(0.4)
                 os.kill(os.getpid(), signal.SIGINT)
@@ -572,7 +587,7 @@ def main(scratch):
     only(*cut)
     log.write_text("")
     os.environ.update(FAKE_SLOW="3", FAKE_LOG=str(log), FAKE_PIDS=str(pids))
-    th = interrupt(1.5, True, 0.15, False)
+    th = interrupt(1.5, True, False)
     with W.locked():
         code = W.run_all(2, 0.0)
     th.join()
@@ -599,7 +614,7 @@ def main(scratch):
     for p in list(pids.glob("*")):
         p.unlink()
     os.environ.update(FAKE_SLOW="2", FAKE_LOG=str(log), FAKE_PIDS=str(pids))
-    th = interrupt(0.8, False, 0.0, True)       # only the tool is signalled, twice (kill -INT PID, PID)
+    th = interrupt(0.8, False, True)       # only the tool is signalled, twice (kill -INT PID, PID)
     with W.locked():
         code = W.run_all(2, 0.0)
     th.join()

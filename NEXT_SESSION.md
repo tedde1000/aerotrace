@@ -601,10 +601,11 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         summary (spec section 5). **Its tool was written on 2026-12-10 in the same cloud session:**
         `Validation/tools/p14_wing.py` (`plan`, `status`, `all`, `mesh NAME`, `run NAME`, `report`, `selftest`), with
         its readings recorded in spec **section 10** before any wing run. The main reading: a run SU2 ended at its
-        target counts as converged although the core, which reads only the history's last row, may say
-        "maxIterations" (section 9 item 10's case); the literal 4.1 test is reported beside it. Tests: `p14_wing.py
+        target counts as converged although the core may say "maxIterations" (it read only the history's last row,
+        section 9 item 10's case, until D-036 in pull request 5; section 10's note of 2026-12-14 lists where it still
+        differs); the literal 4.1 test is reported beside it. Tests: `p14_wing.py
         selftest SCRATCH` (54 checks: t quantiles, Celik et al.'s published example, the far-field fit, the studies
-        and the report on fabricated evidence, SU2's own VTU files) and `test_p14_wing.py SCRATCH` (33 checks: the
+        and the report on fabricated evidence, SU2's own VTU files) and `test_p14_wing.py SCRATCH` (34 checks: the
         whole plan against a fake CLI: evidence and its SHA-256 records, cleanup, a failed mesh, reruns, STOP, the
         free-space guard, the lock). **To do on the T7**, after PR #2 is merged into `develop` and pulled:
         - the advisor reads spec section 10 first (the cloud session had no advisor tool);

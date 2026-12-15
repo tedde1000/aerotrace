@@ -980,7 +980,9 @@ def bernoulli(run_dir):
 def converged(rec, hist):
     """4.1 literally: SU2 reached its target and the core's verdict is "converged". Section 10's reading (section 9
     item 10's, for the plate): SU2 ended at its target (its log) with relrms[P] <= -10 on one of the last two rows;
-    the core's verdict is shown, not used, because it reads only the last row."""
+    the core's verdict is shown, not used. Before D-036 it read only the last row; since then it reads the row before
+    when SU2 stopped at its target and the last row lies within 0.1 orders of it, and it still adds its own CL/CD and
+    divergence tests, so the two can differ (section 10, note of 2026-12-14)."""
     literal = rec["su2_target_reached"] and rec["core_state"] == "converged"
     last_two = [h.get("relrms[P]", float("nan")) for h in hist[-2:]]
     reading = rec["su2_target_reached"] and any(x <= -TARGET for x in last_two)
@@ -1460,7 +1462,7 @@ def selftest(scratch):
             cl = true[level] + dev[k - 1] * (1 if n == 5 else 1)
             if n == 3:
                 cl = true[level] + (-0.002, 0.0, 0.002)[k - 1]
-            core = "maxIterations" if (tag, k) == ("D", 2) else "converged"   # the last-row artifact (section 10)
+            core = "maxIterations" if (tag, k) == ("D", 2) else "converged"   # the core differs (section 10's note)
             fake_run(f"{tag}{k}-inv", f"{tag}{k}-inv", f"{tag}{k}", level, 1.0, "mesh", "inviscid", "default", cl, core=core)
     for f, tag in FARFIELD:
         for k in range(1, 6):
@@ -1481,7 +1483,7 @@ def selftest(scratch):
     ms = doc["studies"]["mesh"]
     for lv in true:
         check(abs(ms["levels"][lv]["CL"]["mean"] - true[lv]) < 1e-9, f"{lv} CL mean {ms['levels'][lv]['CL']['mean']:.6f}")
-    check(ms["levels"]["Draft"]["CL"]["n"] == 5, "the last-row artifact run (D2) counts under section 10's reading")
+    check(ms["levels"]["Draft"]["CL"]["n"] == 5, "the run the core calls maxIterations (D2) counts under section 10's reading")
     check(doc["classification_differs"] == ["D2-inv"], f"and is listed as classified differently: {doc['classification_differs']}")
     check(doc["studies_literal"]["mesh"]["levels"]["Draft"]["CL"]["n"] == 4, "the literal test drops it")
     p = ms["pooled"]["CL"]
@@ -1671,7 +1673,7 @@ def selftest(scratch):
     check(needs_rerun(dict(base, core_state="diverged"), {"rerun": True}),
           "so is one the core calls diverged (residual risen) that SU2 took to its cap")
     check(not needs_rerun(dict(base, su2_target_reached=True, rows=2100), {"rerun": True}),
-          "a run SU2 ended at its target is never rerun (the core's last-row verdict aside)")
+          "a run SU2 ended at its target is never rerun (whatever the core's verdict)")
     check(not needs_rerun(base, {"rerun": False}), "a `none` run is never rerun (4.4)")
     check(not needs_rerun(dict(base, su2_exit_success=False, rows=812, core_state="diverged"), {"rerun": True}),
           "a run SU2 stopped before its cap is not rerun")
