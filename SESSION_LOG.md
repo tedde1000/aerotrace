@@ -1281,3 +1281,5 @@ A design session, separate from the solver work; no code under `Source/` changed
   −10 on the row before the last).
 - **Tested on Linux only:** test_solver 65/65 (4152 assertions), ASan and UBSan; seven deliberate breaks, each caught.
   Usage limit hit once mid-session (01:25 to 05:00 UTC); work resumed from the tree.
+- **Pull request 2** got a second follow-up (0eae97d): its fake core bounds the rise too, and section 10's dated note
+  names the rise, the signal case and the columns the core checks for non-finite values. The reading is unchanged.
