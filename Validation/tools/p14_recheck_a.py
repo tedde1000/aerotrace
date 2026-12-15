@@ -357,43 +357,62 @@ def column(cols, rows, name):
 
 
 def convergence(cols, rows, log_text, n=1000):
-    """3.5 with section 9 item 10, as this recheck reads them. Target branch: SU2 said it met its criteria, the lower
-    relrms[P] of the last two rows is <= -10, and CD spans <= 1e-9 over the last 100 rows. Cap branch: P13's criterion
-    (validation-naca0012.md 4.2) with n rows: worst relrms[P] over the band <= -4; spans CL <= 1e-5, CD <= 1e-8;
-    drift extrapolated from the end-to-end changes over the last two n-row windows (geometric, ratio |d2/d1|) CL
-    <= 1e-4 and CD <= 1e-8; a ratio of 1 or more fails unless the last window's change is below 1e-7."""
+    """3.5 with section 9 item 10, as this recheck reads them.
+
+    Branch: the target branch when SU2's log says it met its criteria ("All convergence criteria satisfied"), else the
+    cap branch. The tool (`p14_validation.criterion`) also takes the target branch when either of the last two rows
+    is at relrms[P] <= -10 without that sentence; this recheck goes by the log alone and records `target_by_rows`
+    beside it, so a run where the two part shows as a disagreement on `branch` (none on the plate's evidence: the L1
+    runs have the sentence, and the capped runs end at -9.53 to -9.89).
+
+    Target branch: the lower relrms[P] of the last two rows is <= -10, and CD spans <= 1e-9 over the last 100 rows.
+
+    Cap branch: P13's criterion as `p13_criterion` computes it (3.5 names that function; validation-naca0012.md 4.2),
+    with n rows: at least 3n rows; the worst relrms[P] over the last n rows <= -4; spans over the last n rows CL <= 1e-5
+    and CD <= 1e-8 (3.5's tightening); the drift extrapolated from the means m0, m1, m2 of the last three n-row windows,
+    d_prev = |m1 - m0| and d_last = |m2 - m1|: 0 when d_last < 1e-7, d_last r/(1 - r) when r = d_last/d_prev < 1,
+    otherwise infinite; CL <= 1e-4 and CD <= 1e-8.
+    Two readings taken on purpose (the advisor's review, 2026-12-14). Window means, not end points: end points sample
+    an oscillation's phase (a CD chattering by +-3e-9 with a 37-row period failed by end points at one phase and
+    passes by means at every phase). The 1e-7 waiver for any ratio, as the function has it, where 4.2's words put it
+    on ratios of 1 or more only: under 3.5's CD drift limit of 1e-8 the waiver decides every CD change below 1e-7. On
+    the plate's evidence CD's last-window change is 0 on six runs and 3.65e-12 on N-L1, so both readings agree."""
     rel = column(cols, rows, "relrms[P]")
     cd = column(cols, rows, "CD")
     cl = column(cols, rows, "CL")
     out = {"rows": len(rows), "last_relrms_p": rel[-1], "last_two_min_relrms_p": min(rel[-2:]),
            "su2_stopped_at_target": "All convergence criteria satisfied" in log_text,
            "cd_span_last_100": max(cd[-100:]) - min(cd[-100:]), "cd_last": cd[-1], "cl_last": cl[-1]}
-    out["target_branch_pass"] = out["last_two_min_relrms_p"] <= -10.0 and out["cd_span_last_100"] <= 1e-9
+    out["target_by_rows"] = out["last_two_min_relrms_p"] <= -10.0
+    out["target_branch_pass"] = out["target_by_rows"] and out["cd_span_last_100"] <= 1e-9
     band = slice(max(0, len(rows) - n), len(rows))
+    enough = len(rows) >= 3 * n
     p13 = {"window": n, "band_worst_relrms_p": max(rel[band])}
+    if not enough:
+        p13["note"] = f"fewer than {3 * n} rows: no drift estimate"
     for name, series, span_lim, drift_lim in (("CL", cl, 1e-5, 1e-4), ("CD", cd, 1e-8, 1e-8)):
         part = series[band]
         e = {"span": max(part) - min(part)}
-        if len(series) > 2 * n:
-            d2 = series[-1] - series[-1 - n]
-            d1 = series[-1 - n] - series[-1 - 2 * n]
-            e["last_window_change"] = abs(d2)
-            if d2 == 0:
-                e["remaining_extrapolated"], ratio_ok = 0.0, True
-            elif d1 == 0:
-                e["remaining_extrapolated"], ratio_ok = None, abs(d2) < 1e-7
-            else:
-                r = abs(d2 / d1)
+        if enough:
+            m0, m1, m2 = (sum(series[len(series) - k * n:len(series) - (k - 1) * n]) / n for k in (3, 2, 1))
+            d_prev, d_last = abs(m1 - m0), abs(m2 - m1)
+            e["window_means"] = [m0, m1, m2]
+            e["last_window_change"] = d_last
+            if d_last < 1e-7:
+                e["remaining_extrapolated"] = 0.0
+            elif d_prev > 0 and d_last / d_prev < 1.0:
+                r = d_last / d_prev
                 e["ratio"] = r
-                ratio_ok = r < 1.0 or abs(d2) < 1e-7
-                e["remaining_extrapolated"] = abs(d2) * r / (1.0 - r) if r < 1.0 else None
-            drift_ok = ratio_ok and (e["remaining_extrapolated"] is None or e["remaining_extrapolated"] <= drift_lim)
+                e["remaining_extrapolated"] = d_last * r / (1.0 - r)
+            else:
+                e["ratio"] = d_last / d_prev if d_prev > 0 else None
+                e["remaining_extrapolated"] = math.inf
+            drift_ok = e["remaining_extrapolated"] <= drift_lim
         else:
             e["remaining_extrapolated"], drift_ok = None, False
-            e["note"] = f"fewer than {2 * n + 1} rows: no drift estimate"
         e["pass"] = e["span"] <= span_lim and drift_ok
         p13[name] = e
-    p13["pass"] = p13["band_worst_relrms_p"] <= -4.0 and p13["CL"]["pass"] and p13["CD"]["pass"]
+    p13["pass"] = enough and p13["band_worst_relrms_p"] <= -4.0 and p13["CL"]["pass"] and p13["CD"]["pass"]
     out["p13"] = p13
     out["cap_branch_pass"] = p13["pass"]
     out["branch"] = "target reached" if out["su2_stopped_at_target"] else "cap"

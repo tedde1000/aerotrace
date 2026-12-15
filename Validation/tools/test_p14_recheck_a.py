@@ -10,6 +10,9 @@
 5. A fabricated evidence folder (seven runs, SU2's layout and VTU format, Cf a known factor times Blasius, the profile
    a known factor times f'): every recomputed figure against the factor put in, then `evidence` end to end against the
    real report.json (its comparisons disagree, as they should on fabricated data; it must run through).
+6. The convergence test on made-up histories (the advisor's review, 2026-12-14): a CD chattering by +-3e-9 passes the
+   cap branch at every phase (window means); fewer than 3n rows fail it; the 1e-7 waiver and the extrapolated drift;
+   a run at -10 without SU2's sentence stays on the cap branch, with `target_by_rows` set.
 Standard library only; exits 1 on the first failure. Nothing in the repository is written.
 """
 import importlib.util, json, math, struct, sys
@@ -228,6 +231,42 @@ def main():
     check(abs(result["domain"]["rms_rel"] - (1.0036 / 1.0035 - 1)) < 2e-7, "domain check RMS as put in")
     pk = result["limiter"]["per_level"]["L3"]["P_K_pct"]
     check(abs(pk - 100 * (EPS["A-L3"] - EPS["N-L3"])) < 2e-5, f"P_K on L3 {pk:.5f} % as put in")
+
+    # 6. the convergence test on made-up histories
+    def hist(cd, rel=-9.6):
+        cols = {"Inner_Iter": 0, "CL": 1, "CD": 2, "relrms[P]": 3}
+        return cols, [[float(k), 0.0, v, rel if not callable(rel) else rel(k)] for k, v in enumerate(cd)]
+
+    cap_log = "Maximum number of iterations reached (ITER = 40000).\nExit Success (SU2_CFD)\n"
+    passes = []
+    for deg in range(0, 360, 30):
+        ph = math.radians(deg)
+        cd = [0.0146 + 3e-9 * math.sin(2 * math.pi * k / 37 + ph) for k in range(40000)]
+        c = m.convergence(*hist(cd), cap_log)
+        passes.append(c["branch"] == "cap" and c["pass"] and c["p13"]["CD"]["last_window_change"] < 1e-11)
+    check(all(passes), f"a CD chattering by +-3e-9 passes the cap branch at every phase (window means): {passes}")
+    c = m.convergence(*hist([0.0146] * 2999), cap_log)
+    check(not c["pass"] and "note" in c["p13"], "2,999 rows: fewer than 3n, the cap branch fails")
+    c = m.convergence(*hist([0.0146] * 3000), cap_log)
+    check(c["pass"] and c["p13"]["CD"]["remaining_extrapolated"] == 0.0, "3,000 steady rows pass")
+
+    def steps(d0, d1):
+        """Three 1000-row windows whose means step by d0, then d1 (spans stay 0 in the last window)."""
+        return [0.0146] * 1000 + [0.0146 + d0] * 1000 + [0.0146 + d0 + d1] * 1000
+
+    c = m.convergence(*hist(steps(2e-7, 1.5e-7)), cap_log)["p13"]["CD"]
+    check(abs(c.get("ratio", 0) - 0.75) < 1e-6 and abs(c["remaining_extrapolated"] - 4.5e-7) < 1e-12 and not c["pass"],
+          f"d_last 1.5e-7 at ratio 0.75: drift {c['remaining_extrapolated']:.3g} > 1e-8 fails")
+    c = m.convergence(*hist(steps(2e-7, 0.9e-7)), cap_log)["p13"]["CD"]
+    check(c["remaining_extrapolated"] == 0.0 and c["pass"], "d_last 9e-8 < 1e-7: no drift left (the waiver, any ratio)")
+    c = m.convergence(*hist(steps(1e-7, 2e-7)), cap_log)["p13"]["CD"]
+    check(c["remaining_extrapolated"] == math.inf and not c["pass"], "a growing change (ratio 2) fails")
+    c = m.convergence(*hist([0.0146] * 3000, rel=lambda k: -10.01 if k >= 2998 else -9.6), cap_log)
+    check(c["branch"] == "cap" and c["target_by_rows"] and c["target_branch_pass"],
+          "the last two rows at -10 without SU2's sentence: the cap branch by the log, target_by_rows recorded")
+    c = m.convergence(*hist([0.0146] * 3000, rel=lambda k: -10.002 if k == 2998 else (-9.97 if k == 2999 else -9.6)),
+                      "All convergence criteria satisfied.\nExit Success (SU2_CFD)\n")
+    check(c["branch"] == "target reached" and c["pass"], "SU2's sentence, -10.002 then -9.97: the target branch passes")
     print(f"{len(FAILS)} failures")
     return 1 if FAILS else 0
 
