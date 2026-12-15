@@ -1359,3 +1359,57 @@ A design session, separate from the solver work; no code under `Source/` changed
   installed solver is ever rebuilt.
 - **When merging:** the two open pull requests also append to this log and edit the handover's header and P14
   section; this branch left those parts alone, but the appended entries will meet at the end of this file.
+
+## 2026-12-10 — P14 continued in a cloud session (the user: "Do it through cloud sessions")
+
+- **Where.** A claude.ai cloud container (Linux x86_64, 4 cores, 15 GB), branch `claude/project-thread-88b1ke`, a draft
+  PR into `develop`; the user syncs the T7 from GitHub. The container cannot run P14's runs: its network policy blocks
+  gmsh.info and VTK's hosts, SU2's source is outside its GitHub access, its processes stop a few minutes after each
+  reply, Part A's evidence is only on the T7, and the specification validates the app's own macOS build. So the code
+  is written here and run on the Mac. `doctor.sh` and the core's tests were not run (macOS only).
+- **Weekly usage** stood at 99 % (the user's cap 97 %) after the last session; the user chose to continue in the cloud.
+  No usage tool and no advisor tool are available in this session.
+- **Part A's independent recheck** (`Validation/tools/p14_recheck_a.py`, with `test_p14_recheck_a.py`): written from the
+  specification alone. `derived` (from report.json): 289 of 289 figures agree, verdict ⚠️ recomputed, limiter rule
+  recomputed. Found: the L1-L3 spread's normalization is not fixed by the specification (the report divides by
+  Blasius). `evidence` waits for the T7 (NEXT_SESSION section 7 item P14, step 1).
+
+- **Part B's tool** (`Validation/tools/p14_wing.py`, with `test_p14_wing.py`): the plan of spec section 4 (31 meshes,
+  38 runs) with its evidence, reruns and cleanup, and the studies (pooled scatter, Celik et al.'s Richardson, the
+  weighted far-field fit, the limiter pairs, Bernoulli, V-5) and the report. Its readings are spec section 10, written
+  before any wing run, for the advisor to confirm first. The main one: 4.1 asks for SU2's target and the core's
+  "converged", but the core reads only the history's last row, one iteration after SU2's test, so a run SU2 ended at
+  its target is judged by SU2's log and the last two rows; the literal test is reported beside it. Reading the core
+  also showed that `solve run` in auto reference mode refuses a mesh without its `mesh-inputs.json`, so the tool
+  restages both. `selftest` 54 checks and the fake-CLI test 33 checks pass here (Python 3.13; `vermin` and the 3.9
+  grammar find nothing newer than 3.9 in the three new scripts). Not run: anything with the real CLI, SU2 or Gmsh.
+
+## 2026-12-14 — Part B's tool follows D-036 (cloud session; a follow-up commit on pull request 2)
+
+- D-036 (pull request 5) makes the core judge a run SU2 stopped at its target on the row SU2's test read, when the last
+  row lies at most 0.1 orders short of the target. `test_p14_wing.py`'s fake core now follows that rule and the CLI's
+  exit codes (0 converged, 3 unusable, 4 not converged): D2's one-row lag is "converged" to it, and D3, a new case
+  (last row 0.5 orders short), keeps the literal-test path tested. Docstrings no longer say the core reads only the
+  last row. Spec section 10's reading is unchanged; its note of 2026-12-14 lists where the core can still differ.
+- `test_p14_wing.py` 34 of 34 checks and `selftest` 54 checks pass (Linux, Python 3.13); `vermin` and the 3.9 grammar
+  find nothing newer than 3.9. Not run: the real CLI, SU2 or Gmsh.
+
+## 2026-12-15 — PR 2: the advisor's review taken (cloud session, thread "Resume wing studies and V-5 validation")
+
+- The review (two GitHub reviews on PR 2, 2026-12-14) checked against the code; every point held.
+- `p14_wing.py`: each CLI call sources `env.sh`, then `AEROTRACE_JOBS=4` (env.sh gave Gmsh 8 threads on the Mac,
+  D-019 fixes 4); a shell `AEROTRACE_TOOLS` refused; the mesher's `mesh-inputs.json` and `domain.geo` checked against
+  the plan (threads, sizes, box, wake). Results only from the engine's exits (mesh 0/3, solve 0/3/4, JSON, not stopped,
+  no outside signal); anything else sets the working folder aside in `abandoned/`, records nothing, halts.
+  Ctrl-C/SIGTERM: nothing new starts, steps in flight waited for, never killed, exit 130. `all` pauses at an inviscid
+  default-limiter run's cap (`run NAME` makes the rerun; `--no-pause-at-cap`). `clean-abandoned`. Report: `report_cells`
+  read from `report.cells`, `converged_but_unsettled`, a pooled-s far-field fit beside the per-level one.
+- `test_p14_wing.py` rewritten: the real CLI's JSON and exits; the thread count through the repo's own `env.sh` and
+  `aerotrace.sh` (stub binary); refusal at 8 threads; an exit-fault matrix; the pause; two Ctrl-C cases; `main`.
+  78 checks; selftest 93. Both pass on Python 3.13 and 3.9.25. Merged 4865254 (the D-036 fake core) on the way.
+- Spec section 10: notes on items 2, 4, 13 and new items 14-16 (what counts as a result; the pause, `D1-inv` then
+  `H1-inv` alone, a stall waits for the user; the added checks). No wing run made.
+- `p14_recheck_a.py`: the cap branch as `p13_criterion` computes it (window means, 3n rows, the 1e-7 waiver for any
+  ratio); `target_by_rows` recorded; tests 89; `derived` 289 of 289, output unchanged.
+- Not run here: the real CLI, Gmsh, SU2. Next: the advisor re-checks section 10's changes; the T7 steps in
+  NEXT_SESSION section 7 item P14, step 3.

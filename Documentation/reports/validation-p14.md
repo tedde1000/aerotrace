@@ -298,6 +298,9 @@ written for the wing: it is a study of the app's numerical error.
   `Documentation/reports/validation-p14/`;
 - the wing commands follow when Part B starts.
 
+Part B's commands are a separate tool, `Validation/tools/p14_wing.py` (section 10), so that Part A's tool stays as it
+ran.
+
 `Validation/tools/p14_displacement_estimate.py`: the physics reviewer's estimate of section 3.3, kept as written with
 this geometry's parameters. The tool runs from the main checkout (its `Build/core/install`), like P13's driver; edits
 are made in the worktree.
@@ -357,3 +360,136 @@ No run had been made except the throwaway probe; nothing below was chosen with a
     L1 runs pass under either branch, and the L2 runs, which ran to their caps, pass the cap branch, so no outcome
     changes.
 
+## 10. Part B's tool and its readings (2026-12-10, a cloud session, before any wing run)
+
+No wing run had been made; nothing below was chosen with a wing result in view. The session had no advisor tool, so
+**the advisor confirms these readings before the first wing run** (NEXT_SESSION.md, P14). The tool is
+`Validation/tools/p14_wing.py`: `plan`, `status`, `all [--workers N] [--min-free-gb G] [--no-pause-at-cap]`,
+`mesh NAME`, `run NAME`, `report`, `clean-abandoned`, `selftest SCRATCH`; its meshing and solving commands are tested
+against a fake CLI by `Validation/tools/test_p14_wing.py`. The advisor reviewed this section and the tool on 2026-12-14
+(pull request 2), before any wing run: the readings stand, and the changes it asked for are the dated notes below and
+items 14-16; **the advisor re-checks those changes before the first wing run.** Its report:
+`Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `Documentation/reports/validation-p14/`.
+
+1. **The plan.** 31 meshes in a fixed order: D1-D5, B1-B5, H1-H3, F1-F3, then f050-1..5, f025-1..5, f0125-1..5. Every
+   mesh is solved once inviscid with the default limiter (`NAME-inv`, cap 3,000), B1-B5 again with limiter `none`
+   (`Bk-none`), D1 and B1 with `ransSA` (`D1-sa`, `B1-sa`, cap 4,000): 38 runs. A rerun is `NAME-r2`.
+2. **Converged (4.1).** 4.1 asks that SU2 reach the target and that the core's verdict be "converged". The core judges
+   the history's last row only, and SU2 writes that row one iteration after its own test (section 9 item 10: on the
+   plate's L1 runs, −10.002 on the row that met the target and −9.97 on the last), so a wing run SU2 ended at its target
+   can be "maxIterations" to the core. The core also asks CL and CD to change less than 1e-5 over 100 rows. **Reading:**
+   a run is converged when SU2's log says "All convergence criteria satisfied", relrms[P] ≤ −10 on one of the last two
+   rows, and the last row is finite. The core's verdict is recorded and shown, not used; P13's criterion with n = a third
+   of the rows is shown beside it (4.1). The literal 4.1 test is computed for every run, and when any run is classified
+   differently, every study is also reported under the literal test.
+
+   *Note of 2026-12-14, before any wing run (no wing result in view; corrected 2026-12-15, still none).* D-036 (pull
+   request 5) makes the core judge a run SU2 stopped at its target on the row SU2's test read, when relrms[P] rose at
+   most 0.1 orders in the last iteration and the log has no "Interrupt signal". The one-row lag above then no longer
+   makes the core say "maxIterations". **The reading is unchanged**, and so is the dual reporting. Once SU2 has printed
+   its sentence, the literal test can still differ from the reading when relrms[P] rose more than 0.1 orders in the
+   last iteration (the reading has no such limit), when the log also has "Interrupt signal" (the core then judges the
+   last row, the reading SU2's sentence alone; 8.6.0 prints both only when a signal lands in the iteration whose test
+   passed, 8.1 to 8.5 print the sentence after any SIGTERM), when the core's CL/CD test fails, when its divergence
+   rules fire (a 3-order rise, or a non-finite value on any row of an rms or force-coefficient column, where the
+   reading checks only that the last row is finite), or when SU2 ends with an error after the sentence. The tool's fake
+   core (`test_p14_wing.py`) follows D-036's residual rule; its CL/CD test is not modelled.
+
+   *Review of 2026-12-14 (no wing result in view).* The advisor confirms the reading. The core's CL/CD test (`measure`
+   in `solver/status.cpp`: CL and CD change less than 1e-5 over the case's window, 100 rows) is a second reason, beside
+   the residual row, why the literal test can differ from the reading, and it stays after D-036. Insurance, not a rule:
+   the report lists under `converged_but_unsettled` every run the reading counts converged while P13's criterion with
+   n = a third of the rows fails. Such a run still counts; the list is shown with the studies.
+3. **Reruns (4.1).** A run SU2 took to its cap (every iteration done, SU2's normal exit) without meeting its target is
+   run once more from scratch on the same mesh with the cap doubled (6,000 inviscid, 8,000 RANS), whatever the core's
+   verdict, a "diverged" by its residual-rise rule included. Not rerun: a run SU2 ended at its target (the same mesh
+   and config would repeat it), a run SU2 stopped before its cap (a crash or SU2's own divergence stop: reported and
+   excluded), and a `none` run (4.4 counts it as "limiter needed"). The rerun is the run's result; the first attempt
+   stays in the evidence and in the report's run table.
+4. **Fine (4.2).** A custom mesh at High's surface, minimum and wake-box sizes over √2 exactly (0.0070711, 0.0017678,
+   0.042426; 4.2's table rounds them), far 2.0, growth 1.15, 45 curvature elements. The other mesh settings (wake length,
+   optimisation, threads) are the default case's, as a preset leaves them (`resolve_presets`).
+
+   *Review of 2026-12-14.* The mesher uses neither the minimum size nor the curvature elements (`mesh_plan.cpp` lists
+   both under `unusedSettings`; `gmsh_script.cpp` writes `Mesh.MeshSizeFromCurvature = 0`). Fine therefore differs
+   from High only in its wall size, the two distances derived from it (distMin = 2/3 of the wall size, and distMax) and
+   its wake-box size. The 45 curvature elements and the minimum 0.0017678 are in Fine's case but do nothing, and the
+   write-up must not credit them. Nothing computed changes: the refinement ratios come from cell counts (item 8).
+5. **Far-field meshes (4.3).** Custom meshes at Balanced's sizes with the far-field size min(2.5, 1.25 f D/L): 2.5,
+   1.25 and 0.625 at f = 0.5, 0.25 and 0.125; the four domain distances times f. The core warns that such domains are
+   small (warnings, not errors). The tool reads D = 4 m and L = 1 m from `wing.stl` before the first mesh and stops if
+   they differ.
+6. **The far-field fit (4.3).** Each f's mean has the standard error s_f/√N_f of its own runs (f = 1: 4.2's Balanced
+   level). The 95 % interval of b uses t with Σ(N_f − 1) degrees of freedom over the three fitted levels (12 with
+   N = 5); the z interval and the fit's χ² (1 degree of freedom) are shown beside it. The fitted p is
+   log₂((CL(0.25) − CL(0.5))/(CL(0.5) − CL(1))), reported only under 4.3's conditions.
+7. **The pooled scatter (4.2)** is per measure (CL, CD, CMy) over the levels with at least 2 converged runs. Shown
+   beside it and used by no rule: the absolute pooled s and its half-widths, because CMy about the quarter chord (the
+   core's automatic moment origin) is near zero (V-1: −0.018 to −0.002), where a relative s is ill-conditioned; the
+   report names any level whose mean lies inside its own s.
+8. **Richardson (4.2).** h = (the mean cell count of the level's converged runs)^(−1/3); Celik et al.'s fixed-point
+   iteration for p with s = sign(ε32/ε21); the extrapolated value, e_a21, e_ext21 and GCI_fine21 =
+   1.25 e_a21/(r21^p − 1).
+   Only when both successive differences exceed their combined half-widths; otherwise "not mesh-independent beyond the
+   mesher's scatter", with the differences and half-widths.
+9. **The limiter (4.4).** Pairs `Bk-inv` (or its rerun) with `Bk-none`; ΔX = default − none for CL, CD and CMy. A pair
+   is left out when the `none` run is not converged ("limiter needed") or the default run is not. The limiter's share is
+   the mean ΔX over 4.2's Balanced − Fine difference.
+10. **Bernoulli (4.5)** for every run, from SU2's `flow.vtu` and `surface_flow.vtu`. SU2's velocity is V/V∞ here
+    (`INC_NONDIM= INITIAL_VALUES`, V-3); the tool takes the scale from the volume nodes' median speed (above 5 means
+    m/s) and records it. It is computed for the RANS runs too, where Bernoulli does not hold in the boundary layer; only
+    the inviscid runs answer V-3's question.
+11. **V-5 (4.6).** CD's pressure and friction parts from SU2's `forces_breakdown.dat`; y+ (mean and largest over the
+    wall nodes) from `surface_flow.vtu`'s `Y_Plus`. The turbulent flat-plate friction estimate is not in the tool: 4.6
+    wants each formula with a source fetched before use, so it belongs to the write-up. Helmbold's CL and the induced
+    drag CL²/(π AR e), e 1.0 and 0.97, are computed from each level's mean CL as V-1 has them (4.7).
+12. **Evidence and the internal disk.** Each mesh and run is made in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing`
+    and copied to `Validation/runs/p14-wing/{meshes,runs}/NAME`; every copy is checked by SHA-256 before its working
+    folder is deleted, and evidence is never overwritten (a folder without its `mesh.json` or `run.json` stops that
+    mesh's chain until someone looks at it). A mesh's working folder goes after the last run on it; a mesh is restaged
+    from the evidence with its `mesh-inputs.json`, which `solve run` needs in auto reference mode. A step starts only with
+    `--min-free-gb` (default 3) free there; a `STOP` file in that folder stops `all` after the steps running; one
+    meshing or solving command runs at a time (a lock). Every run records the three staged binaries' SHA-256 before and
+    after, the wing's and the mesh's, and checks the core's `case.snapshot.json` against the plan.
+13. **Workers.** `--workers N` meshes and solves N meshes' chains at a time, in the plan's order; Gmsh keeps
+    `aerotrace.sh`'s 4 threads (V-2's setting) whatever N is. By the core's estimate (`mesh_estimate`, wetted area
+    8.3 m²) Fine is about 3.4 M cells and 5.3 GB per SU2 run (V-1: 160 MB + 1.5 MB per 1,000 cells), so **N = 2** on
+    the 24 GB machine.
+
+    *Correction of 2026-12-14 (review; no wing run made).* "4 threads whatever N is" was not true of the tool as
+    written: `Scripts/env.sh` exports `AEROTRACE_JOBS` = CPUs − 2 (8 on the 10-core Mac), `Scripts/aerotrace.sh` hands
+    that to Gmsh as its thread count, and the tool sourced env.sh before every CLI call. D-019 fixes 4 (the mesh depends
+    on the thread count; the app passes 4). Now every CLI call sources env.sh and then sets `AEROTRACE_JOBS=4`, an
+    `AEROTRACE_TOOLS` already set in the shell is refused, and a mesh counts only when its own record says 4 (item 16).
+14. **What counts as a result (review of 2026-12-14).** The CLI's exits (`cli/internal.hpp`): 0 done, 1 CLI failure,
+    2 usage, 3 the engine ran and ended abnormally, logged errors or left an unusable mesh, 4 SU2 ended normally without
+    convergence, 130 stopped by a signal. A mesh is a result on exit 0 or 3 and a run on 0, 3 or 4, each only with the
+    CLI's JSON on stdout, without `"stopped"`, and without a signal from outside. An engine's own crash (SIGSEGV,
+    SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGSYS) is its verdict and is recorded like any other. Anything else (130,
+    1, 2, 126, 127, no JSON, SIGKILL or SIGTERM from outside) is not a result: no `mesh.json` or `run.json` is written,
+    the working folder is moved to the temp folder's `abandoned/` with a `why.txt`, the batch halts, and the next
+    attempt's record lists the abandoned attempts. `status` shows them with their size; only `clean-abandoned` deletes
+    them, and the free-space guard names them. Ctrl-C or SIGTERM on the tool halts it: queued steps are cancelled, the
+    steps in flight are waited for and never killed (a killed CLI leaves its engine running: `cli/process.cpp` sends
+    the engine's process group SIGTERM, then SIGKILL), the lock is held until they end, and the exit is 130. Before the
+    review any nonzero exit counted as the engine's verdict, so an interrupted mesh would have been recorded as failed
+    for good.
+15. **The pause at a cap, and High's and Fine's target (review of 2026-12-14).** 10 orders on High and Fine is
+    unproven: V-1 went 6 orders in 59-83 iterations, and the plate's runs reached their caps. The review's worst case,
+    every High and Fine run at its cap and rerun, is about 65 hours of solver time (about 33 with 2 workers), against
+    section 7's 5-6 hours; and a level with fewer than 2 converged runs has no mean, so no Richardson. Hence, with no
+    rule of 4.1 changed (the pause only orders the work):
+    - `all` pauses (exit 1, as a STOP) when an inviscid default-limiter run reaches its cap without SU2's target, before
+      its rerun. `run NAME` then makes that rerun after a person has looked at the run's history; `all
+      --no-pause-at-cap` lets every rerun go on. A RANS run (V-5) or a `none` run never pauses the batch.
+    - On the T7, `run D1-inv` first, then `run H1-inv` alone, and look at its rows to the target and at the residual's
+      floor (not at CL) before `all`.
+    - If H1-inv stalls above 10 orders, no other wing run is made until the user decides what follows, and that
+      decision is written here, dated, before the next wing run. The tool has no fallback rule.
+16. **Checks added (review of 2026-12-14).** (a) The mesher's own record: `mesh-inputs.json` (the case it read, the
+    domain, the plan: L = 1 m, D = 4 m, wall and far sizes, growth, distMin, distMax, the box, the wake box, threads)
+    and `domain.geo`'s `General.NumThreads` are compared with the plan before a mesh counts; a difference makes it not
+    a result (item 14). (b) The mesh's cell count from the CLI's report (`report.cells`; it was read from the wrong key
+    and always empty). (c) The far-field fit is also made with one pooled s over the three fitted levels and shown
+    beside the per-level fit (each f's s comes from 5 runs, about ±35 %); the per-level fit stays the result (item 6).
+    (d) The unsettled list of item 2.
