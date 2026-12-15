@@ -996,8 +996,8 @@ def converged(rec, hist):
     """4.1 literally: SU2 reached its target and the core's verdict is "converged". Section 10's reading (section 9
     item 10's, for the plate): SU2 ended at its target (its log) with relrms[P] <= -10 on one of the last two rows;
     the core's verdict is shown, not used. Before D-036 it read only the last row; since then it reads the row before
-    when SU2 stopped at its target and the last row lies within 0.1 orders of it, and it still adds its own CL/CD and
-    divergence tests, so the two can differ (section 10, note of 2026-12-14)."""
+    when SU2 stopped at its target and relrms[P] rose at most 0.1 orders in the last iteration, and it still adds its
+    own CL/CD and divergence tests, so the two can differ (section 10, note of 2026-12-14)."""
     literal = rec["su2_target_reached"] and rec["core_state"] == "converged"
     last_two = [h.get("relrms[P]", float("nan")) for h in hist[-2:]]
     reading = rec["su2_target_reached"] and any(x <= -TARGET for x in last_two)

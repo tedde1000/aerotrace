@@ -383,14 +383,17 @@ items 14-16; **the advisor re-checks those changes before the first wing run.** 
    of the rows is shown beside it (4.1). The literal 4.1 test is computed for every run, and when any run is classified
    differently, every study is also reported under the literal test.
 
-   *Note of 2026-12-14, before any wing run (no wing result in view).* D-036 (pull request 5) makes the core judge a
-   run SU2 stopped at its target on the row SU2's test read, when the last row lies at most 0.1 orders short of the
-   target and the log has no interrupt signal. The one-row lag above then no longer makes the core say
-   "maxIterations". **The reading is unchanged**, and so is the dual reporting. Once SU2 has printed its sentence, the
-   literal test can still differ from the reading when the last row lies more than 0.1 orders short (the reading has
-   no such limit), when the core's CL/CD test fails, when its divergence rules fire (a 3-order rise, or a non-finite
-   value anywhere in the history, where the reading checks the last row), or when SU2 ends with an error after the
-   sentence. The tool's fake core (`test_p14_wing.py`) follows D-036's residual rule; its CL/CD test is not modelled.
+   *Note of 2026-12-14, before any wing run (no wing result in view; corrected 2026-12-15, still none).* D-036 (pull
+   request 5) makes the core judge a run SU2 stopped at its target on the row SU2's test read, when relrms[P] rose at
+   most 0.1 orders in the last iteration and the log has no "Interrupt signal". The one-row lag above then no longer
+   makes the core say "maxIterations". **The reading is unchanged**, and so is the dual reporting. Once SU2 has printed
+   its sentence, the literal test can still differ from the reading when relrms[P] rose more than 0.1 orders in the
+   last iteration (the reading has no such limit), when the log also has "Interrupt signal" (the core then judges the
+   last row, the reading SU2's sentence alone; 8.6.0 prints both only when a signal lands in the iteration whose test
+   passed, 8.1 to 8.5 print the sentence after any SIGTERM), when the core's CL/CD test fails, when its divergence
+   rules fire (a 3-order rise, or a non-finite value on any row of an rms or force-coefficient column, where the
+   reading checks only that the last row is finite), or when SU2 ends with an error after the sentence. The tool's fake
+   core (`test_p14_wing.py`) follows D-036's residual rule; its CL/CD test is not modelled.
 
    *Review of 2026-12-14 (no wing result in view).* The advisor confirms the reading. The core's CL/CD test (`measure`
    in `solver/status.cpp`: CL and CD change less than 1e-5 over the case's window, 100 rows) is a second reason, beside

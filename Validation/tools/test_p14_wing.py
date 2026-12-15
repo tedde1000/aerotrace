@@ -2,7 +2,8 @@
 """Tests p14_wing.py's meshing and solving commands end to end against a fake CLI (no Gmsh, no SU2): the plan run
 with three workers, the evidence layout and its SHA-256 records, the working folders' cleanup, a mesh Gmsh fails to
 make, 4.1's rerun with the cap doubled, a run SU2 stops early, a `none` run that misses its target, section 10's
-one-row lag (the core agrees since D-036) and a last row too far above the target (the core still differs), resuming,
+one-row lag (the core agrees since D-036) and a last row that rose too far after SU2's test (the core still differs),
+resuming,
 the STOP file, the free-space guard, the lock, and evidence that is never overwritten. The fake CLI answers `case
 default`, `mesh run`, `solve run` and `solve status` as the core does (the JSON the real CLI prints, its exit codes
 0/3/4/130, the mesher's own mesh-inputs.json, the core's residual rule of D-015 and D-036 but not its CL/CD test), with
@@ -207,7 +208,7 @@ if args[:2] == ["solve", "run"]:
         if mode in ("cap", "crash"):
             rel = -8.0 * (k + 1) / rows
         elif mode == "artifact" and k == rows - 1:
-            rel = -9.97 if name == "D2" else -9.5      # D-036: 0.03 short of the target (D2), or 0.5 (D3)
+            rel = -9.97 if name == "D2" else -9.5      # D-036: a rise of 0.032 (D2) or 0.502 (D3) from -10.002
         else:
             rel = -(target + 0.002) * (k + 1) / (rows - (1 if mode == "artifact" else 0))
         lines.append(f"{k},{rel:.6f},{cl:.8f},{0.008:.8f},{-0.01:.8f}")
@@ -230,8 +231,8 @@ if args[:2] == ["solve", "run"]:
     if mode == "stop":
         print(job_json("su2", argv, 1, status={"state": "diverged"}, forces=None, labels={}))
         end(3)
-    # the CLI's codes: 0 converged, 3 unusable (SU2 did not finish), 4 not converged; D2's last row is within
-    # D-036's 0.1 orders, so the core calls it converged
+    # the CLI's codes: 0 converged, 3 unusable (SU2 did not finish), 4 not converged; D2's last row rose 0.032 orders,
+    # within D-036's 0.1, so the core calls it converged
     ok = mode == "target" or (mode, name) == ("artifact", "D2")
     print(job_json("su2", argv, 0, status={"state": "converged" if ok else "maxIterations"},
                    forces={"coefficients": {}}, labels={}))
@@ -243,9 +244,10 @@ if args[:2] == ["solve", "status"]:
     log = (d / "solver.log").read_text()
     target, rel = case["solver"]["convergence"]["residualReduction"], [float(r[1]) for r in rows]
     # the core's residual rule: the last row (D-015), or the row before it when SU2 says it stopped at its target (no
-    # signal) and the last row lies at most 0.1 orders short of it (D-036); its CL/CD test is not modelled here
+    # signal) and relrms[P] rose at most 0.1 orders in the last iteration (D-036, with status.cpp's 1e-12 slack); its
+    # CL/CD test is not modelled here
     stopped = "All convergence criteria satisfied" in log and "Interrupt signal" not in log
-    met = rel[-1] <= -target or (stopped and len(rel) >= 2 and rel[-2] <= -target and rel[-1] <= -target + 0.1)
+    met = rel[-1] <= -target or (stopped and len(rel) >= 2 and rel[-2] <= -target and rel[-1] - rel[-2] <= 0.1 + 1e-12)
     if "Exit Success" not in log:
         state = "diverged"
     elif met:
@@ -377,7 +379,7 @@ def main(scratch):
     check(rrecs["D2-inv"]["su2_target_reached"] and rrecs["D2-inv"]["core_state"] == "converged",
           "section 10's one-row lag: SU2's target, and the core agrees (D-036)")
     check(rrecs["D3-inv"]["su2_target_reached"] and rrecs["D3-inv"]["core_state"] == "maxIterations",
-          "a last row 0.5 orders short: SU2's target, the core's maxIterations (D-036's 0.1 limit)")
+          "a last row that rose 0.5 orders after SU2's test: SU2's target, the core's maxIterations (D-036's 0.1 limit)")
     check(json.loads((E / "runs/B1-none/case.snapshot.json").read_text())["solver"]["numerics"]["limiter"] == "none"
           and json.loads((E / "runs/B1-sa/case.snapshot.json").read_text())["solver"]["physics"] == "ransSA",
           "the limiter and RANS runs ran with their settings")
