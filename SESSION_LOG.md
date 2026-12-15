@@ -1252,3 +1252,34 @@ A design session, separate from the solver work; no code under `Source/` changed
 - **Tested on Linux only** (cloud container, no VTK): test_solver 55/55 and the other seven module suites without VTK
   pass; test_cli needs VTK and was not run. Before merging: the T7 build and tests, and `solve status` on the probe and
   V-10's runs.
+
+## 2026-12-10 and 2026-12-14 — The false "maxIterations" on runs SU2 stopped at its target (cloud sessions, pull request 5)
+
+- **Cause** (V-10's A-L1 and N-L1): SU2 tests its stop criterion on the row before the one it writes last
+  (`COutput.cpp` 209-211: `ConvergenceMonitoring` before `PostprocessHistoryData`; 8.0.0 to 8.6.0). The core read only
+  the last row (D-015). A-L1: −10.002, then −9.973.
+- **Fix** (D-036): the row before the last counts when SU2's log says "All convergence criteria satisfied." and has no
+  "Interrupt signal", that row meets the caller's target, and the last row lies at most 0.1 orders short of it.
+  2026-12-10: the rule and five tests; that session hit its usage limit, and its docs never reached the branch.
+  2026-12-14: an Opus advisor (Fable out of credits until 1 Jan) found two holes, no limit on the last row's rise and
+  SU2 8.1-8.5's convergence sentence after SIGTERM. Both closed, four tests added, docs written.
+- **Tested on Linux only:** test_solver 64/64, also under ASan and UBSan; six deliberate breaks, each caught by a test;
+  the other seven suites that build without VTK pass. Not run: test_cli, the CLI, the app, real SU2. The T7 checklist is
+  in pull request 5.
+- **Pull request 2** got a follow-up commit: its fake core follows D-036; spec section 10's reading is unchanged and has
+  a dated note.
+
+## 2026-12-15 — D-036's rule 3 bounds the rise (cloud session, pull request 5)
+
+- **Review** (independent Opus, read-only): the code tested last row >= target - 0.1, while D-036's reasons and the
+  comment bound the rise in the last iteration. −10.50 then −9.95, and a 12-order run judged at 10 (−12.01 then −9.95),
+  read "converged". Also: boundaries untested, messages rounded a deciding number onto its limit, PR 2's section 10
+  note left out signals.
+- **Fix:** rise = previousDrop − residualDrop <= 0.1 (+1e-12 slack for binary rounding of history.csv's 10-digit
+  values). Messages give the rise; `orders_against()` adds decimals only where two would print a number equal to its
+  limit. D-036's rule 3 and reasons rewritten; the T7 check now records N-L1's rise (it must lie between −10.086 and
+  −10 on the row before the last).
+- **Tested on Linux only:** test_solver 65/65 (4152 assertions), ASan and UBSan; seven deliberate breaks, each caught.
+  Usage limit hit once mid-session (01:25 to 05:00 UTC); work resumed from the tree.
+- **Pull request 2** got a second follow-up (0eae97d): its fake core bounds the rise too, and section 10's dated note
+  names the rise, the signal case and the columns the core checks for non-finite values. The reading is unchanged.

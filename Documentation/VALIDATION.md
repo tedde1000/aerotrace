@@ -30,7 +30,7 @@ reviewed by two independent reviewers and amended before any run). Report: `Docu
 (4,589 and 12,342 iterations); L2 and L3 ran to their caps (40,000 and 80,000; 0.7 to 4.8 hours) with CD constant to
 ten digits over the last 1,000. Every self-check passed: the sides found by count; upper and lower Cf identical; Cf
 integrated along both sides reproduces SU2's CD within 4e-9. The core's own verdict says "maxIterations" for every run;
-it is not used here (spec fact 3).
+it is not used here (spec fact 3), and for A-L1 and N-L1 it is wrong (D-036; the assessment below).
 
 **Results** (Cf against Blasius over x = 0.1-0.8 m on the upper side; the profile is u/U against f'(η) at x = 0.515 m,
 η ≤ 8):
@@ -79,9 +79,16 @@ order in the A runs (3 are needed).
 - **What the app can claim.** Laminar skin friction from the app's numerics on a well-resolved structured mesh is within
   about half a percent of the boundary-layer reference. That covers 12 or more cells across the boundary layer and
   aspect ratios as here. Nothing here measures the app's own tetrahedral meshes without prism layers (V-5).
-- **The core's verdict on this case is wrong** ("diverged" on the probe, "maxIterations" here): the first residual is
-  machine zero because the free stream already solves the equations on a zero-thickness plate. It affects only
-  zero-thickness bodies, never a closed STL; a follow-up.
+- **The core's verdicts on this case: two causes, not one** (corrected 2026-12-14; the first reading blamed both on
+  the machine-zero start):
+  - "diverged" on the probe: the first residual is machine zero, because the free stream already solves the equations
+    on a zero-thickness plate. Only zero-thickness bodies. D-035, pull request 1.
+  - "maxIterations" on the seven runs: right for the five that ran to their caps (0.11 to 0.47 orders short of the
+    target; they pass only 3.5's cap branch, which the core does not have). Wrong for A-L1 and N-L1, which SU2
+    stopped at its target: SU2's test reads the row before the one it writes last, and the core read only the last
+    row (−9.973 and −9.986). Any body can be affected. D-036, pull request 5. The report's "Core" column keeps the
+    verdicts recorded on 2026-12-09 (evidence, not regenerated); the new core's verdicts on these runs are checked on
+    the T7 before pull request 5 merges.
 - **Independent check:** pending. One agent recomputes these numbers from the evidence; its outcome will be added here.
 
 ## V-9 — Tilt as flow angle: a rotation in placement equals the same attitude through α and β (3-D inviscid, verification) ✅ (2026-12-09)

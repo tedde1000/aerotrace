@@ -743,3 +743,64 @@ is reported as converged only if it falls by the target from its largest residua
 - An inviscid plate at α 0 has only round-off residuals, and no residual test means anything there.
 - V-10's "maxIterations" on the seven plate runs: this change can only alter "diverged", so it does not explain that
   verdict. It is to be checked with `solve status` on the T7.
+
+## D-036 — A run SU2 stopped at its residual target is judged on the row SU2's stop test read (amends D-015)
+*2026-12-10, completed 2026-12-14, rule 3 corrected 2026-12-15 · Proposed in pull request 5 (on top of pull request
+1), for the user's review; set to accepted when the user accepts it. The advisor (Fable 5.2) was out of credits; an Opus
+max-effort advisor checked the reading of SU2 and found the two limits in rule 3 and rule 1's signal clause; an
+independent Opus review found that the code bounded the shortfall where this entry's reasons bound the rise.*
+
+**Finding.** The core said "maxIterations" for all seven V-10 plate runs. Two causes:
+- **Five runs ran to their caps** (40,000 and 80,000 iterations) and ended 0.11 to 0.47 orders short of the 10-order
+  target (`Documentation/reports/validation-p14/report.json`). Right by the core's rule; they pass only the
+  specification's cap branch (3.5), which the core does not have.
+- **A-L1 and N-L1 were stopped by SU2 at the target** ("All convergence criteria satisfied.") and still got
+  "maxIterations". SU2 tests its criterion before it updates the relative residual: `COutput::SetHistoryOutput`
+  calls `ConvergenceMonitoring` before `PostprocessHistoryData` sets `REL_RMS_PRESSURE` (`COutput.cpp` 209-211 in
+  8.6.0; the same order in 8.0.0 to 8.5.0). The test at iteration N reads row N−1; SU2 then writes row N and stops.
+  The core read only the last row (D-015). A-L1: −10.002 on the row before the last (`validation-p14.md` section 9
+  item 10), −9.973 on the last. N-L1: −9.986 on the last. The tiny wing fixture shows the lag without a rise: its
+  first row at the 4-order target is row 36 of 38, and SU2 stopped on row 37. Any body can be affected; in the app
+  such a run was labelled not converged.
+
+**Decision.** The residual target also counts as met when all three hold:
+1. `solver.log` has SU2's "All convergence criteria satisfied." and no "Interrupt signal" (SU2 8.1 to 8.5 print the
+   same sentence after SIGTERM: `if (STOP) convergence = true;` in `ConvergenceMonitoring`; 8.6.0 prints its own);
+2. `relrms[P]` of the row before the last meets the caller's target;
+3. `relrms[P]` rose at most 0.1 orders in the last iteration, from the row before the last to the last
+   (`kStopRowAllowance` in `status.cpp`; a 1e-12 slack absorbs the binary rounding of the history's 10-digit values,
+   so a rise of exactly 0.1 counts). With rule 2 the last row then lies at most 0.1 orders short of the target.
+
+The message then says that SU2 stopped at its target and gives both rows; when rule 3 fails it gives the rise. Where
+two decimals would print a deciding number equal to its limit, it gets more (9.996 orders is not "10.00" against a
+target of 10.00; a rise of 0.1001 is not "0.10"), in the usual message too. `residualDrop` stays the last row's: no
+JSON field is added, and the app shows that number only while SU2 runs (`RunViews.swift`, `SolvingRows`). The CL/CD
+test (D-015) and the divergence tests (D-035) are unchanged and apply as before. Without SU2's sentence (running, the
+iteration limit, a signal) the last row decides, as before.
+
+**Why these limits.**
+- **SU2's sentence, not "either of the last two rows".** `run_status` also re-judges a run with another target, where
+  the row before the last means nothing: a run SU2 stopped at 10 orders is not converged at 12. A missing or reworded
+  sentence gives the old verdict, never a false "converged".
+- **0.1 orders of rise** (a factor 1.26 in the residual). A-L1 rose 0.029 (−10.002 to −9.973) and lies 0.027 short;
+  N-L1 lies 0.014 short (its rise is read on the T7). A larger rise in the iteration after SU2's test means the
+  residual has not settled where SU2 tested it, and the CL/CD test (100 rows) cannot see a one-row jump. The rise is
+  bounded, not only the shortfall: a row SU2 stopped on that overshot the target (−10.50, then −9.95) or a 12-order run
+  judged at 10 (−12.01, then −9.95) lies only 0.05 short after a jump of 0.55 or 2.06 orders. Such a run keeps the old
+  verdict, and the message gives "a rise of 0.55 orders in one iteration, more than the 0.10 allowed".
+
+**What it costs.**
+- A run whose residual rises more than 0.1 orders in the iteration after SU2's test is "maxIterations", as before
+  D-036, however close its last row lies to the target: an oscillating residual whose stop row overshot the target is
+  judged on its last row.
+- A signal that arrives in the iteration whose test passes (8.6.0 then prints the convergence sentence as well) loses
+  the rule; the last row decides. Rare, and on the safe side.
+- A history without `relrms[P]` (the first-minus-latest fallback, D-015) has no such rule. SU2 writes the column in
+  every config the core writes.
+- The rule assumes one history row per iteration (`HISTORY_WRT_FREQ_INNER= 1`, always written by the core).
+
+**To check on the T7 before merging** (pull request 5's description has the commands): `solve status` on V-10's seven
+runs with the new core gives "converged" with both rows for A-L1 and N-L1 and the old verdicts and messages for the
+five others; SU2's exit table in the two L1 logs shows "No" for the last row's value; N-L1's row before the last lies
+between −10.086 and −10 (a rise of at most 0.1 to −9.986). If it lies below −10.086, N-L1 stays "maxIterations" by rule
+3: record that here and in V-10, do not widen the limit to fit it.
