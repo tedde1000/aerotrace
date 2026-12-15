@@ -1433,3 +1433,29 @@ A design session, separate from the solver work; no code under `Source/` changed
   `solve forces` on A-L1 refuses with the two-dimensional message.
 - Not done: the app's package tests (`xctest` on the T7 still fails with "file system sandbox blocked open()");
   `p14_wing.py` runs (gated, see the audit).
+
+## 2026-12-15 — Audit of spec section 10 before any wing run (cloud session, Opus 5.5 max in place of the advisor)
+
+- The advisor has no credits until 1 January 2027; by the user's rule an Opus 5.5 max audit re-checked section 10's
+  reading (item 2) and items 14-16 against `p14_wing.py`, the core, the CLI and SU2 8.6.0's source. SU2 8.6.0 built
+  here (`Scripts/build-su2.sh`), two real runs of the core's `su2-tiny` wing case (3-D INC_EULER), outside the repo.
+- Item 2: the reading stands; D-036's 0.1-order limit is not added (reasons in item 2's note). Found: at a 10-order
+  target SU2 stopped after 100 of 3,000 iterations ("All convergence criteria satisfied", relrms[P] -10.02383735 and
+  -10.11986978 on the last two rows) and the core said `maxIterations`: CL changed 0.192241192 and CD 0.18184457396
+  over its 100-row window (the start-up transient), 2.3e-9 over the last 50 rows; P13's criterion with n = 33 passes.
+  D-015 judges CL/CD from 100 rows, so a run that stops after 100-200 rows is "NOT converged" to the app. Not changed:
+  a core decision for the user. The report now names why the literal test differs (`classification_differs_by_cause`).
+- Item 14: a SIGTERM from outside the CLI: SU2 caught it after 75 rows, wrote its files, "Exit Success", exit 0; the
+  core said `maxIterations`, so the CLI would exit 4 and the tool recorded the run for good (no rerun below the cap).
+  Now "Interrupt signal" in `solver.log` makes a run not a result; `solve status` must exit 0 with its JSON; an
+  unreadable history (a crash in mid-row) is recorded with `history_error` instead of stopping the tool.
+- Item 15: `run NAME` reran at once at its own cap (`run H1-inv` would have run 3,000 + 6,000 before a look); it now
+  pauses like `all`. Every `run.json` has `relrms_p` (last, lowest and its row, first row at the target).
+- Item 16 (a)-(d) correct; added (e): one staged core for the batch (`binaries.json`, recorded by the first step; a
+  step that finds others is not started; a core restaged during a step makes it not a result; evidence made before
+  must match); `AEROTRACE_CLI_STAGE` in the shell refused.
+- Tests: selftest 113, `test_p14_wing.py` 96, `test_p14_recheck_a.py` 89, each 0 failures on Python 3.13 and 3.9.25.
+  The unfixed tool (develop 4e41dad) recorded each new fake fault as a result (two SIGTERM logs, `solve status` exit 1
+  and no JSON, SU2_CFD restaged mid-run) and stopped with a ValueError on the unfinished history row.
+- Not run here: Gmsh, the real CLI, the T7. No wing run made. Next: the T7 steps in NEXT_SESSION section 7 item P14,
+  step 3, after this pull request is merged (the user's yes).
