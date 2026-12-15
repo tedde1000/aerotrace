@@ -1,5 +1,16 @@
 cmake_minimum_required(VERSION 3.24)
 
+# Apple's linker (Xcode 15 and later) warns "ignoring duplicate libraries" when a static library is named twice on
+# a link line, and CMake repeats the modules' static libraries after their dependencies, as a traditional linker
+# needs. CMP0156 (CMake 3.29) drops the repeats where the linker does not need them (Apple's linker, not GNU ld);
+# CMP0179 (CMake 3.31) keeps each library's first occurrence, so the order stays as written here.
+# A target takes its policies when it is created, so they are set before any target.
+foreach(policy CMP0156 CMP0179)
+  if(POLICY ${policy})
+    cmake_policy(SET ${policy} NEW)
+  endif()
+endforeach()
+
 # Must precede project(): minimum macOS for every native binary of AEROTRACE.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
@@ -174,6 +185,12 @@ endif()
 # ----------------------------------------------------------------------------
 # Command-line host. Uses nothing but the C API.
 file(GLOB cli_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cli/*.cpp")
+if(cli_sources AND NOT VTK_FOUND)
+  # The host calls the whole C API, and its tests include the results module's test support (VTK headers):
+  # without the VTK modules neither links nor compiles, so a partial core is built without them.
+  message(STATUS "AeroCore: skipping the aerotrace CLI and test_cli (they need the VTK modules)")
+  set(cli_sources "")
+endif()
 if(cli_sources)
   add_executable(aerotrace ${cli_sources})
   target_link_libraries(aerotrace PRIVATE AeroCore)

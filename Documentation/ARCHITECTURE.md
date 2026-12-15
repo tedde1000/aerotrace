@@ -161,8 +161,10 @@ events and are cancellable. Each core handle is used from one task at a time.
 
 ## 10. Build
 
-- `Scripts/bootstrap-toolchain.sh` — tools, engines and VTK into the workspace.
-- `Scripts/build-core.sh` — CMake + Ninja → `Build/core/install` (`libAeroCore.dylib`,
+- `Scripts/setup-workspace.sh` — the unversioned folders and Gmsh's wrapper; `Scripts/build-vtk.sh` and
+  `Scripts/build-su2.sh` — VTK and SU2 from source. The Gmsh SDK (`Documentation/research/gmsh.md` has the
+  commands) and the CMake venv have no script.
+- `Scripts/build-core.sh` — CMake + Unix Makefiles (D-023) → `Build/core/install` (`libAeroCore.dylib`,
   `aerocore.h`, `aerotrace` CLI).
 - `Source/App/AeroTrace.xcodeproj` — the app; links and embeds `libAeroCore.0.dylib`.
   `Scripts/build-app.sh` tests the package `AeroTraceKit` hostless, builds the app (DerivedData `Build/DerivedData`

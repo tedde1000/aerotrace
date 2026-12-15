@@ -379,22 +379,38 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    DeepGuard block was logged), and `graphify update .` was killed (exit 137); the commit hook's rebuild still runs.
    Not chased (advisor). Earlier: graphify worked (`graphify query`; the commit hook rebuilds the graph). It does not index
    `Scripts/workflows/*.js` (grep the spec constants there). `graphify claude install` gets `EPERM` on `CLAUDE.md`.
-3. `Scripts/build-su2.sh` is the agent's untested script. The procedure that worked: copy the
-   source tree to a directory on the internal disk, `python meson.py setup build ...` with the
-   build directory **inside** the source root (or symlink `Common`, `SU2_CFD`, `externals` next
-   to the build directory), `ninja -C build install`, copy `SU2_CFD` to `Solvers/su2/bin`.
-   Rewrite the script accordingly.
-4. `Scripts/gmsh-run.py` is an unchecked copy; use `MeshingTools/gmsh-run.py`.
+3. **`Scripts/build-su2.sh`: rewritten (P16, 2026-12-10, a cloud session; `Documentation/reports/housekeeping-p16.md`).**
+   It builds in a scratch folder in the temp folder, with the build folder inside the source root, and never
+   replaces an installed `SU2_CFD` unless called with `--replace`. Run to the end on Linux only (the solver it
+   built reproduces the `su2-tiny` fixture's history to the printed digits). **For the Mac:** run
+   `Scripts/build-su2.sh --build-only` once (it installs nothing; network for one submodule, about 0.4 GB in the
+   temp folder for some minutes), record the outcome and correct the script's STATUS lines. Replacing the
+   installed solver is the user's decision.
+4. **`Scripts/gmsh-run.py`: now the tracked master of the wrapper (P16).** It finds the SDK from `Scripts/` and
+   from `MeshingTools/`; engines still start `MeshingTools/gmsh-run.py`, which is not versioned.
+   `Scripts/setup-workspace.sh` installs the master where no wrapper is installed; `Scripts/doctor.sh` compares
+   the two. Checked on Linux with a stand-in SDK only. **For the Mac:** `diff MeshingTools/gmsh-run.py
+   Scripts/gmsh-run.py` (expected: the docstring's new paragraph and the lookup block), copy the master over the
+   installed one, then `Scripts/cli-e2e.sh` and `Scripts/build-app.sh --no-test` run real Gmsh through it. If the
+   installed copy differs in anything else, bring that into `Scripts/` first.
 5. `Scripts/doctor.sh` exists since session 13 (drive, space, toolchain, built pieces, DeepGuard). Done.
-6. The full build prints one linker warning, `ignoring duplicate libraries`. Harmless; fix in `CMakeLists.txt`.
-7. Solver questions (`core-solver.md`): confirm or revert D-015; SU2's incompressible sideslip angle is
-   `atan(Vy/Vx)`, not the case's convention; the `stalled` state has no definition; status judges with the
-   caller's iteration limit, not the run's snapshot.
-8. Volmesh questions (`core-volmesh.md`): the 2 % leak tolerance calls the correct coarse tiny mesh leaky;
-   `naca0012_2d.geo` names its wall `airfoil`, the report requires `wall`; drop the parser leniency SU2 lacks.
-9. Domain + meshing questions (`core-meshing.md`): estimate calibrated at the recipe's box and wake; default
-   distances are multiples of the largest extent (tracer wing box 7x the recipe's volume); the in-script
-   `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`; `remeshSurface = false` meshed poorly.
+6. **The linker warning `ignoring duplicate libraries`: fixed in `Source/Core/CMakeLists.txt` (P16), not yet seen
+   gone.** CMake's policies CMP0156 and CMP0179 drop the repeated module libraries for linkers that do not need
+   them; checked on Linux with LLD (no repeats left, 8 of 8 suites) and with GNU ld (unchanged). **For the Mac:**
+   `Scripts/build-core.sh` must show no linker warning and 11 of 11, then `Scripts/cli-e2e.sh` and
+   `Scripts/build-app.sh --no-test`. If the warning is still there: `housekeeping-p16.md` section 3 names the
+   fallback. The same change lets a core without VTK configure without the CLI and `test_cli`.
+7. Solver questions (`core-solver.md`; what each needs from the user: `housekeeping-p16.md` section 5): confirm or
+   revert D-015; the `stalled` state has no definition; status judges with the caller's iteration limit, not the
+   run's snapshot. Settled since: the sideslip question, by D-032's projection onto the case's wind axes
+   (`CFD_METHODS.md` section 2).
+8. Volmesh questions (`core-volmesh.md`; `housekeeping-p16.md` section 5): the 2 % leak tolerance calls the correct
+   coarse tiny mesh leaky; drop the parser leniency SU2 lacks; a consistently mirrored mesh is called unusable.
+   Settled in practice since P13: `naca0012_2d.geo` takes `wall_name` and the validation tool passes `wall`.
+9. Domain + meshing questions (`core-meshing.md`; `housekeeping-p16.md` section 5): estimate calibrated at the
+   recipe's box and wake; default distances are multiples of the largest extent (tracer wing box 7x the recipe's
+   volume); the in-script `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`; `remeshSurface = false`
+   meshed poorly and the app offers it without a caution.
 10. Geometry: no open questions (D-016).
 11. **Reference values in "auto" mode: decided (a), D-025; implemented in the core (session 17, P5 step a).** Was: Hosts must copy `aero_domain_json`'s `reference` into
    the case before `aero_solver_prepare`; the core does not check, and a skipped copy gave CL 1.2189 instead of
@@ -547,12 +563,13 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 ## 6. Commands to run first
 
 ```bash
-cd ~/Documents/aerotrace  # the primary (D-029); the T7 copy is only a mirror
+cd "/Volumes/Samsung T7 SSD/aerotrace"  # the workspace (D-034)
 git status && git log --oneline -8
+Scripts/doctor.sh
 Scripts/build-core.sh
-Scripts/cli-e2e.sh        # the whole chain through the CLI, about 13 s
-Scripts/build-app.sh      # package tests, app, staged self-test (20/22 until item 21's rule)
-Scripts/sync-t7.sh        # after each commit: mirror to the T7
+Scripts/cli-e2e.sh              # the whole chain through the CLI, about 13 s
+Scripts/build-app.sh --no-test  # app and staged self-test; the package tests wait for item 20
+git push origin develop         # after each commit (D-034; Scripts/sync-t7.sh is retired)
 ```
 
 ## 7. Exact next task

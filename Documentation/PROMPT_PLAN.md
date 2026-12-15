@@ -55,7 +55,7 @@ a two-agent review workflow about 40 % (too dear for routine work).
 | P13 ✅ | Claude | M7 validation 1: NACA 0012 2-D RANS-SA against NASA TMR. Done 2026-12-08 (session 23 and its side session): V-7 in `Documentation/VALIDATION.md`, specification `Documentation/reports/validation-naca0012.md`, decisions D-030 and D-031; the user's open decisions in NEXT_SESSION item 0 | 30-40 % + compute | Thu 26-Fri 27 |
 | P14 | Claude | M7 validation 2: flat plate vs Blasius, wing mesh and far-field studies, VALIDATION.md | 30-40 % + compute | Fri 27-Sat 28 |
 | P15 | Claude + YOU | M8 packaging: engines and core in the .app, licences, DMG, signing path | 25-35 % / 4 % | Sat 28-Sun 29 |
-| P16 | Claude | Housekeeping, whenever a window has 25 % to spare | 15-25 % / 3 % | any time |
+| P16 | Claude | Housekeeping, whenever a window has 25 % to spare. Written 2026-12-10 in a cloud session (`Documentation/reports/housekeeping-p16.md`): items 3, 4 and 6 changed and checked on Linux; their three checks on the Mac and the user's answers on items 7-9 are open | 15-25 % / 3 % | any time |
 
 The dates are a proposal; the order matters more. P5-P8 depend on P3's engine answer; P9-P11 need a run from P8;
 P13-P14 need P8 (they use the app or the CLI with the same engines). P16 can go anywhere.

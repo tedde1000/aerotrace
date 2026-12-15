@@ -1,7 +1,8 @@
 # AEROTRACE workspace root == git repository root.
 # Versioned: Source/, Scripts/, Documentation/, Validation/ and the root documents.
 # Everything below is generated, downloaded or user data. It lives on the T7 only
-# and is recreated by Scripts/setup-workspace.sh + Scripts/bootstrap-toolchain.sh.
+# and is recreated by Scripts/setup-workspace.sh, Scripts/build-vtk.sh and Scripts/build-su2.sh
+# (the Gmsh SDK and the CMake venv have no script).
 /Applications/
 /Build/
 /Cache/
