@@ -33,7 +33,7 @@ Tests: `selftest` (statistics, studies and report) and Validation/tools/test_p14
 """
 from __future__ import annotations
 
-import concurrent.futures, contextlib, hashlib, importlib.util, json, math, os, re, shutil, struct, subprocess, sys, threading, time
+import concurrent.futures, contextlib, hashlib, importlib.util, json, math, os, re, shutil, signal, struct, subprocess, sys, threading, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +65,10 @@ SIZES = {   # fact 5 and 4.2; lengths relative to L
 LEVELS = (("D", "Draft", "draft", 5), ("B", "Balanced", "balanced", 5), ("H", "High", "high", 3), ("F", "Fine", "fine", 3))
 FARFIELD = ((0.5, "f050"), (0.25, "f025"), (0.125, "f0125"))
 FAR_N = 5
+GMSH_THREADS = 4            # D-019 (the user's decision): Gmsh's mesh depends on its thread count; the app passes 4
+CLI_WRAPPER = ('source "$0/Scripts/env.sh" >/dev/null 2>&1; export AEROTRACE_JOBS=%d; exec "$@"' % GMSH_THREADS)
+CRASH_SIGNALS = {getattr(signal, n) for n in ("SIGSEGV", "SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGTRAP", "SIGSYS")
+                 if hasattr(signal, n)}   # an engine's own crash is its verdict; any other signal came from outside
 RUN_FILES = ["case.json", "case.snapshot.json", "config.cfg", "solver.log", "history.csv", "forces_breakdown.dat",
              "surface_flow.vtu", "flow.vtu", "run-inputs.json", "status.json", "solve-run.json", "solve-run.log"]
 MESH_FILES = ["case.json", "mesh-run.json", "mesh-run.log", "mesh/mesh.su2", "mesh/mesh-inputs.json", "mesh/gmsh.log",
@@ -85,8 +89,15 @@ def sha256(path):
     return h.hexdigest()
 
 
+def cli_cmd(args, root=None):
+    """The command line of one CLI call: bash sources env.sh (caches, PATH), pins AEROTRACE_JOBS to 4, then execs the
+    command. env.sh exports CPUs - 2 (8 on the 10-core Mac) and aerotrace.sh passes that to Gmsh as its thread count;
+    D-019 fixes 4, because the mesh depends on it (V-2) and the app passes 4."""
+    return ["/bin/bash", "-c", CLI_WRAPPER, str(root or ROOT)] + [str(a) for a in args]
+
+
 def sh(args, log=None):
-    cmd = ["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT)] + [str(a) for a in args]
+    cmd = cli_cmd(args)
     if log is None:
         return subprocess.run(cmd, capture_output=True, text=True)
     with open(log, "w") as out:
@@ -259,18 +270,209 @@ def free_gb(path):
     return shutil.disk_usage(path).free / 1e9
 
 
+HALT = threading.Event()
+_HALT_WHY = []
+
+
+def halt(why):
+    """No step starts after this, in any chain (a pause, a step that was not a result, an interrupt): a person looks."""
+    if not HALT.is_set():
+        _HALT_WHY.append(why)
+        HALT.set()
+        say("HALT:", why)
+
+
+def reset_halt():
+    HALT.clear()
+    del _HALT_WHY[:]
+
+
 def stop_requested():
-    return (TEMP / "STOP").exists()
+    return HALT.is_set() or (TEMP / "STOP").exists()
+
+
+def stop_reason():
+    return _HALT_WHY[0] if HALT.is_set() and _HALT_WHY else f"the STOP file is present ({TEMP / 'STOP'})"
 
 
 class Stop(Exception):
-    pass
+    """A step did not start, or was not a result. `cause` is False for a chain that only found the halt already set."""
+
+    def __init__(self, why, cause=True):
+        super().__init__(why)
+        self.cause = cause
+
+
+def folder_gb(path):
+    path = Path(path)
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file()) / 1e9 if path.exists() else 0.0
+
+
+def abandoned_dir():
+    return TEMP / "abandoned"
+
+
+def set_aside(work, step, why):
+    """A working folder that did not reach its evidence moves to TEMP/abandoned/STEP__TIME, with why.txt in it. Only
+    `clean-abandoned` deletes it. Returns the new path."""
+    dest = abandoned_dir() / f"{step}__{time.strftime('%Y%m%dT%H%M%S')}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    base, k = dest, 1
+    while dest.exists():
+        dest = base.with_name(f"{base.name}-{k}")
+        k += 1
+    Path(work).rename(dest)
+    (dest / "why.txt").write_text(why + "\n")
+    return dest
+
+
+def abandoned_for(step):
+    d = abandoned_dir()
+    return sorted(p.name for p in d.glob(f"{step}__*")) if d.exists() else []
+
+
+def may_start(min_free):
+    """Before every step: no halt, no STOP file, and the free space the guard asks for."""
+    if stop_requested():
+        raise Stop(stop_reason(), cause=False)
+    free = free_gb(TEMP)
+    if free < min_free:
+        held = folder_gb(abandoned_dir())
+        raise Stop(f"less than {min_free} GB free in {TEMP} ({free:.1f} GB)"
+                   + (f"; abandoned attempts there hold {held:.1f} GB: `p14_wing.py clean-abandoned` deletes them"
+                      if held else ""))
+
+
+def refuse(work, step, why):
+    """A step that is not a result: nothing is recorded, its working folder is set aside, and no step starts after it."""
+    dest = set_aside(work, step, why)
+    msg = f"{step} is not a result and nothing is recorded: {why}. Its working folder is set aside as {dest}."
+    halt(msg)
+    raise Stop(msg)
+
+
+EXIT_MEANING = {1: "a CLI failure: it could not start the engine, or a core call failed", 2: "a usage error",
+                126: "the staged CLI could not be executed", 127: "the staged CLI was not found",
+                130: "stopped by a signal"}
+
+
+def run_cli(args, out_path, err_path):
+    """One engine-running CLI call, stdout and stderr in files; returns its exit code. Called from a worker thread
+    (`supervise`), so a Ctrl-C reaches the main thread only; the terminal's SIGINT reaches the CLI as well, which then
+    stops its own engine and exits 130. Nothing here kills a CLI: subprocess.run would SIGKILL it on a
+    KeyboardInterrupt and leave its engine running."""
+    with open(out_path, "w") as out, open(err_path, "w") as err:
+        proc = subprocess.Popen(cli_cmd(args), stdout=out, stderr=err)
+        while True:
+            try:
+                return proc.wait()
+            except KeyboardInterrupt:     # only when called from the main thread (tests): wait for the CLI all the same
+                halt("interrupted (Ctrl-C or SIGTERM); the CLI in flight is waited for, never killed")
+
+
+def engine_outcome(kind, returncode, text):
+    """Is the CLI's exit the engine's own verdict? (cli/internal.hpp: 0 ok; 1 CLI failure; 2 usage; 3 the engine ran
+    and ended abnormally, logged errors, or the mesh is unusable; 4 SU2 ended normally and the run is not converged;
+    130 stopped.) Returns (the CLI's JSON or None, None) for a result, or (JSON or None, why) when it is not one: a
+    stop, a CLI or start failure, no JSON, or an engine ended by a signal from outside (SIGKILL, SIGTERM...; its own
+    crash, SIGSEGV and the like, is a verdict)."""
+    allowed = {"mesh": (0, 3), "solve": (0, 3, 4)}[kind]
+    try:
+        doc = json.loads(text) if text.strip() else None
+    except ValueError:
+        doc = None
+    if not isinstance(doc, dict):
+        doc = None
+    if returncode not in allowed:
+        what = EXIT_MEANING.get(returncode, "not an exit code of the engine's verdict")
+        return doc, (f"the CLI exited {returncode} ({what}); a {kind} result is exit "
+                     + " or ".join(str(c) for c in allowed))
+    if doc is None:
+        return None, f"the CLI exited {returncode} without its JSON on stdout"
+    if doc.get("stopped"):
+        return doc, "the CLI reports that it was stopped"
+    sig = doc.get("signal")
+    if sig is not None and sig not in CRASH_SIGNALS:
+        return doc, f"the engine was ended by signal {sig} from outside"
+    return doc, None
 
 
 # ------------------------------------------------------------------------------------------------------- meshing
 def mesh_record(name):
     p = EVIDENCE / "meshes" / name / "mesh.json"
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def _close(a, b, tol=1e-9):
+    return (isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool)
+            and abs(a - b) <= tol * max(1.0, abs(a), abs(b)))
+
+
+def _dig(d, *path):
+    for k in path:
+        if not isinstance(d, dict) or k not in d:
+            return None
+        d = d[k]
+    return d
+
+
+def _vec3(v):
+    return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
+
+
+def mesh_inputs_checks(inputs, geo_text, m):
+    """The mesher's own record against the plan: mesh-inputs.json (written by aero_meshing_prepare before Gmsh starts:
+    the normalised case, the domain, the plan with its thread count) and the Gmsh script it wrote. Returns (checks,
+    values): every check must be true, or the mesh is not the one the plan asks for (D-019's 4 threads first of all)."""
+    s_ = mesh_settings(m)
+    f = m["f"]
+    plan_ = _dig(inputs, "plan") or {}
+    nan = float("nan")
+    L = plan_.get("referenceLength")
+    L = L if isinstance(L, (int, float)) and not isinstance(L, bool) else nan
+    D = _dig(inputs, "domain", "body", "largestExtent")
+    D = D if isinstance(D, (int, float)) and not isinstance(D, bool) else nan
+    wall, far, growth = s_["surfaceSize"] * L, s_["farSize"] * L, s_["growthRate"]
+    dist_min = wall * 2.0 / 3.0
+    dist_max = dist_min + (far - wall) / (growth - 1.0)
+    cm, cd = _dig(inputs, "case", "mesh") or {}, _dig(inputs, "case", "domain") or {}
+    dist = {k: v * f for k, v in DEFAULT_DOMAIN.items()}
+    lo, hi = _dig(inputs, "domain", "body", "min"), _dig(inputs, "domain", "body", "max")
+    box_lo, box_hi = _dig(inputs, "domain", "box", "min"), _dig(inputs, "domain", "box", "max")
+    want_lo = ([lo[0] - dist["upstream"] * D, lo[1] - dist["lateral"] * D, lo[2] - dist["vertical"] * D]
+               if _vec3(lo) else None)
+    want_hi = ([hi[0] + dist["downstream"] * D, hi[1] + dist["lateral"] * D, hi[2] + dist["vertical"] * D]
+               if _vec3(hi) else None)
+
+    def vec_close(a, b):
+        return _vec3(a) and _vec3(b) and all(_close(x, y) for x, y in zip(a, b))
+
+    geo = re.search(r"General\.NumThreads\s*=\s*(\d+)\s*;", geo_text or "")
+    wake = _dig(plan_, "wake") or {}
+    checks = {
+        "threads": plan_.get("threads") == GMSH_THREADS,
+        "script_threads": bool(geo) and int(geo.group(1)) == GMSH_THREADS,
+        "case_mesh": (all(_close(cm.get(k), s_[k]) for k in ("surfaceSize", "minSize", "farSize", "growthRate",
+                                                              "curvatureElements"))
+                      and _close(_dig(cm, "wake", "size"), s_["wake.size"])),
+        "case_domain": all(_close(cd.get(k), v) for k, v in dist.items()),
+        "reference_length": _close(L, CHORD_L),
+        "largest_extent": _close(D, SPAN_D),
+        "wall_size": _close(plan_.get("wallSize"), wall),
+        "far_size": _close(plan_.get("farSize"), far),
+        "growth_rate": _close(plan_.get("growthRate"), growth),
+        "dist_min": _close(plan_.get("distMin"), dist_min),
+        "dist_max": _close(plan_.get("distMax"), dist_max),
+        "wake": (wake.get("enabled") is True and _close(wake.get("size"), s_["wake.size"] * L)
+                 and _close(wake.get("thickness"), 1.5 * L)),
+        "box": (vec_close(box_lo, want_lo) and vec_close(box_hi, want_hi)
+                and vec_close(_dig(plan_, "box", "min"), box_lo) and vec_close(_dig(plan_, "box", "max"), box_hi)),
+    }
+    values = {"threads": plan_.get("threads"), "script_threads": int(geo.group(1)) if geo else None,
+              "referenceLength": plan_.get("referenceLength"), "largestExtent": _dig(inputs, "domain", "body", "largestExtent"),
+              "wallSize": plan_.get("wallSize"), "farSize": plan_.get("farSize"), "growthRate": plan_.get("growthRate"),
+              "distMin": plan_.get("distMin"), "distMax": plan_.get("distMax")}
+    return checks, values
 
 
 def make_mesh(m, min_free):
@@ -281,45 +483,51 @@ def make_mesh(m, min_free):
     if out.exists():
         raise RuntimeError(f"{out} exists without mesh.json: an earlier copy did not finish; look at it before "
                            "anything is deleted (evidence is never overwritten)")
-    if stop_requested():
-        raise Stop("(the STOP file)")
-    if free_gb(TEMP) < min_free:
-        raise Stop(f"less than {min_free} GB free in {TEMP}")
+    may_start(min_free)
     wing = stage_wing()
+    step = f"mesh-{m['name']}"
     work = TEMP / "meshes" / m["name"]
-    abandoned = None
-    if work.exists():   # an attempt that never reached its evidence (stopped or interrupted): kept aside, recorded
-        abandoned = work.with_name(f"{work.name}-abandoned-{time.strftime('%Y%m%dT%H%M%S')}")
-        work.rename(abandoned)
+    if work.exists():   # left by a run of this tool that was killed before it could set its folder aside
+        set_aside(work, step, "found at the start of a new attempt: an earlier attempt never reached its evidence")
+    earlier = abandoned_for(step)
     work.mkdir(parents=True)
     case = make_case(m, "inviscid", "default", CAP_INVISCID)
     (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
     say(f"mesh {m['name']}: {m['level']}, f {m['f']}, {m['preset']} (started)")
     before, started, t0 = staged_hashes(), stamp(), time.time()
-    with open(work / "mesh-run.log", "w") as err:
-        r = subprocess.run(["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT),
-                            str(CLI), "mesh", "run", str(wing), "--case", str(work / "case.json"), "--dir",
-                            str(work / "mesh")], stdout=subprocess.PIPE, stderr=err, text=True)
+    rc = run_cli([CLI, "mesh", "run", wing, "--case", work / "case.json", "--dir", work / "mesh"],
+                 work / "mesh-run.json", work / "mesh-run.log")
     seconds = round(time.time() - t0, 1)
-    (work / "mesh-run.json").write_text(r.stdout)
+    doc, why = engine_outcome("mesh", rc, (work / "mesh-run.json").read_text(errors="replace"))
+    checks = values = None
+    if why is None:   # the CLI's exit is Gmsh's own verdict; was it the mesh the plan asks for?
+        try:
+            inputs = json.loads((work / "mesh" / "mesh-inputs.json").read_text())
+        except (OSError, ValueError):
+            inputs = {}
+        geo_file = work / "mesh" / "domain.geo"
+        checks, values = mesh_inputs_checks(inputs, geo_file.read_text(errors="replace") if geo_file.exists() else "", m)
+        if not all(checks.values()):
+            why = ("the mesher's own record (mesh-inputs.json, domain.geo) disagrees with the plan on "
+                   + ", ".join(k for k, v in checks.items() if not v) + f" (recorded {values})")
+    if why:
+        refuse(work, step, why)
     mesh = work / "mesh" / "mesh.su2"
-    try:
-        report = json.loads(r.stdout) if r.stdout.strip() else {}
-    except ValueError:
-        report = {}
-    failed = r.returncode != 0 or not mesh.exists()
+    report = doc.get("report") if isinstance(doc.get("report"), dict) else {}
+    failed = rc != 0 or not mesh.exists()
     rec = {"name": m["name"], "study": m["study"], "level": m["level"], "f": m["f"], "preset": m["preset"],
            "sizes": mesh_settings(m), "domain": {k: v * m["f"] for k, v in DEFAULT_DOMAIN.items()},
-           "exit": r.returncode, "failed": failed, "seconds": seconds, "started": started, "finished": stamp(),
-           "binaries_before": before, "binaries_after": staged_hashes(), "wing_sha256": sha256(wing),
-           "report_cells": report.get("cells"), "abandoned_attempt": str(abandoned) if abandoned else None}
+           "exit": rc, "engine_exit": doc.get("exit"), "engine_signal": doc.get("signal"), "failed": failed,
+           "seconds": seconds, "started": started, "finished": stamp(), "threads": values["threads"],
+           "mesh_inputs_checks": checks, "binaries_before": before, "binaries_after": staged_hashes(),
+           "wing_sha256": sha256(wing), "report_cells": report.get("cells"), "abandoned_attempts": earlier}
     if not failed:
         rec["header"] = P13.mesh_header(mesh)
         rec["cells"] = rec["header"].get("NELEM")
         rec["sha256"] = sha256(mesh)
     rec["files"] = copy_verified(work, MESH_FILES, out)
     (out / "mesh.json").write_text(json.dumps(rec, indent=2) + "\n")
-    say(f"mesh {m['name']}: exit {r.returncode} in {seconds} s, {rec.get('cells')} cells"
+    say(f"mesh {m['name']}: exit {rc} in {seconds} s, {rec.get('cells')} cells"
         + (" (FAILED: counted as a failure, never made again)" if failed else ""))
     if failed:
         remove_work(work, True, TEMP)
@@ -360,28 +568,29 @@ def solve(r, m, mrec, attempt, min_free):
     out = EVIDENCE / "runs" / name
     if out.exists():
         raise RuntimeError(f"{out} exists without run.json: look at it before anything is deleted")
-    if stop_requested():
-        raise Stop("(the STOP file)")
-    if free_gb(TEMP) < min_free:
-        raise Stop(f"less than {min_free} GB free in {TEMP}")
+    may_start(min_free)
     wing = stage_wing()
     mesh = staged_mesh(mrec)
-    work = TEMP / "runs" / f"{name}-{time.strftime('%Y%m%dT%H%M%S')}"
+    step = f"run-{name}"
+    work = TEMP / "runs" / name
+    if work.exists():   # left by a run of this tool that was killed before it could set its folder aside
+        set_aside(work, step, "found at the start of a new attempt: an earlier attempt never reached its evidence")
+    earlier = abandoned_for(step)
     work.mkdir(parents=True)
     case = make_case(m, r["physics"], r["limiter"], cap)
     (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
     rundir = work / "run"
     say(f"run {name}: {r['physics']}, limiter {r['limiter']}, cap {cap}, on {mrec['name']} ({mrec['cells']} cells)")
     before, started, t0 = staged_hashes(), stamp(), time.time()
-    with open(work / "solve-run.log", "w") as err:
-        p = subprocess.run(["/bin/bash", "-c", 'source "$0/Scripts/env.sh" >/dev/null 2>&1; exec "$@"', str(ROOT),
-                            str(CLI), "solve", "run", "--case", str(work / "case.json"), "--mesh", str(mesh), "--dir",
-                            str(rundir), "--geometry", str(wing)], stdout=subprocess.PIPE, stderr=err, text=True)
+    rc = run_cli([CLI, "solve", "run", "--case", work / "case.json", "--mesh", mesh, "--dir", rundir, "--geometry", wing],
+                 work / "solve-run.json", work / "solve-run.log")
     seconds = round(time.time() - t0, 1)
+    doc, why = engine_outcome("solve", rc, (work / "solve-run.json").read_text(errors="replace"))
+    if why:
+        refuse(work, step, why)
     rundir.mkdir(exist_ok=True)
-    (rundir / "solve-run.json").write_text(p.stdout)
-    shutil.copy2(work / "solve-run.log", rundir / "solve-run.log")
-    shutil.copy2(work / "case.json", rundir / "case.json")
+    for n in ("solve-run.json", "solve-run.log", "case.json"):
+        shutil.copy2(work / n, rundir / n)
     snap_path = rundir / "case.snapshot.json"
     st = sh([CLI, "solve", "status", rundir, "--case", snap_path if snap_path.exists() else work / "case.json"])
     (rundir / "status.json").write_text(st.stdout or st.stderr)
@@ -393,16 +602,18 @@ def solve(r, m, mrec, attempt, min_free):
         core_state = None
     rec = {"name": name, "plan_name": r["name"], "attempt": attempt, "mesh": mrec["name"], "mesh_sha256": mrec["sha256"],
            "mesh_sha256_used": sha256(mesh), "physics": r["physics"], "limiter": r["limiter"], "cap": cap,
-           "target": TARGET, "study": r["study"], "level": m["level"], "f": m["f"], "exit": p.returncode,
+           "target": TARGET, "study": r["study"], "level": m["level"], "f": m["f"], "exit": rc,
+           "engine_exit": doc.get("exit"), "engine_signal": doc.get("signal"),
            "seconds": seconds, "started": started, "finished": stamp(), "rows": len(hist),
            "su2_exit_success": "Exit Success (SU2_CFD)" in log,
            "su2_target_reached": "All convergence criteria satisfied" in log, "core_state": core_state,
-           "binaries_before": before, "binaries_after": staged_hashes(), "wing_sha256": sha256(wing)}
+           "binaries_before": before, "binaries_after": staged_hashes(), "wing_sha256": sha256(wing),
+           "abandoned_attempts": earlier}
     if snap_path.exists():
         rec["snapshot_checks"] = check_snapshot(json.loads(snap_path.read_text()), m, r["physics"], r["limiter"], cap)
     rec["files"] = copy_verified(rundir, RUN_FILES, out)
     (out / "run.json").write_text(json.dumps(rec, indent=2) + "\n")
-    say(f"run {name}: exit {p.returncode} in {seconds} s, {len(hist)} rows, SU2 target "
+    say(f"run {name}: exit {rc} in {seconds} s, {len(hist)} rows, SU2 target "
         f"{'reached' if rec['su2_target_reached'] else 'not reached'}, core {core_state}")
     remove_work(work, True, TEMP)
     return rec
@@ -418,14 +629,29 @@ def needs_rerun(rec, r):
             and rec["rows"] >= rec["cap"])
 
 
-def chain(m, runs, min_free):
-    """One mesh and every run on it, in plan order; the mesh's working folder is deleted after the last run."""
+def pauses(r):
+    """The runs that wait for a person when they reach their cap without SU2's target: the default-limiter inviscid runs
+    (the mesh and far-field studies' own). The RANS runs are expected to miss 10 orders (V-5) and are rerun at once; a
+    `none` run is not rerun at all."""
+    return r["physics"] == "inviscid" and r["limiter"] == "default"
+
+
+def chain(m, runs, min_free, pause_at_cap=True):
+    """One mesh and every run on it, in plan order; the mesh's working folder is deleted after the last run. With
+    `pause_at_cap`, a default-limiter inviscid run that reaches its cap without SU2's target is not rerun here: the
+    batch halts so that a person looks at it first (a rerun costs twice its cap); `run NAME` makes that rerun."""
     mrec = make_mesh(m, min_free)
     if mrec["failed"]:
         return
     for r in runs:
         rec = solve(r, m, mrec, 1, min_free)
         if needs_rerun(rec, r):
+            if pause_at_cap and pauses(r) and not run_record(r["name"] + "-r2"):
+                msg = (f"{rec['name']} reached its cap ({rec['rows']} rows) without SU2's target; its rerun at cap "
+                       f"{2 * r['cap']} waits for a person: look at its history, then `p14_wing.py run {r['name']}` "
+                       "makes the rerun, or `all --no-pause-at-cap` lets every rerun go on")
+                halt(msg)
+                raise Stop(msg)
             solve(r, m, mrec, 2, min_free)
     work = TEMP / "meshes" / m["name"]
     if work.exists():
@@ -452,6 +678,7 @@ def locked():
     """One p14_wing.py command that meshes or solves at a time (`all`, `mesh`, `run`); a lock left by a process
     that no longer exists is taken over."""
     TEMP.mkdir(parents=True, exist_ok=True)
+    reset_halt()
     lock = TEMP / "p14-wing.lock"
     fd = None
     for _ in range(2):
@@ -484,25 +711,81 @@ def locked():
             lock.unlink()
 
 
-def run_all(workers, min_free):
+def supervise(jobs, workers):
+    """Runs the jobs ({name: (function, args)}) on a pool of `workers` threads. Ctrl-C (or SIGTERM) in the main thread
+    halts: nothing new starts, queued jobs are cancelled and the steps in flight are waited for (the terminal's SIGINT
+    reaches their CLIs as well, which stop their engines and exit 130: such a step writes nothing). The caller's lock is
+    held until every worker has ended, whatever is pressed meanwhile. Returns (the distinct problems, interrupted)."""
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+    futures = {}
+    interrupted = False
+    try:
+        for name, (fn, args) in jobs.items():
+            futures[pool.submit(fn, *args)] = name
+        concurrent.futures.wait(list(futures))
+    except KeyboardInterrupt:
+        interrupted = True
+        halt("interrupted (Ctrl-C or SIGTERM): no step starts; the steps in flight are waited for")
+    while True:
+        try:
+            pool.shutdown(wait=True, cancel_futures=HALT.is_set())
+            break
+        except KeyboardInterrupt:
+            interrupted = True
+            halt("interrupted")
+            say("still waiting for the steps in flight: killing a CLI or an engine would lose its step")
+    problems, seen = [], set()
+    for fut, name in futures.items():
+        if fut.cancelled():
+            continue
+        e = fut.exception()
+        if e is None or (isinstance(e, Stop) and not e.cause):
+            continue
+        msg = str(e) if isinstance(e, Stop) else f"{name}: {type(e).__name__}: {e}"
+        if msg not in seen:
+            seen.add(msg)
+            problems.append(msg)
+    return problems, interrupted
+
+
+def run_all(workers, min_free, pause_at_cap=True):
     meshes, runs = plan()
     stage_wing()
     by_mesh = {m["name"]: [r for r in runs if r["mesh"] == m["name"]] for m in meshes}
-    problems = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(chain, m, by_mesh[m["name"]], min_free): m["name"] for m in meshes}
-        for fut in concurrent.futures.as_completed(futures):
-            try:
-                fut.result()
-            except Stop as e:
-                problems.append(f"{futures[fut]}: stopped {e}")
-            except Exception as e:  # one chain's failure never stops the others
-                problems.append(f"{futures[fut]}: {type(e).__name__}: {e}")
+    jobs = {m["name"]: (chain, (m, by_mesh[m["name"]], min_free, pause_at_cap)) for m in meshes}
+    problems, interrupted = supervise(jobs, workers)
     for p in problems:
         say("NOT DONE", p)
+    if stop_requested():
+        say("all: stopped:", stop_reason())
     missing = missing_runs(runs)
     say(f"all: {len(missing)} planned runs or reruns without evidence" + (f": {missing}" if missing else ""))
-    return 1 if problems or missing else 0
+    return 130 if interrupted else (1 if problems or missing else 0)
+
+
+def run_one(cmd, name, min_free):
+    """`mesh NAME` or `run NAME` under the same supervision as `all` (Ctrl-C halts and waits for the step)."""
+    problems, interrupted = supervise({f"{cmd} {name}": (one, (cmd, name, min_free))}, 1)
+    for p in problems:
+        say("NOT DONE", p)
+    return 130 if interrupted else (1 if problems else 0)
+
+
+def clean_abandoned():
+    """Deletes what `refuse` and `set_aside` left in TEMP/abandoned (attempts that never reached their evidence)."""
+    d = abandoned_dir()
+    items = sorted(p for p in d.iterdir() if p.is_dir()) if d.exists() else []
+    if not items:
+        say(f"nothing abandoned in {d}")
+        return 0
+    for p in items:
+        if TEMP.resolve() not in p.resolve().parents:
+            say(f"kept {p} (not under {TEMP})")
+            continue
+        why = (p / "why.txt").read_text().strip()[:300] if (p / "why.txt").exists() else ""
+        say(f"deleting {p} ({folder_gb(p):.2f} GB): {why}")
+        shutil.rmtree(p)
+    return 0
 
 
 def status():
@@ -524,9 +807,14 @@ def status():
         print(line)
     missing = missing_runs(runs)
     print(f"{len(missing)} planned runs or reruns without evidence" + (f": {' '.join(missing)}" if missing else ""))
-    size = sum(p.stat().st_size for p in TEMP.rglob("*") if p.is_file()) / 1e9 if TEMP.exists() else 0.0
+    size = folder_gb(TEMP)
     print(f"temp folder {TEMP}: {size:.2f} GB; free there {free_gb(TEMP):.1f} GB"
           + ("; STOP file present" if stop_requested() else ""))
+    d = abandoned_dir()
+    ab = sorted(p.name for p in d.iterdir()) if d.exists() else []
+    if ab:
+        print(f"{len(ab)} abandoned attempts in {d} ({folder_gb(d):.2f} GB; their why.txt says why): "
+              + " ".join(ab) + "; `p14_wing.py clean-abandoned` deletes them")
 
 
 # ----------------------------------------------------------------------------------------------------- statistics
@@ -723,6 +1011,9 @@ def evaluate(run_dir):
         out.update({"CL": last.get("CL"), "CD": last.get("CD"), "CMy": last.get("CMy")})
         n = max(1, len(hist) // 3)
         out["p13_n_third"] = P13.p13_criterion(hist, n=n)
+        # counted converged by SU2's target while the coefficients may not have settled (the reading checks only the
+        # residual; 10 orders make this unlikely, not impossible): flagged in the report, never used by a rule
+        out["unsettled"] = bool(reading and not out["p13_n_third"].get("pass"))
     # A file SU2 left unreadable (a crash while writing) is recorded as such; it never stops the report.
     if (run_dir / "flow.vtu").exists() and (run_dir / "surface_flow.vtu").exists():
         try:
@@ -828,6 +1119,16 @@ def farfield_study(chosen, balanced):
                     "interval95_t": [fit["b"] - t * fit["se_b"], fit["b"] + t * fit["se_b"]], "t": t, "t_dof": dof_se,
                     "interval95_z": [fit["b"] - 1.959964 * fit["se_b"], fit["b"] + 1.959964 * fit["se_b"]]})
         out["fit"] = fit
+        # beside it: every level weighted by the pooled s of the three levels. A level's own s comes from N = 5 runs
+        # and is itself uncertain by about 35 % (1 / sqrt(2 (N - 1))), so the conclusion should not hinge on it.
+        s_pool = math.sqrt(sum((means[f][2] - 1) * means[f][1] ** 2 * means[f][2] for f in fit_f) / dof_se)
+        fp = wls_line(x, y, [s_pool / math.sqrt(means[f][2]) for f in fit_f])
+        fp.update({"s_pooled": s_pool, "relative_error_at_f1": fp["b"] / fp["a"], "t": t, "t_dof": dof_se,
+                   "interval95_t": [fp["b"] - t * fp["se_b"], fp["b"] + t * fp["se_b"]]})
+        out["fit_pooled_s"] = fp
+        out["fit_agree"] = {"b_same_sign": fit["b"] * fp["b"] > 0,
+                            "interval_excludes_zero": [not (v["interval95_t"][0] <= 0.0 <= v["interval95_t"][1])
+                                                       for v in (fit, fp)]}
         d1 = means[0.25][0] - means[0.5][0]
         d2 = means[0.5][0] - means[1.0][0]
         c1 = 2 * math.sqrt(means[0.25][1] ** 2 + means[0.5][1] ** 2)
@@ -909,6 +1210,7 @@ def report():
     doc = {"specification": "Documentation/reports/validation-p14.md, sections 4 and 10", "written": stamp(),
            "planned_runs": len(plan_runs), "evaluated_runs": len(evaluated), "failed_meshes": failed_meshes,
            "runs": evaluated, "studies": main, "classification_differs": differs,
+           "converged_but_unsettled": [r["name"] for r in finals if r["converged"] and r.get("unsettled")],
            "studies_literal": studies("converged_literal") if differs else None,
            "v5": [r for r in finals if r["physics"] == "ransSA"],
            "context": context(main["mesh"]["levels"])}
@@ -972,6 +1274,15 @@ def studies_md(st, h="##", tag=""):
                f"the default domain's error b = {fmt(100 * fit['relative_error_at_f1'], 3)} % of a; 95 % interval "
                f"[{fmt(fit['interval95_t'][0], 3)}, {fmt(fit['interval95_t'][1], 3)}] (t, {fit['t_dof']} dof; z: "
                f"[{fmt(fit['interval95_z'][0], 3)}, {fmt(fit['interval95_z'][1], 3)}]); chi-square {fmt(fit['chi2'], 3)} (1 dof)."]
+        fp = ff.get("fit_pooled_s")
+        if fp:
+            ag = ff["fit_agree"]
+            md.append(f"Beside it, every level weighted by the pooled s ({fmt(fp['s_pooled'], 3)}; a level's own s comes "
+                      f"from N = 5 runs and is itself about 35 % uncertain): a {fmt(fp['a'], 6)}, b {fmt(fp['b'], 4)} ± "
+                      f"{fmt(fp['se_b'], 3)}, the default domain's error {fmt(100 * fp['relative_error_at_f1'], 3)} %, 95 % "
+                      f"interval [{fmt(fp['interval95_t'][0], 3)}, {fmt(fp['interval95_t'][1], 3)}]; b has the same sign: "
+                      f"{ag['b_same_sign']}; the interval excludes 0: {ag['interval_excludes_zero'][0]} (per-level s), "
+                      f"{ag['interval_excludes_zero'][1]} (pooled s).")
         pf = ff["fitted_p"]
         md.append("Fitted p: " + (f"{fmt(pf['p'], 3)}" if pf.get("reported") else
                                   f"not reported ({pf.get('note') or 'outside [1, 3]: ' + fmt(pf.get('p'), 3)})") + ".")
@@ -998,7 +1309,9 @@ def write_markdown(doc, path):
           "criterion with n = a third of the rows (4.1).", "",
           f"Runs evaluated: {doc['evaluated_runs']} (planned {doc['planned_runs']}); failed meshes: "
           f"{doc['failed_meshes'] or 'none'}; runs classified differently by the literal test: "
-          f"{doc['classification_differs'] or 'none'}.", "", "## Runs", "",
+          f"{doc['classification_differs'] or 'none'}; runs counted converged by SU2's target while P13's criterion "
+          f"with n = rows/3 fails (the coefficients may not have settled): {doc['converged_but_unsettled'] or 'none'}.",
+          "", "## Runs", "",
           "| Run | Mesh | Level | f | Physics | Limiter | Cells | Rows | s | SU2 target | Core | Converged | literal | P13 n=rows/3 "
           "| CL | CD | CMy |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -1105,7 +1418,7 @@ def selftest(scratch):
     b_far = 0.0004
 
     def fake_run(name, plan_name, mesh, level, f, study, physics, limiter, cl, target=True, core="converged", rows=1500,
-                 attempt=1, sa=False):
+                 attempt=1, sa=False, drift=0.0):
         mdir = EVIDENCE / "meshes" / mesh
         if not (mdir / "mesh.json").exists():
             mdir.mkdir(parents=True)
@@ -1117,7 +1430,7 @@ def selftest(scratch):
         lines = ['"Inner_Iter","relrms[P]","CL","CD","CMy"']
         for k in range(rows):
             rel = -10.5 * (k + 1) / rows if target else -8.0 * (k + 1) / rows
-            lines.append(f"{k},{rel:.10g},{cl:.10g},{cd:.10g},{cmy:.10g}")
+            lines.append(f"{k},{rel:.10g},{cl + drift * k / rows:.10g},{cd:.10g},{cmy:.10g}")
         (d / "history.csv").write_text("\n".join(lines) + "\n")
         n = 50
         vel = []
@@ -1163,7 +1476,7 @@ def selftest(scratch):
     fake_run("D1-sa", "D1-sa", "D1", "Draft", 1.0, "v5", "ransSA", "default", 0.27, target=False, core="maxIterations", sa=True)
     fake_run("D1-sa-r2", "D1-sa", "D1", "Draft", 1.0, "v5", "ransSA", "default", 0.271, target=False, core="maxIterations",
              sa=True, attempt=2)
-    fake_run("B1-sa", "B1-sa", "B1", "Balanced", 1.0, "v5", "ransSA", "default", 0.28, sa=True)
+    fake_run("B1-sa", "B1-sa", "B1", "Balanced", 1.0, "v5", "ransSA", "default", 0.28, sa=True, drift=0.01)
     doc = report()
     ms = doc["studies"]["mesh"]
     for lv in true:
@@ -1179,7 +1492,15 @@ def selftest(scratch):
     rich = ms["richardson"]["CL"]
     check(rich["gate"] is False and rich["outcome"].startswith("not mesh-independent"),
           f"differences inside the half-widths give 'not mesh-independent': {rich.get('differences')}")
+    check(doc["converged_but_unsettled"] == ["B1-sa"],
+          f"a run counted converged by SU2's target whose CL still drifts is flagged: {doc['converged_but_unsettled']}")
     ff = doc["studies"]["farfield"]
+    fp = ff["fit_pooled_s"]
+    check(abs(fp["b"] - b_far) < 1e-9 and fp["s_pooled"] > 0 and ff["fit_agree"]["b_same_sign"],
+          f"the far-field fit with the pooled s as every weight: b {fp['b']:.6g} ({b_far}), s {fp['s_pooled']:.4g}")
+    # the pooled s from the three levels' own: s_f = se_f sqrt(N_f), (N_f - 1) weights
+    want_s = math.sqrt(sum(4 * ff["f"][k]["CL"]["s"] ** 2 for k in ("0.25", "0.5", "1.0")) / 12)
+    check(abs(fp["s_pooled"] - want_s) < 1e-12, f"pooled s {fp['s_pooled']:.6g} = sqrt(sum (N-1) s^2 / sum (N-1)) ({want_s:.6g})")
     check(abs(ff["fit"]["b"] - b_far) < 1e-9, f"far-field b {ff['fit']['b']:.6g} ({b_far})")
     check(abs(ff["fit"]["a"] - (true["Balanced"] - b_far)) < 1e-9, "far-field a = CL at infinite distance")
     lim = doc["studies"]["limiter"]
@@ -1293,6 +1614,56 @@ def selftest(scratch):
     with locked():
         check((TEMP / "p14-wing.lock").read_text() == str(os.getpid()), "a stale lock (its process gone) is taken over")
     check(not (TEMP / "p14-wing.lock").exists(), "the lock is released")
+    # the exit code is the engine's verdict only on the CLI's allowlist (cli/internal.hpp)
+    ok = json.dumps({"exit": 0, "signal": None, "report": {"cells": 5}})
+    for kind, rc, text, result in (("mesh", 0, ok, True), ("mesh", 3, ok, True), ("mesh", 4, ok, False),
+                                   ("mesh", 130, json.dumps({"stopped": True}), False), ("mesh", 1, "", False),
+                                   ("mesh", 2, "", False), ("mesh", 126, "", False), ("mesh", 127, "", False),
+                                   ("mesh", 0, "", False), ("mesh", 3, "not json", False),
+                                   ("mesh", 3, json.dumps({"exit": None, "signal": 9}), False),
+                                   ("mesh", 3, json.dumps({"exit": None, "signal": 15}), False),
+                                   ("mesh", 3, json.dumps({"exit": None, "signal": 11}), True),
+                                   ("mesh", 3, json.dumps({"exit": None, "signal": 6}), True),
+                                   ("mesh", 3, json.dumps({"exit": 1, "signal": None, "stopped": True}), False),
+                                   ("solve", 0, ok, True), ("solve", 3, ok, True), ("solve", 4, ok, True),
+                                   ("solve", 130, json.dumps({"stopped": True}), False), ("solve", 1, "", False),
+                                   ("solve", 2, "", False), ("solve", 127, "", False), ("solve", 5, ok, False),
+                                   ("solve", 4, "[]", False)):
+        got = engine_outcome(kind, rc, text)[1] is None
+        check(got == result, f"{kind} exit {rc} {text[:34]!r}: {'a result' if result else 'not a result'}")
+    check(cli_cmd(["x"], "R")[:3] == ["/bin/bash", "-c", CLI_WRAPPER] and CLI_WRAPPER.index("env.sh") < CLI_WRAPPER.index(
+        "AEROTRACE_JOBS=4") < CLI_WRAPPER.index("exec"), "the wrapper sources env.sh, then pins AEROTRACE_JOBS=4, then execs")
+    # the mesher's own record against the plan (hand-computed for D1: L 1, D 4, f 1, the wing x 0..1, y -2..2, z -0.06..0.06)
+    rec_d1 = {"case": {"mesh": {"surfaceSize": 0.04, "minSize": 0.01, "farSize": 3.0, "growthRate": 1.3,
+                                "curvatureElements": 12, "wake": {"size": 0.2}},
+                       "domain": {"upstream": 5.0, "downstream": 10.0, "lateral": 5.0, "vertical": 5.0}},
+              "domain": {"body": {"min": [0.0, -2.0, -0.06], "max": [1.0, 2.0, 0.06], "largestExtent": 4.0},
+                         "box": {"min": [-20.0, -22.0, -20.06], "max": [41.0, 22.0, 20.06]},
+                         "reference": {"length": 1.0}},
+              "plan": {"referenceLength": 1.0, "wallSize": 0.04, "farSize": 3.0, "growthRate": 1.3,
+                       "distMin": 0.04 * 2.0 / 3.0, "distMax": 0.04 * 2.0 / 3.0 + (3.0 - 0.04) / 0.3,
+                       "box": {"min": [-20.0, -22.0, -20.06], "max": [41.0, 22.0, 20.06]},
+                       "wake": {"enabled": True, "size": 0.2, "thickness": 1.5}, "threads": 4}}
+    geo = "General.NumThreads = 4;\n"
+    m_d1 = next(m for m in plan()[0] if m["name"] == "D1")
+    chk, vals = mesh_inputs_checks(rec_d1, geo, m_d1)
+    check(all(chk.values()), f"a faithful mesher record passes every check: {[k for k, v in chk.items() if not v]}")
+    import copy
+    for what, edit, bad in (("8 threads in the plan", lambda r, g: r["plan"].update(threads=8), "threads"),
+                            ("8 threads in the script", lambda r, g: None, "script_threads"),
+                            ("the wall size", lambda r, g: r["plan"].update(wallSize=0.03), "wall_size"),
+                            ("the far-field size in the case", lambda r, g: r["case"]["mesh"].update(farSize=2.5), "case_mesh"),
+                            ("a domain distance", lambda r, g: r["case"]["domain"].update(upstream=4.0), "case_domain"),
+                            ("the box", lambda r, g: r["domain"]["box"]["min"].__setitem__(0, -19.0), "box"),
+                            ("the wake size", lambda r, g: r["plan"]["wake"].update(size=0.1), "wake"),
+                            ("the wing's extent", lambda r, g: r["domain"]["body"].update(largestExtent=3.0), "largest_extent"),
+                            ("a missing plan", lambda r, g: r.pop("plan"), "threads")):
+        r2 = copy.deepcopy(rec_d1)
+        edit(r2, geo)
+        g2 = "General.NumThreads = 8;\n" if what == "8 threads in the script" else geo
+        chk2, _ = mesh_inputs_checks(r2, g2, m_d1)
+        check(not chk2[bad], f"the mesher-record check catches {what}")
+    check(mesh_inputs_checks({}, "", m_d1)[0]["threads"] is False, "an empty mesher record fails, without an exception")
     # needs_rerun (4.1 as written)
     base = {"attempt": 1, "su2_exit_success": True, "su2_target_reached": False, "rows": 3000, "cap": 3000,
             "core_state": "maxIterations"}
@@ -1324,11 +1695,15 @@ def one(cmd, name, min_free):
     m = next(m for m in meshes if m["name"] == r["mesh"])
     mrec = make_mesh(m, min_free)
     if mrec["failed"]:
-        sys.exit(f"p14-wing: mesh {m['name']} failed; its runs are not made")
+        raise Stop(f"mesh {m['name']} failed; its runs are not made")
     rec = solve(r, m, mrec, 1, min_free)
-    if needs_rerun(rec, r):
+    if needs_rerun(rec, r):   # asked for by name: no pause
         solve(r, m, mrec, 2, min_free)
     return 0
+
+
+def _sigterm(signum, frame):
+    raise KeyboardInterrupt
 
 
 def main(argv):
@@ -1350,18 +1725,29 @@ def main(argv):
     if cmd == "status":
         status()
         return 0
-    if cmd in ("all", "mesh", "run") and not TEMP.is_absolute():
+    if cmd in ("all", "mesh", "run", "clean-abandoned") and not TEMP.is_absolute():
         sys.exit("p14-wing: no internal-disk temp folder (getconf DARWIN_USER_TEMP_DIR answered nothing): this runs on "
                  "the Mac")
+    if cmd in ("all", "mesh", "run"):
+        if os.environ.get("AEROTRACE_TOOLS"):
+            sys.exit("p14-wing: AEROTRACE_TOOLS is set in this shell, and aerotrace.sh would use it instead of its own "
+                     "default (Gmsh with 4 threads, D-019): run `unset AEROTRACE_TOOLS` and start again")
+        signal.signal(signal.SIGTERM, _sigterm)   # `kill PID` halts like Ctrl-C: nothing new starts, steps in flight end
     try:
         if cmd == "all":
             with locked():
-                return run_all(opt("--workers", 1), opt("--min-free-gb", 3.0))
+                return run_all(opt("--workers", 1), opt("--min-free-gb", 3.0), "--no-pause-at-cap" not in rest)
         if cmd in ("mesh", "run") and rest:
+            meshes, runs = plan()
+            if rest[0] not in {x["name"] for x in (meshes if cmd == "mesh" else runs)}:
+                sys.exit(f"p14-wing: no {cmd} {rest[0]} in the plan")
             with locked():
-                return one(cmd, rest[0], opt("--min-free-gb", 3.0))
+                return run_one(cmd, rest[0], opt("--min-free-gb", 3.0))
+        if cmd == "clean-abandoned":
+            with locked():
+                return clean_abandoned()
     except Stop as e:
-        say(f"stopped before the next step {e}".rstrip())
+        say(f"stopped: {e}")
         return 1
     if cmd == "report":
         report()
