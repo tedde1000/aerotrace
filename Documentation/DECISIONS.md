@@ -716,3 +716,30 @@ and push `develop` and `main`, the user answered "Yes, create it".
   driver's own evidence step. Each `run.json` says so under "recovered".
 - **The L3 run** was started from the deleted folder, so its driver cannot write its evidence when SU2 ends. `collect`
   repeats that step (NEXT_SESSION).
+
+## D-035 — The divergence test leaves out a machine-zero first row (amends the `SOLVER` status rules)
+*2026-12-10 · Proposed in pull request 1, for the user's review; set to accepted when the user accepts it*
+
+**Finding.** P14's probe (`Documentation/reports/validation-p14.md` fact 3) gave "diverged" on a zero-thickness plate
+that SU2 ran without trouble. The free stream satisfies the discrete equations on a body with no thickness, so SU2's
+first `rms[P]` is machine zero (1e-17). The core measured the rise as the latest `rms[P]` minus its lowest value over
+every row, so each later, normal residual read as a rise of 10 or more orders, above the 3-order limit.
+
+**Decision.** The first row is left out of the lowest `rms[P]` only when the second row lies more than 3 orders
+(`kDivergingRise`) above it. Otherwise the test is unchanged. A closed body's first rows differ by less (the tiny wing
+fixture: −2.82, then −2.16), so its first row stays in. When the row is left out, the message says "above its lowest
+value after the first iteration". `residualDrop` (SU2's `relrms[P]`, D-015) is unchanged.
+
+**What it costs.** A run whose residual jumps more than 3 orders in its first iteration is measured from its second
+row, as a machine-zero start is. If it then levels off within 3 orders of that row, the rise test does not flag it. It
+is reported as converged only if it falls by the target from its largest residual, as any run is. SU2's own NaN and
+1e20 checks still apply. A test pins this case.
+
+**Not covered.**
+- A machine-zero start that takes several rows to climb (for example −17, −6, −4, −2.5) would still read as diverged.
+  The test histories are invented; the probe's real `history.csv` exists only on the T7 and should become a fixture.
+- The fallback without `relrms[P]` (first minus latest, D-015) still starts from the first row. SU2 writes the column
+  in every config the core writes.
+- An inviscid plate at α 0 has only round-off residuals, and no residual test means anything there.
+- V-10's "maxIterations" on the seven plate runs: this change can only alter "diverged", so it does not explain that
+  verdict. It is to be checked with `solve status` on the T7.
