@@ -1268,3 +1268,16 @@ A design session, separate from the solver work; no code under `Source/` changed
   in pull request 5.
 - **Pull request 2** got a follow-up commit: its fake core follows D-036; spec section 10's reading is unchanged and has
   a dated note.
+
+## 2026-12-15 — D-036's rule 3 bounds the rise (cloud session, pull request 5)
+
+- **Review** (independent Opus, read-only): the code tested last row >= target - 0.1, while D-036's reasons and the
+  comment bound the rise in the last iteration. −10.50 then −9.95, and a 12-order run judged at 10 (−12.01 then −9.95),
+  read "converged". Also: boundaries untested, messages rounded a deciding number onto its limit, PR 2's section 10
+  note left out signals.
+- **Fix:** rise = previousDrop − residualDrop <= 0.1 (+1e-12 slack for binary rounding of history.csv's 10-digit
+  values). Messages give the rise; `orders_against()` adds decimals only where two would print a number equal to its
+  limit. D-036's rule 3 and reasons rewritten; the T7 check now records N-L1's rise (it must lie between −10.086 and
+  −10 on the row before the last).
+- **Tested on Linux only:** test_solver 65/65 (4152 assertions), ASan and UBSan; seven deliberate breaks, each caught.
+  Usage limit hit once mid-session (01:25 to 05:00 UTC); work resumed from the tree.
