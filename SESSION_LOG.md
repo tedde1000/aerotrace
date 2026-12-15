@@ -1272,3 +1272,23 @@ A design session, separate from the solver work; no code under `Source/` changed
   last row. Spec section 10's reading is unchanged; its note of 2026-12-14 lists where the core can still differ.
 - `test_p14_wing.py` 34 of 34 checks and `selftest` 54 checks pass (Linux, Python 3.13); `vermin` and the 3.9 grammar
   find nothing newer than 3.9. Not run: the real CLI, SU2 or Gmsh.
+
+## 2026-12-15 — PR 2: the advisor's review taken (cloud session, thread "Resume wing studies and V-5 validation")
+
+- The review (two GitHub reviews on PR 2, 2026-12-14) checked against the code; every point held.
+- `p14_wing.py`: each CLI call sources `env.sh`, then `AEROTRACE_JOBS=4` (env.sh gave Gmsh 8 threads on the Mac,
+  D-019 fixes 4); a shell `AEROTRACE_TOOLS` refused; the mesher's `mesh-inputs.json` and `domain.geo` checked against
+  the plan (threads, sizes, box, wake). Results only from the engine's exits (mesh 0/3, solve 0/3/4, JSON, not stopped,
+  no outside signal); anything else sets the working folder aside in `abandoned/`, records nothing, halts.
+  Ctrl-C/SIGTERM: nothing new starts, steps in flight waited for, never killed, exit 130. `all` pauses at an inviscid
+  default-limiter run's cap (`run NAME` makes the rerun; `--no-pause-at-cap`). `clean-abandoned`. Report: `report_cells`
+  read from `report.cells`, `converged_but_unsettled`, a pooled-s far-field fit beside the per-level one.
+- `test_p14_wing.py` rewritten: the real CLI's JSON and exits; the thread count through the repo's own `env.sh` and
+  `aerotrace.sh` (stub binary); refusal at 8 threads; an exit-fault matrix; the pause; two Ctrl-C cases; `main`.
+  78 checks; selftest 93. Both pass on Python 3.13 and 3.9.25. Merged 4865254 (the D-036 fake core) on the way.
+- Spec section 10: notes on items 2, 4, 13 and new items 14-16 (what counts as a result; the pause, `D1-inv` then
+  `H1-inv` alone, a stall waits for the user; the added checks). No wing run made.
+- `p14_recheck_a.py`: the cap branch as `p13_criterion` computes it (window means, 3n rows, the 1e-7 waiver for any
+  ratio); `target_by_rows` recorded; tests 89; `derived` 289 of 289, output unchanged.
+- Not run here: the real CLI, Gmsh, SU2. Next: the advisor re-checks section 10's changes; the T7 steps in
+  NEXT_SESSION section 7 item P14, step 3.

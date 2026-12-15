@@ -329,6 +329,10 @@ total / pressure / friction / momentum per coefficient; `SIGTERM` is handled, `S
 P14 (2026-12-10, a cloud session; draft PR #2 into `develop`): Part A's independent recheck and Part B's tool are
 written and tested in the cloud; both run on the T7 (NEXT_SESSION section 7 item P14). Weekly allowance 99 % at the
 start (the user's cap 97 %; the user chose to continue in the cloud).
+2026-12-15: the advisor's review of PR #2 (2026-12-14) is taken: Part A's recheck was sound (two notes fixed); Part
+B's tool was not ready for `all` and is fixed before any wing run (Gmsh pinned to 4 threads, only the engine's exits
+count, Ctrl-C, a pause at an inviscid run's cap, the mesher's record checked; spec section 10 items 13-16). The
+advisor re-checks the fixes on the T7 before the first wing run; then `run D1-inv`, `run H1-inv` alone, `all`.
 
 Earlier: None running. P9 (M6 specification and slice 1) done headless in session 23 (2026-12-02 08:05); next the user's look at
 the Results section (and at P7/P8's groups), then P10 in a fresh session. Weekly allowance about 59 %, 5-hour window

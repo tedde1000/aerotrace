@@ -588,8 +588,10 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         the advisor reads the outcome adversarially. **Written on 2026-12-10 in a cloud session** (which cannot reach
         the evidence, SU2 or Gmsh): `Validation/tools/p14_recheck_a.py`, from the specification alone (the tool's
         computing code unread), with Toepfer's Blasius (f''(0) within 5e-16 of Boyd), its own VTU reader (tested on
-        `Source/Core/tests/data/su2-tiny`) and its own reading of 3.5. Tests: `test_p14_recheck_a.py SCRATCH` (81 checks,
-        fabricated evidence included). Its `derived` mode, from the tracked report.json alone, agrees on **289 of 289**
+        `Source/Core/tests/data/su2-tiny`) and its own reading of 3.5. Tests: `test_p14_recheck_a.py SCRATCH` (89 checks,
+        fabricated evidence included). The advisor read it on 2026-12-14 (PR #2): sound, ready for `evidence`; its two
+        notes were taken (the cap branch computes the drift from window means, as `p13_criterion` does, and the
+        docstring says the branch goes by SU2's log alone). Its `derived` mode, from the tracked report.json alone, agrees on **289 of 289**
         figures (`Documentation/reports/validation-p14/recheck-derived.md`); it found only that the specification leaves
         the L1-L3 spread's normalization open (the report divides by Blasius; nothing is judged on it). **To do on the
         T7**, main checkout, after pulling: `/usr/bin/python3 -I Validation/tools/p14_recheck_a.py evidence` (minutes;
@@ -607,20 +609,38 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         selftest SCRATCH` (54 checks: t quantiles, Celik et al.'s published example, the far-field fit, the studies
         and the report on fabricated evidence, SU2's own VTU files) and `test_p14_wing.py SCRATCH` (34 checks: the
         whole plan against a fake CLI: evidence and its SHA-256 records, cleanup, a failed mesh, reruns, STOP, the
-        free-space guard, the lock). **To do on the T7**, after PR #2 is merged into `develop` and pulled:
-        - the advisor reads spec section 10 first (the cloud session had no advisor tool);
+        free-space guard, the lock). **The advisor reviewed it on 2026-12-14** (PR #2): the readings stand; the tool was
+        fixed before any wing run (spec section 10's notes of that date and items 14-16): Gmsh pinned to 4 threads
+        after `env.sh` (it would have run on 8), only the engine's own exits count as results (anything else is set
+        aside and halts the batch), Ctrl-C and SIGTERM stop cleanly, `all` pauses when an inviscid default-limiter run
+        reaches its cap, and each mesh's own record is checked against the plan. Tests now: selftest 93 checks,
+        `test_p14_wing.py` 78 (Python 3.13 and 3.9.25). **To do on the T7**, after PR #2 is merged into `develop` and
+        pulled:
+        - the advisor re-checks the review's fixes (spec section 10: the notes of 2026-12-14 and items 14-16);
         - `cd "/Volumes/Samsung T7 SSD/aerotrace"`, then
           `/usr/bin/python3 -I Validation/tools/p14_wing.py selftest "$(mktemp -d)"` and
-          `/usr/bin/python3 -I Validation/tools/test_p14_wing.py "$(mktemp -d)"` (seconds; both exit 0);
-        - one run first, to see the real CLI's evidence: `/usr/bin/python3 -I Validation/tools/p14_wing.py run D1-inv`,
-          then `... p14_wing.py status` and a look at `Validation/runs/p14-wing/runs/D1-inv/run.json`
-          (`snapshot_checks` all true, `su2_target_reached`);
+          `/usr/bin/python3 -I Validation/tools/test_p14_wing.py "$(mktemp -d)"` (seconds; both exit 0; the second runs
+          the repo's own `Scripts/env.sh` and `Scripts/aerotrace.sh` on a stub binary, never the staged CLI);
+        - `unset AEROTRACE_TOOLS` if it is set (the tool refuses it);
+        - one run first: `/usr/bin/python3 -I Validation/tools/p14_wing.py run D1-inv`, then `... p14_wing.py status`
+          and a look at `Validation/runs/p14-wing/meshes/D1/mesh.json` (`threads` 4, every `mesh_inputs_checks` true)
+          and `Validation/runs/p14-wing/runs/D1-inv/run.json` (`snapshot_checks` all true, `su2_target_reached`);
+        - then `... p14_wing.py run H1-inv` alone and a look at its history: the rows to the 10-order target and the
+          residual's floor, not CL (section 10 item 15). If it stalls above 10 orders, stop and ask the user: no other
+          wing run until they decide, and the decision goes into section 10, dated, before the next run;
         - the rest: `nohup /usr/bin/python3 -I Validation/tools/p14_wing.py all --workers 2 >
-          "$(getconf DARWIN_USER_TEMP_DIR)p14-wing-all.log" 2>&1 &` (about 3-6 hours; **2 workers**: a Fine run is
-          about 3.4 M cells and 5.3 GB); `status` any time; it resumes where it stopped;
-          `touch "$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing/STOP"` stops it after the running steps (delete
-          the file to go on). A folder under `Validation/runs/p14-wing/` without its `mesh.json` or `run.json` (an
-          interrupted copy) stops that mesh's chain until someone looks at it;
+          "$(getconf DARWIN_USER_TEMP_DIR)p14-wing-all.log" 2>&1 &` (**2 workers**: a Fine run is about 3.4 M cells
+          and 5.3 GB; 5-6 hours if the runs reach their targets, about 33 hours in the review's worst case). It pauses
+          (exit 1, "waits for a person") when an inviscid default-limiter run reaches its cap: look at that run's
+          history, then `p14_wing.py run NAME` makes its rerun and `all` again goes on (`--no-pause-at-cap` lets every
+          rerun go on). `status` any time; it resumes where it stopped. To stop it:
+          `touch "$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing/STOP"` (after the running steps; delete the file
+          to go on), Ctrl-C on a foreground run, or `kill -TERM` on the tool's own PID. **Never kill an aerotrace, Gmsh
+          or SU2 process**: a killed CLI leaves its engine running. A step that did not end with the engine's verdict
+          is set aside in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing/abandoned/` (`status` lists them; the
+          next attempt's record names them; `p14_wing.py clean-abandoned` deletes them). A folder under
+          `Validation/runs/p14-wing/` without its `mesh.json` or `run.json` (an interrupted copy) stops that mesh's
+          chain until someone looks at it;
         - `/usr/bin/python3 -I Validation/tools/p14_wing.py report` writes `wing-report.json`/`.md` to the evidence and
           to `Documentation/reports/validation-p14/`; then VALIDATION.md's V-4, V-5, V-6 and the summary (spec
           section 5), with V-5's flat-plate friction estimate from sources fetched then (4.6).
