@@ -4,23 +4,38 @@ the readings this tool makes are section 10 there, recorded before any wing run)
 
   p14_wing.py plan                      every mesh and run of section 4 in its fixed order, with its settings
   p14_wing.py status                    what has evidence, what is missing, the temp folder's size and free space
-  p14_wing.py all [--workers N] [--min-free-gb G]
+  p14_wing.py all [--workers N] [--min-free-gb G] [--no-pause-at-cap]
                                         makes every mesh and runs every run that has no evidence yet, N meshes'
-                                        chains at a time (2 on the 24 GB Mac: a Fine run needs about 5 GB); resumable
+                                        chains at a time (2 on the 24 GB Mac: a Fine run needs about 5 GB); resumable.
+                                        Pauses (exit 1, nothing lost) when an inviscid default-limiter run reaches
+                                        its cap without SU2's target, before its rerun (section 10 item 15)
   p14_wing.py mesh NAME                 one mesh of the plan
-  p14_wing.py run NAME                  one run of the plan (its mesh is made first if it has no evidence)
+  p14_wing.py run NAME                  one run of the plan (its mesh first if it has no evidence; its rerun when 4.1
+                                        asks for one, without a pause)
   p14_wing.py report                    sections 4.2-4.6 from the evidence: wing-report.json and .md
+  p14_wing.py clean-abandoned           deletes the working folders set aside in the temp folder's abandoned/
   p14_wing.py selftest SCRATCH          the statistics, the report and the readers on fabricated evidence (no SU2)
 
-The plan (4.1-4.6): meshes D1-D5 (Draft), B1-B5 (Balanced), H1-H3 (High), F1-F3 (Fine: High's lengths over sqrt 2,
-45 curvature elements), then the far-field meshes f050-1..5, f025-1..5, f0125-1..5 (Balanced sizes, the domain's
-distances times f, the far-field size min(2.5, 1.25 f D/L)). Every mesh is solved once inviscid with the default
-limiter (NAME-inv, cap 3,000); B1-B5 again with limiter none (Bk-none); D1 and B1 with ransSA (D1-sa, B1-sa, cap 4,000).
+The plan (4.1-4.6): meshes D1-D5 (Draft), B1-B5 (Balanced), H1-H3 (High), F1-F3 (Fine: High's wall and wake
+sizes over sqrt 2; its minSize and curvatureElements change too, but the mesher uses neither, section 10 item 4), then
+the far-field meshes f050-1..5, f025-1..5, f0125-1..5 (Balanced sizes, the domain's distances times f, the far-field
+size min(2.5, 1.25 f D/L)). Every mesh is solved once inviscid with the default limiter (NAME-inv, cap 3,000); B1-B5
+again with limiter none (Bk-none); D1 and B1 with ransSA (D1-sa, B1-sa, cap 4,000).
 Residual target 10 orders, alpha 5 deg, 30 m/s, standard air, auto reference values (--geometry). A run that SU2 takes
 to its cap without meeting its target is rerun once from scratch on the same mesh with the cap doubled (NAME-r2),
 whatever the core's verdict, except a `none` run (4.4: it counts as "limiter needed"); a run SU2 stops before its cap
 is reported, not rerun. A mesh Gmsh fails to make is a failure and is never made again. Converged (section 10): SU2's
 log says its target was met and relrms[P] <= -10 on one of the last two rows; the literal 4.1 test is shown beside it.
+
+Gmsh runs on 4 threads (D-019): every CLI call sources Scripts/env.sh and then sets AEROTRACE_JOBS=4 (env.sh alone gives
+CPUs - 2, 8 on the 10-core Mac), an AEROTRACE_TOOLS already set in the shell is refused, and each mesh's own record
+(mesh-inputs.json, domain.geo) must match the plan, threads included, before the mesh counts. A CLI exit is a result
+only when it is the engine's verdict (section 10 item 14): mesh 0 or 3, solve 0, 3 or 4, with the CLI's JSON, not
+stopped, no signal from outside (an engine's own crash is a verdict). Anything else (130 stopped, 1, 2, 126, 127, no
+JSON, a kill) records nothing, sets the working folder aside in abandoned/ (shown by `status`, named in the next
+attempt's record, deleted only by `clean-abandoned`) and halts the batch. Ctrl-C or SIGTERM halts too: nothing new
+starts, the steps in flight are waited for, never killed (a killed CLI leaves its engine running), exit 130. Never
+kill an aerotrace, Gmsh or SU2 process by hand: stop with the STOP file or Ctrl-C.
 
 Works in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing` (the CLI, SU2 and their files must be on the internal
 disk, D-018, D-023) and copies the evidence to Validation/runs/p14-wing/ (meshes/NAME, runs/NAME), verifying every copy
