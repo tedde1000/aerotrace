@@ -31,7 +31,8 @@ namespace aero {
 ///                  row late, so the last row can lie above the target SU2 stopped at.
 ///                  That row counts when solver.log has SU2's "All convergence criteria
 ///                  satisfied." and no interrupt signal, the row is at the target, and
-///                  the latest lies at most 0.1 orders short of it. The message then
+///                  the residual rose at most 0.1 orders in the last iteration (so the
+///                  latest lies at most 0.1 short of the target). The message then
 ///                  gives both rows; residualDrop stays the latest (D-036)
 ///   maxIterations  iteration limit reached, or the solver finished without
 ///                  converging; the message says the result is NOT converged

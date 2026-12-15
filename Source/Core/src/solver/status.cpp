@@ -16,8 +16,10 @@ namespace {
 constexpr double kDivergingRise = 3.0;  ///< orders of magnitude above the lowest pressure residual (see
                                          ///< measure_residual for when the first row is left out)
 constexpr std::size_t kMinRowsForCoefficients = 10;
-constexpr double kStopRowAllowance = 0.1;  ///< orders of magnitude the latest row may lie short of the target
-                                           ///< when SU2 stopped at it on the row before (D-036)
+constexpr double kStopRowAllowance = 0.1;  ///< orders of magnitude the residual may rise in the iteration after
+                                           ///< the row SU2 stopped at its target on (D-036)
+constexpr double kRoundingSlack = 1e-12;   ///< history.csv has 10 significant digits: this absorbs only the binary
+                                           ///< rounding of a difference of two of them, so a rise of 0.1 is 0.1
 
 const char* const kCoefficientColumns[] = {"cl", "cd", "csf", "cmx", "cmy", "cmz", "cfx", "cfy", "cfz"};
 
@@ -134,6 +136,17 @@ std::string significant(double value) {
 
 std::string orders(double value) { return format_fixed(value, 2); }
 
+/// `value` as orders() writes it, or with as many more decimals (up to 12) as it takes not to
+/// print it equal to `limit` when it differs from it: a residual 9.996 orders down is not
+/// "10.00" against a target of 10.00. Rounding keeps order, so the text is on the right side.
+std::string orders_against(double value, double limit) {
+    for (int decimals = 2; decimals < 12; ++decimals) {
+        const std::string text = format_fixed(value, decimals);
+        if (value == limit || text != format_fixed(limit, decimals)) return text;
+    }
+    return format_fixed(value, 12);
+}
+
 std::string sentence(std::string text) {
     if (!text.empty() && text.back() != '.') text += '.';
     return text;
@@ -163,23 +176,26 @@ json last_coefficients(const History& history) {
 /// What the row before the latest says about the residual target (D-036).
 enum class StopRow {
     none,      ///< it has no say: the latest row decides
-    accepted,  ///< SU2 stopped at the target on it, and the latest row lies within kStopRowAllowance
-    tooHigh    ///< SU2 stopped at the target on it, but the latest row lies further short of the target
+    accepted,  ///< SU2 stopped at the target on it, and the residual rose at most kStopRowAllowance after it
+    rose       ///< SU2 stopped at the target on it, but the residual rose more than that in the last iteration
 };
 
 /// SU2 applies its stop test one row late (measure_residual), so when the latest row misses
 /// the target, the row before it decides whether SU2 stopped at the target. That row counts
 /// only on SU2's own statement in solver.log, never after a signal (SU2 8.1 to 8.5 make the
 /// same statement when a signal stops them), and only when it meets the caller's target:
-/// a run SU2 stopped at its own 10 orders is not converged at 12. The latest row may then
-/// lie at most kStopRowAllowance short of the target: a larger rise in the last iteration
-/// keeps the verdict on the latest row.
+/// a run SU2 stopped at its own 10 orders is not converged at 12. The residual may then rise
+/// at most kStopRowAllowance in the last iteration, which keeps the latest row at most that
+/// far short of the target; a larger rise keeps the verdict on the latest row. The rise is
+/// bounded, not the shortfall alone: a 12-order run judged at 10 whose last row jumps from
+/// -12.01 to -9.95 lies only 0.05 short.
 StopRow stop_row(const Measures& m, const SolverLog& solverLog, double target) {
     if (!m.residualDrop || *m.residualDrop >= target) return StopRow::none;
     if (!solverLog.criteriaSatisfied || solverLog.interrupted || !m.previousDrop || *m.previousDrop < target) {
         return StopRow::none;
     }
-    return *m.residualDrop >= target - kStopRowAllowance ? StopRow::accepted : StopRow::tooHigh;
+    const double rise = *m.previousDrop - *m.residualDrop;
+    return rise <= kStopRowAllowance + kRoundingSlack ? StopRow::accepted : StopRow::rose;
 }
 
 /// With a StopRow other than none the phrase gives the row SU2 judged and the latest (D-036).
@@ -189,14 +205,16 @@ std::string residual_phrase(const Measures& m, double target, StopRow stopRow) {
         const std::string judged = "the pressure residual was " + orders(*m.previousDrop) +
                                    " orders of magnitude below its largest value at the iteration before the last, "
                                    "the one SU2's stop test reads, ";
-        if (stopRow == StopRow::accepted) {
-            return judged + "and is " + orders(*m.residualDrop) + " at the last (target " + orders(target) + ")";
-        }
-        return judged + "but is " + orders(*m.residualDrop) + " at the last, more than " + orders(kStopRowAllowance) +
-               " orders short of the target (" + orders(target) + ")";
+        const std::string last = orders_against(*m.residualDrop, target) + " at the last";
+        if (stopRow == StopRow::accepted) return judged + "and is " + last + " (target " + orders(target) + ")";
+        return judged + "but is " + last + ", a rise of " +
+               orders_against(*m.previousDrop - *m.residualDrop, kStopRowAllowance) +
+               " orders in one iteration, more than the " + orders(kStopRowAllowance) + " allowed (target " +
+               orders(target) + ")";
     }
-    return "the pressure residual has dropped " + orders(*m.residualDrop) + " orders of magnitude from its " +
-           (m.dropFromLargest ? "largest" : "first") + " value (target " + orders(target) + ")";
+    return "the pressure residual has dropped " + orders_against(*m.residualDrop, target) +
+           " orders of magnitude from its " + (m.dropFromLargest ? "largest" : "first") + " value (target " +
+           orders(target) + ")";
 }
 
 std::string change_phrase(const std::optional<double>& cl, const std::optional<double>& cd, std::size_t rows) {

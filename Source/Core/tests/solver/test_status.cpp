@@ -280,6 +280,20 @@ Case plate_case() {
     return value;
 }
 
+/// The plate's history with relrms[P] of the last two rows written as given, digit for digit:
+/// su2_history computes relrms[P] by subtraction, which turns -9.9 into -9.8999999999999986.
+std::string plate_history_exact(const std::string& beforeLast, const std::string& last) {
+    double before = 0.0;
+    double after = 0.0;
+    REQUIRE(parse_double(beforeLast, before));
+    REQUIRE(parse_double(last, after));
+    const std::vector<double> rms = plate_rms(before, after);
+    std::string text = su2_history({rms.begin(), rms.end() - 2});
+    text += "120, " + format_number(rms[120]) + ", " + beforeLast + ", 0.0142, 0\n";
+    text += "121, " + format_number(rms[121]) + ", " + last + ", 0.0142, 0\n";
+    return text;
+}
+
 } // namespace
 
 TEST_CASE("SU2 tests its residual target one row late (the real tiny run)") {
@@ -475,18 +489,19 @@ TEST_CASE("a run SU2 stopped at its target on its last allowed iteration is conv
     }
 }
 
-TEST_CASE("the last row may lie at most 0.1 orders short of the target SU2 stopped at") {
-    // A larger rise in the iteration after SU2's test keeps the verdict on the last row (D-036).
+TEST_CASE("the residual may rise at most 0.1 orders in the iteration after SU2's stop test") {
+    // A larger rise keeps the verdict on the last row (D-036). The rise is bounded, not only
+    // how far the last row lies short of the target.
     const std::string runDir = fresh_dir("solver-status-stop-row-allowance");
     write_file(join_path(runDir, "solver.log"), su2_exit_at_target());
-    {  // 0.09 short: within the allowance
+    {  // a rise of 0.092: within the allowance
         write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.91)));
         const json status = run_status(plate_case(), runDir);
         INFO(status.at("message"));
         CHECK(status.at("state") == "converged");
         CHECK(contains(status.at("message"), "and is 9.91 at the last (target 10.00)."));
     }
-    {  // 0.11 short, with CL and CD steady: NOT converged, and the message says why
+    {  // a rise of 0.112, with CL and CD steady: NOT converged, and the message says why
         write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, -9.89)));
         const json status = run_status(plate_case(), runDir);
         INFO(status.at("message"));
@@ -495,15 +510,94 @@ TEST_CASE("the last row may lie at most 0.1 orders short of the target SU2 stopp
         CHECK(status.at("message") ==
               "The result is NOT converged: SU2 stopped after 122 of 20000 iterations and the pressure residual was "
               "10.00 orders of magnitude below its largest value at the iteration before the last, the one SU2's stop "
-              "test reads, but is 9.89 at the last, more than 0.10 orders short of the target (10.00); CL changed by 0 "
-              "and CD by 0 over the last 100 iterations (tolerance 1.00e-5). Treat the coefficients as indicative only.");
+              "test reads, but is 9.89 at the last, a rise of 0.11 orders in one iteration, more than the 0.10 allowed "
+              "(target 10.00); CL changed by 0 and CD by 0 over the last 100 iterations (tolerance 1.00e-5). Treat the "
+              "coefficients as indicative only.");
     }
     for (const double last : {-9.0, -8.0}) {  // one and two orders short
         write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.002, last)));
         const json status = run_status(plate_case(), runDir);
         INFO(status.at("message"));
         CHECK(status.at("state") == "maxIterations");
-        CHECK(contains(status.at("message"), "but is " + format_fixed(-last, 2) + " at the last, more than 0.10 orders"));
+        CHECK(contains(status.at("message"), "but is " + format_fixed(-last, 2) + " at the last, a rise of " +
+                                                 format_fixed(10.002 + last, 2) + " orders in one iteration"));
+    }
+    {  // only 0.05 short, after a rise of 0.55: the row SU2 stopped on overshot the target
+        write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-10.5, -9.95)));
+        const json status = run_status(plate_case(), runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(contains(status.at("message"), "the pressure residual was 10.50 orders of magnitude below its largest "
+                                             "value at the iteration before the last, the one SU2's stop test reads, "
+                                             "but is 9.95 at the last, a rise of 0.55 orders in one iteration, more "
+                                             "than the 0.10 allowed (target 10.00)"));
+    }
+    {  // SU2 stopped at its own 12 orders; judged with 10 the last row lies 0.05 short, after a jump of 2.06
+        write_file(join_path(runDir, "history.csv"), su2_history(plate_rms(-12.01, -9.95)));
+        write_file(join_path(runDir, "solver.log"),
+                   su2_exit(kCriteriaSatisfied, "      -9.95000", "         < -12", "          No"));
+        const json status = run_status(plate_case(), runDir);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(contains(status.at("message"), "was 12.01 orders of magnitude below its largest value at the iteration "
+                                             "before the last, the one SU2's stop test reads, but is 9.95 at the "
+                                             "last, a rise of 2.06 orders in one iteration"));
+    }
+}
+
+TEST_CASE("the stop row's limits hold at their boundaries") {
+    // relrms[P] written digit for digit (plate_history_exact). SU2's test passes at the target
+    // itself (monitor <= minLogResidual in COutput::ConvergenceMonitoring, 8.0.0 to 8.6.0), and
+    // a rise of exactly 0.1 is within the allowance whatever the binary rounding of the rows:
+    // -10.002 then -9.902 differ by 0.10000000000000142 in binary.
+    const std::string runDir = fresh_dir("solver-status-stop-row-boundaries");
+    write_file(join_path(runDir, "solver.log"), su2_exit_at_target());
+    const auto status_of = [&](const std::string& beforeLast, const std::string& last) {
+        write_file(join_path(runDir, "history.csv"), plate_history_exact(beforeLast, last));
+        return run_status(plate_case(), runDir);
+    };
+    {  // the row SU2 stopped on exactly at the target
+        const json status = status_of("-10", "-9.95");
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+        CHECK(contains(status.at("message"), "was 10.00 orders of magnitude below its largest value at the iteration "
+                                             "before the last, the one SU2's stop test reads, and is 9.95 at the last "
+                                             "(target 10.00)"));
+    }
+    for (const auto& [beforeLast, last] : {std::pair<std::string, std::string>{"-10", "-9.9"}, {"-10.002", "-9.902"},
+                                          {"-10.05", "-9.95"}}) {  // a rise of exactly 0.1
+        const json status = status_of(beforeLast, last);
+        INFO(beforeLast << " then " << last);
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+    }
+    {  // a rise of 0.1001: the message gives the rise with the decimals that show it
+        const json status = status_of("-10.002", "-9.9019");
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "maxIterations");
+        CHECK(contains(status.at("message"), "but is 9.90 at the last, a rise of 0.1001 orders in one iteration, more "
+                                             "than the 0.10 allowed (target 10.00)"));
+    }
+    {  // a last row 0.004 short reads 9.996, not 10.00 against a target of 10.00
+        const json status = status_of("-10", "-9.996");
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+        CHECK(contains(status.at("message"), "and is 9.996 at the last (target 10.00)"));
+    }
+    {  // a last row exactly at the target: the usual message, with two decimals
+        const json status = status_of("-9.99", "-10");
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "converged");
+        CHECK(contains(status.at("message"), "after 122 iterations the pressure residual has dropped 10.00 orders of "
+                                             "magnitude from its largest value (target 10.00), and CL changed by"));
+    }
+    {  // the same in the usual message, while SU2 runs
+        write_file(join_path(runDir, "solver.log"), "Iterating...\n");
+        const json status = status_of("-10", "-9.996");
+        INFO(status.at("message"));
+        CHECK(status.at("state") == "running");
+        CHECK(contains(status.at("message"), "and the pressure residual has dropped 9.996 orders of magnitude from its "
+                                             "largest value (target 10.00)."));
     }
 }
 
