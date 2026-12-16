@@ -394,23 +394,21 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
    installed one, then `Scripts/cli-e2e.sh` and `Scripts/build-app.sh --no-test` run real Gmsh through it. If the
    installed copy differs in anything else, bring that into `Scripts/` first.
 5. `Scripts/doctor.sh` exists since session 13 (drive, space, toolchain, built pieces, DeepGuard). Done.
-6. **The linker warning `ignoring duplicate libraries`: fixed in `Source/Core/CMakeLists.txt` (P16), not yet seen
-   gone.** CMake's policies CMP0156 and CMP0179 drop the repeated module libraries for linkers that do not need
-   them; checked on Linux with LLD (no repeats left, 8 of 8 suites) and with GNU ld (unchanged). **For the Mac:**
-   `Scripts/build-core.sh` must show no linker warning and 11 of 11, then `Scripts/cli-e2e.sh` and
-   `Scripts/build-app.sh --no-test`. If the warning is still there: `housekeeping-p16.md` section 3 names the
-   fallback. The same change lets a core without VTK configure without the CLI and `test_cli`.
-7. Solver questions (`core-solver.md`; what each needs from the user: `housekeeping-p16.md` section 5): confirm or
-   revert D-015; the `stalled` state has no definition; status judges with the caller's iteration limit, not the
-   run's snapshot. Settled since: the sideslip question, by D-032's projection onto the case's wind axes
-   (`CFD_METHODS.md` section 2).
-8. Volmesh questions (`core-volmesh.md`; `housekeeping-p16.md` section 5): the 2 % leak tolerance calls the correct
-   coarse tiny mesh leaky; drop the parser leniency SU2 lacks; a consistently mirrored mesh is called unusable.
-   Settled in practice since P13: `naca0012_2d.geo` takes `wall_name` and the validation tool passes `wall`.
-9. Domain + meshing questions (`core-meshing.md`; `housekeeping-p16.md` section 5): estimate calibrated at the
-   recipe's box and wake; default distances are multiples of the largest extent (tracer wing box 7x the recipe's
-   volume); the in-script `General.AbortOnError = 3` overrides `AEROTRACE_GMSH_KEEPGOING`; `remeshSurface = false`
-   meshed poorly and the app offers it without a caution.
+6. **The linker warning `ignoring duplicate libraries`: fixed (P16) and gone on the Mac** (T7, 2026-12-15:
+   `Scripts/build-core.sh` 11 of 11 without it, then `Scripts/cli-e2e.sh` and `Scripts/build-app.sh --no-test`;
+   SESSION_LOG). Done. A core without VTK configures without the CLI and `test_cli`.
+7. Solver questions (`core-solver.md`): **answered by the user 2026-12-15, D-037.** D-015 confirmed; no `stalled`
+   state; status takes the iteration limit from the run's snapshot and the targets from the caller. In the pull
+   request that adds D-037; its T7 checks are in D-037 and the PR. Settled before: sideslip (D-032).
+8. Volmesh questions (`core-volmesh.md`): **answered, D-037.** A remeshed wall volume more than 2 % off is a
+   warning (`wall_volume_differs`, verdict poor), more than 10 % unusable (`leaky_wall` smaller,
+   `wall_larger_than_surface` larger); kept triangles (`remeshSurface` off) keep the 2 % limit; the CLI prints the
+   report's warnings on stderr; the specification's text says what the parser does; consistently mirrored meshes
+   stay unusable (revisit if other tools' meshes are imported). Settled before: the 2-D wall marker (P13).
+9. Domain + meshing questions (`core-meshing.md`): **answered, D-037.** The estimate stays until P12 shows whether
+   it misleads; the default distances are decided after P14 Part B's far-field study (V-6); `AbortOnError` stays in
+   the script; "Re-mesh the surface" off gets a caution line (a Mac build and a look). For P12: the results views
+   do not carry the mesh verdict, so results on a mesh 2-10 % off show no mesh warning (D-037, what it costs).
 10. Geometry: no open questions (D-016).
 11. **Reference values in "auto" mode: decided (a), D-025; implemented in the core (session 17, P5 step a).** Was: Hosts must copy `aero_domain_json`'s `reference` into
    the case before `aero_solver_prepare`; the core does not check, and a skipped copy gave CL 1.2189 instead of

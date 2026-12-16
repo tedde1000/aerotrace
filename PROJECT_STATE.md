@@ -358,19 +358,20 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
   accepted for now, D-017).
 - Usage budget: weekly allowance is the pacing constraint (see `NEXT_SESSION.md`); Ultracode
   review workflows can exhaust a 5-hour window in under 20 minutes.
-- Solver questions for the lead (`Documentation/reports/core-solver.md`): confirm D-015 (verdicts
-  follow SU2's residual measure, coefficient window judged only when filled); SU2's incompressible
-  sideslip angle is `atan(Vy/Vx)`, which differs from the case's convention when both angles are
-  non-zero (the forces JSON says so); `stalled` is undefined.
-- Volmesh questions for the lead (`Documentation/reports/core-volmesh.md`): the 2 % leak tolerance
-  flags a correct coarse mesh (tiny: -2.49 %; real leak: -100 %); the 2D recipe names its wall
-  `airfoil`; the specification's parser leniency contradicts SU2's reader (now flagged).
+- Solver questions (`Documentation/reports/core-solver.md`): answered by the user 2026-12-15 (D-037): D-015
+  confirmed; no `stalled` state; status takes the iteration limit from the run's snapshot, the targets from the
+  caller. Sideslip: settled by D-032's projection onto the case's wind axes.
+- Volmesh questions (`Documentation/reports/core-volmesh.md`): answered (D-037): a remeshed wall volume more than
+  2 % off is a warning (`wall_volume_differs`, poor), more than 10 % unusable (`leaky_wall` if smaller,
+  `wall_larger_than_surface` if larger; tiny coarse mesh: -2.49 %, now poor; real leak: -100 %); with the triangles
+  kept (`remeshSurface` off) more than 2 % stays unusable; the specification's text says what the parser does;
+  mirrored meshes stay unusable. The 2D wall name: settled by P13 (`wall_name`).
 - Geometry (`Documentation/reports/core-geometry.md`): the user's answers are D-016 (exact row silhouettes,
   full-precision ASCII export only, reader warnings shown). A glTF with a missing texture image now loads (images are never read).
-- Domain + meshing questions for the lead (`Documentation/reports/core-meshing.md`): the estimate is
-  calibrated only at the recipe's box and wake; default distances are multiples of the largest extent
-  (span), giving the tracer wing a box 7x the recipe's; the in-script `AbortOnError` overrides the
-  wrapper's keep-going switch; keeping the exported triangles meshed poorly in the one manual run.
+- Domain + meshing questions (`Documentation/reports/core-meshing.md`): answered (D-037): the estimate stays
+  until P12; the default distances (a box 7x the recipe's for the tracer wing) are decided after V-6; the in-script
+  `AbortOnError` stays; "Re-mesh the surface" off gets a caution line in the app. Open for P12: the results views do
+  not carry the mesh verdict.
 - Integration findings (`Documentation/reports/core-integration.md`): in "auto" reference mode the host must copy
   `aero_domain_json`'s reference into the case and the core does not check (a skipped copy gave CL 4x too high,
   unflagged); Gmsh meshes differ on every run of the same script and no option fixes it, so draft CL varies about ±6 % (V-2, D-020); a VTK
@@ -390,6 +391,14 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 ## Build status
 
+2026-12-15 (a cloud session on Linux, D-037, **not yet built on the T7**): the core's eight non-VTK suites pass
+(`test_solver` with the new D-037 case, `test_volmesh` 32 cases); the changed core files and tests compile without
+warnings under clang `-Wall -Wextra -Wpedantic` (the two `-Wc++20-extensions` warnings at `test_status.cpp:570` that
+the T7 saw are fixed). Not built there: geometry, results, the CLI (`pipelines.cpp`'s new stderr lines: only a
+syntax check with clang and GCC), `test_cli` and the app (`MeshViews.swift` gets the caution line, `SolverRun.swift`
+a comment; uncompiled).
+2026-12-15 (T7, SESSION_LOG "Local T7 verification of the five open pull requests"): PRs 1-5 merged; core 11/11 with
+no duplicate-library warning, cli-e2e 19/19 (second run), staging 14/14, app build and self-test 26/26.
 2026-12-10 (a cloud session on Linux, draft PR 3, **not yet built on the T7**): the core's eight non-VTK suites pass
 (`test_solver` 55 cases, two new for 2-D breakdowns); `Scripts/test-aerotrace-staging.sh` 14 of 14. Not built there:
 geometry, results, the CLI, `test_cli` and the app (one line of `MeshViews.swift` changed, uncompiled).
@@ -412,7 +421,7 @@ warnings.
 
 `Scripts/build-core.sh` → build ok, 100 % of 11 test suites pass (2026-11-18 07:55, session 17, with D-025). One linker
 warning (`ignoring duplicate libraries`), present since session 1; no compiler warnings. P16 (2026-12-10) set CMake's
-policies CMP0156 and CMP0179 against it; whether the warning is gone waits for a build on the Mac.
+policies CMP0156 and CMP0179 against it; gone on the T7 since (2026-12-15, 11/11).
 2026-12-10 (P16, a cloud session on Linux, no VTK): the eight non-VTK modules build and pass 8 of 8 suites with CMake
 3.28.3 + GCC + GNU ld and with CMake 4.5.1 + clang + LLD; the CLI and `test_cli` are skipped without VTK.
 

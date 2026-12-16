@@ -359,12 +359,14 @@ AERO_API aero_status aero_solver_prepare(const char* case_json, const char* mesh
 AERO_API aero_status aero_solver_history_json(const char* run_dir, int64_t from_row,
                                               char** out_json);
 
-/* {"state":"notStarted|running|converged|stalled|diverged|maxIterations|failed",
+/* {"state":"notStarted|running|converged|diverged|maxIterations|failed",
  *  "iterations","residualDrop","coefficients":{"cl","cd","cmy",...},
  *  "message"}: the core's verdict on a run from its history. Results from runs
- * that are not "converged" must be labelled as such by hosts. Coefficients on the
- * case's wind axes, as aero_solver_history_json (the run's snapshot, else case_json,
- * gives the angles). */
+ * that are not "converged" must be labelled as such by hosts. The iteration limit is
+ * the run's (case.snapshot.json, else case_json's); the convergence targets are
+ * case_json's, so a run can be judged again by other targets (D-037). Coefficients on
+ * the case's wind axes, as aero_solver_history_json (the run's snapshot, else
+ * case_json, gives the angles). */
 AERO_API aero_status aero_solver_status_json(const char* case_json, const char* run_dir,
                                              char** out_json);
 

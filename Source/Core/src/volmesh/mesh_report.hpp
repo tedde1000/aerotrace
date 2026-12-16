@@ -18,7 +18,8 @@ std::optional<double> wall_enclosed_volume(const Su2Mesh& mesh, const BoundaryFa
 
 /// Report on the mesh a mesher wrote into `workDir`: reads workDir/mesh.su2 and,
 /// when present, workDir/mesh-inputs.json (surface.enclosedVolume: the volume of the
-/// exported body surface) and workDir/gmsh.log. Layout:
+/// exported body surface; plan.remeshSurface: false when the mesher kept its triangles,
+/// which tightens the wall-volume limit) and workDir/gmsh.log. Layout:
 /// {"ok","dimension","nodes","cells","cellTypes":{"tetrahedron":n,...},
 ///  "markers":[{"name","faces"}],
 ///  "quality":{"measure","minimum","mean","maximum","percentile1",

@@ -564,8 +564,11 @@ TEST_CASE("the stop row's limits hold at their boundaries") {
                                              "before the last, the one SU2's stop test reads, and is 9.95 at the last "
                                              "(target 10.00)"));
     }
-    for (const auto& [beforeLast, last] : {std::pair<std::string, std::string>{"-10", "-9.9"}, {"-10.002", "-9.902"},
-                                          {"-10.05", "-9.95"}}) {  // a rise of exactly 0.1
+    for (const auto& rows : {std::pair<std::string, std::string>{"-10", "-9.9"}, {"-10.002", "-9.902"},
+                             {"-10.05", "-9.95"}}) {  // a rise of exactly 0.1
+        // Named references, not structured bindings: INFO captures them in a lambda (C++20 for bindings).
+        const std::string& beforeLast = rows.first;
+        const std::string& last = rows.second;
         const json status = status_of(beforeLast, last);
         INFO(beforeLast << " then " << last);
         INFO(status.at("message"));
@@ -663,6 +666,61 @@ TEST_CASE("a stalled residual is not converged") {
     status = run_status(value, runDir);
     CHECK(status["state"] == "running");
     CHECK(contains(status["message"], "50 of 1000 iterations"));
+}
+
+TEST_CASE("D-037: the iteration limit is the run's own, the convergence targets are the caller's") {
+    std::vector<double> rms;
+    for (int i = 0; i < 50; ++i) rms.push_back(i < 10 ? -3.0 - 0.1 * i : -4.0);  // one order, then flat
+    const std::string runDir = fresh_dir("solver-status-run-limit");
+    write_file(join_path(runDir, "history.csv"), synthetic_history(numbers(rms), 0.3, 0.02));
+    Case prepared = tracer_case();  // 4 orders, window 100
+    prepared.solver.iterations = 50;
+    write_file(join_path(runDir, "case.snapshot.json"), case_to_json(prepared).dump(2));
+
+    SUBCASE("a case edited to more iterations: the run still reached its own limit") {
+        Case edited = prepared;
+        edited.solver.iterations = 1000;
+        const json status = run_status(edited, runDir);
+        CHECK(status["state"] == "maxIterations");
+        INFO(status["message"]);
+        CHECK(contains(status["message"], "the solver reached its limit of 50 iterations"));
+    }
+    SUBCASE("a case edited to fewer iterations: a running run is still running") {
+        prepared.solver.iterations = 1000;
+        write_file(join_path(runDir, "case.snapshot.json"), case_to_json(prepared).dump(2));
+        Case edited = prepared;
+        edited.solver.iterations = 30;
+        const json status = run_status(edited, runDir);
+        CHECK(status["state"] == "running");
+        INFO(status["message"]);
+        CHECK(contains(status["message"], "50 of 1000 iterations"));
+    }
+    SUBCASE("a run without a snapshot takes the caller's limit, as before") {
+        fs::remove(fs::u8path(join_path(runDir, "case.snapshot.json")));
+        Case edited = prepared;
+        edited.solver.iterations = 1000;
+        const json status = run_status(edited, runDir);
+        CHECK(status["state"] == "running");
+        INFO(status["message"]);
+        CHECK(contains(status["message"], "50 of 1000 iterations"));
+    }
+    SUBCASE("the targets are the caller's, whatever the snapshot says") {
+        // The run dropped 1 order: the snapshot's 4 are missed, a caller's 0.5 are met.
+        Case looser = prepared;
+        looser.solver.convergence.residualReduction = 0.5;
+        json status = run_status(looser, runDir);
+        CHECK(status["state"] == "converged");
+        INFO(status["message"]);
+        CHECK(contains(status["message"], "dropped 1.00 orders of magnitude from its first value (target 0.50)"));
+
+        // A snapshot whose own target was met is judged by the caller's stricter one.
+        write_file(join_path(runDir, "case.snapshot.json"), case_to_json(looser).dump(2));
+        status = run_status(prepared, runDir);
+        CHECK(status["state"] == "maxIterations");
+        INFO(status["message"]);
+        CHECK(contains(status["message"], "(target 4.00)"));
+        CHECK(contains(status["message"], "the solver reached its limit of 50 iterations"));
+    }
 }
 
 TEST_CASE("few iterations: converged on the residual alone") {

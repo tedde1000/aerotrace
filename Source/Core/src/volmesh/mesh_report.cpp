@@ -21,18 +21,26 @@ namespace {
 // Verdict rules.
 //   unusable:   no cells; an inverted cell; a face shared by more than two cells; a
 //               marker face that is not on the boundary; a boundary face in no marker;
-//               no "wall" or no "farfield" marker; a wall volume more than 2 % away
-//               from the volume of the surface given to the mesher (the signature of
-//               a leaky surface: the mesher fills the inside of the body); a log line
-//               starting with "Error"; a "Model has N non manifold mesh edges and M
-//               boundary mesh edges" log line with N or M above zero.
-//   poor:       worst cell below 0.02, or more than 0.5 % of the cells below 0.1.
+//               no "wall" or no "farfield" marker; a wall volume more than 10 % away
+//               from the volume of the surface given to the mesher, or more than 2 %
+//               when the mesher kept that surface's triangles (plan.remeshSurface
+//               false): smaller is the signature of a leaky surface (the mesher fills
+//               the inside of the body) or of a missing part, larger of a wall that is
+//               not that surface; a log line starting with "Error"; a "Model has N non
+//               manifold mesh edges and M boundary mesh edges" log line with N or M
+//               above zero.
+//   poor:       worst cell below 0.02, or more than 0.5 % of the cells below 0.1; a
+//               remeshed wall volume more than 2 % and at most 10 % away (D-037: a
+//               correct but coarse wall gives -2.49 % on the tiny wing, the presets -0.2
+//               to -0.4 %; a part of the body missing from the mesh would look the same
+//               and leaves no other trace, so it is shown, not passed).
 //   acceptable: any cell below 0.1.
 //   good:       otherwise.
 constexpr double kPoorThreshold = 0.1;
 constexpr double kPoorMinimum = 0.02;
 constexpr double kPoorFractionLimit = 0.005;
-constexpr double kWallVolumeTolerance = 0.02;
+constexpr double kWallVolumeWarning = 0.02;  ///< |relative difference| above it: poor, or unusable for kept triangles
+constexpr double kWallVolumeLimit = 0.10;    ///< above it, or not a number: unusable (D-037)
 constexpr int kHistogramBins = 20;
 
 constexpr const char* kMeshFile = "mesh.su2";
@@ -68,6 +76,22 @@ std::string counted(std::size_t count, const char* singular, const char* plural)
 
 std::string percent_of(std::size_t part, std::size_t whole) {
     return significant(100.0 * static_cast<double>(part) / static_cast<double>(whole), 3) + " %";
+}
+
+/// A relative wall-volume difference in percent: 3 significant digits, or as many more as it
+/// takes not to print a limit the difference is not at (-2.0004 %, not -2 %, which would read
+/// as within the 2 % limit).
+std::string wall_percent(double difference) {
+    const double percent = 100.0 * difference;
+    for (int digits = 3; digits < 17; ++digits) {
+        const std::string size = significant(std::abs(percent), digits);
+        const bool looksLikeWarning = size == significant(100.0 * kWallVolumeWarning, digits) &&
+                                      std::abs(difference) != kWallVolumeWarning;
+        const bool looksLikeLimit = size == significant(100.0 * kWallVolumeLimit, digits) &&
+                                    std::abs(difference) != kWallVolumeLimit;
+        if (!looksLikeWarning && !looksLikeLimit) return significant(percent, digits);
+    }
+    return significant(percent, 17);
 }
 
 /// Outside text (log lines, paths, parser messages) made safe for JSON: invalid
@@ -346,8 +370,14 @@ const char* const kSkippedLeakCheck =
     " so the wall volume was not compared with the volume of the surface given to the mesher (the check "
     "that detects a leaking surface).";
 
-/// surface.enclosedVolume from mesh-inputs.json, or nothing (with an issue saying why).
-std::optional<double> read_expected_volume(const std::string& workDir, Findings& findings) {
+/// What mesh-inputs.json says about the body surface given to the mesher.
+struct ExpectedWall {
+    double volume = 0.0;   ///< surface.enclosedVolume
+    bool remeshed = true;  ///< plan.remeshSurface; only an explicit false means the triangles were kept
+};
+
+/// The body surface from mesh-inputs.json, or nothing (with an issue saying why).
+std::optional<ExpectedWall> read_expected_wall(const std::string& workDir, Findings& findings) {
     const std::string path = join_path(workDir, kInputsFile);
     if (!file_exists(path)) {
         findings.skipped(Severity::Info, "mesh_inputs_missing", kInputsFile,
@@ -381,28 +411,64 @@ std::optional<double> read_expected_volume(const std::string& workDir, Findings&
                              ", not a positive volume," + kSkippedLeakCheck);
         return std::nullopt;
     }
-    return value;
+    ExpectedWall expected;
+    expected.volume = value;
+    const auto plan = inputs.find("plan");
+    if (plan != inputs.end() && plan->is_object()) {
+        const auto remesh = plan->find("remeshSurface");
+        if (remesh != plan->end() && remesh->is_boolean()) expected.remeshed = remesh->get<bool>();
+    }
+    return expected;
 }
 
 json judge_wall(const Su2Mesh& mesh, const BoundaryFaces& boundary, const std::string& workDir,
                 Findings& findings) {
     const std::optional<double> enclosed = wall_enclosed_volume(mesh, boundary);
-    const std::optional<double> expected = read_expected_volume(workDir, findings);
+    const std::optional<ExpectedWall> expected = read_expected_wall(workDir, findings);
     json wall = json::object();
     wall["enclosedVolume"] = enclosed ? json(*enclosed) : json(nullptr);
-    wall["expectedVolume"] = expected ? json(*expected) : json(nullptr);
+    wall["expectedVolume"] = expected ? json(expected->volume) : json(nullptr);
     wall["relativeDifference"] = nullptr;
-    if (enclosed && expected) {
-        const double difference = (*enclosed - *expected) / *expected;
-        wall["relativeDifference"] = difference;
-        if (!(std::abs(difference) <= kWallVolumeTolerance)) {
+    if (!enclosed || !expected) return wall;
+
+    const double difference = (*enclosed - expected->volume) / expected->volume;
+    wall["relativeDifference"] = difference;
+    const std::string volumes = "The wall encloses a volume of " + significant(*enclosed, 4) +
+                                ", but the surface given to the mesher encloses " + significant(expected->volume, 4) +
+                                " (" + wall_percent(difference) + " %";
+    // Only a remeshed wall can differ by a coarse wall size. Kept triangles are the wall itself
+    // (the one Gmsh run, core-meshing.md: 0.000002 %), so for them the earlier 2 % limit stays.
+    const double limit = expected->remeshed ? kWallVolumeLimit : kWallVolumeWarning;
+    const std::string beyond = expected->remeshed ? "; more than 10 % makes the mesh unusable). "
+                                                  : "; the mesher kept the given triangles as the wall (surface "
+                                                    "remeshing off), so more than 2 % makes the mesh unusable). ";
+    if (!(std::abs(difference) <= limit)) {
+        if (difference > 0.0) {
+            // A filled body or a missing part takes whole closed parts out of the wall's
+            // boundary faces (wall_enclosed_volume), so it can only make the wall smaller.
+            findings.unusable("wall_larger_than_surface", kMeshFile,
+                              volumes + beyond +
+                                  "A leak or a missing part would make the wall smaller, not larger: " +
+                                  kInputsFile + " probably describes another surface than the one meshed" +
+                                  (expected->remeshed ? ", or the wall size is far too coarse for the body's "
+                                                        "concave parts."
+                                                      : "."));
+        } else {
             findings.unusable("leaky_wall", kMeshFile,
-                              "The wall encloses a volume of " + significant(*enclosed, 4) +
-                                  ", but the surface given to the mesher encloses " + significant(*expected, 4) +
-                                  " (" + significant(100.0 * difference, 3) +
-                                  " %; at most 2 % is allowed). The surface probably leaks, and the mesher has "
-                                  "filled the inside of the body with cells.");
+                              volumes + beyond +
+                                  "The surface probably leaks, and the mesher has filled the inside of the body "
+                                  "with cells, or part of the body is missing from the mesh" +
+                                  (expected->remeshed ? ", or the wall size is far too coarse for the body's curves."
+                                                      : "."));
         }
+    } else if (std::abs(difference) > kWallVolumeWarning) {
+        findings.add(Verdict::Poor, Severity::Warning, "wall_volume_differs", kMeshFile,
+                     volumes + ", more than 2 %). A coarse wall size changes the enclosed volume where it cuts "
+                               "across curved surfaces" +
+                         (difference < 0.0 ? ", and a part of the body missing from the mesh would look the same"
+                                           : "") +
+                         ". Check the wall in the mesh view, and treat results on this mesh as indicative until a "
+                         "finer wall size brings the two volumes within 2 %.");
     }
     return wall;
 }

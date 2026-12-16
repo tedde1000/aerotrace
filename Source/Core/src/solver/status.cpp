@@ -7,6 +7,7 @@
 
 #include "common/error.hpp"
 #include "common/text.hpp"
+#include "model/run_frame.hpp"
 #include "solver/history.hpp"
 #include "solver/solver_log.hpp"
 
@@ -307,8 +308,15 @@ json run_status(const Case& value, const std::string& runDir) {
     // On the case's wind axes (tilt-as-flow-angle.md section 7); checks the run directory.
     const History history = read_wind_history(runDir, &value);
     const SolverLog solverLog = read_solver_log(runDir);
-    const Measures m = measure(history, value.solver.convergence);
-    const Verdict verdict = judge(history, solverLog, m, value.solver);
+    // The iteration limit is the one SU2 was given: the run's snapshot (written from the same
+    // case as config.cfg's ITER), else the caller's. With the caller's, a case edited after the
+    // run would turn a running run into "maxIterations" once it asks for fewer iterations than
+    // were done, and give a finished run's message the wrong limit. The convergence targets stay
+    // the caller's, so a run can be judged again by stricter ones (D-037).
+    SolverSettings solver = value.solver;
+    if (const std::optional<Case> snapshot = read_run_snapshot(runDir)) solver.iterations = snapshot->solver.iterations;
+    const Measures m = measure(history, solver.convergence);
+    const Verdict verdict = judge(history, solverLog, m, solver);
 
     json change = json::object();
     change["cl"] = optional_number(m.clChange);

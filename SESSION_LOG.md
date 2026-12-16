@@ -1433,3 +1433,44 @@ A design session, separate from the solver work; no code under `Source/` changed
   `solve forces` on A-L1 refuses with the two-dimensional message.
 - Not done: the app's package tests (`xctest` on the T7 still fails with "file system sandbox blocked open()");
   `p14_wing.py` runs (gated, see the audit).
+
+## 2026-12-15 11:13 CET — P16 items 7-9: the user's ten answers in code (cloud session, thread "Do P16 code and docs housekeeping")
+
+- The user took all ten suggestions of `housekeeping-p16.md` section 5 on one card. Rechecked first against `develop`
+  4e41dad: PRs 1-5 settled none of them. `DECISIONS.md` D-037 records the answers; D-015's status line says confirmed.
+- Code: `status.cpp` takes the iteration limit from the run's `case.snapshot.json` (else the caller's); the targets
+  stay the caller's. `mesh_report.cpp`: a wall volume more than 2 % and at most 10 % off is `wall_volume_differs`
+  (warning, verdict poor); more than 10 %, or not a number, `leaky_wall` (unusable), as before. `stalled` removed
+  from `aerocore.h`, `status.hpp`, `SolverRun.swift`. A caution line under "Re-mesh the surface" when it is off
+  (`MeshViews.swift`, uncompiled). The spec text in `Scripts/workflows/core-modules.workflow.js` now says what the
+  parser and the report do (lenient read, `su2_would_misread`; the two wall-volume levels).
+- The leak suggestion was refined before the answer: a plain 10 % passes a lost closed part (no wall faces off the
+  boundary) without a word; the 2-10 % band shows it.
+- Tests on Linux (GCC 13 + GNU ld, no VTK): 8 of 8 suites. `test_solver` 68 cases: the new D-037 case fails 4 checks
+  with the old `status.cpp` and passes with the new. `test_volmesh` 32 cases: the wall-volume case rewritten (1.9 %
+  nothing; 2.1 % and 9.9 % poor; 10.1 % unusable; +3 % poor; +11 % unusable; the coarse tiny mesh, −2.49 %, now
+  poor). The changed C++ files compile clean under clang `-Wall -Wextra -Wpedantic`; the T7's two
+  `-Wc++20-extensions` warnings at `test_status.cpp:570` are fixed (named references for `INFO`).
+- Found: the results views do not carry mesh verdicts (`RunLabels`), so results on a mesh 2-10 % off show no mesh
+  warning, as for meshes poor on cell quality today. In D-037 ("what it costs") and NEXT_SESSION item 9, for P12.
+- For the T7 before merging: `Scripts/build-core.sh` (11 of 11), `Scripts/build-app.sh --no-test` (the caution line
+  compiles; self-test 26 of 26), and a look at the line under Advanced with "Re-mesh the surface" off.
+
+## 2026-12-15 16:20 CET — P16 / D-037: the review's five findings fixed (cloud session, same thread)
+
+- One read-only reviewer at max effort (Opus; Fable out of credits) on PR 6. Status change: correct. Five findings on
+  the wall check, all taken:
+  1. Kept triangles (`plan.remeshSurface` false in `mesh-inputs.json`) are the wall itself (0.000002 %,
+     `core-meshing.md`), so no wall size explains 2-10 %: their limit stays 2 % (unusable beyond). `read_expected_wall`
+     reads the flag; only an explicit false tightens.
+  2. A wall >10 % larger got the leak message, but a fill or a lost part takes whole closed parts out of the wall, so
+     it can only shrink it. New code `wall_larger_than_surface` (unusable): another surface in `mesh-inputs.json`, or
+     a wall far too coarse for concave parts. The leak message names a far too coarse wall too (remeshed only).
+  3. Next to a limit the message printed "-2 %, more than 2 %": `wall_percent` adds digits (-2.0004 %).
+  4. Spec item 6's test list and a lost space in item 3 (`core-modules.workflow.js`).
+  5. The CLI went on silently with a 2-10 % mesh ("verdict poor" only): `pipelines.cpp` prints the report's warnings
+     and errors ("mesh: report warning: …"). Syntax-checked with clang and GCC only (no VTK here); in D-037's costs.
+- Tests: `test_volmesh` 32 cases, 15,598 assertions; new subcases (kept triangles, larger wall, digits at the limits)
+  fail on the old `mesh_report.cpp` and pass on the new. Two `INFO` captures in the wall case were scoped (one pointed
+  into a reassigned report: a failure there crashed instead of reporting). 8 of 8 suites; clang `-Wall -Wextra
+  -Wpedantic` clean on the changed files.

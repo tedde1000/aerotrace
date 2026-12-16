@@ -81,6 +81,8 @@ the file's own orientation, the leaky mesh's wall faces enclose 0.32587, within 
 
 ## Questions for the lead
 
+_Answered by the user on 2026-12-15: `DECISIONS.md` D-037 (`housekeeping-p16.md` section 5)._
+
 - **Leak tolerance (2 %).** Measured wall volume against STL volume: draft-like meshes -0.2 to
   -0.4 %; the tiny test mesh (wall size 0.12 chords, coarser than any preset) -2.49 %, so the
   rule calls a correct coarse mesh leaky (pinned by a test). The real leak gives -100 % and

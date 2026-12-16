@@ -4,6 +4,9 @@ _2026-12-10, a cloud session on Linux (no Mac, no T7, no VTK, no Gmsh). Branch `
 a draft pull request into `develop`. Nothing here was run on the Mac: section 4 lists what the Mac must check
 before the three items count as closed._
 
+_2026-12-15: pull request 4 merged; the Mac's check 1 passed (section 4). The user answered section 5's ten
+questions: D-037, in a second pull request from the same branch._
+
 ## 1. Item 3: `Scripts/build-su2.sh` rewritten
 
 **What was wrong.** The old script was never run to the end. It built in `Build/su2` on the T7, outside the source
@@ -114,8 +117,10 @@ nothing changes. A cloud session can now run the full build and `ctest` for the 
 ## 4. What is left
 
 **For a session at the Mac** (none needs a decision; in this order):
-1. `Scripts/build-core.sh`: the linker warning must be gone and 11 of 11 suites pass; then `Scripts/cli-e2e.sh`
-   (19 of 19) and `Scripts/build-app.sh --no-test` (26 of 26), because the dylib's link line changed.
+1. **Done 2026-12-15** (T7; SESSION_LOG "Local T7 verification of the five open pull requests"): no linker warning,
+   11 of 11 suites, cli-e2e 19 of 19, self-test 26 of 26. `Scripts/build-core.sh`: the linker warning must be gone
+   and 11 of 11 suites pass; then `Scripts/cli-e2e.sh` (19 of 19) and `Scripts/build-app.sh --no-test` (26 of 26),
+   because the dylib's link line changed.
 2. `diff MeshingTools/gmsh-run.py Scripts/gmsh-run.py`. Expected: the docstring's new paragraph and the lookup
    block, nothing else. Then `cp Scripts/gmsh-run.py MeshingTools/gmsh-run.py`; `Scripts/doctor.sh` must say
    "same as Scripts/gmsh-run.py"; `Scripts/cli-e2e.sh` and the self-test's `mesh.realGmsh` run real Gmsh through
@@ -127,11 +132,16 @@ nothing changes. A cloud session can now run the full build and `ctest` for the 
 **The user's:**
 - Whether to rebuild and replace the installed solver at all (`--replace`). Nothing asks for it now; it would
   start a new provenance for every later run, and P15 (packaging) is the natural moment to decide.
-- The questions of items 7-9, section 5.
+- The questions of items 7-9, section 5: **answered 2026-12-15, D-037** (all ten suggestions, with item 8's leak
+  tolerance refined; see there).
 
 ## 5. Items 7-9: what each needs from the user
 
-Read against the code as it is on 2026-12-10. Two questions have been settled by later work and need nothing.
+Read against the code as it is on 2026-12-10, and again on 2026-12-15 after pull requests 1-5: unchanged. Two
+questions have been settled by later work and need nothing. **Answered by the user on 2026-12-15: all ten
+suggestions, D-037.** One was refined before the user answered: the leak tolerance (item 8, first row) became two
+levels, 2 % a warning and 10 % a leak, instead of a plain 10 %, because a part lost whole from the mesh leaves no wall
+faces off the boundary; its volume is its only trace, and a plain 10 % would pass it without a word.
 
 **Item 7, solver (`core-solver.md`)**
 
@@ -146,7 +156,7 @@ Read against the code as it is on 2026-12-10. Two questions have been settled by
 
 | Question | State now | Needed from you | Suggested |
 |---|---|---|---|
-| The 2 % leak tolerance calls a correct, very coarse mesh leaky (−2.49 % at a wall size of 0.12 chords; presets give −0.2 to −0.4 %; a real leak −100 %) | unchanged (`kWallVolumeTolerance = 0.02`) | keep 2 %, or loosen | 10 %: a leak is also caught, independently of any tolerance, by wall faces that are not on the boundary, and Manual mode can reach coarse wall sizes |
+| The 2 % leak tolerance calls a correct, very coarse mesh leaky (−2.49 % at a wall size of 0.12 chords; presets give −0.2 to −0.4 %; a real leak −100 %) | unchanged (`kWallVolumeTolerance = 0.02`) | keep 2 %, or loosen | 10 %: a leak is also caught, independently of any tolerance, by wall faces that are not on the boundary, and Manual mode can reach coarse wall sizes. **Refined 2026-12-15, answered (D-037):** 2-10 % is a warning (verdict poor), above 10 % unusable; with the triangles kept (`remeshSurface` off) 2 % stays the limit |
 | The 2-D recipe names its wall `airfoil`, the check requires `wall` | **settled in practice** by P13: `naca0012_2d.geo` takes `wall_name`, and the validation tool passes `wall` | nothing unless the app gets a 2-D path | closed |
 | The specification allows spaces around `=` and comment lines that SU2's reader misreads | the parser accepts them and the report then calls the mesh unusable (`su2_would_misread`) | agree to delete the leniency from the specification's text | yes; the code already does the safe thing |
 | A mesh with every cell consistently mirrored is called unusable; SU2 would turn the cells around | unchanged; only Gmsh's meshes reach the check today | nothing unless meshes from other tools are to be imported | leave |

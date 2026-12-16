@@ -70,7 +70,7 @@ public struct SolverHistory: Equatable, Sendable {
 
 /// `aero_solver_status_json`: the core's verdict on a run from its history (section 2, facts 1 and 2).
 public struct SolverStatus: Equatable, Sendable {
-    /// notStarted, running, converged, stalled, diverged, maxIterations or failed.
+    /// notStarted, running, converged, diverged, maxIterations or failed (no "stalled": D-037).
     public var state: String
     public var iterations: Int
     public var residualDrop: Double?

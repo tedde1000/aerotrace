@@ -74,6 +74,8 @@ Ultracode workflow and corrected.
 
 ## Questions for the lead
 
+_Answered by the user on 2026-12-15: `DECISIONS.md` D-037 (`housekeeping-p16.md` section 5)._
+
 - **D-015.** Confirm or revert the status rules above.
 - **Sideslip.** For incompressible runs SU2 ignores `AOA`/`SIDESLIP_ANGLE` and derives them from
   `INC_VELOCITY_INIT` (`CConfig.cpp` ~3905–3931). Its α equals the case's, so lift is unaffected, but
