@@ -390,11 +390,11 @@ built and tested headless. Waits for the user to look at the app (P1, `NEXT_SESS
 
 - SU2 8.6.0 build fails unless the build directory is inside the source root
   (`CFlowTractionInterface.cpp` line 34: an include one `../` short). `Scripts/build-su2.sh` was rewritten for
-  it in P16 (2026-12-10) and run to the end on Linux; its first run on the Mac (`--build-only`) is open
+  it in P16 (2026-12-10) and run to the end on Linux; its first run on the Mac (`--build-only`) passed 2026-12-16
   (`Documentation/reports/housekeeping-p16.md`, NEXT_SESSION section 4 item 3).
 - `Scripts/gmsh-run.py` is the tracked master of `MeshingTools/gmsh-run.py` since P16 and finds the SDK from
-  both places (checked with a stand-in SDK on Linux). The installed copy on the T7 is still the old one until a
-  Mac session compares and copies them (NEXT_SESSION section 4 item 4).
+  both places (checked with a stand-in SDK on Linux). The installed copy on the T7 is the master since 2026-12-16
+  (NEXT_SESSION section 4 item 4).
 
 ## Build status
 

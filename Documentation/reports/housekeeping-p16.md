@@ -121,11 +121,11 @@ nothing changes. A cloud session can now run the full build and `ctest` for the 
    11 of 11 suites, cli-e2e 19 of 19, self-test 26 of 26. `Scripts/build-core.sh`: the linker warning must be gone
    and 11 of 11 suites pass; then `Scripts/cli-e2e.sh` (19 of 19) and `Scripts/build-app.sh --no-test` (26 of 26),
    because the dylib's link line changed.
-2. `diff MeshingTools/gmsh-run.py Scripts/gmsh-run.py`. Expected: the docstring's new paragraph and the lookup
+2. **Done** (2026-12-16, T7: the diff showed only the docstring text and the SDK lookup block; the master was copied over `MeshingTools/gmsh-run.py` (old copy in `/Volumes/Samsung T7 SSD/aerotrace-backups/`); `doctor.sh` says "same as Scripts/gmsh-run.py"; cli-e2e 19 of 19 and the self-test 26 of 26 ran real Gmsh through it). `diff MeshingTools/gmsh-run.py Scripts/gmsh-run.py`. Expected: the docstring's new paragraph and the lookup
    block, nothing else. Then `cp Scripts/gmsh-run.py MeshingTools/gmsh-run.py`; `Scripts/doctor.sh` must say
    "same as Scripts/gmsh-run.py"; `Scripts/cli-e2e.sh` and the self-test's `mesh.realGmsh` run real Gmsh through
    it. If the installed copy differs in anything else, it is the checked one: bring that into `Scripts/` first.
-3. `Scripts/build-su2.sh --build-only`: the first run on macOS (Apple clang, arm64, DeepGuard). It fetches the
+3. **Done** (2026-12-16 07:24 CET, T7 Mac (Apple clang 21.0.0, arm64): built in 52 s, 266 MB scratch, nothing installed; built sha256 59ee0528…, installed binary untouched (sha256 1bb05d4f…)). `Scripts/build-su2.sh --build-only`: the first run on macOS (Apple clang, arm64, DeepGuard). It fetches the
    ninja submodule (network) and needs about 0.4 GB in the temp folder for some minutes. It installs nothing.
    Record the outcome and correct the script's STATUS lines.
 

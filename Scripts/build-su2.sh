@@ -8,7 +8,8 @@
 #   Scripts/build-su2.sh --keep-scratch  with any of the above: leave the scratch folder for inspection
 #
 # STATUS (2026-12-10, P16): run to completion on Linux x86_64 in a cloud session (--build-only, a first install,
-# the refusal to overwrite, --replace). NOT yet run on the Mac: make the first Mac run `--build-only`.
+# the refusal to overwrite, --replace). First Mac run, --build-only, passed 2026-12-16 07:24 CET (Apple clang
+# 21.0.0, arm64, 52 s, 266 MB scratch, nothing installed). A first install and --replace are not run on the Mac.
 # The SU2_CFD installed on the T7 was built by hand on 2026-11-11 (session 3) with the procedure this script
 # follows; its exact options were not recorded, so a rebuilt binary is a new binary: every validation record
 # (V-0 to V-10) belongs to the installed one. That is why nothing is overwritten without --replace.

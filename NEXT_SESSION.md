@@ -382,17 +382,12 @@ Scripts/run-app.sh        # opens the staged app (a window: only when someone is
 3. **`Scripts/build-su2.sh`: rewritten (P16, 2026-12-10, a cloud session; `Documentation/reports/housekeeping-p16.md`).**
    It builds in a scratch folder in the temp folder, with the build folder inside the source root, and never
    replaces an installed `SU2_CFD` unless called with `--replace`. Run to the end on Linux only (the solver it
-   built reproduces the `su2-tiny` fixture's history to the printed digits). **For the Mac:** run
-   `Scripts/build-su2.sh --build-only` once (it installs nothing; network for one submodule, about 0.4 GB in the
-   temp folder for some minutes), record the outcome and correct the script's STATUS lines. Replacing the
+   built reproduces the `su2-tiny` fixture's history to the printed digits). **Mac check done** (2026-12-16 07:24 CET, T7 Mac (Apple clang 21.0.0, arm64): built in 52 s, 266 MB scratch, nothing installed; built sha256 59ee0528…, installed binary untouched (sha256 1bb05d4f…)). Replacing the
    installed solver is the user's decision.
 4. **`Scripts/gmsh-run.py`: now the tracked master of the wrapper (P16).** It finds the SDK from `Scripts/` and
    from `MeshingTools/`; engines still start `MeshingTools/gmsh-run.py`, which is not versioned.
    `Scripts/setup-workspace.sh` installs the master where no wrapper is installed; `Scripts/doctor.sh` compares
-   the two. Checked on Linux with a stand-in SDK only. **For the Mac:** `diff MeshingTools/gmsh-run.py
-   Scripts/gmsh-run.py` (expected: the docstring's new paragraph and the lookup block), copy the master over the
-   installed one, then `Scripts/cli-e2e.sh` and `Scripts/build-app.sh --no-test` run real Gmsh through it. If the
-   installed copy differs in anything else, bring that into `Scripts/` first.
+   the two. **Mac check done** (2026-12-16, T7: the diff showed only the docstring text and the SDK lookup block; the master was copied over `MeshingTools/gmsh-run.py` (old copy in `/Volumes/Samsung T7 SSD/aerotrace-backups/`); `doctor.sh` says "same as Scripts/gmsh-run.py"; cli-e2e 19 of 19 and the self-test 26 of 26 ran real Gmsh through it).
 5. `Scripts/doctor.sh` exists since session 13 (drive, space, toolchain, built pieces, DeepGuard). Done.
 6. **The linker warning `ignoring duplicate libraries`: fixed (P16) and gone on the Mac** (T7, 2026-12-15:
    `Scripts/build-core.sh` 11 of 11 without it, then `Scripts/cli-e2e.sh` and `Scripts/build-app.sh --no-test`;
