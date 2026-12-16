@@ -1509,3 +1509,13 @@ A design session, separate from the solver work; no code under `Source/` changed
   and no JSON, SU2_CFD restaged mid-run) and stopped with a ValueError on the unfinished history row.
 - Not run here: Gmsh, the real CLI, the T7. No wing run made. Next: the T7 steps in NEXT_SESSION section 7 item P14,
   step 3, after this pull request is merged (the user's yes).
+
+## 2026-12-16 — PRs 6, 7, 8 merged; P16 Mac checks
+
+- `develop` fast-forwarded and pushed after: core 11/11 (no warnings), cli-e2e 19/19, package tests 212/212 and
+  self-test 26/26, P14 tool suites 0 failures. The full `build-app.sh` passes on the T7 (DeepGuard rule made).
+- The merge of PR 8 removed the ignored icon source PNG from the working tree; restored from
+  `/Volumes/Samsung T7 SSD/aerotrace-backups/`.
+- P16 check 2: `MeshingTools/gmsh-run.py` replaced by the tracked master (old copy in the backups folder).
+- P16 check 3: `Scripts/build-su2.sh --build-only` passes on the Mac (8 jobs, 52 s, 266 MB scratch, arm64 binary
+  sha256 59ee0528…, installed binary untouched, sha256 1bb05d4f…). Script STATUS lines not yet corrected.
