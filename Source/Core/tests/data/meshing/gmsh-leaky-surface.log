@@ -1,0 +1,303 @@
+Info    : Increasing process stack size (8176 kB < 16 MB)
+Info    : Running 'gmsh -setnumber General.AbortOnError 3 Validation/tracer/wing_domain.geo -setnumber classify 1 -setstring stl_file ../runs/gmsh-dev/wing_leaky.stl -setstring out_base neg_leaky -setnumber analyse 0 -nt 8 -log /Users/theodor/T7/aerotrace/Logs/gmsh-neg-leaky-kg0.log -' [Gmsh 4.15.2, 1 node, max. 8 threads]
+Info    : Started on Wed Nov 11 01:20:25 2026
+Info    : Reading 'Validation/tracer/wing_domain.geo'...
+Info    : Reading 'Validation/tracer/../runs/gmsh-dev/wing_leaky.stl'...
+Info    : 13113 facets in solid 0 aerotrace_wing
+Info    : Done reading 'Validation/tracer/../runs/gmsh-dev/wing_leaky.stl'
+Info    : Classifying surfaces (angle: 40)...
+Info    : Splitting triangulations to make them parametrizable:
+Info    :  - Level 0 partition with 13113 triangles split in 2 parts because parametrized triangles are too small (3.97005e-09)
+Info    :  - Level 1 partition with 6567 triangles split in 2 parts because parametrized triangles are too small (4.53316e-10)
+Info    :  - Level 2 partition with 3282 triangles split in 2 parts because parametrized triangles are too small (2.80674e-10)
+Info    :  - Level 2 partition with 3285 triangles split in 2 parts because parametrized triangles are too small (5.18458e-09)
+Info    :  - Level 3 partition with 1641 triangles split in 2 parts because parametrized triangles are too small (6.95504e-09)
+Info    :  - Level 4 partition with 813 triangles split in 2 parts because parametrized triangles are too small (4.38295e-09)
+Info    :  - Level 5 partition with 401 triangles split in 2 parts because parametrized triangles are too small (2.1725e-09)
+Info    :  - Level 1 partition with 6546 triangles split in 2 parts because parametrized triangles are too small (4.47475e-10)
+Info    :  - Level 2 partition with 3267 triangles split in 2 parts because parametrized triangles are too small (3.22644e-09)
+Info    :  - Level 3 partition with 1632 triangles split in 2 parts because parametrized triangles are too small (5.95928e-09)
+Info    :  - Level 4 partition with 822 triangles split in 2 parts because parametrized triangles are too small (1.1374e-09)
+Info    :  - Level 5 partition with 407 triangles split in 2 parts because parametrized triangles are too small (6.82704e-09)
+Info    :  - Level 6 partition with 207 triangles split in 2 parts because parametrized triangles are too small (5.61684e-09)
+Info    :  - Level 7 partition with 104 triangles split in 2 parts because parametrized triangles are too small (3.22326e-09)
+Info    : Model has 0 non manifold mesh edges and 5 boundary mesh edges
+Info    : Found 32 model surfaces
+Info    : Found 73 model curves
+Info    : Done classifying surfaces (Wall 0.219602s, CPU 0.212718s)
+Info    : Creating geometry of discrete curves...
+Info    : Done creating geometry of discrete curves (Wall 3.7084e-05s, CPU 3.5e-05s)
+Info    : Creating geometry of discrete surfaces...
+Info    : [  0%] Creating geometry
+Info    : [ 10%] Creating geometry
+Info    : [ 20%] Discrete surface 8 is planar, simplifying parametrization
+Info    : [ 20%] Creating geometry
+Info    : [ 30%] Discrete surface 10 is planar, simplifying parametrization
+Info    : [ 30%] Creating geometry
+Info    : [ 40%] Discrete surface 13 is planar, simplifying parametrization
+Info    : [ 40%] Creating geometry
+Info    : [ 50%] Creating geometry
+Info    : [ 60%] Creating geometry
+Info    : [ 70%] Creating geometry
+Info    : [ 80%] Discrete surface 26 is planar, simplifying parametrization
+Info    : [ 80%] Discrete surface 27 is planar, simplifying parametrization
+Info    : [ 80%] Creating geometry
+Info    : [ 90%] Discrete surface 28 is planar, simplifying parametrization
+Info    : [ 90%] Discrete surface 29 is planar, simplifying parametrization
+Info    : [ 90%] Discrete surface 30 is planar, simplifying parametrization
+Info    : [ 90%] Creating geometry
+Info    : [100%] Discrete surface 31 is planar, simplifying parametrization
+Info    : [100%] Discrete surface 32 is planar, simplifying parametrization
+Info    : [100%] Discrete surface 33 is planar, simplifying parametrization
+Info    : Done creating geometry of discrete surfaces (Wall 0.0393254s, CPU 0.038666s)
+Info    : Meshing 1D...
+Info    : [  0%] Meshing curve 75 (Discrete curve)
+Info    : [  0%] Meshing curve 108 (Discrete curve)
+Info    : [  0%] Meshing curve 119 (Discrete curve)
+Info    : [  0%] Meshing curve 150 (Line)
+Info    : [  0%] Meshing curve 97 (Discrete curve)
+Info    : [  0%] Meshing curve 86 (Discrete curve)
+Info    : [  0%] Meshing curve 140 (Discrete curve)
+Info    : [  0%] Meshing curve 130 (Discrete curve)
+Info    : [ 10%] Meshing curve 76 (Discrete curve)
+Info    : [ 10%] Meshing curve 98 (Discrete curve)
+Info    : [ 10%] Meshing curve 87 (Discrete curve)
+Info    : [ 10%] Meshing curve 77 (Discrete curve)
+Info    : [ 10%] Meshing curve 141 (Discrete curve)
+Info    : [ 10%] Meshing curve 78 (Discrete curve)
+Info    : [ 10%] Meshing curve 142 (Discrete curve)
+Info    : [ 10%] Meshing curve 151 (Line)
+Info    : [ 10%] Meshing curve 109 (Discrete curve)
+Info    : [ 10%] Meshing curve 120 (Discrete curve)
+Info    : [ 10%] Meshing curve 152 (Line)
+Info    : [ 10%] Meshing curve 131 (Discrete curve)
+Info    : [ 10%] Meshing curve 153 (Line)
+Info    : [ 10%] Meshing curve 121 (Discrete curve)
+Info    : [ 10%] Meshing curve 154 (Line)
+Info    : [ 20%] Meshing curve 79 (Discrete curve)
+Info    : [ 20%] Meshing curve 122 (Discrete curve)
+Info    : [ 20%] Meshing curve 99 (Discrete curve)
+Info    : [ 20%] Meshing curve 155 (Line)
+Info    : [ 20%] Meshing curve 132 (Discrete curve)
+Info    : [ 20%] Meshing curve 143 (Discrete curve)
+Info    : [ 30%] Meshing curve 80 (Discrete curve)
+Info    : [ 30%] Meshing curve 123 (Discrete curve)
+Info    : [ 30%] Meshing curve 133 (Discrete curve)
+Info    : [ 30%] Meshing curve 156 (Line)
+Info    : [ 30%] Meshing curve 144 (Discrete curve)
+Info    : [ 30%] Meshing curve 100 (Discrete curve)
+Info    : [ 40%] Meshing curve 81 (Discrete curve)
+Info    : [ 40%] Meshing curve 134 (Discrete curve)
+Info    : [ 40%] Meshing curve 124 (Discrete curve)
+Info    : [ 40%] Meshing curve 157 (Line)
+Info    : [ 40%] Meshing curve 101 (Discrete curve)
+Info    : [ 40%] Meshing curve 88 (Discrete curve)
+Info    : [ 40%] Meshing curve 158 (Line)
+Info    : [ 40%] Meshing curve 125 (Discrete curve)
+Info    : [ 40%] Meshing curve 159 (Line)
+Info    : [ 40%] Meshing curve 102 (Discrete curve)
+Info    : [ 40%] Meshing curve 85 (Discrete curve)
+Info    : [ 40%] Meshing curve 89 (Discrete curve)
+Info    : [ 40%] Meshing curve 84 (Discrete curve)
+Info    : [ 40%] Meshing curve 126 (Discrete curve)
+Info    : [ 40%] Meshing curve 90 (Discrete curve)
+Info    : [ 40%] Meshing curve 135 (Discrete curve)
+Info    : [ 40%] Meshing curve 136 (Discrete curve)
+Info    : [ 40%] Meshing curve 137 (Discrete curve)
+Info    : [ 60%] Meshing curve 82 (Discrete curve)
+Info    : [ 60%] Meshing curve 83 (Discrete curve)
+Info    : [ 60%] Meshing curve 138 (Discrete curve)
+Info    : [ 60%] Meshing curve 96 (Discrete curve)
+Info    : [ 60%] Meshing curve 127 (Discrete curve)
+Info    : [ 60%] Meshing curve 139 (Discrete curve)
+Info    : [ 60%] Meshing curve 91 (Discrete curve)
+Info    : [ 60%] Meshing curve 103 (Discrete curve)
+Info    : [ 60%] Meshing curve 128 (Discrete curve)
+Info    : [ 60%] Meshing curve 149 (Line)
+Info    : [ 60%] Meshing curve 129 (Discrete curve)
+Info    : [ 60%] Meshing curve 104 (Discrete curve)
+Info    : [ 60%] Meshing curve 148 (Line)
+Info    : [ 60%] Meshing curve 147 (Discrete curve)
+Info    : [ 60%] Meshing curve 110 (Discrete curve)
+Info    : [ 60%] Meshing curve 92 (Discrete curve)
+Info    : [ 60%] Meshing curve 146 (Discrete curve)
+Info    : [ 60%] Meshing curve 111 (Discrete curve)
+Info    : [ 60%] Meshing curve 145 (Discrete curve)
+Info    : [ 60%] Meshing curve 95 (Discrete curve)
+Info    : [ 60%] Meshing curve 94 (Discrete curve)
+Info    : [ 60%] Meshing curve 93 (Discrete curve)
+Info    : [ 60%] Meshing curve 107 (Discrete curve)
+Info    : [ 60%] Meshing curve 106 (Discrete curve)
+Info    : [ 60%] Meshing curve 105 (Discrete curve)
+Info    : [ 60%] Meshing curve 118 (Discrete curve)
+Info    : [ 60%] Meshing curve 117 (Discrete curve)
+Info    : [ 90%] Meshing curve 116 (Discrete curve)
+Info    : [ 90%] Meshing curve 115 (Discrete curve)
+Info    : [ 90%] Meshing curve 114 (Discrete curve)
+Info    : [ 90%] Meshing curve 113 (Discrete curve)
+Info    : [ 90%] Meshing curve 112 (Discrete curve)
+Info    : Done meshing 1D (Wall 0.136676s, CPU 0.165235s)
+Info    : Meshing 2D...
+Info    : [  0%] Meshing surface 2 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 7 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 12 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 22 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 168 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 17 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 32 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 27 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 33 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 166 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 18 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 2 (Discrete surface, MeshAdapt)
+Info    : [  0%] Meshing surface 28 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 29 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 30 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 18 (Discrete surface, MeshAdapt)
+Info    : [  0%] Meshing surface 23 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 169 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 24 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 31 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 25 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 167 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 26 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 171 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 170 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 6 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 19 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 5 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 20 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 4 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 20 (Discrete surface, MeshAdapt)
+Info    : [  0%] Meshing surface 3 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Triangle not found for first derivative at uv=(-0.179141,0.693029) on discrete surface 12
+Info    : [  0%] Triangle not found for first derivative at uv=(-0.185726,-0.617917) on discrete surface 12
+Info    : [  0%] Meshing surface 11 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 21 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 10 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 9 (Discrete surface, Frontal-Delaunay)
+Info    : [ 70%] Meshing surface 8 (Discrete surface, Frontal-Delaunay)
+Info    : [ 80%] Meshing surface 16 (Discrete surface, Frontal-Delaunay)
+Info    : [ 80%] Meshing surface 15 (Discrete surface, Frontal-Delaunay)
+Info    : [ 80%] Meshing surface 14 (Discrete surface, Frontal-Delaunay)
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.0747998,-0.586138) on discrete surface 12
+Info    : [ 80%] Meshing surface 13 (Discrete surface, Frontal-Delaunay)
+Info    : [ 80%] Meshing surface 16 (Discrete surface, MeshAdapt)
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.321107,0.638526) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.165754,0.693253) on discrete surface 12
+Info    : [ 80%] Meshing surface 11 (Discrete surface, MeshAdapt)
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.128932,-0.607299) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.613653,-0.306705) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(0.307234,0.34092) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.27564,0.663534) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.341275,-0.581143) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.678534,0.0412116) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(0.112318,-0.453238) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(0.227237,0.475207) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(0.0761927,-0.486308) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(-0.0370648,-0.566463) on discrete surface 12
+Info    : [ 80%] Triangle not found for first derivative at uv=(0.309802,-0.145691) on discrete surface 12
+Info    : [100%] Meshing surface 12 (Discrete surface, MeshAdapt)
+Warning : 58 elements remain invalid in surface 12
+Info    : Done meshing 2D (Wall 6.55871s, CPU 8.11896s)
+Info    : Meshing 3D...
+Info    : 3D Meshing 1 volume with 1 connected component
+Info    : Input mesh hash 4041ee3a85499efb
+Info    : Creating an empty mesh with 13233 vertices
+Info    : Initialization of tet. mesh
+Info    : Delaunay of      13229 points on   4 threads - mesh.nvert: 4         
+Info    : Recovering 369 missing facet(s)
+Info    : Recover Delaunay
+Info    : All volumes of the BRep were found and colorized accordingly
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of      52333 points on   4 threads - mesh.nvert: 13233     
+Info    :           -      50147 points filtered
+Info    :           =       2186 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of      32486 points on   4 threads - mesh.nvert: 15419     
+Info    :           -      28149 points filtered
+Info    :           =       4337 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of      22935 points on   4 threads - mesh.nvert: 19756     
+Info    :           -      17342 points filtered
+Info    :           =       5593 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of      13154 points on   4 threads - mesh.nvert: 25349     
+Info    :           -       7501 points filtered
+Info    :           =       5653 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of      15977 points on   4 threads - mesh.nvert: 31002     
+Info    :           -       9900 points filtered
+Info    :           =       6077 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of       9970 points on   4 threads - mesh.nvert: 37079     
+Info    :           -       6236 points filtered
+Info    :           =       3734 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of       1988 points on   1 threads - mesh.nvert: 40813     
+Info    :           -       1000 points filtered
+Info    :           =        988 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of        260 points on   1 threads - mesh.nvert: 41801     
+Info    :           -        117 points filtered
+Info    :           =        143 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         22 points on   1 threads - mesh.nvert: 41944     
+Info    :           -         12 points filtered
+Info    :           =         10 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of          3 points on   1 threads - mesh.nvert: 41954     
+Info    :           -          1 points filtered
+Info    :           =          2 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of          1 points on   1 threads - mesh.nvert: 41956     
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Improving      12955 tet. on   8 thrd (S & ER)
+Info    : Improving       2504 tet. on   8 thrd (S & ER)
+Info    : Improving       1809 tet. on   8 thrd (S & ER)
+Info    : Improving       1650 tet. on   8 thrd (S & ER)
+Info    : Improving       1604 tet. on   8 thrd (S & ER)
+Info    : Improving       1588 tet. on   8 thrd (S & ER)
+Info    : Improving       1577 tet. on   8 thrd (S & ER)
+Info    : Improving       1577 tet. on   8 thrd (GSC)
+Info    : Improving       1397 tet. on   8 thrd (S & ER)
+Info    : Improving       1318 tet. on   8 thrd (S & ER)
+Info    : Improving       1300 tet. on   8 thrd (S & ER)
+Info    : Improving       1291 tet. on   8 thrd (S & ER)
+Info    : Improving       1291 tet. on   8 thrd (S & ER)
+Info    : Improving       1291 tet. on   8 thrd (GSC)
+Info    : Improving       1292 tet. on   8 thrd (S & ER)
+Info    : Improving       1285 tet. on   8 thrd (S & ER)
+Info    : Improving       1285 tet. on   8 thrd (S & ER)
+Info    : Improving       1285 tet. on   8 thrd (GSC)
+Info    :  	Final tet. mesh contains 252990 tetrahedra
+Info    :  	Final tet. mesh contains 41957 vertices
+Info    : tEmptyMesh  	 = 	    0.032
+Info    : tVerifyBnd  	 = 	    0.004
+Info    : tBndRecovery	 = 	    0.045
+Info    : tConvertMesh	 = 	    0.006
+Info    : tRefine     	 = 	    1.839
+Info    : tOptimize   	 = 	    0.636
+Info    : Done meshing 3D (Wall 2.58715s, CPU 7.27374s)
+Info    : 41957 nodes 278354 elements
+Info    : Writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.msh'...
+Info    : Done writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.msh'
+Info    : Writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.su2'...
+Info    : Writing 250752 elements and 41957 nodes
+Info    : Done writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.su2'
+Info    : Writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.vtk'...
+Info    : Done writing 'Validation/tracer/../runs/gmsh-dev/neg_leaky.vtk'
+Info    : Done reading 'Validation/tracer/wing_domain.geo'
+Info    : Stopped on Wed Nov 11 01:20:35 2026 (From start: Wall 10.3058s, CPU 16.9248s)

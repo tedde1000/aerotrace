@@ -1,0 +1,331 @@
+{
+  "registration": "Documentation/reports/limiter-default.md (sections 5-6, amendments A and B)",
+  "frame_differences": {
+    "0.05": {
+      "K": 0.05,
+      "runs": {
+        "b": "s1-L1-a10-b-K0.05",
+        "r": "s1-L1-a10-r-K0.05",
+        "t-35": "s1-L1-a10-t45-K0.05"
+      },
+      "evaluated": true,
+      "cl_b": 1.066851049,
+      "cd_b": 0.01389985663,
+      "differences": {
+        "b": {
+          "dcl": 0.044233074000000094,
+          "dcd_counts": 55.70560557
+        },
+        "t-35": {
+          "dcl": 0.057281444000000015,
+          "dcd_counts": 107.75923666999998
+        }
+      },
+      "fd_cl": 0.0536920726222204,
+      "fd_cd": 0.7752543032524788,
+      "removed": false
+    },
+    "0.1": {
+      "K": 0.1,
+      "runs": {
+        "b": "s1-L1-a10-b-K0.1",
+        "r": "s1-L1-a10-r-K0.1",
+        "t-35": "s1-L1-a10-t45-K0.1"
+      },
+      "evaluated": true,
+      "cl_b": 1.059291071,
+      "cd_b": 0.01354530439,
+      "differences": {
+        "b": {
+          "dcl": 0.04347697900000003,
+          "dcd_counts": 61.068376740000005
+        },
+        "t-35": {
+          "dcl": 0.06516994599999992,
+          "dcd_counts": 126.18824094
+        }
+      },
+      "fd_cl": 0.061522227255703846,
+      "fd_cd": 0.9316013675791601,
+      "removed": false,
+      "S": 1.2016719722428466,
+      "qualifies": false
+    },
+    "0.3": {
+      "K": 0.3,
+      "runs": {
+        "b": "s1-L1-a10-b-K0.3",
+        "r": "s1-L1-a10-r-K0.3",
+        "t-35": "s1-L1-a10-t45-K0.3"
+      },
+      "evaluated": false,
+      "why": [
+        "(b) s1-L1-a10-b-K0.3: C1 pass, C2 FAIL (max Cp_t - 1 0.0658 (limit 0.0867); above 1.05 124 (limit 38))",
+        "(r) s1-L1-a10-r-K0.3: C1 pass, C2 FAIL (max Cp_t - 1 0.0657 (limit 0.0968); above 1.05 127 (limit 38))",
+        "(t-35) s1-L1-a10-t45-K0.3: C1 pass, C2 FAIL (max Cp_t - 1 0.0669 (limit 0.1112); above 1.05 133 (limit 38))"
+      ]
+    },
+    "1.0": {
+      "K": 1.0,
+      "runs": {
+        "b": "s1-L1-a10-b-K1.0",
+        "r": "s1-L1-a10-r-K1.0",
+        "t-35": "s1-L1-a10-t45-K1.0"
+      },
+      "evaluated": false,
+      "why": [
+        "(b) s1-L1-a10-b-K1.0: C1 pass, C2 FAIL (max Cp_t - 1 0.0737 (limit 0.0867); above 1.05 183 (limit 38))",
+        "(r) s1-L1-a10-r-K1.0: C1 pass, C2 FAIL (max Cp_t - 1 0.0740 (limit 0.0968); above 1.05 184 (limit 38))",
+        "(t-35) s1-L1-a10-t45-K1.0: C1 pass, C2 FAIL (max Cp_t - 1 0.0705 (limit 0.1112); above 1.05 164 (limit 38))"
+      ]
+    }
+  },
+  "decision": {
+    "decision": "keep 0.05",
+    "why": "no candidate qualifies (rule 3)",
+    "next": "stage2.sh 0.05 15 (the 15-deg mesh study at 0.05)"
+  },
+  "checks": {
+    "q90": {
+      "evaluated": true,
+      "run": "s1-L1-a10-q90-K0.05",
+      "dcl": 0.0,
+      "dcd": 0.0,
+      "d_rms_p": -1.000000082740371e-09,
+      "d_rms_u_vs_v": -1.000000082740371e-09,
+      "d_rms_v_vs_u": 0.0,
+      "history": {
+        "identical": false,
+        "rows": [
+          30000,
+          30000
+        ],
+        "common_rows_identical": false,
+        "first_different_row": 0
+      },
+      "pass": true
+    },
+    "b K 0.05 against L1-a10-xcheck": {
+      "identical": true,
+      "rows": [
+        30000,
+        30000
+      ],
+      "common_rows_identical": true,
+      "first_different_row": null
+    },
+    "r K 0.05 against D4": {
+      "identical": true,
+      "rows": [
+        30000,
+        30000
+      ],
+      "common_rows_identical": true,
+      "first_different_row": null
+    }
+  },
+  "runs": [
+    {
+      "name": "s1-L1-a10-b-K0.05",
+      "source": "study",
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-b-K0.1",
+      "source": "study",
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.1,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-b-K0.3",
+      "source": "study",
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.3,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-b-K1.0",
+      "source": "study",
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 1.0,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-q90-K0.05",
+      "source": "study",
+      "frame": "t90",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-r-K0.05",
+      "source": "study",
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-r-K0.1",
+      "source": "study",
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.1,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-r-K0.3",
+      "source": "study",
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.3,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-r-K1.0",
+      "source": "study",
+      "frame": "r",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 1.0,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.05",
+      "source": "study",
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.1",
+      "source": "study",
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.1,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-t45-K0.3",
+      "source": "study",
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.3,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "s1-L1-a10-t45-K1.0",
+      "source": "study",
+      "frame": "t-35",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 1.0,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "L1-a10-xcheck",
+      "source": "V-7",
+      "frame": "b",
+      "level": "L1",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "L2-a10-b",
+      "source": "V-7",
+      "frame": "b",
+      "level": "L2",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "L3-a10-b",
+      "source": "V-7",
+      "frame": "b",
+      "level": "L3",
+      "alpha": 10.0,
+      "K": 0.05,
+      "limit": 60000,
+      "status": "pass",
+      "setup_problems": []
+    },
+    {
+      "name": "L2-a0",
+      "source": "V-7",
+      "frame": "b",
+      "level": "L2",
+      "alpha": 0.0,
+      "K": 0.05,
+      "limit": 30000,
+      "status": "pass",
+      "setup_problems": [
+        "not the registered mesh"
+      ]
+    },
+    {
+      "name": "L2-a15-b-60k",
+      "source": "V-7",
+      "frame": "b",
+      "level": "L2",
+      "alpha": 15.0,
+      "K": 0.05,
+      "limit": 60000,
+      "status": "pass",
+      "setup_problems": [
+        "not the registered mesh"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+Info    : Increasing process stack size (8176 kB < 16 MB)
+Info    : Running 'gmsh -setnumber General.AbortOnError 3 Validation/tracer/wing_domain.geo -setstring stl_file /Users/theodor/T7/aerotrace/Validation/runs/gmsh-dev/wing_split.stl -setstring out_dir /private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/ -setstring out_base tiny -setnumber lc_wall 0.12 -setnumber lc_wake 0.4 -setnumber lc_far 6 -setnumber analyse 0 -nt 4 -log /private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/gmsh.log -' [Gmsh 4.15.2, 1 node, max. 4 threads]
+Info    : Started on Wed Nov 11 11:24:55 2026
+Info    : Reading 'Validation/tracer/wing_domain.geo'...
+Info    : Reading '/Users/theodor/T7/aerotrace/Validation/runs/gmsh-dev/wing_split.stl'...
+Info    : 6400 facets in solid 0 upper
+Info    : 6400 facets in solid 1 lower
+Info    : 158 facets in solid 2 tip_ymin
+Info    : 158 facets in solid 3 tip_ymax
+Info    : Done reading '/Users/theodor/T7/aerotrace/Validation/runs/gmsh-dev/wing_split.stl'
+Info    : Making discrete regions simply connected...
+Info    : Done making discrete regions simply connected
+Info    : Making discrete faces simply connected...
+Info    : Done making discrete faces simply connected
+Info    : Creating topology from mesh...
+Info    : Curve 1 is not simply connected: splitting it in 2 parts
+Info    : Done creating topology from mesh (Wall 0.00502021s, CPU 0.004906s)
+Info    : Creating geometry of discrete curves...
+Info    : Done creating geometry of discrete curves (Wall 5.3583e-05s, CPU 4e-05s)
+Info    : Creating geometry of discrete surfaces...
+Info    : [  0%] Creating geometry
+Info    : [ 10%] Creating geometry
+Info    : [ 30%] Creating geometry
+Info    : [ 60%] Discrete surface 3 is planar, simplifying parametrization
+Info    : [ 60%] Creating geometry
+Info    : [ 80%] Discrete surface 4 is planar, simplifying parametrization
+Info    : Done creating geometry of discrete surfaces (Wall 0.033532s, CPU 0.025985s)
+Info    : Meshing 1D...
+Info    : [  0%] Meshing curve 11 (Line)
+Info    : [  0%] Meshing curve 1 (Discrete curve)
+Info    : [  0%] Meshing curve 15 (Line)
+Info    : [  0%] Meshing curve 9 (Line)
+Info    : [  0%] Meshing curve 13 (Line)
+Info    : [  0%] Meshing curve 7 (Line)
+Info    : [  0%] Meshing curve 17 (Line)
+Info    : [  0%] Meshing curve 4 (Discrete curve)
+Info    : [  0%] Meshing curve 16 (Line)
+Info    : [  0%] Meshing curve 12 (Line)
+Info    : [  0%] Meshing curve 10 (Line)
+Info    : [  0%] Meshing curve 18 (Line)
+Info    : [  0%] Meshing curve 3 (Discrete curve)
+Info    : [  0%] Meshing curve 14 (Line)
+Info    : [  0%] Meshing curve 8 (Line)
+Info    : [  0%] Meshing curve 2 (Discrete curve)
+Info    : [  0%] Meshing curve 6 (Discrete curve)
+Info    : [  0%] Meshing curve 5 (Discrete curve)
+Info    : Done meshing 1D (Wall 0.00858829s, CPU 0.049915s)
+Info    : Meshing 2D...
+Info    : [  0%] Meshing surface 1 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 30 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 25 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 3 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 29 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 27 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 26 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 28 (Plane, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 4 (Discrete surface, Frontal-Delaunay)
+Info    : [  0%] Meshing surface 2 (Discrete surface, Frontal-Delaunay)
+Info    : Done meshing 2D (Wall 0.0245946s, CPU 0.155832s)
+Info    : Meshing 3D...
+Info    : 3D Meshing 1 volume with 1 connected component
+Info    : Input mesh hash 960da0ee9ba5f5fa
+Info    : Creating an empty mesh with 899 vertices
+Info    : Initialization of tet. mesh
+Info    : Delaunay of        895 points on   1 threads - mesh.nvert: 4         
+Info    : Recovering 6 missing facet(s)
+Info    : Recover Delaunay
+Info    : 1 out of 2 volumes will be refined
+Info    : All volumes of the BRep were found and colorized accordingly
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of       1863 points on   1 threads - mesh.nvert: 899       
+Info    :           -       1834 points filtered
+Info    :           =         29 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of       1222 points on   1 threads - mesh.nvert: 928       
+Info    :           -       1167 points filtered
+Info    :           =         55 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of        322 points on   1 threads - mesh.nvert: 983       
+Info    :           -        260 points filtered
+Info    :           =         62 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of        164 points on   1 threads - mesh.nvert: 1045      
+Info    :           -         97 points filtered
+Info    :           =         67 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         90 points on   1 threads - mesh.nvert: 1112      
+Info    :           -         42 points filtered
+Info    :           =         48 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         81 points on   1 threads - mesh.nvert: 1160      
+Info    :           -         38 points filtered
+Info    :           =         43 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         41 points on   1 threads - mesh.nvert: 1203      
+Info    :           -         22 points filtered
+Info    :           =         19 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         31 points on   1 threads - mesh.nvert: 1222      
+Info    :           -         18 points filtered
+Info    :           =         13 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of         19 points on   1 threads - mesh.nvert: 1235      
+Info    :           -         14 points filtered
+Info    :           =          5 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of          9 points on   1 threads - mesh.nvert: 1240      
+Info    :           -          7 points filtered
+Info    :           =          2 points added
+Info    : Computing mesh sizes...
+Info    : Done computing mesh sizes
+Info    : Delaunay of          4 points on   1 threads - mesh.nvert: 1242      
+Info    :           -          4 points filtered
+Info    :           =          0 points added
+Info    : Improving       1178 tet. on   8 thrd (S & ER)
+Info    : Improving        938 tet. on   8 thrd (S & ER)
+Info    : Improving        889 tet. on   8 thrd (S & ER)
+Info    : Improving        875 tet. on   8 thrd (S & ER)
+Info    : Improving        868 tet. on   8 thrd (S & ER)
+Info    : Improving        859 tet. on   8 thrd (S & ER)
+Info    : Improving        856 tet. on   8 thrd (S & ER)
+Info    : Improving        851 tet. on   8 thrd (S & ER)
+Info    : Improving        850 tet. on   8 thrd (GSC)
+Info    : Improving        826 tet. on   8 thrd (S & ER)
+Info    : Improving        785 tet. on   8 thrd (S & ER)
+Info    : Improving        781 tet. on   8 thrd (S & ER)
+Info    : Improving        781 tet. on   8 thrd (S & ER)
+Info    : Improving        781 tet. on   8 thrd (GSC)
+Info    : Improving        793 tet. on   8 thrd (S & ER)
+Info    : Improving        769 tet. on   8 thrd (S & ER)
+Info    : Improving        762 tet. on   8 thrd (S & ER)
+Info    : Improving        758 tet. on   8 thrd (S & ER)
+Info    : Improving        760 tet. on   8 thrd (S & ER)
+Info    : Improving        757 tet. on   8 thrd (S & ER)
+Info    : Improving        756 tet. on   8 thrd (S & ER)
+Info    : Improving        756 tet. on   8 thrd (GSC)
+Info    : Improving        752 tet. on   8 thrd (S & ER)
+Info    : Improving        752 tet. on   8 thrd (S & ER)
+Info    : Improving        728 tet. on   8 thrd (S & ER)
+Info    : Improving        724 tet. on   8 thrd (S & ER)
+Info    : Improving        724 tet. on   8 thrd (S & ER)
+Info    : Improving        720 tet. on   8 thrd (S & ER)
+Info    : Improving        719 tet. on   8 thrd (S & ER)
+Info    : Improving        717 tet. on   8 thrd (S & ER)
+Info    : Improving        717 tet. on   8 thrd (GSC)
+Info    : Improving        716 tet. on   8 thrd (S & ER)
+Info    : Improving        710 tet. on   8 thrd (S & ER)
+Info    : Improving        708 tet. on   8 thrd (S & ER)
+Info    : Improving        709 tet. on   8 thrd (S & ER)
+Info    : Improving        709 tet. on   8 thrd (GSC)
+Info    : Improving        712 tet. on   8 thrd (S & ER)
+Info    : Improving        712 tet. on   8 thrd (S & ER)
+Info    : Improving        712 tet. on   8 thrd (GSC)
+Info    : Improving        712 tet. on   8 thrd (S & ER)
+Info    :  	Final tet. mesh contains 6631 tetrahedra
+Info    :  	Final tet. mesh contains 1242 vertices
+Info    : tEmptyMesh  	 = 	    0.002
+Info    : tVerifyBnd  	 = 	    0.000
+Info    : tBndRecovery	 = 	    0.001
+Info    : tConvertMesh	 = 	    0.000
+Info    : tRefine     	 = 	    0.007
+Info    : tOptimize   	 = 	    0.920
+Info    : Done meshing 3D (Wall 0.931379s, CPU 5.60819s)
+Info    : 1242 nodes 6229 elements
+Info    : Writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.msh'...
+Info    : Done writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.msh'
+Info    : Writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.su2'...
+Info    : Writing 4267 elements and 1242 nodes
+Info    : Done writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.su2'
+Info    : Writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.vtk'...
+Info    : Done writing '/private/tmp/claude-501/-Users-theodor--claude-spares-spare-izREIN/aa9eebdc-30e0-4e3f-a4b8-e789c0e9af22/scratchpad/tiny/tiny.vtk'
+Info    : Done reading 'Validation/tracer/wing_domain.geo'
+Info    : Stopped on Wed Nov 11 11:24:56 2026 (From start: Wall 1.07605s, CPU 6.15552s)

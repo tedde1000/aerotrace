@@ -1,7 +1,8 @@
 # AEROTRACE workspace root == git repository root.
 # Versioned: Source/, Scripts/, Documentation/, Validation/ and the root documents.
 # Everything below is generated, downloaded or user data. It lives on the T7 only
-# and is recreated by Scripts/setup-workspace.sh + Scripts/bootstrap-toolchain.sh.
+# and is recreated by Scripts/setup-workspace.sh, Scripts/build-vtk.sh and Scripts/build-su2.sh
+# (the Gmsh SDK and the CMake venv have no script).
 /Applications/
 /Build/
 /Cache/
@@ -38,3 +39,12 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+
+# Graphify knowledge graph: regenerated for free with: graphify update .
+/graphify-out/
+
+# Left by the app's storage access check where macOS refuses its removal (D-012)
+.aerotrace-access
+
+# Stray design source (ChatGPT export); make_icon.py reads it locally, not tracked (reconcile 2026-12-15)
+ChatGPT Image*.png

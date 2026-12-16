@@ -1,0 +1,156 @@
+import AeroApp
+import AeroServices
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(AppModel.self) private var model
+    @State private var projectName = ""
+
+    var body: some View {
+        Form {
+            Section("Workspace") {
+                LabeledContent("Folder", value: model.workspaceRoot ?? "Not chosen")
+                StorageBadge(label: "State", status: model.workspaceStatus)
+                Button("Choose Workspace Folder…") { Actions.chooseWorkspace(model) }
+            }
+            if let project = model.project {
+                Section("Open project") {
+                    TextField("Name", text: $projectName)
+                        .onSubmit { model.renameProject(to: projectName) }
+                        .onAppear { projectName = project.manifest.name }
+                        .onChange(of: project.manifest.name) { _, name in projectName = name }
+                    LabeledContent("Location", value: project.url.path)
+                    LabeledContent("Cases", value: "\(project.manifest.cases.count)")
+                    if let status = model.projectStatus { StorageBadge(label: "Storage", status: status) }
+                    ForEach(Array(model.openIssues.enumerated()), id: \.offset) { _, issue in
+                        Label(issue.description, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    Button("Close Project") { Actions.closeProject(model) }
+                }
+            }
+            Section("Projects") {
+                HStack {
+                    Button("New Project…") { Actions.newProject(model) }
+                    Button("Open Project…") { Actions.openProject(model) }
+                }
+                RecentList()
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct RecentList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.recents.isEmpty {
+            Text("No recent projects.").foregroundStyle(.secondary)
+        }
+        ForEach(model.recents) { entry in
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(entry.url.deletingPathExtension().lastPathComponent)
+                    Text(entry.url.deletingLastPathComponent().path).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if entry.exists {
+                    Button("Open") { Actions.open(entry.url, model) }
+                } else {
+                    Text("Missing").foregroundStyle(.secondary)
+                    Button("Forget") { model.forgetRecent(entry.url) }
+                }
+            }
+        }
+    }
+}
+
+struct ProjectsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section("In the workspace's Projects folder") {
+                if !model.workspaceStatus.isUsable {
+                    StorageBadge(label: "Workspace", status: model.workspaceStatus)
+                } else if model.workspaceProjects.isEmpty {
+                    Text("No projects there yet.").foregroundStyle(.secondary)
+                }
+                ForEach(model.workspaceProjects, id: \.path) { url in
+                    HStack {
+                        Text(url.deletingPathExtension().lastPathComponent)
+                        Spacer()
+                        Button("Open") { Actions.open(url, model) }
+                    }
+                }
+            }
+            Section("Recent") { RecentList() }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct RunsView: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+
+    var body: some View {
+        Form {
+            Section(title) {
+                if model.runs.isEmpty {
+                    Text("No runs in this project.").foregroundStyle(.secondary)
+                }
+                ForEach(model.runs) { run in
+                    LabeledContent(run.caseName, value: run.runID)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct CaseSection: View {
+    @Environment(AppModel.self) private var model
+    let summary: CaseSummary
+    let onRemove: () -> Void
+    @State private var name = ""
+
+    var body: some View {
+        Section {
+            TextField("Name", text: $name)
+                .onSubmit { Task { await model.renameCase(summary.id, to: name) } }
+                .onAppear { name = summary.entry.name }
+                .onChange(of: summary.entry.name) { _, value in name = value }
+            validation
+            LabeledContent("Geometry", value: summary.geometry.map { $0.file.isEmpty ? "No geometry" : $0.file }
+                           ?? summary.geometryFailure ?? "Unknown")
+            // Listed with their reports under Kept meshes (app-meshing.md, section 4.5).
+            LabeledContent("Kept meshes", value: summary.meshes.isEmpty ? "None" : "\(summary.meshes.count)")
+            LabeledContent("Runs", value: summary.runs.isEmpty ? "None" : "\(summary.runs.count)")
+            Button("Remove Case…", role: .destructive, action: onRemove)
+                .disabled(model.cases.count < 2)
+        } header: {
+            Text(summary.entry.id)
+        }
+    }
+
+    @ViewBuilder private var validation: some View {
+        if summary.missing {
+            Label("case.json is missing", systemImage: "xmark.octagon").foregroundStyle(.red)
+        } else if let error = summary.readError {
+            Label("case.json cannot be read: \(error)", systemImage: "xmark.octagon").foregroundStyle(.red)
+        } else if let result = summary.validation {
+            if let failure = result.failure {
+                Label(failure, systemImage: "xmark.octagon").foregroundStyle(.red)
+            } else {
+                Label(result.ok ? "Valid case (core check), \(result.warnings) warning(s)"
+                                : "\(result.errors) error(s), \(result.warnings) warning(s) (core check)",
+                      systemImage: result.ok ? "checkmark.circle" : "xmark.octagon")
+                    .foregroundStyle(result.ok ? Color.secondary : Color.red)
+                ForEach(result.issues, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            }
+        } else {
+            ProgressView().controlSize(.small)
+        }
+    }
+}
