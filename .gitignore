@@ -45,3 +45,6 @@ __pycache__/
 
 # Left by the app's storage access check where macOS refuses its removal (D-012)
 .aerotrace-access
+
+# Stray design source (ChatGPT export); make_icon.py reads it locally, not tracked (reconcile 2026-12-15)
+ChatGPT Image*.png
