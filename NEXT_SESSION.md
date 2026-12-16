@@ -628,21 +628,35 @@ P14. **In progress (2026-12-09, in P13's side-session conversation, at the user'
         fixed before any wing run (spec section 10's notes of that date and items 14-16): Gmsh pinned to 4 threads
         after `env.sh` (it would have run on 8), only the engine's own exits count as results (anything else is set
         aside and halts the batch), Ctrl-C and SIGTERM stop cleanly, `all` pauses when an inviscid default-limiter run
-        reaches its cap, and each mesh's own record is checked against the plan. Tests now: selftest 93 checks,
-        `test_p14_wing.py` 78 (Python 3.13 and 3.9.25). **To do on the T7**, after PR #2 is merged into `develop` and
-        pulled:
-        - the advisor re-checks the review's fixes (spec section 10: the notes of 2026-12-14 and items 14-16);
+        reaches its cap, and each mesh's own record is checked against the plan. **The re-check of those fixes was
+        done on 2026-12-15 by an independent audit** (Opus 5.5 at max effort, a cloud session; the advisor has no
+        credits until 1 January 2027): spec section 10's notes of 2026-12-15, draft PR from branch
+        `claude/project-thread-4q6wrl` into `develop`. The reading stands (D-036's 0.1-order limit is not taken: item
+        2's note). Fixed: a SIGTERM that SU2 catches (it exits 0) is no longer recorded as a result; `solve status`
+        must exit 0 with its JSON; one staged core for the whole batch (`Validation/runs/p14-wing/binaries.json`;
+        `AEROTRACE_CLI_STAGE` refused); `run NAME` pauses at its own cap; every `run.json` has the residual's floor
+        (`relrms_p`); the report names why the literal test differs (`classification_differs_by_cause`). Tests now:
+        selftest 113 checks, `test_p14_wing.py` 104 (Python 3.13 and 3.9.25). A mesh whose wall volume is more than
+        2 % off the wing's counts as failed whatever the core calls it (item 16 (f); D-037 in PR 6 makes it "poor"). **To do on the T7**, after that PR is
+        merged into `develop` (the user's yes) and pulled:
         - `cd "/Volumes/Samsung T7 SSD/aerotrace"`, then
           `/usr/bin/python3 -I Validation/tools/p14_wing.py selftest "$(mktemp -d)"` and
           `/usr/bin/python3 -I Validation/tools/test_p14_wing.py "$(mktemp -d)"` (seconds; both exit 0; the second runs
           the repo's own `Scripts/env.sh` and `Scripts/aerotrace.sh` on a stub binary, never the staged CLI);
-        - `unset AEROTRACE_TOOLS` if it is set (the tool refuses it);
+        - `unset AEROTRACE_TOOLS AEROTRACE_CLI_STAGE` (the tool refuses either). No core or SU2 build or install
+          until the batch is done: the first step records the staged binaries in
+          `Validation/runs/p14-wing/binaries.json`, and a later step that finds others is not started (spec section 10
+          item 16 (e));
         - one run first: `/usr/bin/python3 -I Validation/tools/p14_wing.py run D1-inv`, then `... p14_wing.py status`
-          and a look at `Validation/runs/p14-wing/meshes/D1/mesh.json` (`threads` 4, every `mesh_inputs_checks` true)
-          and `Validation/runs/p14-wing/runs/D1-inv/run.json` (`snapshot_checks` all true, `su2_target_reached`);
+          and a look at `Validation/runs/p14-wing/meshes/D1/mesh.json` (`threads` 4, every `mesh_inputs_checks` true,
+          `report_verdict`, `wall_relative_difference` within ±0.02),
+          `Validation/runs/p14-wing/runs/D1-inv/run.json` (`snapshot_checks` all true, `su2_target_reached`,
+          `relrms_p`, `binaries_before` equal to `binaries_after`) and `Validation/runs/p14-wing/binaries.json`;
         - then `... p14_wing.py run H1-inv` alone and a look at its history: the rows to the 10-order target and the
-          residual's floor, not CL (section 10 item 15). If it stalls above 10 orders, stop and ask the user: no other
-          wing run until they decide, and the decision goes into section 10, dated, before the next run;
+          residual's floor, not CL (section 10 item 15). If it reaches its cap without the target, it stops there
+          before the rerun and prints the floor (`relrms_p` in its run.json); `run H1-inv` again makes the rerun. If it
+          stalls above 10 orders, stop and ask the user: no other wing run until they decide, and the decision goes
+          into section 10, dated, before the next run;
         - the rest: `nohup /usr/bin/python3 -I Validation/tools/p14_wing.py all --workers 2 >
           "$(getconf DARWIN_USER_TEMP_DIR)p14-wing-all.log" 2>&1 &` (**2 workers**: a Fine run is about 3.4 M cells
           and 5.3 GB; 5-6 hours if the runs reach their targets, about 33 hours in the review's worst case). It pauses

@@ -11,7 +11,8 @@ the readings this tool makes are section 10 there, recorded before any wing run)
                                         its cap without SU2's target, before its rerun (section 10 item 15)
   p14_wing.py mesh NAME                 one mesh of the plan
   p14_wing.py run NAME                  one run of the plan (its mesh first if it has no evidence; its rerun when 4.1
-                                        asks for one, without a pause)
+                                        asks for one: an inviscid default-limiter run this command took to its cap
+                                        just now pauses like `all`, and `run NAME` again makes the rerun)
   p14_wing.py report                    sections 4.2-4.6 from the evidence: wing-report.json and .md
   p14_wing.py clean-abandoned           deletes the working folders set aside in the temp folder's abandoned/
   p14_wing.py selftest SCRATCH          the statistics, the report and the readers on fabricated evidence (no SU2)
@@ -33,9 +34,14 @@ CPUs - 2, 8 on the 10-core Mac), an AEROTRACE_TOOLS already set in the shell is 
 only when it is the engine's verdict (section 10 item 14): mesh 0 or 3, solve 0, 3 or 4, with the CLI's JSON, not
 stopped, no signal from outside (an engine's own crash is a verdict). Anything else (130 stopped, 1, 2, 126, 127, no
 JSON, a kill) records nothing, sets the working folder aside in abandoned/ (shown by `status`, named in the next
-attempt's record, deleted only by `clean-abandoned`) and halts the batch. Ctrl-C or SIGTERM halts too: nothing new
-starts, the steps in flight are waited for, never killed (a killed CLI leaves its engine running), exit 130. Never
-kill an aerotrace, Gmsh or SU2 process by hand: stop with the STOP file or Ctrl-C.
+attempt's record, deleted only by `clean-abandoned`) and halts the batch. So does a run whose solver.log has
+"Interrupt signal": SU2 catches SIGTERM, saves its files and exits 0 (COutput.cpp), so a SIGTERM from outside reaches
+the CLI as a normal end (section 10 item 14, note of 2026-12-15); so does a `solve status` that does not exit 0 with
+the core's verdict. Every mesh and run uses one staged core: the first step that starts records the three staged
+binaries' SHA-256 in binaries.json, and a step whose staged binaries differ from it, before or after, is not made or
+not a result (item 16 (e)); an AEROTRACE_CLI_STAGE set in the shell is refused like AEROTRACE_TOOLS. Ctrl-C or
+SIGTERM halts too: nothing new starts, the steps in flight are waited for, never killed (a killed CLI leaves its engine
+running), exit 130. Never kill an aerotrace, Gmsh or SU2 process by hand: stop with the STOP file or Ctrl-C.
 
 Works in `$(getconf DARWIN_USER_TEMP_DIR)aerotrace-p14-wing` (the CLI, SU2 and their files must be on the internal
 disk, D-018, D-023) and copies the evidence to Validation/runs/p14-wing/ (meshes/NAME, runs/NAME), verifying every copy
@@ -84,6 +90,12 @@ GMSH_THREADS = 4            # D-019 (the user's decision): Gmsh's mesh depends o
 CLI_WRAPPER = ('source "$0/Scripts/env.sh" >/dev/null 2>&1; export AEROTRACE_JOBS=%d; exec "$@"' % GMSH_THREADS)
 CRASH_SIGNALS = {getattr(signal, n) for n in ("SIGSEGV", "SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGTRAP", "SIGSYS")
                  if hasattr(signal, n)}   # an engine's own crash is its verdict; any other signal came from outside
+# SU2's SIGTERM handler prints "Interrupt signal (15) received, saving files and exiting." and 8.6.0's exit block
+# "Interrupt signal received, exiting before ..." (COutput.cpp, CSinglezoneDriver.cpp); SU2 then exits 0, so only its
+# log shows the signal. The core reads the same words (solver_log.cpp, D-036).
+SU2_INTERRUPT = "Interrupt signal"
+WALL_VOLUME_TOLERANCE = 0.02   # the core's wall-volume limit when 4.1 was registered (section 10 item 16 (f))
+STOP_ROW_ALLOWANCE = 0.1    # D-036's rise in the last iteration (status.cpp); the report names it, no rule here uses it
 RUN_FILES = ["case.json", "case.snapshot.json", "config.cfg", "solver.log", "history.csv", "forces_breakdown.dat",
              "surface_flow.vtu", "flow.vtu", "run-inputs.json", "status.json", "solve-run.json", "solve-run.log"]
 MESH_FILES = ["case.json", "mesh-run.json", "mesh-run.log", "mesh/mesh.su2", "mesh/mesh-inputs.json", "mesh/gmsh.log",
@@ -250,6 +262,43 @@ def stage_wing():
         return staged
 
 
+_CORE_LOCK = threading.Lock()
+
+
+def core_differs(hashes):
+    """None when `hashes` (staged_hashes()) are the batch's staged core, otherwise why not (section 10 item 16 (e)).
+    The first step that starts records the three staged binaries in EVIDENCE/binaries.json; every later mesh and run
+    must find the same ones before it starts and after it ends. aerotrace.sh restages whatever was installed since
+    (a rebuilt core, a replaced SU2_CFD), so without this a batch could be split between cores unnoticed."""
+    with _CORE_LOCK:
+        missing = sorted(k for k, v in hashes.items() if not v)
+        if missing:
+            return f"the staged {', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing in {STAGE}"
+        path = EVIDENCE / "binaries.json"
+        if path.exists():
+            ref = json.loads(path.read_text())
+        else:
+            # evidence made before this record existed must have used the binaries staged now
+            used = set()
+            for kind, record in (("meshes", "mesh.json"), ("runs", "run.json")):
+                for p in sorted((EVIDENCE / kind).glob(f"*/{record}")):
+                    rec = json.loads(p.read_text())
+                    used.update(json.dumps(rec.get(k), sort_keys=True) for k in ("binaries_before", "binaries_after"))
+            if used - {json.dumps(hashes, sort_keys=True)}:
+                return ("evidence made before binaries.json existed used other staged binaries than the ones staged "
+                        "now: a person decides which core the batch uses")
+            ref = {"sha256": hashes, "stage": str(STAGE), "recorded": stamp()}
+            EVIDENCE.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(ref, indent=2) + "\n")
+        if ref["sha256"] != hashes:
+            changed = sorted(k for k in hashes if ref["sha256"].get(k) != hashes[k])
+            return (f"the staged {', '.join(changed)} {'differs' if len(changed) == 1 else 'differ'} from the batch's "
+                    f"core (binaries.json, recorded {ref['recorded']}): every mesh and run of the plan uses one core. "
+                    "Stage that build again; the tool does not carry a batch on with another core, and anything else "
+                    "is a person's decision, written in section 10 first")
+        return None
+
+
 # -------------------------------------------------------------------------------------------- copying and cleaning
 def copy_verified(src_dir, names, dst_dir):
     """Copies each existing file and checks the copy's SHA-256 against the source; returns {name: sha256}."""
@@ -364,6 +413,22 @@ def refuse(work, step, why):
     msg = f"{step} is not a result and nothing is recorded: {why}. Its working folder is set aside as {dest}."
     halt(msg)
     raise Stop(msg)
+
+
+def not_started(step, why):
+    """A step that cannot start on the batch's terms (item 16 (e)): nothing is made, and no step starts after it."""
+    msg = f"{step} was not started: {why}"
+    halt(msg)
+    raise Stop(msg)
+
+
+def core_changed(before, after):
+    """Why a step is not a result when the staged binaries changed while it ran (item 16 (e)), or None."""
+    if after == before:
+        return None
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    return (f"the staged {', '.join(changed)} changed while it ran (aerotrace.sh staged another build): it may have "
+            "used either core")
 
 
 EXIT_MEANING = {1: "a CLI failure: it could not start the engine, or a core call failed", 2: "a usage error",
@@ -501,19 +566,26 @@ def make_mesh(m, min_free):
     may_start(min_free)
     wing = stage_wing()
     step = f"mesh-{m['name']}"
+    case = make_case(m, "inviscid", "default", CAP_INVISCID)   # `case default` runs aerotrace.sh, which stages first
+    before = staged_hashes()
+    differs = core_differs(before)
+    if differs:
+        not_started(step, differs)
     work = TEMP / "meshes" / m["name"]
     if work.exists():   # left by a run of this tool that was killed before it could set its folder aside
         set_aside(work, step, "found at the start of a new attempt: an earlier attempt never reached its evidence")
     earlier = abandoned_for(step)
     work.mkdir(parents=True)
-    case = make_case(m, "inviscid", "default", CAP_INVISCID)
     (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
     say(f"mesh {m['name']}: {m['level']}, f {m['f']}, {m['preset']} (started)")
-    before, started, t0 = staged_hashes(), stamp(), time.time()
+    started, t0 = stamp(), time.time()
     rc = run_cli([CLI, "mesh", "run", wing, "--case", work / "case.json", "--dir", work / "mesh"],
                  work / "mesh-run.json", work / "mesh-run.log")
     seconds = round(time.time() - t0, 1)
+    after = staged_hashes()
     doc, why = engine_outcome("mesh", rc, (work / "mesh-run.json").read_text(errors="replace"))
+    if why is None:
+        why = core_changed(before, after)
     checks = values = None
     if why is None:   # the CLI's exit is Gmsh's own verdict; was it the mesh the plan asks for?
         try:
@@ -529,21 +601,33 @@ def make_mesh(m, min_free):
         refuse(work, step, why)
     mesh = work / "mesh" / "mesh.su2"
     report = doc.get("report") if isinstance(doc.get("report"), dict) else {}
-    failed = rc != 0 or not mesh.exists()
+    wall = _dig(report, "wall", "relativeDifference")
+    wall = wall if isinstance(wall, (int, float)) and not isinstance(wall, bool) else None
+    # 4.1's failed mesh: Gmsh failed or the core judged the mesh unusable (exit 3), or its wall encloses a volume more
+    # than 2 % off the surface's, which the core judged unusable when 4.1 was registered and calls "poor" since D-037
+    # (results on it "indicative"): another body than the wing, so not a sample of the mesh study (item 16 (f))
+    failed_because = ("the CLI's exit 3 (Gmsh failed, logged errors, or the mesh is unusable)" if rc != 0 else
+                      "no mesh.su2" if not mesh.exists() else
+                      f"its wall encloses {abs(100 * wall):.2f} % {'less' if wall < 0 else 'more'} volume than the "
+                      "surface given to the mesher (more than 2 %)"
+                      if wall is not None and abs(wall) > WALL_VOLUME_TOLERANCE else None)
+    failed = failed_because is not None
     rec = {"name": m["name"], "study": m["study"], "level": m["level"], "f": m["f"], "preset": m["preset"],
            "sizes": mesh_settings(m), "domain": {k: v * m["f"] for k, v in DEFAULT_DOMAIN.items()},
            "exit": rc, "engine_exit": doc.get("exit"), "engine_signal": doc.get("signal"), "failed": failed,
            "seconds": seconds, "started": started, "finished": stamp(), "threads": values["threads"],
-           "mesh_inputs_checks": checks, "binaries_before": before, "binaries_after": staged_hashes(),
-           "wing_sha256": sha256(wing), "report_cells": report.get("cells"), "abandoned_attempts": earlier}
-    if not failed:
+           "mesh_inputs_checks": checks, "binaries_before": before, "binaries_after": after,
+           "wing_sha256": sha256(wing), "report_cells": report.get("cells"), "report_verdict": report.get("verdict"),
+           "report_issues": [i.get("code") for i in report.get("issues") or [] if isinstance(i, dict)],
+           "wall_relative_difference": wall, "failed_because": failed_because, "abandoned_attempts": earlier}
+    if rc == 0 and mesh.exists():
         rec["header"] = P13.mesh_header(mesh)
         rec["cells"] = rec["header"].get("NELEM")
         rec["sha256"] = sha256(mesh)
     rec["files"] = copy_verified(work, MESH_FILES, out)
     (out / "mesh.json").write_text(json.dumps(rec, indent=2) + "\n")
-    say(f"mesh {m['name']}: exit {rc} in {seconds} s, {rec.get('cells')} cells"
-        + (" (FAILED: counted as a failure, never made again)" if failed else ""))
+    say(f"mesh {m['name']}: exit {rc} in {seconds} s, {rec.get('cells')} cells, verdict {rec['report_verdict']}"
+        + (f" (FAILED: {failed_because}; counted as a failure, never made again)" if failed else ""))
     if failed:
         remove_work(work, True, TEMP)
     return rec
@@ -585,22 +669,30 @@ def solve(r, m, mrec, attempt, min_free):
         raise RuntimeError(f"{out} exists without run.json: look at it before anything is deleted")
     may_start(min_free)
     wing = stage_wing()
-    mesh = staged_mesh(mrec)
     step = f"run-{name}"
+    case = make_case(m, r["physics"], r["limiter"], cap)   # `case default` runs aerotrace.sh, which stages first
+    before = staged_hashes()
+    differs = core_differs(before)
+    if differs:
+        not_started(step, differs)
+    mesh = staged_mesh(mrec)    # after the check: a step not started leaves no copy on the internal disk
     work = TEMP / "runs" / name
     if work.exists():   # left by a run of this tool that was killed before it could set its folder aside
         set_aside(work, step, "found at the start of a new attempt: an earlier attempt never reached its evidence")
     earlier = abandoned_for(step)
     work.mkdir(parents=True)
-    case = make_case(m, r["physics"], r["limiter"], cap)
     (work / "case.json").write_text(json.dumps(case, indent=2) + "\n")
     rundir = work / "run"
     say(f"run {name}: {r['physics']}, limiter {r['limiter']}, cap {cap}, on {mrec['name']} ({mrec['cells']} cells)")
-    before, started, t0 = staged_hashes(), stamp(), time.time()
+    started, t0 = stamp(), time.time()
     rc = run_cli([CLI, "solve", "run", "--case", work / "case.json", "--mesh", mesh, "--dir", rundir, "--geometry", wing],
                  work / "solve-run.json", work / "solve-run.log")
     seconds = round(time.time() - t0, 1)
     doc, why = engine_outcome("solve", rc, (work / "solve-run.json").read_text(errors="replace"))
+    log = (rundir / "solver.log").read_text(errors="replace") if (rundir / "solver.log").exists() else ""
+    if why is None and SU2_INTERRUPT in log:   # section 10 item 14, note of 2026-12-15
+        why = (f'solver.log has "{SU2_INTERRUPT}": a SIGTERM reached SU2 from outside the CLI. SU2 catches it, saves '
+               "its files and exits 0 (COutput.cpp), so the CLI saw a normal end, but the run is not SU2's own verdict")
     if why:
         refuse(work, step, why)
     rundir.mkdir(exist_ok=True)
@@ -609,29 +701,62 @@ def solve(r, m, mrec, attempt, min_free):
     snap_path = rundir / "case.snapshot.json"
     st = sh([CLI, "solve", "status", rundir, "--case", snap_path if snap_path.exists() else work / "case.json"])
     (rundir / "status.json").write_text(st.stdout or st.stderr)
-    log = (rundir / "solver.log").read_text(errors="replace") if (rundir / "solver.log").exists() else ""
-    hist = P13.read_history(rundir / "history.csv") if (rundir / "history.csv").exists() else []
+    after = staged_hashes()
     try:
-        core_state = json.loads(st.stdout).get("state")
+        status_doc = json.loads(st.stdout)
     except ValueError:
-        core_state = None
+        status_doc = None
+    core_state = status_doc.get("state") if isinstance(status_doc, dict) else None
+    if st.returncode != 0 or not isinstance(core_state, str):
+        why = (f"`solve status` exited {st.returncode} without the core's verdict on stdout"
+               + (f" (stderr: {st.stderr.strip()[:300]})" if st.stderr.strip() else ""))
+    else:
+        why = core_changed(before, after)
+    if why:
+        refuse(work, step, why)
+    hist, history_error = [], None
+    if (rundir / "history.csv").exists():
+        try:
+            hist = P13.read_history(rundir / "history.csv")
+        except (ValueError, IndexError) as e:
+            history_error = f"{type(e).__name__}: {e}"
+    # A row that does not parse (P13's reader skips a short one) is SU2's own verdict only when SU2 did not end
+    # normally (its crash in mid-write): recorded so, it counts as not converged. After SU2's normal end it would
+    # record 0 rows and skip 4.1's rerun for good, so a person looks first.
+    if history_error and "Exit Success (SU2_CFD)" in log:
+        refuse(work, step, f"SU2 ended normally, but a row of its history.csv does not parse ({history_error})")
     rec = {"name": name, "plan_name": r["name"], "attempt": attempt, "mesh": mrec["name"], "mesh_sha256": mrec["sha256"],
            "mesh_sha256_used": sha256(mesh), "physics": r["physics"], "limiter": r["limiter"], "cap": cap,
            "target": TARGET, "study": r["study"], "level": m["level"], "f": m["f"], "exit": rc,
            "engine_exit": doc.get("exit"), "engine_signal": doc.get("signal"),
            "seconds": seconds, "started": started, "finished": stamp(), "rows": len(hist),
+           "history_error": history_error, "relrms_p": residual_summary(hist),
            "su2_exit_success": "Exit Success (SU2_CFD)" in log,
            "su2_target_reached": "All convergence criteria satisfied" in log, "core_state": core_state,
-           "binaries_before": before, "binaries_after": staged_hashes(), "wing_sha256": sha256(wing),
+           "binaries_before": before, "binaries_after": after, "wing_sha256": sha256(wing),
            "abandoned_attempts": earlier}
     if snap_path.exists():
         rec["snapshot_checks"] = check_snapshot(json.loads(snap_path.read_text()), m, r["physics"], r["limiter"], cap)
     rec["files"] = copy_verified(rundir, RUN_FILES, out)
     (out / "run.json").write_text(json.dumps(rec, indent=2) + "\n")
+    lowest = rec["relrms_p"]["lowest"]
     say(f"run {name}: exit {rc} in {seconds} s, {len(hist)} rows, SU2 target "
-        f"{'reached' if rec['su2_target_reached'] else 'not reached'}, core {core_state}")
+        f"{'reached' if rec['su2_target_reached'] else 'not reached'}, core {core_state}, lowest relrms[P] "
+        + (f"{lowest:.3f} (row {rec['relrms_p']['lowest_row']})" if lowest is not None else "-"))
     remove_work(work, True, TEMP)
     return rec
+
+
+def residual_summary(hist):
+    """SU2's relrms[P] in a run's history, for section 10 item 15's look at the residual's floor (rows are history rows,
+    counted from 0, one per iteration): the last value, the lowest and its row, and the first row at the target."""
+    rel = [(k, h.get("relrms[P]")) for k, h in enumerate(hist)]
+    fin = [(k, x) for k, x in rel if isinstance(x, float) and math.isfinite(x)]
+    low = min(fin, key=lambda t: t[1]) if fin else None
+    last = rel[-1][1] if rel else None
+    return {"last": last if isinstance(last, float) and math.isfinite(last) else None,
+            "lowest": low[1] if low else None, "lowest_row": low[0] if low else None,
+            "first_row_at_target": next((k for k, x in fin if x <= -TARGET), None)}
 
 
 def needs_rerun(rec, r):
@@ -651,6 +776,20 @@ def pauses(r):
     return r["physics"] == "inviscid" and r["limiter"] == "default"
 
 
+def pause_at_cap_here(rec, r):
+    """Halts before a rerun 4.1 asks for (section 10 item 15): a person looks at the first attempt's history first."""
+    res = rec.get("relrms_p") or {}
+    floor = ""
+    if res.get("lowest") is not None:
+        last = f"{res['last']:.3f}" if res.get("last") is not None else "-"
+        floor = f"; relrms[P]: lowest {res['lowest']:.3f} at row {res['lowest_row']}, last {last}"
+    msg = (f"{rec['name']} reached its cap ({rec['rows']} rows) without SU2's target{floor}; its rerun at cap "
+           f"{2 * r['cap']} waits for a person: look at its history (the residual's floor, section 10 item 15), then "
+           f"`p14_wing.py run {r['name']}` makes the rerun, or `all --no-pause-at-cap` lets every rerun go on")
+    halt(msg)
+    raise Stop(msg)
+
+
 def chain(m, runs, min_free, pause_at_cap=True):
     """One mesh and every run on it, in plan order; the mesh's working folder is deleted after the last run. With
     `pause_at_cap`, a default-limiter inviscid run that reaches its cap without SU2's target is not rerun here: the
@@ -662,11 +801,7 @@ def chain(m, runs, min_free, pause_at_cap=True):
         rec = solve(r, m, mrec, 1, min_free)
         if needs_rerun(rec, r):
             if pause_at_cap and pauses(r) and not run_record(r["name"] + "-r2"):
-                msg = (f"{rec['name']} reached its cap ({rec['rows']} rows) without SU2's target; its rerun at cap "
-                       f"{2 * r['cap']} waits for a person: look at its history, then `p14_wing.py run {r['name']}` "
-                       "makes the rerun, or `all --no-pause-at-cap` lets every rerun go on")
-                halt(msg)
-                raise Stop(msg)
+                pause_at_cap_here(rec, r)
             solve(r, m, mrec, 2, min_free)
     work = TEMP / "meshes" / m["name"]
     if work.exists():
@@ -1005,6 +1140,45 @@ def converged(rec, hist):
     return literal, reading and finite, last_two
 
 
+def literal_difference(ev, run_dir):
+    """Why the literal 4.1 test (SU2's target and the core's "converged") classifies a run differently from section
+    10's reading, from the core's own status.json, SU2's log and its history. A report line only, never a rule. The
+    causes are those the note of 2026-12-14 lists; the CL/CD one is expected on runs that reach the target in 100 to
+    200 rows, where the core's 100-row window still holds the start-up transient (note of 2026-12-15)."""
+    try:
+        st = json.loads((run_dir / "status.json").read_text())
+    except (OSError, ValueError):
+        st = None
+    st = st if isinstance(st, dict) else {}
+    log = (run_dir / "solver.log").read_text(errors="replace") if (run_dir / "solver.log").exists() else ""
+    state, rise = ev["core_state"], ev.get("relrms_rise_last")
+    change = st.get("coefficientChange") if isinstance(st.get("coefficientChange"), dict) else {}
+    drop = st.get("residualDrop")
+    if not ev["converged"]:
+        cause, detail = "reading", ("the core says converged, the reading does not (relrms[P] above the target on "
+                                    "both last rows, or a last row that is not finite)")
+    elif SU2_INTERRUPT in log:
+        cause, detail = "interrupt", f'solver.log has "{SU2_INTERRUPT}": the core then judges the last row only'
+    elif state == "diverged":
+        cause, detail = "divergence", "the core's divergence rules (a 3-order rise, or a value that is not finite)"
+    elif state == "failed":
+        cause, detail = "error", "SU2's error block after its convergence sentence"
+    elif state == "maxIterations":
+        residual_met = ((isinstance(drop, (int, float)) and not isinstance(drop, bool) and drop >= TARGET)
+                        or (rise is not None and rise <= STOP_ROW_ALLOWANCE + 1e-12))
+        if not residual_met and rise is not None:
+            cause, detail = "rise", (f"relrms[P] rose {rise:.3f} orders in the last iteration, more than D-036's "
+                                     f"{STOP_ROW_ALLOWANCE}")
+        elif change.get("judged"):
+            cause, detail = "cl_cd_test", (f"the core's CL/CD test: CL changed by {fmt(change.get('cl'), 3)} and CD by "
+                                           f"{fmt(change.get('cd'), 3)} over its last {change.get('window')} rows")
+        else:
+            cause, detail = "other", "maxIterations, and status.json does not say why"
+    else:
+        cause, detail = "other", f"the core's verdict is {state}"
+    return {"cause": cause, "detail": detail, "core_message": st.get("message")}
+
+
 def evaluate(run_dir):
     rec = json.loads((run_dir / "run.json").read_text())
     mrec = mesh_record(rec["mesh"])
@@ -1015,14 +1189,17 @@ def evaluate(run_dir):
         except (ValueError, IndexError) as e:   # unreadable: the run counts as not converged
             history_error = f"{type(e).__name__}: {e}"
     literal, reading, last_two = converged(rec, hist) if hist else (False, False, [])
+    rise = (last_two[1] - last_two[0]) if len(last_two) == 2 and all(math.isfinite(x) for x in last_two) else None
     out = {"history_error": history_error, "name": rec["name"], "plan_name": rec["plan_name"], "attempt": rec["attempt"], "mesh": rec["mesh"],
            "study": rec["study"], "level": rec["level"], "f": rec["f"], "physics": rec["physics"],
            "limiter": rec["limiter"], "cap": rec["cap"], "rows": rec["rows"], "seconds": rec["seconds"],
            "cells": mrec["cells"] if mrec else None, "core_state": rec["core_state"],
-           "su2_target_reached": rec["su2_target_reached"], "relrms_last_two": last_two,
+           "su2_target_reached": rec["su2_target_reached"], "relrms_last_two": last_two, "relrms_rise_last": rise,
            "converged_literal": literal, "converged": reading,
            "snapshot_ok": all(rec.get("snapshot_checks", {"missing": False}).values()),
            "binaries_unchanged": rec["binaries_before"] == rec["binaries_after"]}
+    if literal != reading:
+        out["differs_because"] = literal_difference(out, run_dir)
     if hist:
         last = hist[-1]
         out.update({"CL": last.get("CL"), "CD": last.get("CD"), "CMy": last.get("CMy")})
@@ -1204,11 +1381,30 @@ def context(levels):
     return out
 
 
+def binaries_summary():
+    """Item 16 (e) in the report: the batch's staged core (binaries.json, else the one set every record shares) and
+    every mesh and run whose staged binaries, before or after it, are not that core."""
+    recs = []
+    for kind, folder, record in (("mesh", "meshes", "mesh.json"), ("run", "runs", "run.json")):
+        for p in sorted((EVIDENCE / folder).glob(f"*/{record}")):
+            rec = json.loads(p.read_text())
+            recs.append((f"{kind} {p.parent.name}", rec.get("binaries_before"), rec.get("binaries_after")))
+    path = EVIDENCE / "binaries.json"
+    if path.exists():
+        ref, source = json.loads(path.read_text())["sha256"], "binaries.json"
+    else:
+        sets = {json.dumps(x, sort_keys=True) for _, b, a in recs for x in (b, a)}
+        ref, source = (json.loads(sets.pop()), "the one set every record shares") if len(sets) == 1 else (None, None)
+    differ = [n for n, b, a in recs if ref is None or b != ref or a != ref]
+    return {"reference": ref, "source": source, "records": len(recs), "differ": differ}
+
+
 def report():
     runs_dir = EVIDENCE / "runs"
     evaluated = [evaluate(d) for d in sorted(runs_dir.iterdir()) if (d / "run.json").exists()] if runs_dir.exists() else []
     meshes, plan_runs = plan()
-    failed_meshes = [m["name"] for m in meshes if (mesh_record(m["name"]) or {}).get("failed")]
+    mrecs = {m["name"]: mesh_record(m["name"]) or {} for m in meshes}
+    failed_meshes = [n for n, r in mrecs.items() if r.get("failed")]
     # one result per planned run: the rerun when there is one
     by_plan = {}
     for r in evaluated:
@@ -1224,9 +1420,18 @@ def report():
 
     main = studies("converged")
     differs = [r["name"] for r in finals if r["converged"] != r["converged_literal"]]
+    causes = {}
+    for r in finals:
+        if r["converged"] != r["converged_literal"]:
+            causes.setdefault(r["differs_because"]["cause"], []).append(r["name"])
     doc = {"specification": "Documentation/reports/validation-p14.md, sections 4 and 10", "written": stamp(),
            "planned_runs": len(plan_runs), "evaluated_runs": len(evaluated), "failed_meshes": failed_meshes,
+           "failed_meshes_why": {n: mrecs[n].get("failed_because") for n in failed_meshes},
+           "poor_meshes_used": {n: r.get("report_issues") for n, r in mrecs.items()
+                                if not r.get("failed") and r.get("report_verdict") == "poor"},
+           "binaries": binaries_summary(),
            "runs": evaluated, "studies": main, "classification_differs": differs,
+           "classification_differs_by_cause": causes,
            "converged_but_unsettled": [r["name"] for r in finals if r["converged"] and r.get("unsettled")],
            "studies_literal": studies("converged_literal") if differs else None,
            "v5": [r for r in finals if r["physics"] == "ransSA"],
@@ -1328,7 +1533,25 @@ def write_markdown(doc, path):
           f"{doc['failed_meshes'] or 'none'}; runs classified differently by the literal test: "
           f"{doc['classification_differs'] or 'none'}; runs counted converged by SU2's target while P13's criterion "
           f"with n = rows/3 fails (the coefficients may not have settled): {doc['converged_but_unsettled'] or 'none'}.",
-          "", "## Runs", "",
+          ""]
+    if doc["failed_meshes"]:
+        md.append("Failed meshes (4.1; section 10 item 16 (f)): " + "; ".join(
+            f"{n}: {doc['failed_meshes_why'].get(n) or 'no reason recorded'}" for n in doc["failed_meshes"]) + ".")
+    if doc["poor_meshes_used"]:
+        md.append("Meshes the core judged poor, used (cell quality is part of the mesh error the study measures): "
+                  + "; ".join(f"{n} ({', '.join(c or '?' for c in codes or []) or 'no issue code'})"
+                              for n, codes in doc["poor_meshes_used"].items()) + ".")
+    bn = doc["binaries"]
+    md.append("Staged core (section 10 item 16 (e)): " + (
+        "no reference (no binaries.json, and the records do not share one set)" if bn["reference"] is None else
+        ", ".join(f"{k} {str(v)[:12]}…" for k, v in sorted(bn["reference"].items())) + f" ({bn['source']})")
+        + (f"; every one of the {bn['records']} meshes and runs used it." if not bn["differ"] else
+           f"; NOT used by: {', '.join(bn['differ'])}."))
+    if doc["classification_differs"]:
+        md += ["", "Why the literal test differs (from the core's status.json and SU2's history; never a rule):", ""]
+        md += [f"- {r['name']}: {r['differs_because']['detail']}" for r in doc["runs"]
+               if r["name"] in doc["classification_differs"]]
+    md += ["", "## Runs", "",
           "| Run | Mesh | Level | f | Physics | Limiter | Cells | Rows | s | SU2 target | Core | Converged | literal | P13 n=rows/3 "
           "| CL | CD | CMy |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -1401,7 +1624,7 @@ def write_vtu(path, n_points, pdata):
 
 
 def selftest(scratch):
-    global EVIDENCE, PUB, TEMP
+    global EVIDENCE, PUB, TEMP, STAGE
     scratch = Path(scratch)
     if scratch.exists() and any(scratch.iterdir()):
         sys.exit(f"{scratch} is not empty")
@@ -1693,12 +1916,95 @@ def selftest(scratch):
     check(not needs_rerun(dict(base, su2_exit_success=False, rows=812, core_state="diverged"), {"rerun": True}),
           "a run SU2 stopped before its cap is not rerun")
     check(not needs_rerun(dict(base, attempt=2), {"rerun": True}), "a rerun is not rerun")
+    # section 10 item 15: the first attempt's floor, read from its history, in run.json and in the pause's message
+    rs = residual_summary([{"relrms[P]": -3.0}, {"relrms[P]": -10.2}, {"relrms[P]": -10.4}, {"relrms[P]": -10.1}])
+    check(rs == {"last": -10.1, "lowest": -10.4, "lowest_row": 2, "first_row_at_target": 1},
+          f"relrms[P]'s last, lowest (its row) and first row at the target: {rs}")
+    rs = residual_summary([{"relrms[P]": -5.0}, {"relrms[P]": float("nan")}])
+    check(rs == {"last": None, "lowest": -5.0, "lowest_row": 0, "first_row_at_target": None},
+          f"a last row that is not finite has no last value; the lowest is the finite one: {rs}")
+    check(residual_summary([]) == {"last": None, "lowest": None, "lowest_row": None, "first_row_at_target": None},
+          "an empty history has no floor")
+    try:
+        pause_at_cap_here({"name": "H1-inv", "rows": 3000,
+                           "relrms_p": {"last": -9.1, "lowest": -9.3, "lowest_row": 2950, "first_row_at_target": None}},
+                          {"name": "H1-inv", "cap": 3000})
+        check(False, "a pause at the cap stops the step")
+    except Stop as e:
+        check(HALT.is_set() and "lowest -9.300 at row 2950, last -9.100" in str(e) and "rerun at cap 6000" in str(e)
+              and "`p14_wing.py run H1-inv`" in str(e), f"a pause at the cap halts and names the floor: {e}")
+    reset_halt()
+    # section 10 item 16 (e): one staged core for the whole batch, recorded by the first step that starts
+    EVIDENCE, STAGE = scratch / "evidence-core", scratch / "stage"
+    why = core_differs(staged_hashes())
+    check(why is not None and why.startswith("the staged SU2_CFD, aerotrace, libAeroCore are missing")
+          and not (EVIDENCE / "binaries.json").exists(), f"a missing staged binary: not started ({why})")
+    for rel, body in (("bin/aerotrace", "cli 1"), ("lib/libAeroCore.0.dylib", "core 1"), ("su2/SU2_CFD", "su2 1")):
+        (STAGE / rel).parent.mkdir(parents=True, exist_ok=True)
+        (STAGE / rel).write_text(body)
+    h1 = staged_hashes()
+    check(core_differs(h1) is None and json.loads((EVIDENCE / "binaries.json").read_text())["sha256"] == h1,
+          "the first step records the staged core in binaries.json")
+    check(core_differs(h1) is None, "a later step on the same staged core starts")
+    (STAGE / "su2" / "SU2_CFD").write_text("su2 2")
+    h2 = staged_hashes()
+    why = core_differs(h2)
+    check(why is not None and why.startswith("the staged SU2_CFD differs from the batch's core"),
+          f"a step on another staged SU2_CFD is not started: {why}")
+    check(core_changed(h1, dict(h1)) is None and (core_changed(h1, h2) or "").startswith("the staged SU2_CFD changed"),
+          f"a core restaged while a step ran: {core_changed(h1, h2)}")
+    (EVIDENCE / "binaries.json").unlink()
+    old = EVIDENCE / "runs" / "X1-inv"
+    old.mkdir(parents=True)
+    (old / "run.json").write_text(json.dumps({"binaries_before": h1, "binaries_after": h1}))
+    why = core_differs(h2)
+    check(why is not None and why.startswith("evidence made before binaries.json existed")
+          and not (EVIDENCE / "binaries.json").exists(),
+          "evidence made before binaries.json on another core: refused, nothing recorded")
+    check(core_differs(h1) is None and json.loads((EVIDENCE / "binaries.json").read_text())["sha256"] == h1,
+          "evidence made before binaries.json on the core staged now: that core is recorded")
+    (EVIDENCE / "meshes" / "M1").mkdir(parents=True)
+    (EVIDENCE / "meshes" / "M1" / "mesh.json").write_text(json.dumps({"binaries_before": h1, "binaries_after": h2}))
+    bs = binaries_summary()
+    check(bs["reference"] == h1 and bs["source"] == "binaries.json" and bs["records"] == 2 and bs["differ"] == ["mesh M1"],
+          f"the report names every mesh and run not made on the batch's core: {bs['differ']}")
+    # why the literal 4.1 test differs from the reading, from the core's status.json (a report line, never a rule)
+    lit = scratch / "literal"
+    lit.mkdir()
+
+    def differs(ev, status=None, log=""):
+        for n in ("status.json", "solver.log"):
+            if (lit / n).exists():
+                (lit / n).unlink()
+        if status is not None:
+            (lit / "status.json").write_text(json.dumps(status))
+        (lit / "solver.log").write_text(log)
+        return literal_difference(dict({"converged": True, "core_state": "maxIterations", "relrms_rise_last": -0.096},
+                                       **ev), lit)
+
+    judged = {"judged": True, "cl": 0.192, "cd": 0.182, "window": 100}
+    d = differs({}, {"residualDrop": 10.12, "coefficientChange": judged, "message": "NOT converged"})
+    check(d["cause"] == "cl_cd_test" and "CL changed by 0.192 and CD by 0.182 over its last 100 rows" in d["detail"]
+          and d["core_message"] == "NOT converged", f"the core's CL/CD window: {d['detail']}")
+    d = differs({"relrms_rise_last": 0.15}, {"residualDrop": 9.93, "coefficientChange": dict(judged, cl=1e-7, cd=1e-8)})
+    check(d["cause"] == "rise" and "rose 0.150 orders" in d["detail"], f"a last-iteration rise over 0.1: {d['detail']}")
+    d = differs({"relrms_rise_last": 0.05}, {"residualDrop": 9.97, "coefficientChange": judged})
+    check(d["cause"] == "cl_cd_test", f"a rise inside D-036's 0.1 with the CL/CD test failing: {d['cause']}")
+    check(differs({"core_state": "diverged"}, {})["cause"] == "divergence", "the core's divergence rules")
+    check(differs({"core_state": "failed"}, {})["cause"] == "error", "SU2's error block")
+    check(differs({"converged": False, "core_state": "converged"}, {})["cause"] == "reading",
+          "the core says converged and the reading does not")
+    check(differs({}, {}, "Interrupt signal (15) received")["cause"] == "interrupt", "an interrupted run")
+    check(differs({}, None)["cause"] == "other", "no status.json: the cause is not known")
     print(f"{len(fails)} failures")
     return 1 if fails else 0
 
 
 def one(cmd, name, min_free):
-    """`mesh NAME` or `run NAME` (its mesh first when the mesh has no evidence; its rerun when 4.1 asks for one)."""
+    """`mesh NAME` or `run NAME` (its mesh first when the mesh has no evidence; its rerun when 4.1 asks for one). An
+    inviscid default-limiter run that this command takes to its cap pauses before the rerun, as in `all` (section 10
+    item 15: `run H1-inv` is the look at High's floor, and its rerun is twice the cost); `run NAME` again, once its
+    first attempt has evidence, makes the rerun."""
     meshes, runs = plan()
     if cmd == "mesh":
         m = next((m for m in meshes if m["name"] == name), None)
@@ -1713,8 +2019,11 @@ def one(cmd, name, min_free):
     mrec = make_mesh(m, min_free)
     if mrec["failed"]:
         raise Stop(f"mesh {m['name']} failed; its runs are not made")
+    made_now = run_record(r["name"]) is None
     rec = solve(r, m, mrec, 1, min_free)
-    if needs_rerun(rec, r):   # asked for by name: no pause
+    if needs_rerun(rec, r):
+        if made_now and pauses(r) and not run_record(r["name"] + "-r2"):
+            pause_at_cap_here(rec, r)
         solve(r, m, mrec, 2, min_free)
     return 0
 
@@ -1749,6 +2058,10 @@ def main(argv):
         if os.environ.get("AEROTRACE_TOOLS"):
             sys.exit("p14-wing: AEROTRACE_TOOLS is set in this shell, and aerotrace.sh would use it instead of its own "
                      "default (Gmsh with 4 threads, D-019): run `unset AEROTRACE_TOOLS` and start again")
+        if os.environ.get("AEROTRACE_CLI_STAGE"):
+            sys.exit("p14-wing: AEROTRACE_CLI_STAGE is set in this shell, and aerotrace.sh would run the CLI and SU2 "
+                     f"from that folder while this tool records the binaries in {STAGE}: run `unset "
+                     "AEROTRACE_CLI_STAGE` and start again")
         signal.signal(signal.SIGTERM, _sigterm)   # `kill PID` halts like Ctrl-C: nothing new starts, steps in flight end
     try:
         if cmd == "all":

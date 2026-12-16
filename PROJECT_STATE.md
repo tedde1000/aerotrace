@@ -333,6 +333,13 @@ start (the user's cap 97 %; the user chose to continue in the cloud).
 B's tool was not ready for `all` and is fixed before any wing run (Gmsh pinned to 4 threads, only the engine's exits
 count, Ctrl-C, a pause at an inviscid run's cap, the mesher's record checked; spec section 10 items 13-16). The
 advisor re-checks the fixes on the T7 before the first wing run; then `run D1-inv`, `run H1-inv` alone, `all`.
+2026-12-15, later (a cloud session, Opus 5.5 at max effort in place of the advisor, which has no credits): that
+re-check is done (spec section 10's notes of 2026-12-15; draft PR from `claude/project-thread-4q6wrl` into `develop`).
+The reading stands (D-036's 0.1-order limit is not taken). Fixed before any wing run: a SIGTERM that SU2 catches (it
+exits 0) was recorded as a result; `solve status` went unchecked; nothing held the batch to one staged core (now
+`binaries.json`); `run NAME` reran at once at its cap. Found for the user: the core's CL/CD window (D-015) still holds
+the start-up transient when SU2 stops after 100-200 rows, so the app calls such a run NOT converged (a real 10-order
+su2-tiny run, 100 rows: "maxIterations"); a core change, the user's decision.
 
 Earlier: None running. P9 (M6 specification and slice 1) done headless in session 23 (2026-12-02 08:05); next the user's look at
 the Results section (and at P7/P8's groups), then P10 in a fresh session. Weekly allowance about 59 %, 5-hour window

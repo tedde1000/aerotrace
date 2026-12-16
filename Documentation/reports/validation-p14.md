@@ -368,8 +368,11 @@ No wing run had been made; nothing below was chosen with a wing result in view. 
 `mesh NAME`, `run NAME`, `report`, `clean-abandoned`, `selftest SCRATCH`; its meshing and solving commands are tested
 against a fake CLI by `Validation/tools/test_p14_wing.py`. The advisor reviewed this section and the tool on 2026-12-14
 (pull request 2), before any wing run: the readings stand, and the changes it asked for are the dated notes below and
-items 14-16; **the advisor re-checks those changes before the first wing run.** Its report:
-`Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `Documentation/reports/validation-p14/`.
+items 14-16; **the advisor re-checks those changes before the first wing run.** The advisor has no credits until
+1 January 2027, so by the user's rule an independent audit (Opus 5.5, max effort, a cloud session) re-checked items
+2 and 14-16 on 2026-12-15, before any wing run, against the tool, the core and CLI, SU2 8.6.0's source and two real
+SU2 8.6.0 runs of the core's own `su2-tiny` wing case; its findings and fixes are the notes of 2026-12-15 below. Its
+report: `Validation/runs/p14-wing/wing-report.{json,md}` and the same files in `Documentation/reports/validation-p14/`.
 
 1. **The plan.** 31 meshes in a fixed order: D1-D5, B1-B5, H1-H3, F1-F3, then f050-1..5, f025-1..5, f0125-1..5. Every
    mesh is solved once inviscid with the default limiter (`NAME-inv`, cap 3,000), B1-B5 again with limiter `none`
@@ -400,6 +403,24 @@ items 14-16; **the advisor re-checks those changes before the first wing run.** 
    the residual row, why the literal test can differ from the reading, and it stays after D-036. Insurance, not a rule:
    the report lists under `converged_but_unsettled` every run the reading counts converged while P13's criterion with
    n = a third of the rows fails. Such a run still counts; the list is shown with the studies.
+
+   *Audit of 2026-12-15 (no wing result in view).* The user asked whether the reading should take D-036's 0.1-order
+   limit. **It does not; the reading stands.** The limit acts only when relrms[P] rose more than 0.1 orders in the very
+   last iteration of a run SU2 ended at its target, at about 10 orders, where the iterative error is far below the
+   mesh scatter (section 2 item 6: CL's σ 3.4 % on Draft, 2.8 % on Balanced); a run SU2 ended at its target is never
+   rerun (item 3), so the limit would remove that run from its level for good (High and Fine have 3 runs and need 2),
+   and the dual reporting and `converged_but_unsettled` already show every run it would change. The core needs the
+   limit for any target the app is given; this study's target is fixed. **Expected instead:** the literal test will differ on runs that reach 10
+   orders in about 100-200 rows, through the core's CL/CD test, not the residual: its 100-row window then still holds
+   the start-up transient (D-015 skips the test only below 100 rows). Checked on SU2 8.6.0 with the core's `su2-tiny`
+   case (3-D INC_EULER) at `CONV_RESIDUAL_MINVAL= -10`: SU2 stopped after 100 of 3,000 iterations with "All
+   convergence criteria satisfied" (relrms[P] −10.024 and −10.120 on the last two rows, first at −10 on row 98); the
+   core (develop 4e41dad) said "maxIterations": CL changed 0.192 and CD 0.182 over its window, while CL changed
+   2.3e-9 over the last 50 rows and P13's criterion with n = 33 passes. V-9 went 8 orders in 75-92 iterations. The
+   report now names each difference's cause from the core's `status.json` (`classification_differs_by_cause`:
+   `cl_cd_test`, `rise`, `divergence`, `interrupt`, `error`, `reading`, `other`); a report line, never a rule.
+   Whether the core's window should leave out the transient is a core decision for the user (a new DECISIONS entry),
+   not part of this study.
 3. **Reruns (4.1).** A run SU2 took to its cap (every iteration done, SU2's normal exit) without meeting its target is
    run once more from scratch on the same mesh with the cap doubled (6,000 inviscid, 8,000 RANS), whatever the core's
    verdict, a "diverged" by its residual-rise rule included. Not rerun: a run SU2 ended at its target (the same mesh
@@ -474,6 +495,20 @@ items 14-16; **the advisor re-checks those changes before the first wing run.** 
     the engine's process group SIGTERM, then SIGKILL), the lock is held until they end, and the exit is 130. Before the
     review any nonzero exit counted as the engine's verdict, so an interrupted mesh would have been recorded as failed
     for good.
+
+    *Audit of 2026-12-15 (no wing result in view).* The allowlist matches `cli/internal.hpp`. One way through was
+    left: a SIGTERM that reaches SU2 from outside the CLI. SU2 8.6.0 catches it (`COutput.cpp`: "Interrupt signal (15)
+    received, saving files and exiting."), ends its loop, writes its files and exits 0 ("Exit Success (SU2_CFD)"), so
+    the CLI sees a normal end and exits 4 with no signal; the run was recorded, and a run SU2 stopped before its cap is
+    not rerun (item 3), so it was lost for good (8.1 to 8.5 also print "All convergence criteria satisfied", so it
+    would have counted as SU2 reaching its target). Seen on a real 8.6.0 run in the cloud: killed after 75 rows, exit
+    0, both "Interrupt signal" lines in its log, the core's verdict "maxIterations". Now a run whose `solver.log` has
+    "Interrupt signal" is not a result (the words the core's `solver_log.cpp` looks for; SU2 prints them only from its
+    SIGTERM handler and the exit blocks after it). Also: `solve status` must exit 0 with the core's JSON and its
+    "state", or the run is not a result (it was recorded with no verdict); and a history row that does not parse
+    (P13's reader skips a short one) no longer stops the tool with an exception: after SU2's own crash or error stop
+    the run is recorded with `history_error` and counts as not converged; after SU2's normal end it is not a result
+    (recorded with 0 rows, it would have skipped 4.1's rerun for good).
 15. **The pause at a cap, and High's and Fine's target (review of 2026-12-14).** 10 orders on High and Fine is
     unproven: V-1 went 6 orders in 59-83 iterations, and the plate's runs reached their caps. The review's worst case,
     every High and Fine run at its cap and rerun, is about 65 hours of solver time (about 33 with 2 workers), against
@@ -486,6 +521,12 @@ items 14-16; **the advisor re-checks those changes before the first wing run.** 
       floor (not at CL) before `all`.
     - If H1-inv stalls above 10 orders, no other wing run is made until the user decides what follows, and that
       decision is written here, dated, before the next wing run. The tool has no fallback rule.
+
+    *Audit of 2026-12-15 (no wing result in view).* `run NAME` made the rerun at once when its own first attempt
+    reached the cap, so `run H1-inv` would have spent 3,000 + 6,000 iterations before anyone looked at the floor. Now
+    `run NAME` pauses like `all` when it has just taken an inviscid default-limiter run to its cap; `run NAME` again
+    makes the rerun. Every `run.json` records relrms[P]'s floor (`relrms_p`: the last value, the lowest and its row,
+    the first row at the target), and the pause's message prints it.
 16. **Checks added (review of 2026-12-14).** (a) The mesher's own record: `mesh-inputs.json` (the case it read, the
     domain, the plan: L = 1 m, D = 4 m, wall and far sizes, growth, distMin, distMax, the box, the wake box, threads)
     and `domain.geo`'s `General.NumThreads` are compared with the plan before a mesh counts; a difference makes it not
@@ -493,3 +534,25 @@ items 14-16; **the advisor re-checks those changes before the first wing run.** 
     and always empty). (c) The far-field fit is also made with one pooled s over the three fitted levels and shown
     beside the per-level fit (each f's s comes from 5 runs, about ±35 %); the per-level fit stays the result (item 6).
     (d) The unsettled list of item 2.
+
+    *Audit of 2026-12-15 (no wing result in view).* (a)-(d) checked against `mesh_plan.cpp`, `domain.cpp`,
+    `gmsh_script.cpp`, `case.hpp` and the CLI's JSON: correct. Added (e), **one staged core for the whole batch**:
+    `aerotrace.sh` restages whatever was installed since its last call, so a core or SU2 rebuilt during the batch
+    would have split it between builds unnoticed (each record kept its hashes; only a change within one run was
+    flagged). The first step that starts records the three staged binaries' SHA-256 in
+    `Validation/runs/p14-wing/binaries.json`; a later step that finds others is not started (the batch halts; the
+    tool does not carry a batch on with another core, so what follows is a person's decision, written here first),
+    and a step whose binaries changed while it ran is not a result. Evidence made before `binaries.json` must have
+    used the binaries staged now, or a person decides. An `AEROTRACE_CLI_STAGE` set in the shell is refused (`aerotrace.sh`
+    would run the CLI and SU2 from that folder while the tool records the default one). The report names the core and
+    every mesh or run not made on it.
+
+    (f), the same day, after the P16 thread's notice of D-037 (pull request 6, not merged; no wing result in view):
+    **a mesh whose wall encloses a volume more than 2 % off the surface's counts as a failed mesh (4.1).** When 4.1
+    was registered, the core judged such a mesh unusable (CLI exit 3), so 4.1 counted it as a failure; D-037 makes
+    2-10 % "poor" (exit 0), and its message asks to treat results on such a mesh as indicative. Such a mesh is of
+    another body than the wing, not a sample of the mesh study, so the tool keeps 4.1's meaning whichever core runs
+    the batch. A mesh the core calls poor for its cells is used, as before: cell quality is part of the mesh error the
+    study measures. Every `mesh.json` records the core's verdict, its issue codes, the wall-volume difference and why
+    a mesh failed; the report lists the failed meshes with their reasons and the poor meshes used. Draft-like meshes
+    of the wing measured −0.2 to −0.4 % (`core-volmesh.md`), so the band is not expected.
