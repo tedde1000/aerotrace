@@ -1519,3 +1519,9 @@ A design session, separate from the solver work; no code under `Source/` changed
 - P16 check 2: `MeshingTools/gmsh-run.py` replaced by the tracked master (old copy in the backups folder).
 - P16 check 3: `Scripts/build-su2.sh --build-only` passes on the Mac (8 jobs, 52 s, 266 MB scratch, arm64 binary
   sha256 59ee0528…, installed binary untouched, sha256 1bb05d4f…). Script STATUS lines not yet corrected.
+
+## 2026-12-16 — the user's look at the app (PR 3, PR 6)
+
+- Project "Mesh check": the quality histogram's columns start at zero; with "Re-mesh the surface" off the orange
+  caution line shows (the user's screenshots, 07:32-07:33). Open on the Projects screen gives no visible feedback
+  (usability, not fixed); double-clicking `.aerotrace` in Finder finds no application (packaging, P15).
